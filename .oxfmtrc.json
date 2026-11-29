@@ -15,6 +15,7 @@
     "apps/*/src/styles/basalt-tokens.css",
     "bun.lock",
     "CHANGELOG.md",
+    ".changes/**",
     "docs/**",
     "e2e/fixtures/validate/**"
   ]

@@ -25,12 +25,12 @@ endif
 ROLLHOOK_URL      ?= https://rollhook.jkrumm.com
 ROLLHOOK_SSH_HOST ?= vps
 
-.PHONY: help check check-js check-go image image-smoke deploy verify logs
+.PHONY: help check check-js check-go check-fragment image image-smoke deploy verify logs
 
 help: ## List available targets
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-8s\033[0m %s\n", $$1, $$2}'
 
-check: check-js check-go ## Run exactly the local validation CI runs: lint, format, typecheck, basalt, dashboard tests, then Go (no Docker with GO_VIA=native, the default)
+check: check-js check-go check-fragment ## Run the local validation CI runs (lint, format, typecheck, basalt, dashboard tests, Go; no Docker with GO_VIA=native, the default) plus the release-notes gate
 
 check-js:
 	bun install --frozen-lockfile
@@ -47,6 +47,10 @@ check-go: ## Go build/vet/test, golangci-lint and OpenAPI drift (GO_VIA=docker r
 	$(LINT_RUN)
 	$(GO_RUN) go run ./cmd/gendocs 2>/dev/null > /tmp/rollhook-openapi.json
 	diff -u apps/dashboard/openapi.json /tmp/rollhook-openapi.json
+
+check-fragment: ## Release-notes gate: a feat/fix commit under the product paths needs a changie fragment (local only; CI has no base branch to compare)
+	bash scripts/check-fragment.test.sh
+	bash scripts/check-fragment.sh origin/master
 
 image: ## Build the server image (rollhook:local) from the Dockerfile
 	docker build -t rollhook:local .
