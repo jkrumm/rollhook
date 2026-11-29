@@ -7,7 +7,7 @@
  *                  (rebuilds CHANGELOG.md); @semantic-release/git commits .changes/ and CHANGELOG.md
  *
  * semantic-release alone computes the version. A real release with no fragment is refused; a dry run says so
- * and continues. A lead, when the release has one, is .changes/unreleased/lead.md (AGENTS.md §Release).
+ * and continues. A lead, when the release has one, is .changes/unreleased/lead.md (AGENTS.md §Deploy).
  */
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
