@@ -63,11 +63,10 @@ jobs:
         # Retry once: npm registry occasionally returns 403 for recently
         # published packages when the ~/.npm cache is cold on first run.
         run: |
+          # The notes come from changie fragments (scripts/release-notes.mjs, changie from bun install).
           SR_CMD="npx -p semantic-release@25 \
-            -p @semantic-release/changelog@6 \
             -p @semantic-release/git@10 \
             -p @semantic-release/github@12 \
-            -p conventional-changelog-conventionalcommits@9 \
             semantic-release"
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             SR_CMD="$SR_CMD --dry-run"

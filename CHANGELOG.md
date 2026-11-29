@@ -1,3 +1,7 @@
+# Changelog
+
+All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
+
 # [1.22.0](https://github.com/jkrumm/rollhook/compare/v1.21.1...v1.22.0) (2026-11-18)
 
 
@@ -11,7 +15,6 @@
 ### Features
 
 * **otlp:** send service.namespace, service.version and deployment.environment.name ([52cb0ef](https://github.com/jkrumm/rollhook/commit/52cb0efeaa13c8dba30d5e789fceb5d9ec0ba480))
-
 ## [1.21.1](https://github.com/jkrumm/rollhook/compare/v1.21.0...v1.21.1) (2026-11-15)
 
 
@@ -19,7 +22,6 @@
 
 * **rollout:** wait before draining old containers so the proxy routes to the new ones first ([b394ffe](https://github.com/jkrumm/rollhook/commit/b394ffeb323b6839772ea5110d65f11ecf78c1a0))
 * **validate:** load the app's .env so required compose variables resolve ([0a411b6](https://github.com/jkrumm/rollhook/commit/0a411b6ce3f975ff8788cc43838cb9c916c18bc0))
-
 # [1.21.0](https://github.com/jkrumm/rollhook/compare/v1.20.1...v1.21.0) (2026-11-09)
 
 
@@ -55,7 +57,6 @@
 * bump basalt-ui to 2.11.1 ([17f5cc3](https://github.com/jkrumm/rollhook/commit/17f5cc361cec93d940324ce71e4a2098ac55477a))
 * bump basalt-ui to 2.9.0 ([9861ffa](https://github.com/jkrumm/rollhook/commit/9861ffa93d36911b90b6d16282073fdd331f8402))
 * **notifier:** native ntfy sender for deploy notices ([c33f8fa](https://github.com/jkrumm/rollhook/commit/c33f8fae6f431bf3580a825a3213054bbb8e9d8d))
-
 ## [1.20.1](https://github.com/jkrumm/rollhook/compare/v1.20.0...v1.20.1) (2026-10-15)
 
 
@@ -64,7 +65,6 @@
 * configure the API client before any child can fetch ([30422ba](https://github.com/jkrumm/rollhook/commit/30422bad8d193928fca553c2b0a105a9f8274094))
 * configure the demo session through the same path and harden the session test ([93dd4b9](https://github.com/jkrumm/rollhook/commit/93dd4b9b988b51d9f17937b6d80fc11601cf0600))
 * match Headers trimming in the session test ([d3cdcc4](https://github.com/jkrumm/rollhook/commit/d3cdcc4251dc7574d29d343660817d605feeafc7))
-
 # [1.20.0](https://github.com/jkrumm/rollhook/compare/v1.19.1...v1.20.0) (2026-10-15)
 
 
@@ -88,98 +88,84 @@
 ### Reverts
 
 * Revert "fix(e2e): rename e2e test script to dodge check's 180s cap" ([ecec910](https://github.com/jkrumm/rollhook/commit/ecec910ff24545d577a61a348e620ffffb0aa815))
-
 ## [1.19.1](https://github.com/jkrumm/rollhook/compare/v1.19.0...v1.19.1) (2026-07-31)
 
 
 ### Bug Fixes
 
 * **health:** keep container HEALTHCHECK on liveness, not Docker readiness ([cfa783f](https://github.com/jkrumm/rollhook/commit/cfa783f4c4fe3b672dcc4b126534caef1b40eada))
-
 # [1.19.0](https://github.com/jkrumm/rollhook/compare/v1.18.0...v1.19.0) (2026-07-31)
 
 
 ### Features
 
 * **health:** report Docker daemon reachability ([58c1160](https://github.com/jkrumm/rollhook/commit/58c11603a4136e1e5b8e4b71e72a8d17a78e28a9))
-
 # [1.18.0](https://github.com/jkrumm/rollhook/compare/v1.17.0...v1.18.0) (2026-07-16)
 
 
 ### Features
 
 * **retention:** bound registry, image, and log disk growth ([7880aa5](https://github.com/jkrumm/rollhook/commit/7880aa5772cdeedb65b0e1f92478e491890ee073))
-
 # [1.17.0](https://github.com/jkrumm/rollhook/compare/v1.16.0...v1.17.0) (2026-05-18)
 
 
 ### Features
 
 * **notifier:** native Slack + OTLP deploy-marker notifications ([a36d150](https://github.com/jkrumm/rollhook/commit/a36d15029130d57967c9049ec1864e7a5a864e16)), closes [#15](https://github.com/jkrumm/rollhook/issues/15)
-
 # [1.16.0](https://github.com/jkrumm/rollhook/compare/v1.15.0...v1.16.0) (2026-05-06)
 
 
 ### Features
 
 * **docker:** inject auth for self-hosted external registry ([dc2b695](https://github.com/jkrumm/rollhook/commit/dc2b69506b75454b8e6b6df5edb28ee14b9bbf3d))
-
 # [1.15.0](https://github.com/jkrumm/rollhook/compare/v1.14.0...v1.15.0) (2026-03-17)
 
 
 ### Features
 
 * **api:** return secret from /auth/token, restrict OIDC to token exchange ([701c7d7](https://github.com/jkrumm/rollhook/commit/701c7d7ddd576a30d45c334e70841a8d2f8ce5d4))
-
 # [1.14.0](https://github.com/jkrumm/rollhook/compare/v1.13.0...v1.14.0) (2026-03-17)
 
 
 ### Features
 
 * **deploy:** push marketing to GHCR, deploy via image_tag ([44ef669](https://github.com/jkrumm/rollhook/commit/44ef669039ee30a6f1aaa08d7f1eacd5e4e8d97a))
-
 # [1.13.0](https://github.com/jkrumm/rollhook/compare/v1.12.0...v1.13.0) (2026-03-17)
 
 
 ### Features
 
 * **dashboard:** serve SPA from Go server ([5335b8a](https://github.com/jkrumm/rollhook/commit/5335b8a236794b45b03ad67d10bb7fe8650aadeb))
-
 # [1.12.0](https://github.com/jkrumm/rollhook/compare/v1.11.0...v1.12.0) (2026-03-17)
 
 
 ### Features
 
 * **dashboard:** serve SPA from Go server ([d573888](https://github.com/jkrumm/rollhook/commit/d573888cb528e260d4a8aaf247f84e74a884994a))
-
 # [1.11.0](https://github.com/jkrumm/rollhook/compare/v1.10.0...v1.11.0) (2026-03-17)
 
 
 ### Features
 
 * **dashboard:** serve SPA from Go server ([e486a71](https://github.com/jkrumm/rollhook/commit/e486a7143751fd64de07271164b50b2bdad48751))
-
 # [1.10.0](https://github.com/jkrumm/rollhook/compare/v1.9.0...v1.10.0) (2026-03-17)
 
 
 ### Features
 
 * **dashboard:** serve SPA from Go server ([eea6ade](https://github.com/jkrumm/rollhook/commit/eea6adeea27dddb30a56601efc8d7309e636c40f))
-
 # [1.9.0](https://github.com/jkrumm/rollhook/compare/v1.8.1...v1.9.0) (2026-03-17)
 
 
 ### Features
 
 * **api:** add POST /auth/token for OIDC registry credential exchange ([d8c2a2d](https://github.com/jkrumm/rollhook/commit/d8c2a2d8fcf3c0be42ef567f907c56a2e73644da))
-
 ## [1.8.1](https://github.com/jkrumm/rollhook/compare/v1.8.0...v1.8.1) (2026-03-16)
 
 
 ### Bug Fixes
 
 * **release:** correct Dockerfile path in docker build step ([fdeb50f](https://github.com/jkrumm/rollhook/commit/fdeb50fb5add2a46e20dd5beb8f70b4ab9a6999a))
-
 # [1.8.0](https://github.com/jkrumm/rollhook/compare/v1.7.0...v1.8.0) (2026-03-16)
 
 
@@ -225,7 +211,6 @@
 * **server:** initialize Go module and project skeleton ([9222e71](https://github.com/jkrumm/rollhook/commit/9222e71e52905481733f0a55466630f399662fde))
 * **server:** replace hand-rolled Docker HTTP layer with official Go SDK ([43a49f0](https://github.com/jkrumm/rollhook/commit/43a49f0e6dddc134a9ce0f209c0bf06053a3f8d2)), closes [hi#signal](https://github.com/hi/issues/signal)
 * **validate:** enforce deployment validation rules + expand E2E coverage ([7a1786e](https://github.com/jkrumm/rollhook/commit/7a1786e1341147d41e68ccd683eb6094b4b42a40))
-
 # [1.7.0](https://github.com/jkrumm/rollhook/compare/v1.6.0...v1.7.0) (2026-03-01)
 
 
@@ -240,35 +225,30 @@
 
 * **deploy:** replace docker-rollout with TypeScript rolling deploy via Docker API ([4aed7be](https://github.com/jkrumm/rollhook/commit/4aed7bed21f44710b0dcffffd99219a7034c7e61))
 * **e2e,examples:** containerize RollHook in E2E, add production reference stacks ([d498ce4](https://github.com/jkrumm/rollhook/commit/d498ce4a315c46d4d1872765a36033abb48eec1b))
-
 # [1.6.0](https://github.com/jkrumm/rollhook/compare/v1.5.1...v1.6.0) (2026-02-28)
 
 
 ### Features
 
 * derive app from image_tag, remove :app from deploy route ([3621aad](https://github.com/jkrumm/rollhook/commit/3621aad73481a79e515dacc591e5a7e61ea13523))
-
 ## [1.5.1](https://github.com/jkrumm/rollhook/compare/v1.5.0...v1.5.1) (2026-02-28)
 
 
 ### Bug Fixes
 
 * **docs:** add app input to rollhook-action example, clarify default ([8dca5f9](https://github.com/jkrumm/rollhook/commit/8dca5f98a15f8a4bbc1c1ae104896c21a43bca45))
-
 # [1.5.0](https://github.com/jkrumm/rollhook/compare/v1.4.2...v1.5.0) (2026-02-28)
 
 
 ### Features
 
 * stateless discovery, improved E2E and auth ([b12777f](https://github.com/jkrumm/rollhook/commit/b12777fd717ebf08ed8df2e5adb98674cf7c783d))
-
 ## [1.4.2](https://github.com/jkrumm/rollhook/compare/v1.4.1...v1.4.2) (2026-02-28)
 
 
 ### Bug Fixes
 
 * **ci:** pass admin_token to rollhook-action for job polling ([9676173](https://github.com/jkrumm/rollhook/commit/96761734e2464d8505e8ec5fb2e80e943d2da63b))
-
 ## [1.4.1](https://github.com/jkrumm/rollhook/compare/v1.4.0...v1.4.1) (2026-02-28)
 
 
@@ -276,7 +256,6 @@
 
 * **ci:** show response body on failed deploy webhook curl ([569f3cc](https://github.com/jkrumm/rollhook/commit/569f3cc2b09dea7e9827fd5f87180d4e21c58bdf))
 * **infra:** add NETWORKS=1 and registry credential mount to socket proxy reference ([386cddd](https://github.com/jkrumm/rollhook/commit/386cddd5340a470813df7912ce28fce5a9697507))
-
 # [1.4.0](https://github.com/jkrumm/rollhook/compare/v1.3.0...v1.4.0) (2026-02-27)
 
 
@@ -290,7 +269,6 @@
 ### Performance Improvements
 
 * **marketing:** compress og.png 1.5MB → 504KB via pngquant ([5eedec9](https://github.com/jkrumm/rollhook/commit/5eedec9a87a7b55e0311a52b183eeebb4ab1905e))
-
 # [1.3.0](https://github.com/jkrumm/rollhook/compare/v1.2.0...v1.3.0) (2026-02-27)
 
 
@@ -307,7 +285,6 @@
 ### Features
 
 * bundle docker-compose, expose version in /health endpoint ([d50ed7d](https://github.com/jkrumm/rollhook/commit/d50ed7d1e00893f67a6da535ba20c02fcb963aca))
-
 # [1.2.0](https://github.com/jkrumm/rollhook/compare/v1.1.1...v1.2.0) (2026-02-26)
 
 
@@ -321,77 +298,66 @@
 * **deploy:** make deployment endpoint synchronous by default ([d65ee09](https://github.com/jkrumm/rollhook/commit/d65ee090520faa1ae9076921b11f47233062d501))
 * **jobs:** add timestamps to logs and queued deployment entry ([7b0fefa](https://github.com/jkrumm/rollhook/commit/7b0fefae3ad1e2a5b9c390211a2ac7581cfbd9ab))
 * **marketing:** sharpen brand voice and redesign homepage ([80ef7f3](https://github.com/jkrumm/rollhook/commit/80ef7f3a1e157ed234d3f0d58bb97bba156e1a47))
-
 ## [1.1.1](https://github.com/jkrumm/rollhook/compare/v1.1.0...v1.1.1) (2026-02-26)
 
 
 ### Bug Fixes
 
 * **docker:** run bun install in runner stage to fix broken symlinks ([37efe65](https://github.com/jkrumm/rollhook/commit/37efe65e7ec1f09d510fcc7c56e304b23911a76f))
-
 # [1.1.0](https://github.com/jkrumm/rollhook/compare/v1.0.8...v1.1.0) (2026-02-26)
 
 
 ### Features
 
 * **registry:** persist config changes to rollhook.config.yaml ([d76ce71](https://github.com/jkrumm/rollhook/commit/d76ce71fedf21a603bed6fbbc1cbf0be0a365d65))
-
 ## [1.0.8](https://github.com/jkrumm/rollhook/compare/v1.0.7...v1.0.8) (2026-02-25)
 
 
 ### Bug Fixes
 
 * **ci:** drop --new-bundle-format flag, keep --tlog-upload=false for cosign v3 ([6173089](https://github.com/jkrumm/rollhook/commit/617308957b807a8547472acaa688103e4e10b21b))
-
 ## [1.0.7](https://github.com/jkrumm/rollhook/compare/v1.0.6...v1.0.7) (2026-02-25)
 
 
 ### Bug Fixes
 
 * **ci:** add --tlog-upload=false for cosign v3 Zot-compatible signing ([f33fd0a](https://github.com/jkrumm/rollhook/commit/f33fd0a180b11900da4f247e24d2f21b7a9bdd99))
-
 ## [1.0.6](https://github.com/jkrumm/rollhook/compare/v1.0.5...v1.0.6) (2026-02-25)
 
 
 ### Bug Fixes
 
 * **ci:** use old cosign bundle format for Zot compatibility ([ab80efb](https://github.com/jkrumm/rollhook/commit/ab80efbf27e5cb8d4af3573c7c4a08a49ef4d332))
-
 ## [1.0.5](https://github.com/jkrumm/rollhook/compare/v1.0.4...v1.0.5) (2026-02-25)
 
 
 ### Bug Fixes
 
 * **ci:** pin cosign-installer to v4.0.0 SHA ([0c42614](https://github.com/jkrumm/rollhook/commit/0c4261470a612f362dd3b22a550370e43ff80a7b))
-
 ## [1.0.4](https://github.com/jkrumm/rollhook/compare/v1.0.3...v1.0.4) (2026-02-25)
 
 
 ### Bug Fixes
 
 * **docker:** skip lifecycle scripts during bun install ([1b81b35](https://github.com/jkrumm/rollhook/commit/1b81b351fc975a903f263d40de05a3bd71bf9802))
-
 ## [1.0.3](https://github.com/jkrumm/rollhook/compare/v1.0.2...v1.0.3) (2026-02-25)
 
 
 ### Bug Fixes
 
 * **rollout:** resolve docker binary path at module load via Bun.which ([0a79143](https://github.com/jkrumm/rollhook/commit/0a79143a480b62d64d669c7097defaf2199c83d9))
-
 ## [1.0.2](https://github.com/jkrumm/rollhook/compare/v1.0.1...v1.0.2) (2026-02-25)
 
 
 ### Bug Fixes
 
 * **docker:** exclude e2e dir but keep e2e/package.json for bun workspace ([baa4b4a](https://github.com/jkrumm/rollhook/commit/baa4b4a249a2dc53fc077312933c2da750f701ee))
-
 ## [1.0.1](https://github.com/jkrumm/rollhook/compare/v1.0.0...v1.0.1) (2026-02-25)
 
 
 ### Bug Fixes
 
 * **docker:** copy all workspace package.json files to satisfy bun workspace resolution ([7435509](https://github.com/jkrumm/rollhook/commit/7435509a14d55d456632cf31554f3e25f415d988))
-
 # 1.0.0 (2026-02-25)
 
 
