@@ -53,5 +53,9 @@ new_repo; commit $'fix: never shipped\n\nChangelog: none' internal/a.go
 expect 'the Changelog: none trailer passes' pass
 new_repo; commit 'fix!: break x' internal/a.go
 expect 'a breaking fix with no fragment fails' fail
+new_repo; git checkout -q master && printf 'kind: Fixed\nbody: x\n' > .changes/unreleased/Fixed-1.yaml && git add -A && git commit -qm 'chore: old fragment' && git checkout -q topic && git merge -q --ff-only master
+git rm -q .changes/unreleased/Fixed-1.yaml && printf 'kind: Fixed\nbody: x\n' > .changes/unreleased/Fixed-2.yaml
+commit 'fix(api): handle x' internal/a.go
+expect 'a fragment pruned and re-added as a rename still counts as added' pass
 
 exit $((failures > 0))
