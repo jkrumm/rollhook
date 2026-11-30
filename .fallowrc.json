@@ -2,7 +2,8 @@
   "entry": [
     "apps/dashboard/orval.config.ts",
     "e2e/hello-world/server.ts",
-    "e2e/mock-oidc/server.ts"
+    "e2e/mock-oidc/server.ts",
+    "scripts/release-notes.mjs"
   ],
   "ignorePatterns": ["apps/dashboard/src/api/generated/**"],
   "ignoreDependencies": ["changie"]
