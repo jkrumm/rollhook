@@ -1,3 +1,0 @@
-kind: Security
-body: The API reference page at /openapi loads one pinned, integrity-checked script under a Content Security Policy.
-time: 2026-12-01T15:51:43.050081+01:00

@@ -2,6 +2,14 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.23.0 - 2026-12-01
+A deploy from GitHub Actions now gets a short-lived token for the one image and service it deploys, never the server's secret. When an image name matches more than one service, the token request or deploy fails instead of picking one.
+
+### Security
+
+* POST /auth/token returns a 30-minute deploy token bound to one image repository and Compose service instead of ROLLHOOK_SECRET, and a deploy whose image_tag names another repository than the running container is refused.
+* An image name that matches more than one repository or Compose service is no longer resolved by picking one: POST /auth/token answers 409 and a deploy fails; pass project and service to choose.
+* The API reference page at /openapi loads one pinned, integrity-checked script under a Content Security Policy.
 # [1.22.0](https://github.com/jkrumm/rollhook/compare/v1.21.1...v1.22.0) (2026-11-18)
 
 
