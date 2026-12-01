@@ -208,7 +208,7 @@ func TestAuthToken_AmbiguousImageIsConflict(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`[{"Id":"a","Image":"ghcr.io/org-a/myapp:1"},{"Id":"b","Image":"ghcr.io/org-b/myapp:1"}]`))
+		_, _ = w.Write([]byte(`[{"Id":"a","Image":"ghcr.io/org-a/myapp:1","Labels":{"com.docker.compose.project":"a","com.docker.compose.service":"web"}},{"Id":"b","Image":"ghcr.io/org-b/myapp:1","Labels":{"com.docker.compose.project":"b","com.docker.compose.service":"web"}}]`))
 	}))
 	t.Cleanup(daemon.Close)
 	cli, err := client.NewClientWithOpts(client.WithHost(daemon.URL))
