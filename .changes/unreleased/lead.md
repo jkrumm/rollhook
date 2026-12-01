@@ -1,0 +1,1 @@
+A deploy from GitHub Actions now gets a short-lived token for the one image and service it deploys, never the server's secret. When an image name matches more than one service, the token request or deploy fails instead of picking one.

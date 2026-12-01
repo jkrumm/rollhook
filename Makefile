@@ -51,6 +51,7 @@ check-go: ## Go build/vet/test, golangci-lint and OpenAPI drift (GO_VIA=docker r
 check-fragment: ## Release-notes gate: a feat/fix commit under the product paths needs a changie fragment (local only; CI has no base branch to compare)
 	bash scripts/check-fragment.test.sh
 	bash scripts/check-fragment.sh origin/master
+	node_modules/.bin/changie batch 999.0.0 --dry-run >/dev/null # every pending fragment parses, or the release fails
 
 image: ## Build the server image (rollhook:local) from the Dockerfile
 	docker build -t rollhook:local .
