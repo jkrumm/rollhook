@@ -36,6 +36,8 @@ jobs:
       - run: bun run typecheck
       - run: bun run check:basalt
       - run: bun run test:unit
+      # A fragment that does not parse makes changie refuse the next release.
+      - run: node_modules/.bin/changie batch 999.0.0 --dry-run >/dev/null
 
   go-checks:
     name: Go Build, Test & OpenAPI Drift
