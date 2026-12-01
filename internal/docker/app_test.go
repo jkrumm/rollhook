@@ -56,3 +56,18 @@ func TestAppFromRef(t *testing.T) {
 		})
 	}
 }
+
+func TestRegistryPath(t *testing.T) {
+	for repo, want := range map[string]string{
+		"myapp":                          "myapp",
+		"org/myapp":                      "org/myapp",
+		"localhost/myapp":                "myapp",
+		"localhost:7700/myapp":           "myapp",
+		"registry.example.com/myapp":     "myapp",
+		"registry.example.com/org/myapp": "org/myapp",
+	} {
+		if got := RegistryPath(repo); got != want {
+			t.Errorf("RegistryPath(%q) = %q, want %q", repo, got, want)
+		}
+	}
+}

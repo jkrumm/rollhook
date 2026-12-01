@@ -338,6 +338,20 @@ func RepoFromRef(ref string) string {
 	return ref[:lastSlash+1+tagStart]
 }
 
+// RegistryPath returns repo (as RepoFromRef returns it) without its registry
+// host: the repository name a /v2/ request path carries. Docker's rule decides
+// whether the first segment is a host: it has a "." or ":", or is "localhost".
+//
+//	"registry.example.com/org/myapp" → "org/myapp"
+//	"org/myapp" → "org/myapp"
+func RegistryPath(repo string) string {
+	host, path, ok := strings.Cut(repo, "/")
+	if ok && (strings.ContainsAny(host, ".:") || host == "localhost") {
+		return path
+	}
+	return repo
+}
+
 // AppFromRef returns the app name of an image reference: the last path segment
 // of its repository (RepoFromRef), without tag or digest. It is the single
 // definition of db.Job.App.

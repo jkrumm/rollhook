@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -15,6 +16,7 @@ import (
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 	"github.com/jkrumm/rollhook/internal/middleware"
 	oidcpkg "github.com/jkrumm/rollhook/internal/oidc"
+	"github.com/jkrumm/rollhook/internal/registry"
 )
 
 // requireDockerAvailable skips the test if Docker daemon is unreachable.
@@ -229,5 +231,49 @@ func TestAuthToken_AmbiguousImageIsConflict(t *testing.T) {
 	}
 	if !strings.Contains(w.Body.String(), "ambiguous image") {
 		t.Errorf("expected ambiguity message, got: %s", w.Body.String())
+	}
+}
+
+// The registry token is bound to the /v2/ path of the repository the authorized
+// service runs, not to the caller's image_name: a bare name must not grant push
+// rights on a same-named repository, and a qualified name must stay usable.
+func TestAuthToken_RegistryTokenBoundToDiscoveredRepo(t *testing.T) {
+	const labels = `{"com.docker.compose.project":"a","com.docker.compose.service":"web",` +
+		`"com.docker.compose.project.config_files":"/srv/a/compose.yml","rollhook.allowed_repos":"myorg/myapp"}`
+	daemon := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case strings.HasSuffix(r.URL.Path, "/containers/json"):
+			_, _ = w.Write([]byte(`[{"Id":"a","Image":"registry.example.com/org/myapp:1","Labels":` + labels + `}]`))
+		case strings.HasSuffix(r.URL.Path, "/containers/a/json"):
+			_, _ = w.Write([]byte(`{"Id":"a","Config":{"Labels":` + labels + `}}`))
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	t.Cleanup(daemon.Close)
+	cli, err := client.NewClientWithOpts(client.WithHost(daemon.URL))
+	if err != nil {
+		t.Fatalf("NewClientWithOpts: %v", err)
+	}
+	t.Cleanup(func() { cli.Close() })
+	claims := &oidcpkg.Claims{Repository: "myorg/myapp", Ref: "refs/heads/main", Actor: "testuser"}
+	srv := newAuthTestServer(t, claims, cli)
+
+	for _, imageName := range []string{"myapp", "registry.example.com/org/myapp"} {
+		w := doRequest(t, srv, http.MethodPost, "/auth/token", `{"image_name":"`+imageName+`"}`, "Bearer test-token")
+		if w.Code != http.StatusOK {
+			t.Fatalf("%s: expected 200, got %d: %s", imageName, w.Code, w.Body.String())
+		}
+		var body struct{ Token string }
+		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+		if !registry.ValidateRegistryTokenForRepo(testSecret, body.Token, "org/myapp") {
+			t.Errorf("%s: token is not valid for org/myapp", imageName)
+		}
+		if registry.ValidateRegistryTokenForRepo(testSecret, body.Token, "myapp") {
+			t.Errorf("%s: token grants a repository the service does not run", imageName)
+		}
 	}
 }
