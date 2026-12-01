@@ -26,7 +26,14 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          token: ${{ secrets.RELEASE_TOKEN }} # PAT as jkrumm — bypasses branch protection ruleset
+          # Keep the checkout token out of .git/config so later steps cannot reuse
+          # it. semantic-release authenticates its own pushes with the
+          # RELEASE_TOKEN PAT, which it receives as GITHUB_TOKEN in its step env
+          # below — that variable is the PAT, not the workflow's github.token, so
+          # the PAT is only exposed to that one step: the dependency install below
+          # (changie) runs without it. semantic-release is fetched by npx at pinned
+          # versions.
+          persist-credentials: false
 
       - uses: actions/setup-node@v7
         with:
@@ -64,9 +71,9 @@ jobs:
         # published packages when the ~/.npm cache is cold on first run.
         run: |
           # The notes come from changie fragments (scripts/release-notes.mjs, changie from bun install).
-          SR_CMD="npx -p semantic-release@25 \
-            -p @semantic-release/git@10 \
-            -p @semantic-release/github@12 \
+          SR_CMD="npx -p semantic-release@25.0.9 \
+            -p @semantic-release/git@10.0.1 \
+            -p @semantic-release/github@12.0.10 \
             semantic-release"
           if [ "${{ inputs.dry_run }}" = "true" ]; then
             SR_CMD="$SR_CMD --dry-run"

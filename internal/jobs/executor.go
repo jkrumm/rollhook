@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"log/slog"
 	"os"
-	"path"
 	"sync"
 	"time"
 
@@ -57,7 +56,7 @@ func NewJob(imageTag string) db.Job {
 	now := time.Now().UTC()
 	return db.Job{
 		ID:        uuid.New().String(),
-		App:       extractApp(imageTag),
+		App:       dockerpkg.AppFromRef(imageTag),
 		Status:    db.StatusQueued,
 		ImageTag:  imageTag,
 		CreatedAt: now,
@@ -82,13 +81,6 @@ func (e *Executor) Submit(job db.Job) error {
 		return fmt.Errorf("executor: %w", err)
 	}
 	return nil
-}
-
-// extractApp derives the app name from an image reference, ignoring registry
-// host:port, tag and digest.
-// "registry.example.com/myapp:v1" → "myapp"; "reg/app@sha256:abc" → "app"
-func extractApp(imageTag string) string {
-	return path.Base(dockerpkg.RepoFromRef(imageTag))
 }
 
 func (e *Executor) run(ctx context.Context, job db.Job) {
@@ -193,7 +185,7 @@ func (e *Executor) Drain(timeout time.Duration) bool {
 
 func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) error {
 	// Step 1: Discover
-	result, err := steps.Discover(ctx, e.docker, job.ImageTag)
+	result, err := steps.Discover(ctx, e.docker, job.ImageTag, steps.Target{Project: job.TargetProject, Service: job.TargetService})
 	if err != nil {
 		return err
 	}

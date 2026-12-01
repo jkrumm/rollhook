@@ -139,7 +139,7 @@ Set `DocsPath = ""` to disable default SwaggerUI.
 ### SSE endpoints cannot go through huma
 huma has no SSE support. Register SSE handlers directly on the chi router after calling huma.NewAPI.
 huma routes and chi direct routes coexist on the same underlying chi router — chi's radix tree treats them as distinct routes.
-**Auth:** SSE handler must use `middleware.RequireAuth(secret)` explicitly (chi middleware), not huma's security middleware.
+**Auth:** SSE handler must use `middleware.RequireAuthAllowScoped(secret)` explicitly (chi middleware; plain `RequireAuth` refuses deploy tokens), not huma's security middleware.
 
 ### `huma.Register` is safe with nil handler deps for spec generation
 `api.RegisterDeploy(humaAPI, nil, nil, nil)` works in `cmd/gendocs` because huma only invokes the handler closure on HTTP requests, not during registration. Spec is generated without any running deps.
