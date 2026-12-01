@@ -127,7 +127,7 @@ goroutine from polling for 30 minutes after that.
 
 | Gap                                    | Status                                                                              |
 | -------------------------------------- | ----------------------------------------------------------------------------------- |
-| `extractApp()` table tests             | ✅ `internal/jobs/executor_test.go` — 13 cases covering all input shapes            |
+| `AppFromRef` table tests               | ✅ `internal/docker/app_test.go` — covers all input shapes                          |
 | Queue overflow / backpressure          | ✅ `TestQueue_Full_ReturnsErrQueueFull`                                             |
 | `parseTime` with unrecognised format   | ✅ `TestParseTime_UnrecognisedFormat`, `TestParseTime_EmptyString`                  |
 | `Validate` image mismatch case         | ⏳ Check removed; no test covers its absence                                        |
@@ -173,6 +173,6 @@ goroutine from polling for 30 minutes after that.
 | 16  | Sync deploy 30-min timeout                      | Quality     | Small   | ✅     |
 | E1  | E2E: rollout health failure + rollback          | Testing     | Medium  | ✅     |
 | E2  | E2E: SIGTERM shutdown sequence                  | Testing     | Medium  | ⏳     |
-| E3  | Unit: `extractApp` table tests                  | Testing     | Trivial | ✅     |
+| E3  | Unit: `AppFromRef` table tests                  | Testing     | Trivial | ✅     |
 | E4  | Unit: queue overflow                            | Testing     | Trivial | ✅     |
 | E5  | E2E: concurrent double-deploy                   | Testing     | Small   | ⏳     |

@@ -39,7 +39,7 @@ func RegisterAuthToken(humaAPI huma.API, secret string, cli *client.Client) {
 		Method:      http.MethodPost,
 		Path:        "/auth/token",
 		Summary:     "Exchange a GitHub Actions OIDC JWT for a registry credential and a scoped deploy token",
-		Description: "Validates the OIDC token and checks allowed_repos/allowed_refs labels on the running service. Returns an image-scoped registry password for docker login and a short-lived deploy token scoped to that service (POST /deploy, GET /jobs/{id}, GET /jobs/{id}/logs). Never returns ROLLHOOK_SECRET. PR refs are always denied.",
+		Description: "Validates the OIDC token and checks allowed_repos/allowed_refs labels on the running service. Returns a registry password scoped to the repository that service runs for docker login and a short-lived deploy token scoped to that service (POST /deploy, GET /jobs/{id}, GET /jobs/{id}/logs). Never returns ROLLHOOK_SECRET. PR refs are always denied.",
 		Tags:        []string{"Auth"},
 		Security:    []map[string][]string{{"bearer": {}}},
 	}, func(ctx context.Context, input *TokenInput) (*TokenOutput, error) {
@@ -76,10 +76,11 @@ func RegisterAuthToken(humaAPI huma.API, secret string, cli *client.Client) {
 		out := &TokenOutput{}
 		out.Status = http.StatusOK
 		// Both credentials are short-lived HMAC tokens — never the static secret.
-		// The registry token is scoped to this image; the deploy token to the
-		// full repository the discovered Compose service runs and that service
-		// (and read access to that repository's jobs).
-		out.Body.Token = registry.MintRegistryToken(secret, imageName)
+		// Both are bound to the repository the discovered Compose service runs,
+		// never to the caller's image_name: the registry token to its /v2/ path,
+		// the deploy token to the full repository and that service (and read
+		// access to that repository's jobs).
+		out.Body.Token = registry.MintRegistryToken(secret, dockerpkg.RegistryPath(disc.Image))
 		out.Body.Secret = deploytoken.Mint(secret, deploytoken.Scope{
 			Repo:    disc.Image,
 			Project: disc.Project,
