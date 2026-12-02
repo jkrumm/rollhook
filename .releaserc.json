@@ -13,6 +13,8 @@
     [
       "@semantic-release/github",
       {
+        "successComment": false,
+        "releasedLabels": false,
         "releaseNameTemplate": "<%= nextRelease.notes.split('\\n')[0].replace(/^## (\\S+) - \\S+/, 'v$1') %>"
       }
     ]
