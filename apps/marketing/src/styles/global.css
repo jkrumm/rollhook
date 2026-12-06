@@ -1,26 +1,25 @@
 @import 'tailwindcss';
 @import './basalt-tokens.css';
 
-/* basalt-tokens.css is emitted by `bun run tokens` (basalt-ui tokens:css
-   --selector-class dark) and committed — basalt-ui is a devDependency and ships
+/* basalt-tokens.css is emitted by `bun run tokens` (basalt-ui tokens:css)
+   and committed — basalt-ui is a devDependency and ships
    nothing at runtime. Regenerate after a basalt-ui bump; `bun run check:basalt`
    fails CI if the committed copy drifts. */
 @theme inline {
   --font-sans: var(--font-instrument-sans), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-jetbrains-mono), ui-monospace, monospace;
 
-  --color-background: var(--vx-surface-bg);
-  --color-foreground: var(--vx-ink);
-  --color-muted: var(--vx-surface-elevated);
-  --color-muted-foreground: var(--vx-muted);
-  --color-border: var(--vx-surface-border);
-  --color-accent: var(--vx-accent);
-  --color-status-good: var(--vx-status-good);
+  --color-background: var(--basalt-canvas);
+  --color-foreground: var(--basalt-ink);
+  --color-muted: var(--basalt-raised);
+  --color-muted-foreground: var(--basalt-ink-muted);
+  --color-border: var(--basalt-hairline);
+  --color-accent: var(--basalt-brand);
+  --color-status-good: var(--basalt-good);
 
-  --radius-sm: var(--vx-radius-fine);
-  --radius-md: var(--vx-radius-ctrl);
-  --radius-lg: var(--vx-radius-card);
-  --radius-full: var(--vx-radius-pill);
+  --radius-sm: var(--basalt-radius-chip);
+  --radius-md: var(--basalt-radius-ctrl);
+  --radius-lg: var(--basalt-radius-card);
 }
 
 @layer base {
@@ -39,7 +38,7 @@
   body {
     font-family: var(--font-sans);
     line-height: 1.5;
-    color: var(--vx-ink);
-    background-color: var(--vx-surface-bg);
+    color: var(--basalt-ink);
+    background-color: var(--basalt-canvas);
   }
 }

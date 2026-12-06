@@ -5,47 +5,46 @@
 
 @source "../../../../packages/ui/src";
 
-/* basalt-ui ships --vx-* values only (committed emit, `bun run --filter @rollhook/dashboard tokens`).
+/* basalt-ui ships --basalt-* values only (committed emit, `bun run --filter @rollhook/dashboard tokens`).
    Tailwind's theme namespaces are mapped here so the utility classes this app
-   already uses resolve to basalt tokens. Dark-only app: the emit uses
-   --selector-class dark, so dark lands on :root and :root.dark.
+   already uses resolve to basalt tokens. Dark-only app: index.html sets
+   data-theme="dark", which the emit's dark block keys on.
    The two --font-* stacks are RollHook's own; basalt ships different faces. */
 @theme inline {
   --font-sans: 'Instrument Sans Variable', ui-sans-serif, system-ui, sans-serif;
   --font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
 
-  --color-background: var(--vx-surface-bg);
-  --color-foreground: var(--vx-ink);
-  --color-card: var(--vx-surface-panel);
-  --color-muted: var(--vx-surface-elevated);
-  --color-muted-foreground: var(--vx-muted);
-  --color-border: var(--vx-surface-border);
-  --color-input: var(--vx-surface-field);
-  --color-accent: var(--vx-surface-panel-hover);
-  --color-primary: var(--vx-accent-fill);
-  --color-primary-foreground: var(--vx-on-accent);
-  --color-destructive: var(--vx-status-bad);
-  --color-ring: var(--vx-accent);
+  --color-background: var(--basalt-canvas);
+  --color-foreground: var(--basalt-ink);
+  --color-card: var(--basalt-card);
+  --color-muted: var(--basalt-raised);
+  --color-muted-foreground: var(--basalt-ink-muted);
+  --color-border: var(--basalt-hairline);
+  --color-input: var(--basalt-card);
+  --color-accent: var(--basalt-hover);
+  --color-primary: var(--basalt-brand-fill);
+  --color-primary-foreground: var(--basalt-on-brand);
+  --color-destructive: var(--basalt-bad);
+  --color-ring: var(--basalt-brand);
 
-  /* Job status signals. --vx-status-* replaces the hand-rolled OKLCH ramp;
+  /* Job status signals. --basalt-status-* replaces the hand-rolled OKLCH ramp;
      "running" has no status token (neutral is gray) and rides the accent. */
-  --color-status-success: var(--vx-status-good);
-  --color-status-failed: var(--vx-status-bad);
-  --color-status-queued: var(--vx-status-warn);
-  --color-status-running: var(--vx-accent);
+  --color-status-success: var(--basalt-good);
+  --color-status-failed: var(--basalt-bad);
+  --color-status-queued: var(--basalt-warn);
+  --color-status-running: var(--basalt-brand);
 
-  /* Log stage tags. No text-tier hue ramp in basalt-ui: --vx-fill-* is tuned
-     for chart marks and is too dark for text on --vx-surface-bg. */
-  --color-tag-discover: var(--vx-accent);
-  --color-tag-validate: var(--vx-status-warn);
-  --color-tag-rollout: var(--vx-status-good);
-  --color-tag-pull: color-mix(in srgb, var(--vx-fill-violet) 45%, var(--vx-ink));
+  /* Log stage tags. No text-tier hue ramp in basalt-ui: --basalt-chart-* is tuned
+     for chart marks and is too dark for text on --basalt-canvas. */
+  --color-tag-discover: var(--basalt-brand);
+  --color-tag-validate: var(--basalt-warn);
+  --color-tag-rollout: var(--basalt-good);
+  --color-tag-pull: color-mix(in srgb, var(--basalt-chart-4) 45%, var(--basalt-ink));
 
-  --radius-sm: var(--vx-radius-fine);
-  --radius-md: var(--vx-radius-ctrl);
-  --radius-lg: var(--vx-radius-card);
-  --radius-xl: var(--vx-radius-floating);
-  --radius-full: var(--vx-radius-pill);
+  --radius-sm: var(--basalt-radius-chip);
+  --radius-md: var(--basalt-radius-ctrl);
+  --radius-lg: var(--basalt-radius-card);
+  --radius-xl: var(--basalt-radius-inset);
 }
 
 @layer base {
@@ -64,11 +63,11 @@
   body {
     font-family: var(--font-sans);
     line-height: 1.5;
-    color: var(--vx-ink);
-    background-color: var(--vx-surface-bg);
+    color: var(--basalt-ink);
+    background-color: var(--basalt-canvas);
   }
 
   .recharts-text.recharts-cartesian-axis-tick-value {
-    fill: var(--vx-axis);
+    fill: var(--basalt-ink-faint);
   }
 }

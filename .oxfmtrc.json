@@ -17,6 +17,12 @@
     "CHANGELOG.md",
     ".changes/**",
     "docs/**",
-    "e2e/fixtures/validate/**"
+    "e2e/fixtures/validate/**",
+    ".basalt/**",
+    ".claude/**",
+    "apps/dashboard/src/styles/basalt-tokens.css",
+    ".oxlintrc.basalt.json",
+    ".stylelintrc.basalt.json",
+    "apps/marketing/src/styles/basalt-tokens.css"
   ]
 }

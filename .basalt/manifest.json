@@ -1,0 +1,32 @@
+{
+  "format": 1,
+  "profile": "tokens",
+  "version": "3.13.0",
+  "roots": {
+    "apps/dashboard/src": "tokens",
+    "apps/marketing/src": "tokens"
+  },
+  "ejected": {},
+  "managed": {},
+  "deepRender": [],
+  "authoredContent": [],
+  "viewports": [
+    "1800x1200",
+    "390x844"
+  ],
+  "harnesses": [
+    "claude-code"
+  ],
+  "tokens": [
+    {
+      "out": "apps/dashboard/src/styles/basalt-tokens.css",
+      "format": "css",
+      "flags": []
+    },
+    {
+      "out": "apps/marketing/src/styles/basalt-tokens.css",
+      "format": "css",
+      "flags": []
+    }
+  ]
+}

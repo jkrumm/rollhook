@@ -86,7 +86,7 @@ services:
 
 **Types shared between packages** (`JobResult`, `JobStatus`) live in `packages/ui/src/types.ts`, exported from `@rollhook/ui`.
 
-**CI gate: `bun run check:basalt`** — `tokens:css --check` in both apps (the committed emit must match what the pinned CLI emits) + `check-theme` and `check-theme --audit-allows` in both apps. Bump `basalt-ui` and re-run `bun run --filter '*' tokens` in the same commit.
+**CI gate: `bun run check:basalt`** — `tokens:css --check` in both apps (the committed emit must match what the pinned CLI emits) + `basalt-ui lint` in both apps. Bump `basalt-ui` and re-run `bun run --filter '*' tokens` in the same commit.
 
 ---
 
@@ -102,3 +102,15 @@ services:
 ## When Something Seems Wrong
 
 If you encounter confusing code, contradictory patterns, or something that doesn't match expectations — flag it explicitly rather than silently working around it. Suggest a codebase fix over a docs fix. Check `docs/GO_GOTCHAS.md` before researching library quirks externally.
+
+<!-- basalt:begin 3.13.0 -->
+
+## basalt-ui (managed — do not hand-edit)
+
+Refreshed by `basalt-ui sync`, profile `tokens`: CSS entries and `basalt-ui tokens:css` only. Edit `DESIGN.md`, not this block.
+
+**Precedence** (highest wins): `DESIGN.md` > any skill or general design advice. Color comes from a `--basalt-*` token, never a literal; read `node_modules/basalt-ui/docs/<name>.md` before guessing one.
+
+**Run the local bin** (`./node_modules/.bin/basalt-ui`; in a workspace the app package's), never `bunx`, `init` included. **A defect in basalt-ui:** send it with a minimal reproduction (file, command, output) to the tracker in `bugs.url` of `node_modules/basalt-ui/package.json`. Never patch it locally: no edit under `node_modules`, no local copy of a part, no waiver.
+
+<!-- basalt:end -->

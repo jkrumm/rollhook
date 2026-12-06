@@ -8,9 +8,9 @@
     "build": "vite build",
     "test": "bun test",
     "typecheck": "tsc --noEmit",
-    "tokens": "basalt-ui tokens:css --selector-class dark --only core --out src/styles/basalt-tokens.css",
+    "tokens": "basalt-ui tokens:css --out src/styles/basalt-tokens.css",
     "tokens:check": "bun run tokens --check",
-    "check:theme": "basalt-ui check-theme && basalt-ui check-theme --audit-allows",
+    "check:theme": "basalt-ui lint",
     "check:sync": "basalt-ui sync --check",
     "generate:api": "orval"
   },
@@ -27,12 +27,11 @@
     "@types/react": "19.3.3",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.2",
-    "basalt-ui": "2.29.0",
+    "basalt-ui": "3.13.0",
     "orval": "8.45.0",
+    "postcss-html": "2.0.1",
+    "stylelint": "18.2.0",
     "tailwindcss": "4.3.5",
     "vite": "8.3.5"
-  },
-  "basalt": {
-    "profile": "tokens-only"
   }
 }
