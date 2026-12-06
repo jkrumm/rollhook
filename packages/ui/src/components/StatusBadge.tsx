@@ -2,13 +2,16 @@ import type { JobStatus } from '../types'
 import { cn } from '../lib/utils'
 
 const statusConfig: Record<JobStatus, { label: string; className: string }> = {
-  queued: { label: 'queued', className: 'bg-status-queued/15 text-status-queued' },
+  queued: { label: 'queued', className: 'bg-(color:--basalt-warn)/15 text-(color:--basalt-warn)' },
   running: {
     label: 'running',
-    className: 'bg-status-running/15 text-status-running animate-pulse',
+    className: 'bg-(color:--basalt-brand)/15 text-(color:--basalt-brand) animate-pulse',
   },
-  success: { label: 'success', className: 'bg-status-success/15 text-status-success' },
-  failed: { label: 'failed', className: 'bg-status-failed/15 text-status-failed' },
+  success: {
+    label: 'success',
+    className: 'bg-(color:--basalt-good)/15 text-(color:--basalt-good)',
+  },
+  failed: { label: 'failed', className: 'bg-(color:--basalt-bad)/15 text-(color:--basalt-bad)' },
 }
 
 interface StatusBadgeProps {

@@ -76,7 +76,7 @@ networks:
             <svg
               xmlns="http://www.w3.org/2000/svg"
               viewBox="0 0 406 564"
-              class="h-18 w-auto fill-foreground"
+              class="h-18 w-auto fill-(color:--basalt-ink)"
               aria-hidden="true"
             >
               <path
@@ -87,7 +87,7 @@ networks:
           </h1>
           </div>
 
-          <h2 class="text-lg text-muted-foreground max-w-xl mx-auto leading-relaxed">
+          <h2 class="text-lg text-(color:--basalt-ink-muted) max-w-xl mx-auto leading-relaxed">
               Zero-downtime rolling Docker Compose deployments via webhooks.
           </h2>
 
@@ -96,7 +96,7 @@ networks:
               href="https://github.com/jkrumm/rollhook"
               target="_blank"
               rel="noopener noreferrer"
-              class="inline-flex items-center gap-2 rounded-md bg-foreground text-background px-5 py-2.5 text-sm font-medium hover:bg-foreground/90 transition-colors"
+              class="inline-flex items-center gap-2 rounded-(--basalt-radius-ctrl) bg-(color:--basalt-ink) text-(color:--basalt-canvas) px-5 py-2.5 text-sm font-medium hover:bg-(color:--basalt-ink)/90 transition-colors"
             >
               <svg viewBox="0 0 16 16" class="h-4 w-4 fill-current" aria-hidden="true">
                 <path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0 0 16 8c0-4.42-3.58-8-8-8z" />
@@ -105,7 +105,7 @@ networks:
             </a>
             <a
               href="#how-it-works"
-              class="inline-flex items-center gap-2 rounded-md border border-border px-5 py-2.5 text-sm font-medium hover:bg-muted/50 transition-colors"
+              class="inline-flex items-center gap-2 rounded-(--basalt-radius-ctrl) border border-(color:--basalt-hairline) px-5 py-2.5 text-sm font-medium hover:bg-(color:--basalt-raised)/50 transition-colors"
             >
               How it works &darr;
             </a>
@@ -118,7 +118,7 @@ networks:
         <div class="max-w-5xl mx-auto">
           <div class="text-center mb-12">
             <h2 class="text-2xl font-semibold">Two things. That's the integration.</h2>
-            <p class="text-muted-foreground mt-3 text-sm max-w-xl mx-auto">
+            <p class="text-(color:--basalt-ink-muted) mt-3 text-sm max-w-xl mx-auto">
               Your CI workflow and a compose file — no server config, no registration, no YAML on the VPS.
             </p>
           </div>
@@ -127,16 +127,16 @@ networks:
             <div>
               <div class="mb-3">
                 <p class="text-sm font-medium">1. Trigger from CI</p>
-                <p class="text-xs text-muted-foreground mt-0.5">Build your image and call RollHook in the same workflow step.</p>
+                <p class="text-xs text-(color:--basalt-ink-muted) mt-0.5">Build your image and call RollHook in the same workflow step.</p>
               </div>
-              <div class="rounded-lg border border-border/60 bg-muted/20 overflow-hidden">
-                <div class="flex items-center gap-2 px-4 py-3 border-b border-border/40">
+              <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/20 overflow-hidden">
+                <div class="flex items-center gap-2 px-4 py-3 border-b border-(color:--basalt-hairline)/40">
                   <div class="flex gap-1.5">
-                    <div class="h-3 w-3 rounded-full bg-muted-foreground/30"></div>
-                    <div class="h-3 w-3 rounded-full bg-muted-foreground/30"></div>
-                    <div class="h-3 w-3 rounded-full bg-muted-foreground/30"></div>
+                    <div class="h-3 w-3 rounded-full bg-(color:--basalt-ink-muted)/30"></div>
+                    <div class="h-3 w-3 rounded-full bg-(color:--basalt-ink-muted)/30"></div>
+                    <div class="h-3 w-3 rounded-full bg-(color:--basalt-ink-muted)/30"></div>
                   </div>
-                  <span class="text-xs text-muted-foreground ml-2">.github/workflows/deploy.yml</span>
+                  <span class="text-xs text-(color:--basalt-ink-muted) ml-2">.github/workflows/deploy.yml</span>
                 </div>
                 <Code code={workflowCode} lang="yaml" theme="github-dark" class="m-0 p-2 md:p-5 text-sm leading-relaxed" />
               </div>
@@ -145,17 +145,17 @@ networks:
             <!-- 2: App compose.yml -->
             <div>
               <div class="mb-3">
-                <p class="text-sm font-medium">2. Use <code class="text-xs bg-muted/40 px-1 rounded">image: $&#123;IMAGE_TAG&#125;</code> and add a healthcheck</p>
-                <p class="text-xs text-muted-foreground mt-0.5">RollHook finds the compose file automatically from the running container's labels. No registration needed.</p>
+                <p class="text-sm font-medium">2. Use <code class="text-xs bg-(color:--basalt-raised)/40 px-1 rounded">image: $&#123;IMAGE_TAG&#125;</code> and add a healthcheck</p>
+                <p class="text-xs text-(color:--basalt-ink-muted) mt-0.5">RollHook finds the compose file automatically from the running container's labels. No registration needed.</p>
               </div>
-              <div class="rounded-lg border border-border/60 bg-muted/20 overflow-hidden">
-                <div class="flex items-center gap-2 px-4 py-3 border-b border-border/40">
+              <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/20 overflow-hidden">
+                <div class="flex items-center gap-2 px-4 py-3 border-b border-(color:--basalt-hairline)/40">
                   <div class="flex gap-1.5">
-                    <div class="h-3 w-3 rounded-full bg-muted-foreground/30"></div>
-                    <div class="h-3 w-3 rounded-full bg-muted-foreground/30"></div>
-                    <div class="h-3 w-3 rounded-full bg-muted-foreground/30"></div>
+                    <div class="h-3 w-3 rounded-full bg-(color:--basalt-ink-muted)/30"></div>
+                    <div class="h-3 w-3 rounded-full bg-(color:--basalt-ink-muted)/30"></div>
+                    <div class="h-3 w-3 rounded-full bg-(color:--basalt-ink-muted)/30"></div>
                   </div>
-                  <span class="text-xs text-muted-foreground ml-2">compose.yml</span>
+                  <span class="text-xs text-(color:--basalt-ink-muted) ml-2">compose.yml</span>
                 </div>
                 <Code code={composeVarsCode} lang="yaml" theme="github-dark" class="m-0 p-5 text-sm leading-relaxed" />
               </div>
@@ -165,87 +165,87 @@ networks:
       </section>
 
       <!-- Features -->
-      <section class="px-6 py-20 border-t border-border/40">
+      <section class="px-6 py-20 border-t border-(color:--basalt-hairline)/40">
         <div class="max-w-5xl mx-auto">
           <h2 class="text-2xl font-semibold text-center mb-12">What it handles</h2>
           <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
-            <div class="rounded-lg border border-border/60 bg-muted/10 p-5 space-y-2 hover:bg-muted/20 transition-colors">
+            <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/10 p-5 space-y-2 hover:bg-(color:--basalt-raised)/20 transition-colors">
               <p class="text-sm font-semibold uppercase tracking-wider">Webhook-Driven</p>
-              <p class="text-sm text-muted-foreground leading-relaxed">POST /deploy from any CI pipeline. App derived from image_tag. Admin + webhook token roles.</p>
+              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed">POST /deploy from any CI pipeline. App derived from image_tag. Admin + webhook token roles.</p>
             </div>
-            <div class="rounded-lg border border-border/60 bg-muted/10 p-5 space-y-2 hover:bg-muted/20 transition-colors">
+            <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/10 p-5 space-y-2 hover:bg-(color:--basalt-raised)/20 transition-colors">
               <p class="text-sm font-semibold uppercase tracking-wider">Rolling Updates</p>
-              <p class="text-sm text-muted-foreground leading-relaxed">TypeScript rolling deploy scales up, health-gates each container, then removes old ones.</p>
+              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed">TypeScript rolling deploy scales up, health-gates each container, then removes old ones.</p>
             </div>
-            <div class="rounded-lg border border-border/60 bg-muted/10 p-5 space-y-2 hover:bg-muted/20 transition-colors">
+            <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/10 p-5 space-y-2 hover:bg-(color:--basalt-raised)/20 transition-colors">
               <p class="text-sm font-semibold uppercase tracking-wider">Real-Time Logs</p>
-              <p class="text-sm text-muted-foreground leading-relaxed">SSE stream delivers every log line to CI as it happens.</p>
+              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed">SSE stream delivers every log line to CI as it happens.</p>
             </div>
-            <div class="rounded-lg border border-border/60 bg-muted/10 p-5 space-y-2 hover:bg-muted/20 transition-colors">
+            <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/10 p-5 space-y-2 hover:bg-(color:--basalt-raised)/20 transition-colors">
               <p class="text-sm font-semibold uppercase tracking-wider">Job History</p>
-              <p class="text-sm text-muted-foreground leading-relaxed">SQLite-backed, no external dependencies. Query status and logs any time.</p>
+              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed">SQLite-backed, no external dependencies. Query status and logs any time.</p>
             </div>
-            <div class="rounded-lg border border-border/60 bg-muted/10 p-5 space-y-2 hover:bg-muted/20 transition-colors">
+            <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/10 p-5 space-y-2 hover:bg-(color:--basalt-raised)/20 transition-colors">
               <p class="text-sm font-semibold uppercase tracking-wider">Auto-Discovery</p>
-              <p class="text-sm text-muted-foreground leading-relaxed">No config file. RollHook finds the compose file and service from Docker Compose labels on the running container.</p>
+              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed">No config file. RollHook finds the compose file and service from Docker Compose labels on the running container.</p>
             </div>
-            <div class="rounded-lg border border-border/60 bg-muted/10 p-5 space-y-2 hover:bg-muted/20 transition-colors">
+            <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/10 p-5 space-y-2 hover:bg-(color:--basalt-raised)/20 transition-colors">
               <p class="text-sm font-semibold uppercase tracking-wider">Notifications</p>
-              <p class="text-sm text-muted-foreground leading-relaxed">Pushover + configurable webhook on job completion.</p>
+              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed">Pushover + configurable webhook on job completion.</p>
             </div>
-            <div class="rounded-lg border border-border/60 bg-muted/10 p-5 space-y-2 hover:bg-muted/20 transition-colors">
+            <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/10 p-5 space-y-2 hover:bg-(color:--basalt-raised)/20 transition-colors">
               <p class="text-sm font-semibold uppercase tracking-wider">Dashboard</p>
-              <p class="text-sm text-muted-foreground leading-relaxed">Job list, deploy history chart, and live log view, all in one place.</p>
+              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed">Job list, deploy history chart, and live log view, all in one place.</p>
             </div>
           </div>
         </div>
       </section>
 
       <!-- How it works -->
-      <section id="how-it-works" class="px-6 py-20 border-t border-border/40">
+      <section id="how-it-works" class="px-6 py-20 border-t border-(color:--basalt-hairline)/40">
         <div class="max-w-2xl mx-auto">
           <h2 class="text-2xl font-semibold text-center mb-12">What happens on deploy</h2>
           <ol class="space-y-6">
             <li class="flex gap-5">
-              <span class="shrink-0 font-mono text-xs text-muted-foreground/60 pt-1 w-8">01</span>
+              <span class="shrink-0 font-(family-name:--rh-font-mono) text-xs text-(color:--basalt-ink-muted)/60 pt-1 w-8">01</span>
               <div class="space-y-1">
                 <p class="font-medium text-sm">CI pushes image, sends POST /deploy</p>
-                <p class="text-sm text-muted-foreground">Webhook body carries <code class="text-xs bg-muted/40 px-1 rounded">&#123;"image_tag": "..."&#125;</code> &mdash; CI blocks until deployment completes. Returns HTTP 500 on failure.</p>
+                <p class="text-sm text-(color:--basalt-ink-muted)">Webhook body carries <code class="text-xs bg-(color:--basalt-raised)/40 px-1 rounded">&#123;"image_tag": "..."&#125;</code> &mdash; CI blocks until deployment completes. Returns HTTP 500 on failure.</p>
               </div>
             </li>
             <li class="flex gap-5">
-              <span class="shrink-0 font-mono text-xs text-muted-foreground/60 pt-1 w-8">02</span>
+              <span class="shrink-0 font-(family-name:--rh-font-mono) text-xs text-(color:--basalt-ink-muted)/60 pt-1 w-8">02</span>
               <div class="space-y-1">
                 <p class="font-medium text-sm">Discovers the running container automatically</p>
-                <p class="text-sm text-muted-foreground">Matches the image name against running containers, reads Docker Compose labels to find the compose file path and service name. No config file needed.</p>
+                <p class="text-sm text-(color:--basalt-ink-muted)">Matches the image name against running containers, reads Docker Compose labels to find the compose file path and service name. No config file needed.</p>
               </div>
             </li>
             <li class="flex gap-5">
-              <span class="shrink-0 font-mono text-xs text-muted-foreground/60 pt-1 w-8">03</span>
+              <span class="shrink-0 font-(family-name:--rh-font-mono) text-xs text-(color:--basalt-ink-muted)/60 pt-1 w-8">03</span>
               <div class="space-y-1">
                 <p class="font-medium text-sm">Compose file validated, image pulled</p>
-                <p class="text-sm text-muted-foreground">Confirms the compose file exists on disk, then pulls the new image from your registry.</p>
+                <p class="text-sm text-(color:--basalt-ink-muted)">Confirms the compose file exists on disk, then pulls the new image from your registry.</p>
               </div>
             </li>
             <li class="flex gap-5">
-              <span class="shrink-0 font-mono text-xs text-muted-foreground/60 pt-1 w-8">04</span>
+              <span class="shrink-0 font-(family-name:--rh-font-mono) text-xs text-(color:--basalt-ink-muted)/60 pt-1 w-8">04</span>
               <div class="space-y-1">
                 <p class="font-medium text-sm">Rolling deploy scales up, waits for health, removes old containers</p>
-                <p class="text-sm text-muted-foreground">New container starts alongside the old one. Traffic continues to the old instance.</p>
+                <p class="text-sm text-(color:--basalt-ink-muted)">New container starts alongside the old one. Traffic continues to the old instance.</p>
               </div>
             </li>
             <li class="flex gap-5">
-              <span class="shrink-0 font-mono text-xs text-muted-foreground/60 pt-1 w-8">05</span>
+              <span class="shrink-0 font-(family-name:--rh-font-mono) text-xs text-(color:--basalt-ink-muted)/60 pt-1 w-8">05</span>
               <div class="space-y-1">
                 <p class="font-medium text-sm">Each step waits for healthcheck to pass</p>
-                <p class="text-sm text-muted-foreground">Old container removed only after the new one passes its healthcheck. No traffic loss.</p>
+                <p class="text-sm text-(color:--basalt-ink-muted)">Old container removed only after the new one passes its healthcheck. No traffic loss.</p>
               </div>
             </li>
             <li class="flex gap-5">
-              <span class="shrink-0 font-mono text-xs text-muted-foreground/60 pt-1 w-8">06</span>
+              <span class="shrink-0 font-(family-name:--rh-font-mono) text-xs text-(color:--basalt-ink-muted)/60 pt-1 w-8">06</span>
               <div class="space-y-1">
                 <p class="font-medium text-sm">Full log stream via SSE; Pushover fires on completion</p>
-                <p class="text-sm text-muted-foreground">CI tails the log stream in real time. Notification sent with full job result on finish.</p>
+                <p class="text-sm text-(color:--basalt-ink-muted)">CI tails the log stream in real time. Notification sent with full job result on finish.</p>
               </div>
             </li>
           </ol>
@@ -253,24 +253,24 @@ networks:
       </section>
 
       <!-- API Surface -->
-      <section class="px-6 py-20 border-t border-border/40">
+      <section class="px-6 py-20 border-t border-(color:--basalt-hairline)/40">
         <div class="max-w-2xl mx-auto">
           <h2 class="text-2xl font-semibold text-center mb-12">API Surface</h2>
-          <div class="rounded-lg border border-border/60 bg-muted/20 overflow-hidden">
-            <pre class="p-5 text-sm font-mono leading-relaxed overflow-x-auto"><code><span class="text-status-good">POST  </span><span class="text-foreground/80">/deploy             </span><span class="text-muted-foreground"># Trigger a deployment</span>
-<span class="text-accent">GET   </span><span class="text-foreground/80">/jobs/:id           </span><span class="text-muted-foreground"># Job status + metadata</span>
-<span class="text-accent">GET   </span><span class="text-foreground/80">/jobs/:id/logs      </span><span class="text-muted-foreground"># SSE log stream</span>
-<span class="text-accent">GET   </span><span class="text-foreground/80">/jobs               </span><span class="text-muted-foreground"># Deployment history (admin)</span>
-<span class="text-accent">GET   </span><span class="text-foreground/80">/health             </span><span class="text-muted-foreground"># Health check (no auth)</span></code></pre>
+          <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/20 overflow-hidden">
+            <pre class="p-5 text-sm font-(family-name:--rh-font-mono) leading-relaxed overflow-x-auto"><code><span class="text-(color:--basalt-good)">POST  </span><span class="text-(color:--basalt-ink)/80">/deploy             </span><span class="text-(color:--basalt-ink-muted)"># Trigger a deployment</span>
+<span class="text-(color:--basalt-brand)">GET   </span><span class="text-(color:--basalt-ink)/80">/jobs/:id           </span><span class="text-(color:--basalt-ink-muted)"># Job status + metadata</span>
+<span class="text-(color:--basalt-brand)">GET   </span><span class="text-(color:--basalt-ink)/80">/jobs/:id/logs      </span><span class="text-(color:--basalt-ink-muted)"># SSE log stream</span>
+<span class="text-(color:--basalt-brand)">GET   </span><span class="text-(color:--basalt-ink)/80">/jobs               </span><span class="text-(color:--basalt-ink-muted)"># Deployment history (admin)</span>
+<span class="text-(color:--basalt-brand)">GET   </span><span class="text-(color:--basalt-ink)/80">/health             </span><span class="text-(color:--basalt-ink-muted)"># Health check (no auth)</span></code></pre>
           </div>
         </div>
       </section>
 
       <!-- Coming Soon -->
-      <section class="px-6 py-16 border-t border-border/40">
+      <section class="px-6 py-16 border-t border-(color:--basalt-hairline)/40">
         <div class="max-w-2xl mx-auto">
           <div class="flex flex-col sm:flex-row gap-4 justify-center">
-            <div class="border border-border/40 border-dashed rounded-lg px-5 py-3 text-sm text-muted-foreground text-center">
+            <div class="border border-(color:--basalt-hairline)/40 border-dashed rounded-(--basalt-radius-card) px-5 py-3 text-sm text-(color:--basalt-ink-muted) text-center">
               Multi-VPS support &mdash; coming soon
             </div>
           </div>
@@ -278,19 +278,19 @@ networks:
       </section>
 
       <!-- CTA -->
-      <section class="px-6 py-24 border-t border-border/40 text-center">
+      <section class="px-6 py-24 border-t border-(color:--basalt-hairline)/40 text-center">
         <div class="max-w-xl mx-auto space-y-6">
           <h2 class="text-3xl font-bold tracking-tight">One GitHub Action away.</h2>
-          <p class="text-muted-foreground">
+          <p class="text-(color:--basalt-ink-muted)">
             Add RollHook to your infra compose stack, add
-            <code class="text-xs bg-muted/40 px-1.5 py-0.5 rounded">jkrumm/rollhook-action@v1</code>
+            <code class="text-xs bg-(color:--basalt-raised)/40 px-1.5 py-0.5 rounded">jkrumm/rollhook-action@v1</code>
             to your CI workflow, and you're done — no config file needed.
           </p>
           <a
             href="https://github.com/jkrumm/rollhook"
             target="_blank"
             rel="noopener noreferrer"
-            class="inline-flex items-center gap-2 rounded-md bg-foreground text-background px-6 py-3 text-sm font-medium hover:bg-foreground/90 transition-colors"
+            class="inline-flex items-center gap-2 rounded-(--basalt-radius-ctrl) bg-(color:--basalt-ink) text-(color:--basalt-canvas) px-6 py-3 text-sm font-medium hover:bg-(color:--basalt-ink)/90 transition-colors"
           >
             Read the docs on GitHub
           </a>
@@ -299,14 +299,14 @@ networks:
     </main>
 
     <!-- Footer -->
-    <footer class="border-t border-border/40 px-6 py-8">
-      <div class="max-w-5xl mx-auto flex items-center justify-between text-sm text-muted-foreground">
+    <footer class="border-t border-(color:--basalt-hairline)/40 px-6 py-8">
+      <div class="max-w-5xl mx-auto flex items-center justify-between text-sm text-(color:--basalt-ink-muted)">
         <span>RollHook by Johannes Krumm &copy; 2026</span>
         <a
           href="https://github.com/jkrumm/rollhook"
           target="_blank"
           rel="noopener noreferrer"
-          class="hidden sm:block hover:text-foreground transition-colors"
+          class="hidden sm:block hover:text-(color:--basalt-ink) transition-colors"
         >
           github.com/jkrumm/rollhook
         </a>

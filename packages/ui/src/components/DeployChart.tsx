@@ -10,7 +10,7 @@ interface DeployChartProps {
 export function DeployChart({ data, selectedDay, onDayClick }: DeployChartProps) {
   if (data.length === 0) {
     return (
-      <div className="flex items-center justify-center h-20 text-muted-foreground text-xs font-mono">
+      <div className="flex items-center justify-center h-20 text-(color:--basalt-ink-muted) text-xs font-(family-name:--rh-font-mono)">
         no deploy history
       </div>
     )
@@ -42,18 +42,18 @@ export function DeployChart({ data, selectedDay, onDayClick }: DeployChartProps)
         />
         <Tooltip
           contentStyle={{
-            background: 'var(--vx-tooltip-bg)',
-            border: '1px solid var(--vx-tooltip-border)',
+            background: 'var(--basalt-raised)',
+            border: '1px solid var(--basalt-hairline)',
             borderRadius: 4,
             fontSize: 11,
             fontFamily: 'monospace',
           }}
-          cursor={{ fill: 'var(--vx-grid)' }}
+          cursor={{ fill: 'var(--basalt-grid)' }}
         />
         <Bar
           dataKey="success"
           stackId="a"
-          fill="var(--vx-status-good)"
+          fill="var(--basalt-good)"
           radius={[0, 0, 2, 2]}
           name="success"
           opacity={selectedDay ? 0.5 : 1}
@@ -61,7 +61,7 @@ export function DeployChart({ data, selectedDay, onDayClick }: DeployChartProps)
         <Bar
           dataKey="failed"
           stackId="a"
-          fill="var(--vx-status-bad)"
+          fill="var(--basalt-bad)"
           radius={[2, 2, 0, 0]}
           name="failed"
           opacity={selectedDay ? 0.5 : 1}

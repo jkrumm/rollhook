@@ -32,14 +32,14 @@ export function FilterBar({
   }, {})
 
   return (
-    <div className="flex items-center gap-2 px-3 py-2 border-b border-border sm:gap-4">
-      <SlidersHorizontal className="size-3.5 text-muted-foreground shrink-0 sm:hidden" />
+    <div className="flex items-center gap-2 px-3 py-2 border-b border-(color:--basalt-hairline) sm:gap-4">
+      <SlidersHorizontal className="size-3.5 text-(color:--basalt-ink-muted) shrink-0 sm:hidden" />
       <div className="relative flex-1 sm:flex-none">
         <select
           aria-label="Filter by app"
           value={selectedApp ?? ''}
           onChange={(e) => onAppChange(e.target.value || undefined)}
-          className="w-full appearance-none bg-background border border-border rounded-md pl-3 pr-8 py-1.5 text-sm outline-none focus:ring-1 focus:ring-ring cursor-pointer"
+          className="w-full appearance-none bg-(color:--basalt-canvas) border border-(color:--basalt-hairline) rounded-(--basalt-radius-ctrl) pl-3 pr-8 py-1.5 text-sm outline-none focus:ring-1 focus:ring-(color:--basalt-brand) cursor-pointer"
         >
           <option value="">Apps</option>
           {apps.map((a) => (
@@ -48,7 +48,7 @@ export function FilterBar({
             </option>
           ))}
         </select>
-        <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground pointer-events-none" />
+        <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 size-3.5 text-(color:--basalt-ink-muted) pointer-events-none" />
       </div>
 
       {/* xs/sm: status select */}
@@ -57,7 +57,7 @@ export function FilterBar({
           aria-label="Filter by status"
           value={selectedStatus ?? ''}
           onChange={(e) => onStatusChange((e.target.value as JobStatus) || undefined)}
-          className="w-full appearance-none bg-background border border-border rounded-md pl-3 pr-8 py-1.5 text-sm outline-none focus:ring-1 focus:ring-ring cursor-pointer"
+          className="w-full appearance-none bg-(color:--basalt-canvas) border border-(color:--basalt-hairline) rounded-(--basalt-radius-ctrl) pl-3 pr-8 py-1.5 text-sm outline-none focus:ring-1 focus:ring-(color:--basalt-brand) cursor-pointer"
         >
           {STATUSES.map(({ selectLabel, value }) => (
             <option key={selectLabel} value={value ?? ''}>
@@ -65,7 +65,7 @@ export function FilterBar({
             </option>
           ))}
         </select>
-        <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 size-3.5 text-muted-foreground pointer-events-none" />
+        <ChevronDown className="absolute right-2.5 top-1/2 -translate-y-1/2 size-3.5 text-(color:--basalt-ink-muted) pointer-events-none" />
       </div>
 
       {/* sm+: tab buttons */}
@@ -80,15 +80,17 @@ export function FilterBar({
               onClick={() => onStatusChange(value)}
               className={`inline-flex items-center gap-1.5 px-3 py-1.5 text-xs border-b-2 transition-colors ${
                 isActive
-                  ? 'border-foreground text-foreground font-medium'
-                  : 'border-transparent text-muted-foreground hover:text-foreground'
+                  ? 'border-(color:--basalt-ink) text-(color:--basalt-ink) font-medium'
+                  : 'border-transparent text-(color:--basalt-ink-muted) hover:text-(color:--basalt-ink)'
               }`}
             >
               {label}
               {count > 0 && (
                 <span
                   className={`text-[10px] rounded px-1 py-0.5 leading-none tabular-nums ${
-                    isActive ? 'bg-foreground/10 text-foreground' : 'bg-muted text-muted-foreground'
+                    isActive
+                      ? 'bg-(color:--basalt-ink)/10 text-(color:--basalt-ink)'
+                      : 'bg-(color:--basalt-raised) text-(color:--basalt-ink-muted)'
                   }`}
                 >
                   {count}

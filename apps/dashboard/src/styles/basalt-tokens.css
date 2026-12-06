@@ -1,182 +1,247 @@
 /* @generated basalt-ui — do not edit; regenerate with the command on the next line */
-/* basalt-ui 2.29.0 — `basalt-ui tokens:css --selector-class dark --only core --out src/styles/basalt-tokens.css` */
+/* basalt-ui 3.13.0 — `basalt-ui tokens:css` */
+:root,
+:root[data-theme='light'] {
+  color-scheme: light;
+  --basalt-canvas: #efeff3;
+  --basalt-inset: #ececf0;
+  --basalt-field: #fcfcff;
+  --basalt-card: #f6f6fa;
+  --basalt-card-face: #f3f3f7;
+  --basalt-raised: #f8f8fc;
+  --basalt-segment: #f8f8fc;
+  --basalt-hover: color-mix(in srgb, var(--basalt-ink) 5%, transparent);
+  --basalt-selected: color-mix(in srgb, var(--basalt-ink) 7.5%, transparent);
+  --basalt-scrim: color-mix(in srgb, var(--basalt-ink) 45%, transparent);
+  --basalt-scrim-wash: color-mix(in srgb, var(--basalt-canvas) 50%, transparent);
+  --basalt-hairline: color-mix(in srgb, var(--basalt-ink) 9%, transparent);
+  --basalt-input: color-mix(in srgb, var(--basalt-ink) 52%, transparent);
+  --basalt-ink: #262629;
+  --basalt-ink-muted: #525255;
+  --basalt-ink-faint: #656569;
+  --basalt-brand: #306495;
+  --basalt-brand-fill: #4374a6;
+  --basalt-on-brand: #ffffff;
+  --basalt-good: #246d42;
+  --basalt-warn: #875600;
+  --basalt-bad: #aa3636;
+  --basalt-info: #2c6192;
+  --basalt-tint-pct: 12%;
+  --basalt-line: #77777a;
+  --basalt-dim-bar: #a5a5a9;
+  --basalt-grid: color-mix(in srgb, var(--basalt-ink) 10%, transparent);
+  --basalt-crosshair: color-mix(in srgb, var(--basalt-ink) 40%, transparent);
+  --basalt-chart-1: #4374a6;
+  --basalt-chart-2: #9a6632;
+  --basalt-chart-3: #3a7c74;
+  --basalt-chart-4: #7e397d;
+  --basalt-chart-5: #1c5b1f;
+  --basalt-seq-1: #d8e3f4;
+  --basalt-seq-2: #b0c2de;
+  --basalt-seq-3: #87a3c8;
+  --basalt-seq-4: #5f84b0;
+  --basalt-seq-5: #326697;
+  --basalt-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.08);
+  --basalt-card-lit: linear-gradient(to bottom, #ffffff, color-mix(in srgb, #ffffff 70%, transparent) min(14px, 20%), transparent min(33%, 6rem));
+  --basalt-shadow-raised: 0 1px 2px rgba(28, 25, 23, 0.1);
+  --basalt-shadow-overlay: 0 8px 24px rgba(28, 25, 23, 0.1);
+}
+@media not print {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --basalt-canvas: #27272a;
+    --basalt-inset: #252528;
+    --basalt-field: #363639;
+    --basalt-card: #323235;
+    --basalt-card-face: #2d2d30;
+    --basalt-raised: #38383b;
+    --basalt-segment: #454548;
+    --basalt-hover: color-mix(in srgb, var(--basalt-ink) 7%, transparent);
+    --basalt-selected: color-mix(in srgb, var(--basalt-ink) 9%, transparent);
+    --basalt-scrim: color-mix(in srgb, #000000 60%, transparent);
+    --basalt-scrim-wash: color-mix(in srgb, var(--basalt-canvas) 50%, transparent);
+    --basalt-hairline: color-mix(in srgb, var(--basalt-ink) 9%, transparent);
+    --basalt-input: color-mix(in srgb, var(--basalt-ink) 44%, transparent);
+    --basalt-ink: #e5e5e9;
+    --basalt-ink-muted: #d4d4d8;
+    --basalt-ink-faint: #a7a7aa;
+    --basalt-brand: #a2c3f0;
+    --basalt-brand-fill: #4374a6;
+    --basalt-on-brand: #ffffff;
+    --basalt-good: #65d38d;
+    --basalt-warn: #f3b148;
+    --basalt-bad: #ffa59c;
+    --basalt-info: #a2c3f0;
+    --basalt-tint-pct: 16%;
+    --basalt-line: #969699;
+    --basalt-dim-bar: #59595c;
+    --basalt-grid: color-mix(in srgb, var(--basalt-ink) 10%, transparent);
+    --basalt-crosshair: color-mix(in srgb, var(--basalt-ink) 40%, transparent);
+    --basalt-chart-1: #4374a6;
+    --basalt-chart-2: #9a6632;
+    --basalt-chart-3: #3a7c74;
+    --basalt-chart-4: #c57bc2;
+    --basalt-chart-5: #619e5c;
+    --basalt-seq-1: #394351;
+    --basalt-seq-2: #485b73;
+    --basalt-seq-3: #5d799d;
+    --basalt-seq-4: #7a9ecb;
+    --basalt-seq-5: #98c4fc;
+    --basalt-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --basalt-card-lit: linear-gradient(to bottom, color-mix(in srgb, #ffffff 6%, transparent), color-mix(in srgb, #ffffff 3.5%, transparent) min(14px, 20%), transparent min(33%, 6rem));
+    --basalt-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 0 0 1px color-mix(in srgb, #ffffff 8%, transparent);
+    --basalt-shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.5);
+  }
+}
+@media not print {
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+      color-scheme: dark;
+      --basalt-canvas: #27272a;
+      --basalt-inset: #252528;
+      --basalt-field: #363639;
+      --basalt-card: #323235;
+      --basalt-card-face: #2d2d30;
+      --basalt-raised: #38383b;
+      --basalt-segment: #454548;
+      --basalt-hover: color-mix(in srgb, var(--basalt-ink) 7%, transparent);
+      --basalt-selected: color-mix(in srgb, var(--basalt-ink) 9%, transparent);
+      --basalt-scrim: color-mix(in srgb, #000000 60%, transparent);
+      --basalt-scrim-wash: color-mix(in srgb, var(--basalt-canvas) 50%, transparent);
+      --basalt-hairline: color-mix(in srgb, var(--basalt-ink) 9%, transparent);
+      --basalt-input: color-mix(in srgb, var(--basalt-ink) 44%, transparent);
+      --basalt-ink: #e5e5e9;
+      --basalt-ink-muted: #d4d4d8;
+      --basalt-ink-faint: #a7a7aa;
+      --basalt-brand: #a2c3f0;
+      --basalt-brand-fill: #4374a6;
+      --basalt-on-brand: #ffffff;
+      --basalt-good: #65d38d;
+      --basalt-warn: #f3b148;
+      --basalt-bad: #ffa59c;
+      --basalt-info: #a2c3f0;
+      --basalt-tint-pct: 16%;
+      --basalt-line: #969699;
+      --basalt-dim-bar: #59595c;
+      --basalt-grid: color-mix(in srgb, var(--basalt-ink) 10%, transparent);
+      --basalt-crosshair: color-mix(in srgb, var(--basalt-ink) 40%, transparent);
+      --basalt-chart-1: #4374a6;
+      --basalt-chart-2: #9a6632;
+      --basalt-chart-3: #3a7c74;
+      --basalt-chart-4: #c57bc2;
+      --basalt-chart-5: #619e5c;
+      --basalt-seq-1: #394351;
+      --basalt-seq-2: #485b73;
+      --basalt-seq-3: #5d799d;
+      --basalt-seq-4: #7a9ecb;
+      --basalt-seq-5: #98c4fc;
+      --basalt-shadow-card: 0 1px 2px rgba(0, 0, 0, 0.3);
+      --basalt-card-lit: linear-gradient(to bottom, color-mix(in srgb, #ffffff 6%, transparent), color-mix(in srgb, #ffffff 3.5%, transparent) min(14px, 20%), transparent min(33%, 6rem));
+      --basalt-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 0 0 1px color-mix(in srgb, #ffffff 8%, transparent);
+      --basalt-shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.5);
+    }
+  }
+}
 :root {
-  --vx-radius-card: 10px;
-  --vx-radius-ctrl: 6px;
-  --vx-radius-tight: 5px;
-  --vx-radius-fine: 4px;
-  --vx-radius-floating: 11px;
-  --vx-radius-pill: 9999px;
-  --vx-hit: 24px;
-  --vx-space-row-inset-x: 10px;
-  --vx-space-row-inset-y: 6px;
-  --vx-space-input-height: 2.625rem;
-  --vx-space-control-height: 2.625rem;
-  --vx-space-control-height-tag: 1.25rem;
-  --vx-space-control-height-widget: 1.5rem;
-  --vx-space-control-height-ctl: 2rem;
-  --vx-space-control-height-dense: 1.75rem;
-  --vx-space-stack-xs: 4px;
-  --vx-space-stack-sm: 8px;
-  --vx-space-stack-md: 12px;
-  --vx-space-stack-lg: 16px;
-  --vx-space-stack-xl: 24px;
-  --vx-prose-measure: 72ch;
-  --vx-fill-gray: #717176;
-  --vx-fill-red: #b7514e;
-  --vx-fill-pink: #ba4b6c;
-  --vx-fill-grape: #9e579c;
-  --vx-fill-violet: #9e579c;
-  --vx-fill-indigo: #7863bc;
-  --vx-fill-cyan: #43769a;
-  --vx-fill-teal: #3a7c74;
-  --vx-fill-green: #427e3f;
-  --vx-fill-lime: #687737;
-  --vx-fill-yellow: #8d6c2e;
-  --vx-fill-orange: #9a6632;
-  --vx-fill-hover-gray: color-mix(in srgb, var(--vx-fill-gray) 88%, #000);
-  --vx-fill-hover-red: color-mix(in srgb, var(--vx-fill-red) 88%, #000);
-  --vx-fill-hover-pink: color-mix(in srgb, var(--vx-fill-pink) 88%, #000);
-  --vx-fill-hover-grape: color-mix(in srgb, var(--vx-fill-grape) 88%, #000);
-  --vx-fill-hover-violet: color-mix(in srgb, var(--vx-fill-violet) 88%, #000);
-  --vx-fill-hover-indigo: color-mix(in srgb, var(--vx-fill-indigo) 88%, #000);
-  --vx-fill-hover-cyan: color-mix(in srgb, var(--vx-fill-cyan) 88%, #000);
-  --vx-fill-hover-teal: color-mix(in srgb, var(--vx-fill-teal) 88%, #000);
-  --vx-fill-hover-green: color-mix(in srgb, var(--vx-fill-green) 88%, #000);
-  --vx-fill-hover-lime: color-mix(in srgb, var(--vx-fill-lime) 88%, #000);
-  --vx-fill-hover-yellow: color-mix(in srgb, var(--vx-fill-yellow) 88%, #000);
-  --vx-fill-hover-orange: color-mix(in srgb, var(--vx-fill-orange) 88%, #000);
-  --vx-text-nano: 10px;
-  --vx-text-micro: 11px;
-  --vx-text-xs: 12px;
-  --vx-text-sm: 13px;
-  --vx-text-md: 15px;
-  --vx-text-lg: 16px;
-  --vx-text-xl: 18px;
-  --vx-text-h2: 21px;
-  --vx-text-kpi: 22px;
-  --vx-text-h1: 26px;
-  --vx-text-display: 30px;
-  --vx-area-top: 22%;
-  --vx-area-bottom: 1%;
-  --vx-good: color-mix(in srgb, var(--vx-good-solid) 18%, transparent);
-  --vx-good-soft: color-mix(in srgb, var(--vx-good-solid) 8%, transparent);
-  --vx-bad: color-mix(in srgb, var(--vx-bad-solid) 18%, transparent);
-  --vx-warn: color-mix(in srgb, var(--vx-warn-solid) 8%, transparent);
-  --vx-good-ref: color-mix(in srgb, var(--vx-good-solid) 60%, transparent);
-  --vx-bad-ref: color-mix(in srgb, var(--vx-bad-solid) 60%, transparent);
-  --vx-warn-ref: color-mix(in srgb, var(--vx-warn-solid) 60%, transparent);
+  --basalt-surface: var(--basalt-canvas);
+  --basalt-radius-card: 14px;
+  --basalt-radius-inset: 10px;
+  --basalt-radius-ctrl: 8px;
+  --basalt-radius-chip: 5px;
+  --basalt-icon: 1rem;
+  --basalt-font-sans: 'Nunito Sans Variable', var(--basalt-font-han), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --basalt-font-head: 'Head Digits', 'Hubot Sans Variable', var(--basalt-font-han), ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --basalt-font-mono: 'JetBrains Mono Variable', ui-monospace, 'SF Mono', Menlo, var(--basalt-font-han), monospace;
+  --basalt-font-han: 'Basalt Han';
+  --basalt-font-head-stretch: 88%;
+  --basalt-weight-body: 400;
+  --basalt-weight-medium: 500;
+  --basalt-weight-strong: 600;
+  --basalt-tracking-head: -0.01em;
+  --basalt-tracking-label: 0.06em;
+  --basalt-text-micro: 0.6875rem;
+  --basalt-text-micro-lh: 1rem;
+  --basalt-text-xs: 0.75rem;
+  --basalt-text-xs-lh: 1rem;
+  --basalt-text-sm: 0.8125rem;
+  --basalt-text-sm-lh: 1.25rem;
+  --basalt-text-md: 0.9375rem;
+  --basalt-text-md-lh: 1.25rem;
+  --basalt-text-base: 1rem;
+  --basalt-text-base-lh: 1.5rem;
+  --basalt-text-lg: 1.125rem;
+  --basalt-text-lg-lh: 1.5rem;
+  --basalt-text-display: 1.875rem;
+  --basalt-text-display-lh: 1;
+  --basalt-dur-fast: 150ms;
+  --basalt-dur-base: 250ms;
+  --basalt-dur-slow: 400ms;
+  --basalt-ease: cubic-bezier(0.4, 0, 0.2, 1);
+  --basalt-ease-enter: cubic-bezier(0, 0, 0.2, 1);
+  --basalt-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --basalt-spring: 500ms linear(0, 0.1402, 0.3764, 0.584, 0.7361, 0.838, 0.9029, 0.9428, 0.9668, 0.9809, 0.9892, 0.9939, 0.9966, 0.9981, 0.9989, 0.9994, 1);
+  --basalt-spring-bouncy: 700ms linear(0, 0.0702, 0.226, 0.4079, 0.5805, 0.7263, 0.8392, 0.92, 0.9735, 1.0055, 1.0219, 1.0279, 1.0276, 1.0239, 1.0189, 1.0138, 1.0093, 1.0057, 1.0031, 1.0013, 1.0001, 0.9995, 1);
+  --basalt-stagger: 30ms;
+  --basalt-space: 0.25rem;
+  --basalt-measure: 72ch;
+  --basalt-rhythm-1: 0.75rem;
+  --basalt-rhythm-2: 1.25rem;
+  --basalt-rhythm-3: 2rem;
+  --basalt-z-sticky: 10;
+  --basalt-z-bar: 20;
+  --basalt-z-panel: 30;
+  --basalt-z-chrome: 40;
+  --basalt-z-overlay: 50;
+  --basalt-z-toast: 60;
+  --basalt-contract: 3;
+  --basalt-hit: 1.5rem;
+}
+:root:lang(zh) {
+  --basalt-font-han: 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans CJK SC', 'Noto Sans SC', 'Source Han Sans SC';
+}
+:root:lang(zh-Hant),
+:root:lang(zh-TW),
+:root:lang(zh-HK),
+:root:lang(zh-MO) {
+  --basalt-font-han: 'PingFang TC', 'Hiragino Sans CNS', 'Microsoft JhengHei', 'Noto Sans CJK TC', 'Noto Sans TC', 'Source Han Sans TC';
+}
+:lang(zh) {
+  --basalt-tracking-head: 0em;
+  --basalt-tracking-label: 0em;
+}
+:root,
+[data-density='dense'] {
+  --basalt-ctl-h: 1.75rem;
+  --basalt-row-h: 2rem;
+}
+[data-density='normal'] {
+  --basalt-ctl-h: 2rem;
+  --basalt-row-h: 2.5rem;
+}
+[data-density='comfortable'] {
+  --basalt-ctl-h: 2.5rem;
+  --basalt-row-h: 3rem;
 }
 @media (pointer: coarse) {
   :root {
-    --vx-hit: 44px;
+    --basalt-hit: 2.75rem;
   }
 }
-@media (pointer: fine) {
-  [data-basalt-dense] {
-    --vx-space-control-height-ctl: var(--vx-space-control-height-dense);
-    --button-height-ctl: calc(var(--vx-space-control-height-dense) * var(--mantine-scale));
-    --input-height-ctl: calc(var(--vx-space-control-height-dense) * var(--mantine-scale));
-    --ai-size-ctl: calc(var(--vx-space-control-height-dense) * var(--mantine-scale));
-    --badge-height-ctl: calc(var(--vx-space-control-height-dense) * var(--mantine-scale));
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --basalt-dur-fast: 0ms;
+    --basalt-dur-base: 0ms;
+    --basalt-dur-slow: 0ms;
+    --basalt-spring: 0ms linear;
+    --basalt-spring-bouncy: 0ms linear;
+    --basalt-stagger: 0ms;
   }
 }
-:root,
-:root.dark {
-  --vx-status-excellent: #43bf4d;
-  --vx-status-good: #52c07c;
-  --vx-status-warn: #e6a53d;
-  --vx-status-bad: #fe8178;
-  --vx-status-neutral: #a1a1aa;
-  --vx-good-solid: #52c07c;
-  --vx-bad-solid: #fe8178;
-  --vx-warn-solid: #e6a53d;
-  --vx-neutral: #d4d4d8;
-  --vx-line: #e4e4e7;
-  --vx-line2: #a1a1aa;
-  --vx-axis: #a7a7aa;
-  --vx-axis-stroke: rgba(255, 255, 255, 0.12);
-  --vx-grid: rgba(255, 255, 255, 0.06);
-  --vx-crosshair: rgba(255, 255, 255, 0.42);
-  --vx-dot-stroke: #27272a;
-  --vx-tooltip-bg: rgba(39, 39, 42, 0.96);
-  --vx-tooltip-text: rgba(255, 255, 255, 0.88);
-  --vx-tooltip-muted: rgba(255, 255, 255, 0.5);
-  --vx-tooltip-border: none;
-  --vx-tooltip-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
-  --vx-legend-text: rgba(255, 255, 255, 0.92);
-  --vx-ink: #e5e5e9;
-  --vx-ink2: #dddde1;
-  --vx-muted: #d4d4d8;
-  --vx-faint: #a7a7aa;
-  --vx-accent: #a2c3f0;
-  --vx-accent-hover: #65a2e3;
-  --vx-accent-fill: #4374a6;
-  --vx-accent-fill-hover: #2d5b88;
-  --vx-on-accent: #ffffff;
-  --vx-divider: rgba(255, 255, 255, 0.08);
-  --vx-shadow-card: 0 1px 3px rgba(0, 0, 0, 0.4), inset 0 0 0 1px color-mix(in srgb, #ffffff 4%, transparent);
-  --vx-shadow-ctrl: 0 1px 2px rgba(0, 0, 0, 0.35);
-  --vx-shadow-raised: 0 1px 2px rgba(0, 0, 0, 0.35), inset 0 0 0 1px color-mix(in srgb, #ffffff 8%, transparent);
-  --vx-shadow-overlay: 0 8px 24px rgba(0, 0, 0, 0.5);
-  --vx-surface-bg: #27272a;
-  --vx-surface-panel: #2b2b2e;
-  --vx-surface-panel-hover: #38383b;
-  --vx-surface-row-hover: #38383b;
-  --vx-surface-row-selected: #3c3c3f;
-  --vx-surface-elevated: #38383b;
-  --vx-surface-subtle: #323235;
-  --vx-surface-overlay: color-mix(in srgb, #3f3f46 50%, #27272a);
-  --vx-surface-field: #27272a;
-  --vx-surface-border: #444447;
-  --vx-surface-hairline: #4e4e51;
-}
-:root.light {
-  --vx-status-excellent: #29a634;
-  --vx-status-good: #2f774b;
-  --vx-status-warn: #935f00;
-  --vx-status-bad: #b5403d;
-  --vx-status-neutral: #71717a;
-  --vx-good-solid: #2f774b;
-  --vx-bad-solid: #b5403d;
-  --vx-warn-solid: #935f00;
-  --vx-neutral: #525255;
-  --vx-line: #52525c;
-  --vx-line2: #71717a;
-  --vx-axis: #69696c;
-  --vx-axis-stroke: rgba(38, 38, 41, 0.12);
-  --vx-grid: rgba(38, 38, 41, 0.07);
-  --vx-crosshair: rgba(38, 38, 41, 0.32);
-  --vx-dot-stroke: #ffffff;
-  --vx-tooltip-bg: #ffffff;
-  --vx-tooltip-text: rgba(38, 38, 41, 0.88);
-  --vx-tooltip-muted: rgba(38, 38, 41, 0.5);
-  --vx-tooltip-border: 1px solid #e4e4e7;
-  --vx-tooltip-shadow: 0 2px 8px rgba(38, 38, 41, 0.1);
-  --vx-legend-text: rgba(38, 38, 41, 0.82);
-  --vx-ink: #262629;
-  --vx-ink2: #404043;
-  --vx-muted: #525255;
-  --vx-faint: #69696c;
-  --vx-accent: #4374a6;
-  --vx-accent-hover: #2d5b88;
-  --vx-accent-fill: #4374a6;
-  --vx-accent-fill-hover: #2d5b88;
-  --vx-on-accent: #ffffff;
-  --vx-divider: rgba(38, 38, 41, 0.09);
-  --vx-shadow-card: 0 1px 2px rgba(28, 25, 23, 0.05), 0 0 0 1px var(--vx-surface-hairline);
-  --vx-shadow-ctrl: 0 1px 2px rgba(28, 25, 23, 0.12);
-  --vx-shadow-raised: 0 1px 2px rgba(28, 25, 23, 0.1);
-  --vx-shadow-overlay: 0 8px 24px rgba(28, 25, 23, 0.1);
-  --vx-surface-bg: #f2f2f5;
-  --vx-surface-panel: #fafafd;
-  --vx-surface-panel-hover: #ffffff;
-  --vx-surface-row-hover: #efeff2;
-  --vx-surface-row-selected: #eaeaed;
-  --vx-surface-elevated: #ffffff;
-  --vx-surface-subtle: #f4f4f8;
-  --vx-surface-overlay: #ffffff;
-  --vx-surface-field: #ffffff;
-  --vx-surface-border: #e2e2e5;
-  --vx-surface-hairline: #eaeaee;
+[data-motion='reduced'] {
+  --basalt-dur-fast: 0ms;
+  --basalt-dur-base: 0ms;
+  --basalt-dur-slow: 0ms;
+  --basalt-spring: 0ms linear;
+  --basalt-spring-bouncy: 0ms linear;
+  --basalt-stagger: 0ms;
 }
