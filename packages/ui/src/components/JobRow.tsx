@@ -4,10 +4,10 @@ import { cn } from '../lib/utils'
 import { StatusBadge } from './StatusBadge'
 
 const STATUS_BORDER: Record<string, string> = {
-  queued: 'border-l-status-queued',
-  running: 'border-l-status-running',
-  success: 'border-l-status-success',
-  failed: 'border-l-status-failed',
+  queued: 'border-l-(color:--basalt-warn)',
+  running: 'border-l-(color:--basalt-brand)',
+  success: 'border-l-(color:--basalt-good)',
+  failed: 'border-l-(color:--basalt-bad)',
 }
 
 function formatDuration(createdAt: string, updatedAt: string): string {
@@ -47,17 +47,17 @@ export function JobRow({ job, expanded, onToggle }: JobRowProps) {
       className={cn(
         // Flex: hidden items (chevron, badge) consume no gap or space on mobile
         'w-full flex items-center gap-x-1 sm:gap-x-3 px-2 sm:px-3 py-2',
-        'text-left hover:bg-accent/50 transition-colors border-l-[5px]',
+        'text-left hover:bg-(color:--basalt-hover) transition-colors border-l-[5px]',
         STATUS_BORDER[job.status] ?? 'border-l-transparent',
-        expanded && 'bg-accent/30',
+        expanded && 'bg-(color:--basalt-selected)',
       )}
     >
       {/* Chevron — desktop only */}
       <span className="hidden sm:flex items-center justify-center w-3.5 shrink-0">
         {expanded ? (
-          <ChevronDown className="size-3.5 text-muted-foreground" />
+          <ChevronDown className="size-3.5 text-(color:--basalt-ink-muted)" />
         ) : (
-          <ChevronRight className="size-3.5 text-muted-foreground" />
+          <ChevronRight className="size-3.5 text-(color:--basalt-ink-muted)" />
         )}
       </span>
 
@@ -69,15 +69,15 @@ export function JobRow({ job, expanded, onToggle }: JobRowProps) {
 
       {/* Fixed-width data columns: consistent position across all rows */}
       <span
-        className="font-mono text-xs text-muted-foreground tabular-nums text-right w-[7ch] sm:w-[12ch] shrink-0 truncate"
+        className="font-(family-name:--rh-font-mono) text-xs text-(color:--basalt-ink-muted) tabular-nums text-right w-[7ch] sm:w-[12ch] shrink-0 truncate"
         title={job.image_tag}
       >
         {extractVersion(job.image_tag)}
       </span>
-      <span className="font-mono text-xs text-muted-foreground tabular-nums text-right w-[11ch] shrink-0 ml-2 sm:ml-0">
+      <span className="font-(family-name:--rh-font-mono) text-xs text-(color:--basalt-ink-muted) tabular-nums text-right w-[11ch] shrink-0 ml-2 sm:ml-0">
         {formatDateTime(job.created_at)}
       </span>
-      <span className="font-mono text-xs text-muted-foreground tabular-nums text-right w-[6ch] shrink-0">
+      <span className="font-(family-name:--rh-font-mono) text-xs text-(color:--basalt-ink-muted) tabular-nums text-right w-[6ch] shrink-0">
         {showDuration ? formatDuration(job.created_at, job.updated_at) : '—'}
       </span>
     </button>

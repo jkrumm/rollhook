@@ -55,13 +55,13 @@ export function Dashboard({ onLogout }: DashboardProps) {
   const chartData = computeChartData(appStatusFiltered)
 
   return (
-    <div className="min-h-screen bg-background flex flex-col overflow-x-hidden">
-      <header className="flex items-center justify-between px-4 py-3 border-b border-border">
+    <div className="min-h-screen bg-(color:--basalt-canvas) flex flex-col overflow-x-hidden">
+      <header className="flex items-center justify-between px-4 py-3 border-b border-(color:--basalt-hairline)">
         <a
           href="https://rollhook.com"
           target="_blank"
           rel="noopener noreferrer"
-          className="flex items-center gap-2 text-foreground hover:text-foreground/80 transition-colors"
+          className="flex items-center gap-2 text-(color:--basalt-ink) hover:text-(color:--basalt-ink)/80 transition-colors"
         >
           <Logo size={20} />
           <span className="text-sm font-semibold tracking-tight">RollHook</span>
@@ -71,14 +71,14 @@ export function Dashboard({ onLogout }: DashboardProps) {
             href="https://github.com/jkrumm/rollhook"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+            className="text-xs text-(color:--basalt-ink-muted) hover:text-(color:--basalt-ink) transition-colors"
           >
             Docs
           </a>
           <button
             type="button"
             onClick={onLogout}
-            className="text-muted-foreground hover:text-foreground transition-colors text-xs"
+            className="text-(color:--basalt-ink-muted) hover:text-(color:--basalt-ink) transition-colors text-xs"
           >
             Logout
           </button>
@@ -95,7 +95,7 @@ export function Dashboard({ onLogout }: DashboardProps) {
 
       <div className="flex-1 flex flex-col">
         {loadError && (
-          <div className="px-4 py-2 text-xs text-destructive bg-destructive/10 border-b border-destructive/20">
+          <div className="px-4 py-2 text-xs text-(color:--basalt-bad) bg-(color:--basalt-bad)/10 border-b border-(color:--basalt-bad)/20">
             {loadError}
           </div>
         )}

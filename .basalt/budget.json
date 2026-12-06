@@ -1,0 +1,11 @@
+{
+  "format": 2,
+  "ejects": 3,
+  "adopted": 0,
+  "profileFloor": "tokens",
+  "rootFloors": {
+    "apps/dashboard/src": "tokens",
+    "apps/marketing/src": "tokens"
+  },
+  "raises": []
+}

@@ -26,7 +26,7 @@ export function JobList({ jobs, expandedId, onExpand, renderExpanded }: JobListP
   return (
     <div ref={parentRef} className="flex-1 min-h-0 overflow-auto">
       {jobs.length === 0 ? (
-        <div className="flex items-center justify-center py-16 text-muted-foreground text-sm">
+        <div className="flex items-center justify-center py-16 text-(color:--basalt-ink-muted) text-sm">
           no jobs found
         </div>
       ) : (
@@ -46,7 +46,7 @@ export function JobList({ jobs, expandedId, onExpand, renderExpanded }: JobListP
                   width: '100%',
                   transform: `translateY(${virtualItem.start}px)`,
                 }}
-                className="border-b border-border"
+                className="border-b border-(color:--basalt-hairline)"
               >
                 <JobRow
                   job={job}
