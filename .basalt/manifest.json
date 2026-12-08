@@ -1,7 +1,7 @@
 {
   "format": 1,
   "profile": "tokens",
-  "version": "3.18.0",
+  "version": "3.19.0",
   "roots": {
     "apps/dashboard/src": "tokens",
     "apps/marketing/src": "tokens"
