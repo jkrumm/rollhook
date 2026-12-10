@@ -89,9 +89,10 @@ export async function setup(): Promise<void> {
     )
   }
 
-  // CI builds the server image once (docker/build-push-action, load: true) and the image
-  // already exists here. Locally, build it from the monorepo root so E2E runs the real container.
-  if (!imageExists(SERVER_IMAGE)) {
+  // CI builds the server image (docker/build-push-action, load: true) before the suite. Anywhere
+  // else an existing tag may come from an older checkout, so always build; the layer cache keeps it
+  // cheap. GITHUB_ACTIONS rather than CI, which local tools and agent shells set too.
+  if (process.env.GITHUB_ACTIONS !== 'true' || !imageExists(SERVER_IMAGE)) {
     execSync(`docker build -t ${SERVER_IMAGE} -f ${ROOT}/Dockerfile ${ROOT}`, {
       stdio: 'inherit',
     })
