@@ -1,5 +1,12 @@
 services:
+  # Never started: its image is neither local nor pullable. A rollout of hello-world must
+  # not touch siblings or dependencies, or every deploy in the E2E suite fails on this pull.
+  sibling:
+    image: localhost:1/rollhook-e2e-sibling:absent
+
   hello-world:
+    depends_on:
+      - sibling
     # IMAGE_TAG is the full image URI — written by RollHook before each deploy
     image: ${IMAGE_TAG:-localhost:7700/rollhook-e2e-hello:v1}
     environment:

@@ -96,12 +96,15 @@ func rollout(ctx context.Context, api dockerpkg.ContainerAPI, compose composeRun
 		}
 	}()
 
-	// 2. Scale up via docker compose subprocess.
+	// 2. Scale up via docker compose subprocess. Naming the service with --no-deps keeps
+	// compose off the rest of the project: a bare `up` pulls, creates and starts every
+	// sibling, so one unpullable sibling image would fail this deploy.
 	out, err := compose(ctx, cwd,
 		"-f", composePath,
 		"--env-file", tmpEnv,
-		"up", "-d", "--no-recreate",
+		"up", "-d", "--no-deps", "--no-recreate",
 		"--scale", fmt.Sprintf("%s=%d", service, scaleCount),
+		service,
 	)
 	if err != nil {
 		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {

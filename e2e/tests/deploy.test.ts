@@ -1,4 +1,5 @@
 import type { JobResult } from '../setup/fixtures.ts'
+import { execFileSync } from 'node:child_process'
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
   adminHeaders,
@@ -32,6 +33,16 @@ beforeAll(async () => {
 })
 
 describe('deploy API', () => {
+  it('rollout leaves the other services of the project alone', () => {
+    const sibling = execFileSync(
+      'docker',
+      ['ps', '--all', '--quiet', '--filter', 'label=com.docker.compose.service=sibling'],
+      { encoding: 'utf-8' },
+    )
+    expect(completedJob.status).toBe('success')
+    expect(sibling.trim()).toBe('')
+  })
+
   it('synchronous deploy blocks until complete and returns success status', () => {
     expect(jobId).toBeTruthy()
     expect(completedJob.status).toBe('success')

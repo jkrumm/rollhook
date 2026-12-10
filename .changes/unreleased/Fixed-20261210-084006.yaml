@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A deploy now touches only the deployed service: it no longer pulls, creates or starts the other services of the Compose project, including its depends_on dependencies, so a missing sibling image no longer fails it.'
+time: 2026-12-10T08:40:06.111204+01:00

@@ -100,6 +100,8 @@ jobs:
 
 No secrets needed. The action exchanges the GitHub Actions OIDC token for a short-lived registry credential automatically.
 
+A deploy rolls only the deployed service. It never pulls, creates, starts or recreates the other services of the Compose project, including those it lists in `depends_on`, so start those yourself.
+
 The action streams SSE logs live to CI and fails the step if the deployment fails. See [jkrumm/rollhook-action](https://github.com/jkrumm/rollhook-action) for full docs.
 
 ---
