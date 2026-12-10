@@ -113,7 +113,7 @@ export async function setup(): Promise<void> {
 
   // Start hello-world app at v1
   // Pass IMAGE_TAG explicitly — a stale .env file in the project dir could override the compose default
-  execSync(`docker compose --project-directory ${HELLO_WORLD_DIR} up -d`, {
+  execSync(`docker compose --project-directory ${HELLO_WORLD_DIR} up -d --no-deps hello-world`, {
     stdio: 'inherit',
     env: { ...process.env, IMAGE_TAG: `${REGISTRY_HOST}/rollhook-e2e-hello:v1` },
   })

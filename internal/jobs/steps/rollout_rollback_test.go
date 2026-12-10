@@ -172,8 +172,10 @@ func TestRollout_SuccessDoesNotRollBack(t *testing.T) {
 	}
 
 	// Stale exited container must not inflate the scale target: 2 running -> 4.
-	if !slices.Contains(composeArgs, "web=4") {
-		t.Errorf("compose args = %v, want --scale web=4", composeArgs)
+	// --no-deps and the trailing service name keep compose off sibling services.
+	want := []string{"up", "-d", "--no-deps", "--no-recreate", "--scale", "web=4", "web"}
+	if got := composeArgs[max(0, len(composeArgs)-len(want)):]; !slices.Equal(got, want) {
+		t.Errorf("compose args = %v, want them to end with %v", composeArgs, want)
 	}
 	slices.Sort(f.removed)
 	if want := []string{"old1", "old2", "stale"}; !slices.Equal(f.removed, want) {
