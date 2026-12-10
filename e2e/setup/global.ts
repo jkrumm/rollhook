@@ -21,6 +21,17 @@ function composeE2E(args: string, extraEnv?: Record<string, string>): void {
   })
 }
 
+function printStackLogs(): void {
+  console.error('E2E stack failed to start. Container states and logs:')
+  for (const args of ['ps -a', 'logs --no-color --tail 50']) {
+    try {
+      composeE2E(args)
+    } catch (err) {
+      console.error(`docker compose ${args} failed:`, err)
+    }
+  }
+}
+
 function imageExists(image: string): boolean {
   try {
     execSync(`docker image inspect ${image}`, { stdio: 'ignore' })
@@ -46,6 +57,26 @@ function resolveSocketEnv(): Record<string, string> {
   return { E2E_USER: 'root' }
 }
 
+// A daemon in a VM (Colima, Docker Desktop) mounts a path it does not share as an empty
+// directory instead of failing, so the stack's containers start without their files.
+function assertCheckoutVisibleToDocker(): void {
+  try {
+    execSync(
+      `docker run --rm -v "${E2E_DIR}:/probe:ro" --entrypoint test ${SERVER_IMAGE} -f /probe/compose.e2e.yml`,
+      {
+        stdio: ['ignore', 'ignore', 'pipe'],
+      },
+    )
+  } catch (err) {
+    // `test` exits 1 for a missing file; anything else is docker itself failing.
+    if ((err as { status?: number }).status !== 1) throw err
+    throw new Error(
+      `The Docker daemon cannot see this checkout: a bind mount of ${E2E_DIR} is empty in the container. Share ${ROOT} (or a parent) with the Docker VM (Colima: \`mounts\` in colima.yaml, then restart Colima; Docker Desktop: file sharing) and re-run.`,
+      { cause: err },
+    )
+  }
+}
+
 export async function setup(): Promise<void> {
   // Tear down any stale state from a previous crashed run before starting fresh
   execSync(`docker compose --project-directory ${HELLO_WORLD_DIR} down -v 2>/dev/null || true`)
@@ -65,13 +96,21 @@ export async function setup(): Promise<void> {
       stdio: 'inherit',
     })
   }
+  assertCheckoutVisibleToDocker()
   socketEnv = resolveSocketEnv()
 
   // Start infrastructure (Traefik) and RollHook container (with embedded Zot registry)
-  composeE2E('up -d')
+  try {
+    composeE2E('up -d')
 
-  // Wait for RollHook to be ready (Zot starts inside before app.listen(), so registry is also ready)
-  await waitForUrl('http://localhost:7700/health', 30_000)
+    // Wait for RollHook to be ready (Zot starts inside before app.listen(), so registry is also ready)
+    await waitForUrl('http://localhost:7700/health', 30_000)
+  } catch (err) {
+    // Compose only reports "container exited (1)"; the cause is in the container's log, which
+    // teardown removes together with the container, so print it here.
+    printStackLogs()
+    throw err
+  }
 
   // Authenticate with the embedded registry via the OCI proxy
   execSync(`docker login ${REGISTRY_HOST} --username rollhook --password ${ROLLHOOK_SECRET}`, {
