@@ -2,6 +2,13 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.24.0 - 2026-12-10 — Deploys leave sibling services alone
+A deploy now rolls only the service you deploy, so another service in the same Compose project can no longer fail it.
+
+
+### Fixed
+
+* A deploy now touches only the deployed service: it no longer pulls, creates or starts the other services of the Compose project, including its depends_on dependencies, so a missing sibling image no longer fails it.
 ## 1.23.0 - 2026-12-01
 A deploy from GitHub Actions now gets a short-lived token for the one image and service it deploys, never the server's secret. When an image name matches more than one service, the token request or deploy fails instead of picking one.
 
