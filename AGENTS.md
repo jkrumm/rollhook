@@ -103,7 +103,7 @@ services:
 
 If you encounter confusing code, contradictory patterns, or something that doesn't match expectations — flag it explicitly rather than silently working around it. Suggest a codebase fix over a docs fix. Check `docs/GO_GOTCHAS.md` before researching library quirks externally.
 
-<!-- basalt:begin 3.25.0 -->
+<!-- basalt:begin 3.26.0 -->
 
 ## basalt-ui (managed — do not hand-edit)
 
