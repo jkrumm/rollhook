@@ -6,7 +6,7 @@
 
 **Release notes:** a `feat` or `fix` commit under `cmd/`, `internal/`, `apps/dashboard/`, `packages/` or `Dockerfile` adds one sentence for the user in the same commit: `bunx changie new --kind <Added|Changed|Fixed|Removed|Security> --body "<sentence>" --interactive=false`. `make check` fails without it; a commit that needs none carries the trailer `Changelog: none`. The sentence rules are those of the `repo-standards` skill (`release.md`).
 
-**Go:** `make check-go` runs the native `go` (go.mod's `toolchain go1.27.3` line makes `go` fetch that exact toolchain if the installed one is older) and requires `golangci-lint` v2.15.0 (the Makefile's `LINT_VERSION`; it fails with the wanted version otherwise). `GO_VIA=docker make check-go` runs the same steps in the pinned images (`golang:1.27.3-alpine`, `golangci/golangci-lint:v2.15.0`) for a machine without Go; the bind-mounted checkout must be visible to the Docker VM. Direct commands:
+**Go:** `make check-go` runs the native `go` (go.mod's `toolchain go1.27.3` line makes `go` fetch that exact toolchain if the installed one is older) and requires `golangci-lint` v2.16.0 (the Makefile's `LINT_VERSION`; it fails with the wanted version otherwise). `GO_VIA=docker make check-go` runs the same steps in the pinned images (`golang:1.27.3-alpine`, `golangci/golangci-lint:v2.16.0`) for a machine without Go; the bind-mounted checkout must be visible to the Docker VM. Direct commands:
 
 ```bash
 # Build / test

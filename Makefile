@@ -8,7 +8,7 @@
 
 GO_VIA       ?= native
 GO_IMAGE     := golang:1.27.3-alpine
-LINT_VERSION := v2.15.0
+LINT_VERSION := v2.16.0
 LINT_IMAGE   := golangci/golangci-lint:$(LINT_VERSION)
 
 ifeq ($(GO_VIA),docker)
