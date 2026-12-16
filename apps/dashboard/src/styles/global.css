@@ -12,7 +12,7 @@
 
 :root {
   --rh-font-mono: 'JetBrains Mono Variable', ui-monospace, monospace;
-  /* Log stage tag "pull": no text-tier hue in basalt-ui; --basalt-chart-4 is too dark for text on canvas. */
+  /* Log stage tag "pull": no text-tier hue in basalt-ui, so chart-4 is lifted toward ink to read as text. */
   --rh-tag-pull: color-mix(in srgb, var(--basalt-chart-4) 45%, var(--basalt-ink));
 }
 
