@@ -1,0 +1,3 @@
+kind: Fixed
+body: 'A deploy no longer fails when an image download stalls once: the pull is tried again.'
+time: 2026-12-16T13:11:33.69444+01:00
