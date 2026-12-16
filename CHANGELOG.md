@@ -2,6 +2,11 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.24.1 - 2026-12-16
+
+### Fixed
+
+* A deploy no longer fails when an image download stalls once: the pull is tried again.
 ## 1.24.0 - 2026-12-10 — Deploys leave sibling services alone
 A deploy now rolls only the service you deploy, so another service in the same Compose project can no longer fail it.
 
