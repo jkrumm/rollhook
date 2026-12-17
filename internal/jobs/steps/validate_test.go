@@ -28,7 +28,10 @@ func TestValidate_RelativePath(t *testing.T) {
 func TestValidate_MissingFile(t *testing.T) {
 	err := steps.Validate("/tmp/rollhook-nonexistent-xyz/compose.yml", "web", "myapp:v1", nil)
 	if err == nil {
-		t.Error("expected error for missing file")
+		t.Fatal("expected error for missing file")
+	}
+	if !strings.Contains(err.Error(), "compose file not found") {
+		t.Errorf("expected error to mention compose file not found, got: %q", err)
 	}
 }
 
@@ -53,7 +56,10 @@ services:
 `)
 	err := steps.Validate(path, "web", "myapp:v1", nil)
 	if err == nil {
-		t.Error("expected error for missing service")
+		t.Fatal("expected error for missing service")
+	}
+	if !strings.Contains(err.Error(), "not found") {
+		t.Errorf("expected error to mention not found, got: %q", err)
 	}
 }
 
