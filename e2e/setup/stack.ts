@@ -1,7 +1,7 @@
 // One E2E stack: everything it owns derives from its id, so stacks (two per run, and runs from other
 // worktrees) share one Docker daemon without a name or a port in common. No vitest import: run.ts,
 // global.ts and fixtures.ts all use this.
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { createServer } from 'node:net'
 import { join } from 'node:path'
@@ -37,6 +37,8 @@ export interface StackNames {
   // Image repository of the hello-world app: RollHook discovers and prunes by this name on the shared daemon.
   helloImage: string
   registryHost: string
+  // The stack's pusher container (see startPusher).
+  pusher: string
   dir: string
 }
 
@@ -47,6 +49,7 @@ export function stackNames(stack: StackConfig): StackNames {
     network: `e2e_traefik_${stack.id}`,
     helloImage: `rollhook-e2e-hello-${stack.id}`,
     registryHost: `localhost:${stack.rollhookPort}`,
+    pusher: `rollhook-e2e-pusher-${stack.id}`,
     // RollHook runs the rollout from the compose file's directory and compose names the project after it, so the
     // directory is named like the project the stack starts.
     dir: join(E2E_DIR, '.stacks', stack.id, `hello-${stack.id}`),
@@ -113,6 +116,128 @@ export async function freePorts(count: number): Promise<number[]> {
     await Promise.all(probes.map((p) => new Promise((resolve) => p.close(resolve))))
   }
   return ports
+}
+
+// Every image goes into RollHook's registry from a second Docker daemon, never from the daemon that deploys it: the
+// deploying daemon must hold no tag of it, so a deploy only passes when the tag arrived through the registry (the host
+// built the layers and may keep them cached; the tag and manifest are what RollHook must deliver). The pusher
+// is a dind container on the host network, so localhost and the stack's RollHook port mean the same address there as on
+// the host (images are built on the host, the pusher has no build network, and streamed in). Its dockerd shares the
+// host daemon's network namespace, so it gets a bridge of its own: `--bridge=none` makes dockerd delete `docker0`,
+// which the host daemon needs for every default-network container. `--iptables=false` leaves the host's rules alone.
+// The bridge stays on the daemon's VM after teardown: it is shared by every stack and run, idle and harmless.
+const PUSHER_IMAGE = 'docker:29-dind'
+const PUSHER_BRIDGE = 'rhpusher0'
+
+// Runs a command without blocking the event loop (a push takes seconds and others run beside it); rejects with its
+// output on a non-zero exit.
+function spawnAsync(command: string, args: string[], input?: Buffer | string): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { stdio: ['pipe', 'pipe', 'pipe'] })
+    const out: Buffer[] = []
+    const err: Buffer[] = []
+    child.stdout.on('data', (chunk: Buffer) => out.push(chunk))
+    child.stderr.on('data', (chunk: Buffer) => err.push(chunk))
+    child.on('error', reject)
+    child.on('close', (code) =>
+      code === 0
+        ? resolve(Buffer.concat(out))
+        : reject(
+            new Error(
+              `${command} ${args.join(' ')} failed (${code}):\n${Buffer.concat(err).toString()}`,
+            ),
+          ),
+    )
+    child.stdin.on('error', () => {})
+    child.stdin.end(input)
+  })
+}
+
+function inPusher(stack: StackConfig, args: string[], input?: Buffer | string): Promise<Buffer> {
+  return spawnAsync(
+    'docker',
+    ['exec', ...(input === undefined ? [] : ['-i']), stackNames(stack).pusher, ...args],
+    input,
+  )
+}
+
+export function removePusher(stack: StackConfig): void {
+  docker(['rm', '-f', '-v', stackNames(stack).pusher], { ignoreErrors: true })
+}
+
+// Starts the stack's pusher, waits for its daemon and logs it in to RollHook's registry.
+export async function startPusher(stack: StackConfig, password: string): Promise<void> {
+  const names = stackNames(stack)
+  removePusher(stack)
+  docker([
+    'run',
+    '-d',
+    '--name',
+    names.pusher,
+    '--privileged',
+    '--network',
+    'host',
+    '--label',
+    `${STACK_LABEL}=${stack.id}`,
+    '-e',
+    'DOCKER_TLS_CERTDIR=',
+    '--entrypoint',
+    'sh',
+    PUSHER_IMAGE,
+    '-c',
+    // The bridge is made here, in the host's network namespace, because dockerd refuses a bridge of another name that
+    // does not exist; a second pusher finds it there already.
+    `ip link add ${PUSHER_BRIDGE} type bridge 2>/dev/null; ip addr replace 10.254.254.1/24 dev ${PUSHER_BRIDGE}; ip link set ${PUSHER_BRIDGE} up; exec dockerd-entrypoint.sh "$@"`,
+    'sh',
+    'dockerd',
+    '-H',
+    'unix:///var/run/docker.sock',
+    `--bridge=${PUSHER_BRIDGE}`,
+    '--iptables=false',
+    '--ip6tables=false',
+  ])
+  const deadline = Date.now() + 60_000
+  for (;;) {
+    try {
+      await inPusher(stack, ['docker', 'info'])
+      break
+    } catch (err) {
+      if (Date.now() > deadline || String(err).includes('is not running')) {
+        const log = await spawnAsync('sh', [
+          '-c',
+          'docker logs --tail 40 "$0" 2>&1',
+          names.pusher,
+        ]).then(
+          (b) => b.toString(),
+          (e: Error) => e.message,
+        )
+        throw new Error(`The pusher's daemon did not start:\n${log}`, { cause: err })
+      }
+      await new Promise((resolve) => setTimeout(resolve, 500))
+    }
+  }
+  await inPusher(
+    stack,
+    ['docker', 'login', names.registryHost, '--username', 'rollhook', '--password-stdin'],
+    password,
+  )
+}
+
+// Pushes localTag as remoteTag from the pusher. A localTag the pusher does not hold yet is streamed in from the host
+// daemon first; a tag the pusher already holds (an earlier push of it) is used as it is.
+export async function pushImage(
+  stack: StackConfig,
+  localTag: string,
+  remoteTag: string,
+): Promise<void> {
+  const held = await inPusher(stack, ['docker', 'image', 'inspect', localTag]).then(
+    () => true,
+    () => false,
+  )
+  if (!held)
+    await inPusher(stack, ['docker', 'load'], await spawnAsync('docker', ['save', localTag]))
+  await inPusher(stack, ['docker', 'tag', localTag, remoteTag])
+  await inPusher(stack, ['docker', 'push', remoteTag])
 }
 
 // docker login and logout rewrite ~/.docker/config.json as a whole, so two stacks (or two runs) doing it at once

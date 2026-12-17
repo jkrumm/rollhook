@@ -4,6 +4,7 @@ import {
   adminHeaders,
   BASE_URL,
   pollJobUntilDone,
+  pushImage,
   REGISTRY_HOST,
   ROLLHOOK_SECRET,
   HELLO_IMAGE,
@@ -97,9 +98,8 @@ describe('registry proxy — push and deploy round-trip', () => {
   it('push new tag via proxy then deploy succeeds', async () => {
     const TAG = `${REGISTRY_HOST}/${HELLO_IMAGE}:v3`
 
-    // Tag from the already-built v1 image and push via RollHook's registry proxy
-    execFileSync('docker', ['tag', `${HELLO_IMAGE}:v1`, TAG])
-    execFileSync('docker', ['push', TAG], { stdio: 'inherit' })
+    // Tag the v1 image the pusher holds and push it via RollHook's registry proxy
+    await pushImage(`${HELLO_IMAGE}:v1`, TAG)
 
     // Verify the tag now appears in the registry
     const tagsRes = await fetch(`${BASE_URL}/v2/${HELLO_IMAGE}/tags/list`, {
@@ -118,5 +118,33 @@ describe('registry proxy — push and deploy round-trip', () => {
     const { job_id } = (await deployRes.json()) as { job_id: string }
     const job = await pollJobUntilDone(job_id, 90_000)
     expect(job.status).toBe('success')
+  }, 120_000)
+})
+
+describe('registry proxy — the deploying daemon holds nothing it was not sent', () => {
+  it('a tag is on the host daemon only after the deploy pulled it through the registry', async () => {
+    const TAG = `${REGISTRY_HOST}/${HELLO_IMAGE}:v4`
+    const onHost = (): boolean => {
+      try {
+        execFileSync('docker', ['image', 'inspect', TAG], { stdio: 'ignore' })
+        return true
+      } catch {
+        return false
+      }
+    }
+
+    await pushImage(`${HELLO_IMAGE}:v1`, TAG)
+    expect(onHost()).toBe(false)
+
+    const deployRes = await fetch(`${BASE_URL}/deploy`, {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify({ image_tag: TAG }),
+    })
+    expect(deployRes.status).toBe(200)
+    const { job_id } = (await deployRes.json()) as { job_id: string }
+    const job = await pollJobUntilDone(job_id, 90_000)
+    expect(job.status).toBe('success')
+    expect(onHost()).toBe(true)
   }, 120_000)
 })

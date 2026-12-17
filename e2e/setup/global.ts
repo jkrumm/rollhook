@@ -1,18 +1,23 @@
 // Per-stack setup, run once by each vitest process of e2e/run.ts: starts the stack's infrastructure (Traefik, mock OIDC
-// server, RollHook with its embedded registry), pushes the hello-world images run.ts built and starts the app at v1.
+// server, RollHook with its embedded registry), pushes the hello-world images run.ts built from a second Docker daemon
+// (the pusher) and starts the app at v1, which the deploying daemon pulls through the registry.
 // The stack's id, ports and image come from E2E_STACK_CONFIG; everything else derives from them (setup/stack.ts).
 import type { TestProject } from 'vitest/node'
-import { exec, execSync } from 'node:child_process'
+import { execSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
 import {
   composeEnv,
+  docker,
   E2E_DIR,
   readStackEnv,
+  pushImage,
+  removePusher,
   removeStack,
   ROLLHOOK_SECRET,
   stackNames,
+  startPusher,
   withDockerConfigLock,
 } from './stack.ts'
 
@@ -105,16 +110,18 @@ export async function setup(project: TestProject): Promise<void> {
     ),
   )
 
-  // Push the images to RollHook's embedded registry so the executor's docker pull step succeeds
-  for (const tag of TAGS) {
-    execSync(
-      `docker tag ${names.helloImage}:${tag} ${names.registryHost}/${names.helloImage}:${tag}`,
+  // Push the images to RollHook's embedded registry from the pusher, so the executor's docker pull step has to fetch
+  // them: the host daemon keeps no copy of what it deploys.
+  await startPusher(stack, ROLLHOOK_SECRET)
+  lap('pusher up')
+  const push = (tag: string): Promise<void> =>
+    pushImage(
+      stack,
+      `${names.helloImage}:${tag}`,
+      `${names.registryHost}/${names.helloImage}:${tag}`,
     )
-  }
   // v1 first: the others share its layers, so pushed together they upload the same blobs again. The app starts at v1
   // while v2 and v-unhealthy go up.
-  const push = (tag: string): Promise<void> =>
-    run(`docker push ${names.registryHost}/${names.helloImage}:${tag}`)
   await push('v1')
   const rest = Promise.all(TAGS.slice(1).map(push))
   lap('v1 pushed')
@@ -128,6 +135,9 @@ export async function setup(project: TestProject): Promise<void> {
   await waitForUrl(`http://localhost:${stack.traefikPort}/version`, 30_000)
 
   await rest
+  // run.ts built the images on this daemon: drop its copies of the stack's tags, so the daemon holds nothing RollHook
+  // did not deliver (v1 is already pulled by the app's compose).
+  docker(['rmi', ...TAGS.map((tag) => `${names.helloImage}:${tag}`)])
   lap('ready')
   project.provide('stack', stack)
 }
@@ -154,22 +164,13 @@ export async function teardown(): Promise<void> {
     composeHello('down -v -t 1')
   } finally {
     composeE2E('down -v -t 1')
+    removePusher(stack)
     removeStack(stack.id)
     await withDockerConfigLock(() =>
       execSync(`docker logout ${names.registryHost}`, { stdio: 'ignore' }),
     ).catch(() => {})
     console.log(`stack ${stack.id}: torn down in ${((Date.now() - started) / 1000).toFixed(1)} s`)
   }
-}
-
-// Async execSync: runs a shell command, rejects with its output on a non-zero exit.
-function run(command: string): Promise<void> {
-  return new Promise((resolve, reject) => {
-    exec(command, { maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
-      if (err) reject(new Error(`${command} failed:\n${stdout}${stderr}`, { cause: err }))
-      else resolve()
-    })
-  })
 }
 
 async function waitForUrl(url: string, timeoutMs: number): Promise<void> {

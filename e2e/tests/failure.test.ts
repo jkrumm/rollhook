@@ -86,14 +86,17 @@ describe('failed deployment lifecycle', () => {
 
 // One validate failure end to end (no healthcheck). The other validate checks are covered by
 // internal/jobs/steps/validate_test.go; only a real daemon can prove the failed job's
-// stored error and logs. The image is re-tagged from hello-world:v1 so discover finds the
+// stored error and logs. The image is re-tagged from the hello-world v1 the stack's app runs, so discover finds the
 // container. Validate fails before pull, so no registry push is needed.
 describe('validate failure', () => {
   let containerId: string
 
   beforeAll(() => {
     const tag = `rollhook-validate-nohc-${STACK_ID}:v1`
-    execFileSync('docker', ['tag', `${HELLO_IMAGE}:v1`, tag])
+    // The host daemon holds only what RollHook delivered: v1 is there while the app runs it, and the pull is a no-op.
+    const delivered = `${REGISTRY_HOST}/${HELLO_IMAGE}:v1`
+    execFileSync('docker', ['pull', '--quiet', delivered], { stdio: 'ignore' })
+    execFileSync('docker', ['tag', delivered, tag])
     containerId = startContainerWithLabels(tag, {
       'com.docker.compose.project.config_files': join(
         E2E_DIR,
