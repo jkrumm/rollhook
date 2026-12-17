@@ -1,0 +1,3 @@
+kind: Changed
+body: 'The dashboard is one screen: the services and what runs now with the last deploy of each, the 20 most recent deploys with the reason a failed one gave, and a click on a deploy opens its log (live while it runs) and the container output of a failed rollout. It is read only: open it with the link that rollhook token create prints, which carries a read token.'
+time: 2026-12-17T21:00:00.000000+01:00

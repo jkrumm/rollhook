@@ -4,12 +4,10 @@ WORKDIR /app
 COPY package.json bun.lock tsconfig.json ./
 COPY apps/dashboard/package.json apps/dashboard/
 COPY apps/marketing/package.json apps/marketing/
-COPY packages/ui/package.json packages/ui/
 COPY e2e/package.json e2e/
 RUN --mount=type=cache,target=/root/.bun/install/cache \
     bun install --frozen-lockfile --ignore-scripts
 COPY apps/dashboard/ apps/dashboard/
-COPY packages/ui/ packages/ui/
 RUN bun run --filter @rollhook/dashboard build
 
 FROM golang:1.27.5-alpine AS go-builder

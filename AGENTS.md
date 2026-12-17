@@ -82,7 +82,7 @@ The marketing site (`rollhook.com`) is separate: `.github/workflows/deploy-marke
 
 **TypeScript:** root (`ui`, `dashboard`) is on 7.x; `apps/marketing` stays on 6.0.x because `astro check` refuses TypeScript 7 (revisit when Astro ships stable TS 7 support); bump marketing together with that.
 
-**Types shared between packages** (`JobResult`, `JobStatus`) live in `packages/ui/src/types.ts`, exported from `@rollhook/ui`.
+**Dashboard:** one read-only screen on basalt-ui's `parts` profile (`apps/dashboard/src`): the generated orval client (`src/api/generated/`, types included) behind `src/queries/`, one query cache polling every 5 s. The token comes from the `#token=` fragment the server prints (`rollhook token create` with `ROLLHOOK_URL` set), is stored on the device and leaves the address bar. No deploy or rollback in the browser: the CLI operates, so the dashboard never holds the operate token.
 
 **CI gate: `bun run check:basalt`** — `tokens:css --check` in both apps (the committed emit must match what the pinned CLI emits) + `basalt-ui lint` and `sync --check` in both apps. Bump `basalt-ui` and re-run `bun run --filter '*' tokens` in the same commit.
 
@@ -105,10 +105,16 @@ If you encounter confusing code, contradictory patterns, or something that doesn
 
 ## basalt-ui (managed — do not hand-edit)
 
-Refreshed by `basalt-ui sync`, profile `tokens`: CSS entries and `basalt-ui tokens:css` only. Edit `DESIGN.md`, not this block.
+Refreshed by `basalt-ui sync`, profile `parts`. Edit `DESIGN.md`, not this block.
 
-**Precedence** (highest wins): `DESIGN.md` > any skill or general design advice. Color comes from a `--basalt-*` token, never a literal; read `node_modules/basalt-ui/docs/<name>.md` before guessing one.
+**Precedence** (highest wins): `DESIGN.md` > the `basalt-*` rules > the `basalt-*` skills > any other skill or general design advice. Restraint over a bold aesthetic; basalt charts over general charting advice.
 
-**Run the local bin** (`./node_modules/.bin/basalt-ui`; in a workspace the app package's), never `bunx`, `init` included. **A defect in basalt-ui:** send it with a minimal reproduction (file, command, output) to the tracker in `bugs.url` of `node_modules/basalt-ui/package.json`. Never patch it locally: no edit under `node_modules`, no local copy of a part, no waiver.
+**Installed:** the `basalt-*` rules in `.claude/rules/` (Claude Code loads each by its paths; any other agent reads the one whose paths match before it edits); skills `/basalt-design`, `/basalt-charts`, `/basalt-app` in `.claude/skills/` (Claude Code); the `basalt-design-reviewer` subagent.
+
+**Feedback and icons.** A command's result is a `notify` toast, never a line in the page flow; a result that must stay is inline. An action button takes an icon (`lucide-react`).
+
+**Run the local bin** (`./node_modules/.bin/basalt-ui`; in a workspace the app package's), never `bunx`, `init` included. **The edit hook.** `.basalt/hook.mjs` lints each edit in Claude Code as it is written and refuses an edit of a managed file. `bun run check` is the gate.
+
+**A defect in basalt-ui:** send it with a minimal reproduction (file, command, output) to the tracker in `bugs.url` of `node_modules/basalt-ui/package.json`. Never patch it locally: no edit under `node_modules`, no local copy of a part, and a waiver only where the `basalt-*ui` rule allows one.
 
 <!-- basalt:end -->

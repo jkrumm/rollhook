@@ -62,3 +62,5 @@ docs/waves/evidence/shots/
 docs/waves/evidence/shots-2.8.0/
 docs/waves/evidence/shots-live/
 .design-parity/
+shots-*/
+.basalt/last-shot.json
