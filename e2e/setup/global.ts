@@ -181,7 +181,7 @@ export async function teardown(): Promise<void> {
 // Async execSync: runs a shell command, rejects with its output on a non-zero exit.
 function run(command: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    exec(command, (err, stdout, stderr) => {
+    exec(command, { maxBuffer: 64 * 1024 * 1024 }, (err, stdout, stderr) => {
       if (err) reject(new Error(`${command} failed:\n${stdout}${stderr}`, { cause: err }))
       else resolve()
     })
