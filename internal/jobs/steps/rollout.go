@@ -38,11 +38,11 @@ func runCompose(ctx context.Context, dir string, args ...string) ([]byte, error)
 // Rollout performs a zero-downtime rolling deploy:
 // scale up new containers, wait for health, drain old containers.
 // On any failure after scale-up it rolls back new containers before returning the error.
-func Rollout(ctx context.Context, api dockerpkg.API, composePath, service, project, imageTag string, healthTimeoutMS, drainDelayMS int, logFn func(string)) error {
-	return rollout(ctx, api, runCompose, composePath, service, project, imageTag, healthTimeoutMS, drainDelayMS, logFn)
+func Rollout(ctx context.Context, api dockerpkg.API, composePath, service, project, imageTag string, skipPull bool, healthTimeoutMS, drainDelayMS int, logFn func(string)) error {
+	return rollout(ctx, api, runCompose, composePath, service, project, imageTag, skipPull, healthTimeoutMS, drainDelayMS, logFn)
 }
 
-func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, composePath, service, project, imageTag string, healthTimeoutMS, drainDelayMS int, rawLog func(string)) (err error) {
+func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, composePath, service, project, imageTag string, skipPull bool, healthTimeoutMS, drainDelayMS int, rawLog func(string)) (err error) {
 	cwd := filepath.Dir(composePath)
 
 	// Replicas are awaited in parallel, so the log callback must be goroutine-safe.
@@ -96,13 +96,13 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, comp
 	// 2. Scale up via docker compose subprocess. Naming the service with --no-deps keeps
 	// compose off the rest of the project: a bare `up` pulls, creates and starts every
 	// sibling, so one unpullable sibling image would fail this deploy.
-	out, err := compose(ctx, cwd,
-		"-f", composePath,
-		"--env-file", tmpEnv,
-		"up", "-d", "--no-deps", "--no-recreate",
-		"--scale", fmt.Sprintf("%s=%d", service, scaleCount),
-		service,
-	)
+	upArgs := []string{"-f", composePath, "--env-file", tmpEnv, "up", "-d"}
+	if skipPull {
+		// A service with pull_policy: always would otherwise pull the tag the host already has.
+		upArgs = append(upArgs, "--pull", "never")
+	}
+	upArgs = append(upArgs, "--no-deps", "--no-recreate", "--scale", fmt.Sprintf("%s=%d", service, scaleCount), service)
+	out, err := compose(ctx, cwd, upArgs...)
 	if err != nil {
 		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 			if line = strings.TrimSpace(line); line != "" {
