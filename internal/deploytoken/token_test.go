@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jkrumm/rollhook/internal/registry"
+	"github.com/jkrumm/rollhook/internal/receiver"
 )
 
 const secret = "test-secret-8"
@@ -41,19 +41,12 @@ func TestParseRejects(t *testing.T) {
 		"missing signature": Prefix + body,
 		"expired":           mintAt(secret, scope, time.Now().Add(-time.Second)),
 		"empty scope":       Mint(secret, Scope{}),
-		"registry token":    registry.MintRegistryToken(secret, "myapp"),
+		"registry token":    receiver.MintRegistryToken(secret, "rollhook.example.com/myapp"),
 	}
 	for name, tok := range cases {
 		if _, ok := Parse(secret, tok); ok {
 			t.Errorf("%s: Parse accepted %q", name, tok)
 		}
-	}
-}
-
-func TestDeployTokenNotAcceptedByRegistry(t *testing.T) {
-	tok := Mint(secret, scope)
-	if registry.ValidateRegistryToken(secret, tok) {
-		t.Fatal("registry accepted a deploy token")
 	}
 }
 

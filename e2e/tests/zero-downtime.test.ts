@@ -108,7 +108,7 @@ describe('zero-downtime rolling deployment', () => {
     const logText = await logsRes.text()
     expect(logText).toContain('[discover] ')
     expect(logText).toContain('[validate]')
-    expect(logText).toContain('[pull]')
+    expect(logText).toContain('[image]')
     expect(logText).toContain('[rollout]')
     expect(logText).not.toContain('[executor] ERROR:')
   })

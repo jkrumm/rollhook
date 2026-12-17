@@ -38,7 +38,7 @@ func fastTiming(t *testing.T) {
 func runRollout(t *testing.T, ctx context.Context, f *dockertest.Fake, compose composeRunner) ([]string, error) {
 	t.Helper()
 	var logs []string
-	err := rollout(ctx, f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", false, 2000, 0, func(l string) { logs = append(logs, l) })
+	err := rollout(ctx, f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 2000, 0, func(l string) { logs = append(logs, l) })
 	return logs, err
 }
 
@@ -141,7 +141,7 @@ func TestRollout_SuccessDoesNotRollBack(t *testing.T) {
 
 	// Stale exited container must not inflate the scale target: 2 running -> 4.
 	// --no-deps and the trailing service name keep compose off sibling services.
-	want := []string{"up", "-d", "--no-deps", "--no-recreate", "--scale", "web=4", "web"}
+	want := []string{"up", "-d", "--no-deps", "--no-recreate", "--pull", "never", "--scale", "web=4", "web"}
 	if got := composeArgs[max(0, len(composeArgs)-len(want)):]; !slices.Equal(got, want) {
 		t.Errorf("compose args = %v, want them to end with %v", composeArgs, want)
 	}
@@ -149,28 +149,6 @@ func TestRollout_SuccessDoesNotRollBack(t *testing.T) {
 	slices.Sort(removed)
 	if want := []string{"old1", "old2", "stale"}; !slices.Equal(removed, want) {
 		t.Errorf("removed = %v, want %v (old drained, stale cleaned, new kept)", removed, want)
-	}
-}
-
-func TestRollout_SkipPullPassesPullNever(t *testing.T) {
-	fastTiming(t)
-
-	f := newFake("new1")
-	add(f, "old1", "running")
-
-	var composeArgs []string
-	err := rollout(context.Background(), f, func(_ context.Context, _ string, args ...string) ([]byte, error) {
-		composeArgs = args
-		add(f, "new1", "running")
-		return nil, nil
-	}, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", true, 2000, 0, func(string) {})
-	if err != nil {
-		t.Fatalf("rollout: %v", err)
-	}
-
-	i := slices.Index(composeArgs, "--pull")
-	if i < 0 || i+1 >= len(composeArgs) || composeArgs[i+1] != "never" {
-		t.Errorf("compose args = %v, want --pull never so compose does not pull an operate job's image", composeArgs)
 	}
 }
 
@@ -197,7 +175,7 @@ func TestRollout_ReplicasWaitInParallel(t *testing.T) {
 			add(f, id, "running")
 		}
 		return nil, nil
-	}, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", false, 700, 0, func(string) {})
+	}, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 700, 0, func(string) {})
 	if err != nil {
 		t.Fatalf("rollout: %v", err)
 	}
@@ -226,7 +204,7 @@ func TestRollout_DrainDelay(t *testing.T) {
 			add(f, "new1", "running")
 			return nil, nil
 		}
-		return rollout(ctx, f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", false, 2000, int(delay/time.Millisecond), func(string) {})
+		return rollout(ctx, f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 2000, int(delay/time.Millisecond), func(string) {})
 	}
 
 	t.Run("old container is drained only after the delay", func(t *testing.T) {

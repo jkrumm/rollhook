@@ -20,7 +20,7 @@ import (
 	"github.com/jkrumm/rollhook/internal/docker/dockertest"
 	"github.com/jkrumm/rollhook/internal/jobs"
 	"github.com/jkrumm/rollhook/internal/middleware"
-	"github.com/jkrumm/rollhook/internal/registry"
+	"github.com/jkrumm/rollhook/internal/receiver"
 )
 
 // fullServer wires every route that takes a bearer token the way cmd/rollhook
@@ -53,13 +53,16 @@ func fullServer(t *testing.T) (http.Handler, *db.Store, *dockertest.Fake) {
 	humaAPI := humachi.New(r, humaCfg)
 	humaAPI.UseMiddleware(middleware.HumaAuth(humaAPI, testSecret, nil))
 	api.RegisterDeploy(humaAPI, exec, store, cli, cfg.SyncTimeout())
-	api.RegisterAuthToken(humaAPI, testSecret, cli)
+	api.RegisterAuthToken(humaAPI, testSecret, "", cli)
 	api.RegisterJobsAPI(humaAPI, store)
 	api.RegisterServices(humaAPI, cli, store)
 	r.With(middleware.RequireAuthAllowScoped(testSecret, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir))
-	proxy := registry.NewProxy("http://127.0.0.1:1", testSecret)
-	r.Handle("/v2/", proxy)
-	r.Handle("/v2/*", proxy)
+	rc, err := receiver.New(receiver.Config{Dir: t.TempDir(), Secret: testSecret, Loader: cli})
+	if err != nil {
+		t.Fatalf("receiver: %v", err)
+	}
+	r.Handle("/v2/", rc)
+	r.Handle("/v2/*", rc)
 	return r, store, cli
 }
 

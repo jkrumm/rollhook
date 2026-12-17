@@ -13,15 +13,23 @@ import (
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 	"github.com/jkrumm/rollhook/internal/jobs/steps"
 	oidcpkg "github.com/jkrumm/rollhook/internal/oidc"
-	"github.com/jkrumm/rollhook/internal/registry"
+	"github.com/jkrumm/rollhook/internal/receiver"
 )
 
 type TokenInput struct {
+	host string
 	Body struct {
 		ImageName string `json:"image_name" required:"true" doc:"Image repository without tag: a bare name (myapp), a path suffix (org/myapp) or the full repository (ghcr.io/org/myapp). Matched on whole path segments against the image of the running service; a registry-qualified name only matches that registry."`
 		Project   string `json:"project,omitempty" doc:"Compose project (com.docker.compose.project) of the target service. Only needed when the image runs in more than one Compose service."`
 		Service   string `json:"service,omitempty" doc:"Compose service (com.docker.compose.service) of the target service. Only needed when the image runs in more than one Compose service."`
 	}
+}
+
+// Resolve records the Host the request was made to: the scope of the registry
+// token is the host the image is pushed under.
+func (i *TokenInput) Resolve(ctx huma.Context) []error {
+	i.host = ctx.Host()
+	return nil
 }
 
 type TokenOutput struct {
@@ -32,7 +40,9 @@ type TokenOutput struct {
 	}
 }
 
-func RegisterAuthToken(humaAPI huma.API, secret string, cli dockerpkg.API) {
+// RegisterAuthToken serves POST /auth/token. publicURL is ROLLHOOK_URL: the host
+// of the registry token's scope, as the push receiver names it.
+func RegisterAuthToken(humaAPI huma.API, secret, publicURL string, cli dockerpkg.API) {
 	huma.Register(humaAPI, huma.Operation{
 		OperationID: "post-auth-token",
 		Method:      http.MethodPost,
@@ -76,10 +86,11 @@ func RegisterAuthToken(humaAPI huma.API, secret string, cli dockerpkg.API) {
 		out.Status = http.StatusOK
 		// Both credentials are short-lived HMAC tokens — never the static secret.
 		// Both are bound to the repository the discovered Compose service runs,
-		// never to the caller's image_name: the registry token to its /v2/ path,
+		// never to the caller's image_name: the registry token to its /v2/ path on this host,
 		// the deploy token to the full repository and that service (and read
 		// access to that repository's jobs).
-		out.Body.Token = registry.MintRegistryToken(secret, dockerpkg.RegistryPath(disc.Image))
+		out.Body.Token = receiver.MintRegistryToken(secret,
+			receiver.Repository(publicURL, input.host, dockerpkg.RegistryPath(disc.Image)))
 		out.Body.Secret = deploytoken.Mint(secret, deploytoken.Scope{
 			Repo:    disc.Image,
 			Project: disc.Project,

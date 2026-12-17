@@ -10,6 +10,8 @@ services:
     # IMAGE_TAG is the full image URI — written by RollHook before each deploy.
     # global.ts copies this file into a directory of its own with a .env: E2E_STACK, E2E_NETWORK, E2E_REGISTRY.
     image: ${IMAGE_TAG:-${E2E_REGISTRY}/rollhook-e2e-hello-${E2E_STACK}:v1}
+    # RollHook serves pushes only, so a compose file that says `always` must still deploy: the rollout passes --pull never.
+    pull_policy: always
     environment:
       PORT: '3000'
     healthcheck:

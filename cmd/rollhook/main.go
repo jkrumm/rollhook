@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"syscall"
 	"time"
@@ -23,7 +24,7 @@ import (
 	"github.com/jkrumm/rollhook/internal/jobs"
 	"github.com/jkrumm/rollhook/internal/middleware"
 	oidcpkg "github.com/jkrumm/rollhook/internal/oidc"
-	"github.com/jkrumm/rollhook/internal/registry"
+	"github.com/jkrumm/rollhook/internal/receiver"
 	"github.com/jkrumm/rollhook/internal/state"
 )
 
@@ -83,17 +84,12 @@ func serve() {
 	cfg := config.Load()
 	dataDir := cfg.DataDir
 
-	// Start Zot registry subprocess before opening the HTTP port.
-	mgr := registry.NewManager(dataDir, secret, cfg.RegistryKeepTags)
-	if err := mgr.Start(ctx); err != nil {
-		log.Fatalf("failed to start registry: %v", err)
-	}
-
 	// Database
 	sqlDB, err := db.Open(dataDir)
 	if err != nil {
 		log.Fatalf("failed to open database: %v", err)
 	}
+	logOldRegistryDir(dataDir)
 	store := db.NewStore(sqlDB)
 	store.MarkInterruptedJobsFailed()
 
@@ -186,20 +182,28 @@ func serve() {
 	r.Get("/openapi", serveScalar)
 
 	api.RegisterHealth(humaAPI)
-	api.RegisterReady(humaAPI, cli, secret, mgr.State)
+	api.RegisterReady(humaAPI, cli, secret)
 	api.RegisterDeploy(humaAPI, exec, store, cli, cfg.SyncTimeout())
-	api.RegisterAuthToken(humaAPI, secret, cli)
+	api.RegisterAuthToken(humaAPI, secret, os.Getenv("ROLLHOOK_URL"), cli)
 	api.RegisterJobsAPI(humaAPI, store)
 	api.RegisterServices(humaAPI, cli, store)
 
 	// SSE log stream — registered directly on Chi to bypass huma's response wrapping.
 	r.With(middleware.RequireAuthAllowScoped(secret, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir))
 
-	// OCI distribution routes — proxied to internal Zot (127.0.0.1:5000).
-	proxyHandler := registry.NewProxy("http://127.0.0.1:5000", secret)
-	r.Handle("/v2", proxyHandler)
-	r.Handle("/v2/", proxyHandler)
-	r.Handle("/v2/*", proxyHandler)
+	// OCI distribution routes — the push receiver loads a pushed image straight into Docker.
+	rc, err := receiver.New(receiver.Config{
+		Dir:       filepath.Join(dataDir, "receiver"),
+		Secret:    secret,
+		PublicURL: os.Getenv("ROLLHOOK_URL"),
+		Loader:    cli,
+	})
+	if err != nil {
+		log.Fatalf("failed to start the push receiver: %v", err)
+	}
+	r.Handle("/v2", rc)
+	r.Handle("/v2/", rc)
+	r.Handle("/v2/*", rc)
 
 	// Dashboard SPA — serve static files from public/, fallback to index.html.
 	// Gracefully skipped if public/ doesn't exist (e.g. local dev without a build).
@@ -248,8 +252,6 @@ func serve() {
 		if !exec.Drain(5 * time.Minute) {
 			cancelJobs()
 		}
-		// Stop registry and HTTP server.
-		_ = mgr.Stop()
 		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		_ = srv.Shutdown(shutdownCtx)
@@ -260,4 +262,24 @@ func serve() {
 		log.Fatal(err)
 	}
 	slog.Info("RollHook stopped")
+}
+
+// logOldRegistryDir reports the registry directory an earlier RollHook kept under
+// DATA_DIR. Nothing reads it any more; it is never deleted here.
+func logOldRegistryDir(dataDir string) {
+	dir := filepath.Join(dataDir, "registry")
+	if _, err := os.Stat(dir); err != nil {
+		return
+	}
+	var size int64
+	_ = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() {
+			return nil
+		}
+		if info, infoErr := d.Info(); infoErr == nil {
+			size += info.Size()
+		}
+		return nil
+	})
+	slog.Info("old registry data is no longer used and can be deleted", "path", dir, "size_mb", size>>20)
 }

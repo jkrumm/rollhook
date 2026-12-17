@@ -38,7 +38,7 @@ func main() {
 	api.RegisterHealth(humaAPI)
 	api.RegisterReady(humaAPI, nil, "")
 	api.RegisterDeploy(humaAPI, nil, nil, nil, 0)
-	api.RegisterAuthToken(humaAPI, "", nil)
+	api.RegisterAuthToken(humaAPI, "", "", nil)
 	api.RegisterJobsAPI(humaAPI, nil)
 	api.RegisterServices(humaAPI, nil, nil)
 

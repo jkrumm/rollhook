@@ -1,7 +1,14 @@
 import type { StackConfig } from './stack.ts'
 import { execFileSync } from 'node:child_process'
 import { inject } from 'vitest'
-import { E2E_DIR, pushImage as pushFromPusher, ROLLHOOK_SECRET, stackNames } from './stack.ts'
+import {
+  E2E_DIR,
+  pushImage as pushFromPusher,
+  pushImageWithWrongToken as pushWithWrongTokenFromPusher,
+  pushMultiPlatformImage as pushMultiPlatformFromPusher,
+  ROLLHOOK_SECRET,
+  stackNames,
+} from './stack.ts'
 
 // The stack of this vitest process: global.ts started it and provides its config. Every host, port and name below
 // derives from it, so the tests do not know which of the run's stacks they run in.
@@ -59,7 +66,7 @@ export function getContainerCount(nameFilter: string = CONTAINER_NAME_FILTER): n
   }
 }
 
-// Pushes a tag to RollHook's registry from the stack's pusher daemon (setup/stack.ts), never from the daemon that deploys
+// Pushes a tag to RollHook from the stack's pusher daemon (setup/stack.ts), never from the daemon that deploys
 // it. A localTag the pusher holds (the hello-world tags setup pushed) needs no host copy.
 export function pushImage(localTag: string, remoteTag: string): Promise<void> {
   return pushFromPusher(stack, localTag, remoteTag)
@@ -89,6 +96,20 @@ export function createAccessToken(scope: 'read' | 'operate', name: string): stri
 
 export function bearer(token: string): HeadersInit {
   return { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
+}
+
+// Rejects: the receiver refuses the credentials.
+export function pushImageWithWrongToken(localTag: string, remoteTag: string): Promise<void> {
+  return pushWithWrongTokenFromPusher(stack, localTag, remoteTag)
+}
+
+export function pushMultiPlatformImage(remoteTag: string): Promise<void> {
+  return pushMultiPlatformFromPusher(stack, remoteTag)
+}
+
+// The directory of the stack's hello-world compose file.
+export function stackDir(): string {
+  return names.dir
 }
 
 export function adminHeaders(): HeadersInit {

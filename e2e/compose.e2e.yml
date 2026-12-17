@@ -47,7 +47,7 @@ services:
   # RollHook runs as a container — mirrors real production deployment.
   # PROJECT_ROOT is set by global.ts to the monorepo root so that compose file paths
   # discovered from Docker labels (absolute host paths) are accessible inside this container.
-  # The embedded Zot registry runs inside this container and is proxied at /v2/*.
+  # The push receiver runs inside this container and answers /v2/*.
   rollhook:
     image: ${E2E_SERVER_IMAGE}
     pull_policy: never

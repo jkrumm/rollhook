@@ -13,12 +13,12 @@ const IMAGE_V1 = `${REGISTRY_HOST}/${HELLO_IMAGE}:v1`
 const NONEXISTENT_IMAGE = `${REGISTRY_HOST}/${HELLO_IMAGE}:no-such-tag`
 
 // One successful deploy (full pipeline → all log prefixes) and one failing deploy
-// (pull fails fast → no rollout log) — gives us fixtures for all jobs API assertions.
+// (the image was never pushed → no rollout log) — gives us fixtures for all jobs API assertions.
 let completedJobId: string
 let failedJobId: string
 
 beforeAll(async () => {
-  // Successful deploy: IMAGE_V1 runs the full pipeline, producing [validate] [pull] [rollout] logs
+  // Successful deploy: IMAGE_V1 runs the full pipeline, producing [validate] [image] [rollout] logs
   const successRes = await fetch(`${BASE_URL}/deploy`, {
     method: 'POST',
     headers: webhookHeaders(),
@@ -28,7 +28,7 @@ beforeAll(async () => {
   const successBody = (await successRes.json()) as { job_id: string }
   completedJobId = successBody.job_id
 
-  // Failed deploy: nonexistent image fails at pull in ~3s, no rollout runs
+  // Failed deploy: an image nobody pushed fails at the pull step at once, no rollout runs
   const failRes = await fetch(`${BASE_URL}/deploy`, {
     method: 'POST',
     headers: adminHeaders(),
@@ -70,16 +70,16 @@ describe('jobs API', () => {
     expect(text).toContain('[executor]')
     expect(text).toContain('[discover]')
     expect(text).toContain('[validate]')
-    expect(text).toContain('[pull]')
+    expect(text).toContain('[image]')
     expect(text).toContain('[rollout]')
   })
 
-  it('failed job logs contain pull error but not rollout', async () => {
+  it('failed job logs contain the push-first error but not rollout', async () => {
     const logRes = await fetch(`${BASE_URL}/jobs/${failedJobId}/logs`, { headers: adminHeaders() })
     expect(logRes.status).toBe(200)
 
     const text = await logRes.text()
-    expect(text).toContain('[pull]')
+    expect(text).toContain('is not on this host; push it first')
     expect(text).toContain('[executor] ERROR:')
     expect(text).not.toContain('[rollout]')
   })

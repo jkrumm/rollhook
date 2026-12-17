@@ -71,7 +71,7 @@ func TestPullImage_ForwardsStatusAndSurfacesErrors(t *testing.T) {
 	f.PullBody = `{"status":"Pulling fs layer"}` + "\n" + `{"status":"Status: Downloaded newer image for reg/app:v1"}` + "\n"
 
 	var logged []string
-	if err := docker.PullImage(context.Background(), f, "reg/app:v1", func(l string) { logged = append(logged, l) }, ""); err != nil {
+	if err := docker.PullImage(context.Background(), f, "reg/app:v1", func(l string) { logged = append(logged, l) }); err != nil {
 		t.Fatalf("PullImage: %v", err)
 	}
 	if want := []string{"Status: Downloaded newer image for reg/app:v1"}; !slices.Equal(logged, want) {
@@ -79,7 +79,7 @@ func TestPullImage_ForwardsStatusAndSurfacesErrors(t *testing.T) {
 	}
 
 	f.PullBody = `{"error":"manifest unknown"}`
-	err := docker.PullImage(context.Background(), f, "reg/app:v1", func(string) {}, "")
+	err := docker.PullImage(context.Background(), f, "reg/app:v1", func(string) {})
 	if err == nil || !strings.Contains(err.Error(), "manifest unknown") {
 		t.Errorf("a stream error must fail the pull, got: %v", err)
 	}

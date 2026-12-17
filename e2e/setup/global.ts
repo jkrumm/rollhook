@@ -1,6 +1,6 @@
 // Per-stack setup, run once by each vitest process of e2e/run.ts: starts the stack's infrastructure (Traefik, mock OIDC
-// server, RollHook with its embedded registry), pushes the hello-world images run.ts built from a second Docker daemon
-// (the pusher) and starts the app at v1, which the deploying daemon pulls through the registry.
+// server, RollHook with its push receiver), pushes the hello-world images run.ts built from a second Docker daemon
+// (the pusher) and starts the app at v1, which the push put into the deploying daemon.
 // The stack's id, ports and image come from E2E_STACK_CONFIG; everything else derives from them (setup/stack.ts).
 import type { TestProject } from 'vitest/node'
 import { execSync } from 'node:child_process'
@@ -38,7 +38,7 @@ function composeE2E(args: string): void {
 }
 
 // The hello-world app runs from a copy of its compose file in the stack's own directory: RollHook writes nothing there,
-// but compose reads the .env beside the file, which carries the stack's id, network and registry. The directory sits
+// but compose reads the .env beside the file, which carries the stack's id, network and registry host. The directory sits
 // in the checkout because RollHook's container sees the checkout at the same path.
 function composeHello(args: string): void {
   execSync(
@@ -85,11 +85,11 @@ export async function setup(project: TestProject): Promise<void> {
     console.log(`stack ${stack.id}: ${what} after ${((Date.now() - started) / 1000).toFixed(1)} s`)
   writeHelloProject()
 
-  // Start infrastructure (Traefik) and RollHook container (with embedded Zot registry)
+  // Start infrastructure (Traefik) and the RollHook container
   try {
     composeE2E('up -d')
 
-    // Wait for RollHook to be ready (Zot starts inside before app.listen(), so registry is also ready)
+    // Wait for RollHook to be ready; the receiver is part of the same HTTP server
     await waitForUrl(`http://localhost:${stack.rollhookPort}/health`, 30_000)
   } catch (err) {
     // Compose only reports "container exited (1)"; the cause is in the container's log, which
@@ -100,7 +100,7 @@ export async function setup(project: TestProject): Promise<void> {
 
   lap('RollHook up')
 
-  // Authenticate with the embedded registry via the OCI proxy
+  // Authenticate with the push receiver
   await withDockerConfigLock(() =>
     execSync(
       `docker login ${names.registryHost} --username rollhook --password ${ROLLHOOK_SECRET}`,
@@ -110,8 +110,7 @@ export async function setup(project: TestProject): Promise<void> {
     ),
   )
 
-  // Push the images to RollHook's embedded registry from the pusher, so the executor's docker pull step has to fetch
-  // them: the host daemon keeps no copy of what it deploys.
+  // Push the images to RollHook from the pusher: the host daemon holds only what the receiver loaded into it.
   await startPusher(stack, ROLLHOOK_SECRET)
   lap('pusher up')
   const push = (tag: string): Promise<void> =>
@@ -126,8 +125,9 @@ export async function setup(project: TestProject): Promise<void> {
   const rest = Promise.all(TAGS.slice(1).map(push))
   lap('v1 pushed')
 
-  // Start hello-world app at v1
-  composeHello('up -d --no-deps hello-world')
+  // Start hello-world app at v1, which the push of v1 loaded into the host daemon. --pull never: its compose file says
+  // pull_policy: always, and RollHook serves no images.
+  composeHello('up -d --no-deps --pull never hello-world')
 
   // Wait for hello-world to be routable through Traefik before starting any tests.
   // Traefik discovers container labels within ~100ms but needs its healthcheck to pass
@@ -136,7 +136,7 @@ export async function setup(project: TestProject): Promise<void> {
 
   await rest
   // run.ts built the images on this daemon: drop its copies of the stack's tags, so the daemon holds nothing RollHook
-  // did not deliver (v1 is already pulled by the app's compose).
+  // did not deliver.
   docker(['rmi', ...TAGS.map((tag) => `${names.helloImage}:${tag}`)])
   lap('ready')
   project.provide('stack', stack)

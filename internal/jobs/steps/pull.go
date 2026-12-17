@@ -2,6 +2,7 @@ package steps
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -27,16 +28,34 @@ var transientPullErrors = []string{
 	"504 Gateway Timeout",
 }
 
-// Pull pulls imageTag, logging high-signal events via logFn. A transient
-// transfer failure is retried after each of pullRetryDelays.
-// secret is the ROLLHOOK_SECRET used to authenticate against localhost registries.
-func Pull(ctx context.Context, api dockerpkg.API, imageTag, secret string, logFn func(string)) error {
+// Pull makes imageTag available on the Docker host, logging high-signal events
+// via logFn.
+//
+// An image named under RollHook's own host is never pulled: RollHook serves
+// pushes only, so a push put the image into Docker, and it is either there or it
+// must be pushed first. Any other image is pulled, a transient transfer failure
+// retried after each of pullRetryDelays.
+func Pull(ctx context.Context, api dockerpkg.API, imageTag string, logFn func(string)) error {
+	if dockerpkg.IsOwnRegistry(imageTag) {
+		return ensureOnHost(ctx, api, imageTag, logFn)
+	}
 	logFn(fmt.Sprintf("[pull] Pulling %s", imageTag))
 	return retryTransientPull(ctx, pullRetryDelays, logFn, func() error {
 		return dockerpkg.PullImage(ctx, api, imageTag, func(line string) {
 			logFn(fmt.Sprintf("[pull] %s", line))
-		}, secret)
+		})
 	})
+}
+
+func ensureOnHost(ctx context.Context, api dockerpkg.API, imageTag string, logFn func(string)) error {
+	if _, err := api.InspectImage(ctx, imageTag); err != nil {
+		if errors.Is(err, dockerpkg.ErrNotFound) {
+			return fmt.Errorf("image %s is not on this host; push it first", imageTag)
+		}
+		return fmt.Errorf("inspecting image %s: %w", imageTag, err)
+	}
+	logFn(fmt.Sprintf("[image] %s is on this host", imageTag))
+	return nil
 }
 
 // retryTransientPull runs pull, and again after each delay while it keeps

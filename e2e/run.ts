@@ -26,7 +26,7 @@ const FILE_SECONDS: Record<string, number> = {
   'tests/zero-downtime.test.ts': 26,
   'tests/queue.test.ts': 23,
   'tests/rollout-failure.test.ts': 21,
-  'tests/registry-proxy.test.ts': 15,
+  'tests/push.test.ts': 40,
   'tests/deploy.test.ts': 12,
   'tests/services.test.ts': 30,
   'tests/jobs.test.ts': 12,

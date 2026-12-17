@@ -7,7 +7,7 @@
 
 Receives a deploy webhook from GitHub Actions, pulls the new image, rolls it out one container at a time — each gated on a healthcheck passing — streams logs live to CI. No config files. Stateless auto-discovery from running container labels.
 
-**Built-in OCI registry** — push your images directly to RollHook, no GHCR or Docker Hub needed. One service, one secret, zero external dependencies.
+**Push target** — `docker push` your images directly to RollHook, no GHCR or Docker Hub needed. A push loads the image into Docker on the host; RollHook serves no images back.
 
 ---
 
@@ -68,7 +68,7 @@ docker compose -f /srv/stacks/my-api/compose.yml up -d
 
 ### 3. Trigger deploys from GitHub Actions
 
-RollHook ships a built-in OCI registry — push your image directly to RollHook, no separate registry needed. Deploys use GitHub Actions OIDC, so no deploy token sits in your CI secrets.
+RollHook accepts `docker push` — push your image directly to RollHook, no separate registry needed. The push loads the image into Docker on the host; nobody can `docker pull` from RollHook. Deploys use GitHub Actions OIDC, so no deploy token sits in your CI secrets.
 
 ```yaml
 name: Deploy
@@ -138,7 +138,7 @@ See [`e2e/hello-world/`](e2e/hello-world/) for a complete reference app.
 | `ROLLHOOK_SECRET`             | yes      | Admin/static bearer token (min 7 chars)                                                                                                                  |
 | `ROLLHOOK_URL`                | no       | Public server URL — OIDC `aud` check, ntfy click-through links                                                                                           |
 | `ROLLHOOK_OIDC_ISSUER`        | no       | OIDC issuer URL (default: GitHub Actions)                                                                                                                |
-| `DATA_DIR`                    | no       | SQLite DB, job logs and registry storage (image: `/data`, mount a volume)                                                                                |
+| `DATA_DIR`                    | no       | SQLite DB, job logs and the push receiver's blob cache (image: `/data`, mount a volume)                                                                  |
 | `PORT`                        | no       | HTTP listen port (default `7700`)                                                                                                                        |
 | `ROLLHOOK_HEALTH_TIMEOUT_MS`  | no       | Max wait for a new container to turn healthy (default `60000`)                                                                                           |
 | `ROLLHOOK_DRAIN_DELAY_MS`     | no       | Wait after new containers turn healthy before the old ones are stopped, so the reverse proxy routes to the new ones first (default `5000`, `0` disables) |
@@ -154,7 +154,6 @@ See [`e2e/hello-world/`](e2e/hello-world/) for a complete reference app.
 | `OTEL_EXPORTER_OTLP_HEADERS`  | no       | Comma-separated `key=value` headers (e.g. `Authorization=Bearer ...`)                                                                                    |
 | `DEPLOY_ENVIRONMENT`          | no       | Sets `deployment.environment.name` on the OTLP log (`prod` or `dev`); omitted if unset                                                                   |
 | `OTEL_RESOURCE_ATTRIBUTES`    | no       | Comma-separated `key=value` resource attributes (percent-encoded values); override the defaults below except `service.name`                              |
-| `ROLLHOOK_REGISTRY_KEEP_TAGS` | no       | Tags kept per repo in the built-in registry (default `5`, `0` = keep forever)                                                                            |
 | `ROLLHOOK_IMAGE_KEEP_COUNT`   | no       | Docker images kept per app on the host (default `5`, `0` = disable pruning)                                                                              |
 | `ROLLHOOK_LOG_RETENTION_DAYS` | no       | Days a job log file is kept (default `30`, `0` = disable pruning)                                                                                        |
 
@@ -162,7 +161,7 @@ See [`e2e/hello-world/`](e2e/hello-world/) for a complete reference app.
 
 ## Persistence and Docker socket access
 
-**Data.** The image sets `DATA_DIR=/data`, owned by the non-root `rollhook` user. [`compose.yml`](compose.yml) mounts the `rollhook-data` volume there, so the database, job logs and every image pushed to the built-in registry survive container recreation. If you mount your own volume or bind mount, mount it at `/data` (or change `DATA_DIR`) and make it writable for the `rollhook` user.
+**Data.** The image sets `DATA_DIR=/data`, owned by the non-root `rollhook` user. [`compose.yml`](compose.yml) mounts the `rollhook-data` volume there, so the database and job logs survive container recreation (images live in Docker on the host). If you mount your own volume or bind mount, mount it at `/data` (or change `DATA_DIR`) and make it writable for the `rollhook` user.
 
 **Socket.** RollHook runs as a non-root user without the `docker` group, so a bind-mounted `/var/run/docker.sock` (`root:docker`, mode `0660`) is unreadable and `/ready` returns `503`. Grant the socket's group with `group_add`, and put the host's gid in your `.env`:
 
@@ -188,7 +187,7 @@ Interactive docs at `/openapi` on your running instance. Key routes:
 | `GET`  | `/jobs`           | bearer       | History (`?app=&status=&limit=`)                                   |
 | `GET`  | `/health`         | none         | Liveness — `{ status, version }`                                   |
 | `GET`  | `/ready`          | none         | Readiness — `{ status, docker }`                                   |
-| `*`    | `/v2/*`           | bearer/basic | Built-in OCI registry (push & pull)                                |
+| `*`    | `/v2/*`           | bearer/basic | OCI push target (push only; other requests answer 404)             |
 
 **Auth:** `POST /auth/token` accepts GitHub Actions OIDC JWTs and returns an image-scoped registry credential plus a short-lived deploy token (field `secret`, never `ROLLHOOK_SECRET`). The deploy token is bound to the full image repository (registry host + path) of the service it was issued for and to that Compose service. It is valid only for `POST /deploy` of that repository to that service and for `GET /jobs/{id}` / `GET /jobs/{id}/logs` of that repository's jobs. All other routes require `Bearer <ROLLHOOK_SECRET>` or, where the next paragraph allows it, an access token.
 
@@ -209,7 +208,7 @@ If the name matches more than one repository, or the same repository runs in mor
 
 **Liveness vs readiness:** `/health` reports only that the process is up; `/ready` also verifies the Docker daemon is reachable and returns `503` when it is not. A RollHook that cannot reach Docker will fail every deploy, so point your **monitoring** (Uptime Kuma, Prometheus, …) at `/ready` — that is the alert you want, and polling it is also what drives RollHook's daemon-connectivity logging to stderr.
 
-Keep **container and reverse-proxy healthchecks on `/health`**. Failing a container healthcheck on a downstream dependency cascades: Traefik's Docker provider drops containers that Docker reports as unhealthy from its configuration entirely, so a daemon blip would `404` every route on the host — including the built-in registry at `/v2/*`, which does not touch the daemon — and suppress the `503` that names the endpoint RollHook failed to dial. Anonymous callers get the status fields only; a bearer token adds `docker_host` and the underlying `detail`, which are also always written to stderr.
+Keep **container and reverse-proxy healthchecks on `/health`**. Failing a container healthcheck on a downstream dependency cascades: Traefik's Docker provider drops containers that Docker reports as unhealthy from its configuration entirely, so a daemon blip would `404` every route on the host — including the push receiver at `/v2/*`, which does not touch the daemon — and suppress the `503` that names the endpoint RollHook failed to dial. Anonymous callers get the status fields only; a bearer token adds `docker_host` and the underlying `detail`, which are also always written to stderr.
 
 ---
 
@@ -242,7 +241,6 @@ Notification failures are written to the job log — they never affect job statu
 
 RollHook bounds disk growth on three fronts, all on by default and all configurable via env var:
 
-- `ROLLHOOK_REGISTRY_KEEP_TAGS` (default `5`) — the built-in OCI registry keeps only the `N` most-recently-pushed tags per repository; older tags are untagged and their blobs reclaimed by garbage collection. Set to `0` to keep every pushed tag forever.
 - `ROLLHOOK_IMAGE_KEEP_COUNT` (default `5`) — after each successful deploy, RollHook prunes Docker images for the deployed app on the host, keeping the `N` most recent plus the just-deployed image. Images backing any container — running or stopped — are never removed. Set to `0` to disable image pruning. This only applies to images that still carry a repo tag: apps deployed with a unique/immutable tag per build (the recommended pattern) are pruned as described above, but apps that reuse a moving tag like `:latest` leave the predecessor's layers untagged (`<none>:<none>`) on every pull, which RollHook's reference-filtered prune structurally cannot see. Run `docker image prune` yourself for those.
 - `ROLLHOOK_LOG_RETENTION_DAYS` (default `30`) — job log files older than `N` days are deleted on a daily sweep. Set to `0` to disable log pruning.
 
@@ -250,5 +248,4 @@ Pruning is best-effort: failures are logged but never fail a deploy.
 
 Two scope notes worth knowing:
 
-- **Registry retention applies at startup, with no grace period.** Tags beyond `ROLLHOOK_REGISTRY_KEEP_TAGS` are removed within seconds of RollHook starting, and the artifacts are unrecoverable. `gcDelay` does not delay this. Set the value before restarting an instance with existing history.
 - **Host image pruning is deploy-triggered and repo-scoped.** It only prunes an app's images when that app deploys, so an app that stops deploying keeps its images indefinitely. Existing accumulation from before this feature is not swept either — run `docker image prune -af` once to reclaim it.
