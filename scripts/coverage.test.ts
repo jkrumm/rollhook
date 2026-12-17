@@ -7,11 +7,12 @@ import { join } from 'node:path'
 const root = new URL('..', import.meta.url).pathname
 const mod = 'github.com/jkrumm/rollhook'
 
-type Block = { file: string; stmts: number; hit: boolean }
+type Block = { file: string; stmts: number; hit: boolean; line?: number }
 
 function floor(blocks: Block[], env: Record<string, string> = {}): { code: number; out: string } {
   const lines = blocks.map(
-    (b, i) => `${mod}/${b.file}:${i + 1}.1,${i + 1}.9 ${b.stmts} ${b.hit ? 1 : 0}`,
+    (b, i) =>
+      `${mod}/${b.file}:${b.line ?? i + 1}.1,${b.line ?? i + 1}.9 ${b.stmts} ${b.hit ? 1 : 0}`,
   )
   const profile = join(mkdtempSync(join(tmpdir(), 'coverage-')), 'cover.out')
   writeFileSync(profile, ['mode: set', ...lines].join('\n') + '\n')
@@ -88,6 +89,18 @@ describe('the coverage floor', () => {
     expect(floor(blocks).code).toBe(1)
     expect(floor(blocks, { COVER_TOTAL_MIN: '70' }).code).toBe(0)
     expect(floor(blocks, { COVER_TOTAL_MIN: '70', COVER_PKG_MIN: '75' }).code).toBe(1)
+  })
+
+  test('a block that appears twice counts once, covered if any copy was hit', () => {
+    const block = { file: 'internal/a/a.go', stmts: 10, hit: false, line: 7 }
+    const { code, out } = floor([
+      block,
+      { ...block, hit: true },
+      { ...block, hit: true },
+      { file: 'internal/a/b.go', stmts: 0, hit: false },
+    ])
+    expect(code).toBe(0)
+    expect(out).toContain('(10 of 10 statements)')
   })
 
   test('a profile with nothing under internal/ is no pass', () => {
