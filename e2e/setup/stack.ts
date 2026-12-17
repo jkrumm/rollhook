@@ -17,6 +17,8 @@ export const ROLLHOOK_SECRET = 'e2e-secret-token'
 export const STACK_LABEL = 'rollhook.e2e.stack'
 // A stack older than this is a crashed run's leftover, whoever started it.
 export const STALE_MS = 2 * 60 * 60 * 1000
+// The id of e2e/dev.env: never swept.
+const DEV_STACK = 'dev'
 
 export interface StackConfig {
   id: string
@@ -188,13 +190,17 @@ function listStacks(): Map<string, number> {
     }),
   )
   if (networks.length > 0) {
-    const rows = docker(['network', 'inspect', '--format', '{{.Name}} {{.Created}}', ...networks], {
-      ignoreErrors: true,
-    })
+    // json: the plain Go time prints with spaces, and Date.parse needs the RFC 3339 form.
+    const rows = docker(
+      ['network', 'inspect', '--format', '{{.Name}} {{json .Created}}', ...networks],
+      {
+        ignoreErrors: true,
+      },
+    )
     for (const row of lines(rows)) {
       const [name, created] = row.split(' ')
       if (name?.startsWith('e2e_traefik_') && created)
-        note(name.slice('e2e_traefik_'.length), created)
+        note(name.slice('e2e_traefik_'.length), created.replaceAll('"', ''))
     }
   }
   return newest
@@ -206,10 +212,12 @@ function listStacks(): Map<string, number> {
 export function sweepStale(now = Date.now()): string[] {
   const stale = new Set<string>()
   for (const [id, at] of listStacks()) if (now - at > STALE_MS) stale.add(id)
+  // `bun run dev:server` keeps the stack of e2e/dev.env up for as long as the developer works.
+  stale.delete(DEV_STACK)
   const dir = join(E2E_DIR, '.stacks')
   if (existsSync(dir)) {
     for (const id of readdirSync(dir)) {
-      if (now - statSync(join(dir, id)).mtimeMs > STALE_MS) stale.add(id)
+      if (id !== DEV_STACK && now - statSync(join(dir, id)).mtimeMs > STALE_MS) stale.add(id)
     }
   }
   for (const id of stale) {

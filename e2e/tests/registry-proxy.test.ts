@@ -54,7 +54,7 @@ describe('registry proxy — catalog and tags', () => {
     expect(body.repositories).toContain(HELLO_IMAGE)
   })
 
-  it('/v2/${HELLO_IMAGE}/tags/list returns all pushed tags', async () => {
+  it('/v2/<image>/tags/list returns all pushed tags', async () => {
     const res = await fetch(`${BASE_URL}/v2/${HELLO_IMAGE}/tags/list`, {
       headers: registryHeaders(),
     })
