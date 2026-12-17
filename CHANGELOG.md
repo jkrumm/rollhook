@@ -2,6 +2,16 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.27.0 - 2026-12-17
+
+### Added
+
+* The first deploy of an app needs no container started by hand: set `ROLLHOOK_APPS_DIR` and RollHook finds the service in its compose file there, checks `rollhook.allowed_repos` from the file, starts one replica and removes it again when it does not turn healthy; `GET /services` lists it as `not_deployed` until then.
+
+### Changed
+
+* The dashboard is one screen: the services and what runs now with the last deploy of each, the 20 most recent deploys with the reason a failed one gave, and a click on a deploy opens its log (live while it runs) and the container output of a failed rollout. It is read only: open it with the link that rollhook token create prints, which carries a read token.
+* Every deploy is one OpenTelemetry trace from the request to the last drained container, with metrics and logs beside it, when OTEL_EXPORTER_OTLP_ENDPOINT is set: the job is a span of the request that created it, GET /jobs/{id} returns its trace_id and the CLI passes TRACEPARENT on.
 ## 1.26.0 - 2026-12-17 — Rollback, clear failures and a dry run
 RollHook can now roll a service back to an earlier version still on the host, check a deploy or a compose file before it runs, and say why a failed deploy failed. Pushover and Slack notifications are gone: send to NOTIFICATION_WEBHOOK_URL instead.
 
