@@ -225,11 +225,11 @@ func serve() {
 
 	api.RegisterHealth(humaAPI)
 	api.RegisterReady(humaAPI, cli, secret)
-	api.RegisterDeploy(humaAPI, exec, store, cli, cfg.SyncTimeout())
+	api.RegisterDeploy(humaAPI, exec, store, cli, cfg.SyncTimeout(), cfg.AppsDir)
 	api.RegisterRollback(humaAPI, exec, store, cli, cfg.SyncTimeout())
-	api.RegisterAuthToken(humaAPI, secret, os.Getenv("ROLLHOOK_URL"), cli)
+	api.RegisterAuthToken(humaAPI, secret, os.Getenv("ROLLHOOK_URL"), cli, cfg.AppsDir)
 	api.RegisterJobsAPI(humaAPI, store, dataDir)
-	api.RegisterServices(humaAPI, cli, store)
+	api.RegisterServices(humaAPI, cli, store, cfg.AppsDir)
 
 	// SSE log stream — registered directly on Chi to bypass huma's response wrapping.
 	r.With(middleware.RequireAuthAllowScoped(secret, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir))

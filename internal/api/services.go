@@ -31,6 +31,8 @@ const (
 	stateStarting  = "starting"
 	stateUnhealthy = "unhealthy"
 	stateStopped   = "stopped"
+	// stateNotDeployed is a service declared in a compose file under ROLLHOOK_APPS_DIR with no container yet.
+	stateNotDeployed = "not_deployed"
 )
 
 // Replica is one container of a service that can serve or is about to.
@@ -55,7 +57,7 @@ type Service struct {
 	Image      string      `json:"image" doc:"Image repository the service runs, registry host included, without tag or digest"`
 	Version    string      `json:"version" doc:"Tag of the image reference the newest replica was created from; empty when it was created from a digest"`
 	Digest     string      `json:"digest" doc:"Registry digest (sha256:...) of the image the newest replica runs; the image ID when the image has no registry digest, for example one loaded from an archive"`
-	State      string      `json:"state" enum:"running,starting,unhealthy,stopped" doc:"Worst replica state: unhealthy, then starting, then running; stopped when no replica is alive"`
+	State      string      `json:"state" enum:"running,starting,unhealthy,stopped,not_deployed" doc:"Worst replica state: unhealthy, then starting, then running; stopped when no replica is alive; not_deployed when the service is declared in a compose file under ROLLHOOK_APPS_DIR and no container of it exists yet"`
 	Replicas   []Replica   `json:"replicas" doc:"Containers that run or are starting; none while the service is stopped"`
 	LastJob    *ServiceJob `json:"last_job,omitempty" doc:"Newest deploy job of this service; absent when RollHook never deployed it"`
 	RollbackTo []string    `json:"rollback_to" doc:"Tags of earlier successful deploys whose image is still on the host, newest first, without the running version"`
@@ -66,17 +68,18 @@ type listServicesOutput struct {
 }
 
 // RegisterServices registers GET /services.
-func RegisterServices(humaAPI huma.API, cli dockerpkg.API, store *db.Store) {
+// appsDir is ROLLHOOK_APPS_DIR: its compose files list as not_deployed until a first deploy.
+func RegisterServices(humaAPI huma.API, cli dockerpkg.API, store *db.Store, appsDir string) {
 	huma.Register(humaAPI, huma.Operation{
 		OperationID: "get-services",
 		Method:      http.MethodGet,
 		Path:        "/services",
 		Summary:     "List the services RollHook can deploy",
-		Description: "Lists every Compose service on the Docker host that RollHook can deploy: one whose image references IMAGE_TAG or whose containers carry a rollhook.allowed_repos label. One entry per project and service, ordered by project then service, with what runs now (image, version, digest, state, replicas), the newest deploy job and the versions a rollback can return to. Environment variables and the labels of a container are never returned. Accepts the static ROLLHOOK_SECRET or an access token of either scope.",
+		Description: "Lists every Compose service on the Docker host that RollHook can deploy: one whose image references IMAGE_TAG or whose containers carry a rollhook.allowed_repos label, or one declared in a compose file under ROLLHOOK_APPS_DIR that has no container yet (state not_deployed). One entry per project and service, ordered by project then service, with what runs now (image, version, digest, state, replicas), the newest deploy job and the versions a rollback can return to. Environment variables and the labels of a container are never returned. Accepts the static ROLLHOOK_SECRET or an access token of either scope.",
 		Tags:        []string{"Services"},
 		Security:    []map[string][]string{{"bearer": {}}},
 	}, func(ctx context.Context, _ *struct{}) (*listServicesOutput, error) {
-		services, err := listServices(ctx, cli, store)
+		services, err := listServices(ctx, cli, store, appsDir)
 		if err != nil {
 			if errors.Is(err, dockerpkg.ErrDaemonUnreachable) {
 				slog.Error("docker daemon unreachable while listing services", "docker_host", cli.DaemonHost(), "error", err)
@@ -91,7 +94,7 @@ func RegisterServices(humaAPI huma.API, cli dockerpkg.API, store *db.Store) {
 // listServices reads the daemon and the job history into one entry per
 // deployable Compose service. A service is deployable when any of its containers
 // carries rollhook.allowed_repos, or its compose file's image references IMAGE_TAG.
-func listServices(ctx context.Context, cli dockerpkg.API, store *db.Store) ([]Service, error) {
+func listServices(ctx context.Context, cli dockerpkg.API, store *db.Store, appsDir string) ([]Service, error) {
 	containers, err := cli.ListContainers(ctx, dockerpkg.ListContainersOptions{All: true})
 	if err != nil {
 		return nil, err
@@ -127,6 +130,26 @@ func listServices(ctx context.Context, cli dockerpkg.API, store *db.Store) ([]Se
 		}
 		services = append(services, svc)
 	}
+
+	// A service of a compose file under the apps directory with no container, running or not, is not deployed yet.
+	for _, fs := range steps.ListFileServices(appsDir) {
+		if _, hasContainers := groups[key{fs.Project, fs.Service}]; hasContainers {
+			continue
+		}
+		svc := Service{
+			Project: fs.Project, Service: fs.Service, Image: fs.Image, State: stateNotDeployed,
+			Replicas: []Replica{}, RollbackTo: []string{},
+		}
+		if store != nil {
+			if err := addJobHistory(ctx, cli, store, &svc, fs.ComposePath); err != nil {
+				return nil, err
+			}
+		}
+		services = append(services, svc)
+	}
+	slices.SortFunc(services, func(a, b Service) int {
+		return strings.Compare(a.Project+"/"+a.Service, b.Project+"/"+b.Service)
+	})
 	return services, nil
 }
 

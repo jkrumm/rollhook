@@ -7,7 +7,7 @@
  */
 
 /**
- * Worst replica state: unhealthy, then starting, then running; stopped when no replica is alive
+ * Worst replica state: unhealthy, then starting, then running; stopped when no replica is alive; not_deployed when the service is declared in a compose file under ROLLHOOK_APPS_DIR and no container of it exists yet
  */
 export type ServiceState = typeof ServiceState[keyof typeof ServiceState];
 
@@ -17,4 +17,5 @@ export const ServiceState = {
   starting: 'starting',
   unhealthy: 'unhealthy',
   stopped: 'stopped',
+  not_deployed: 'not_deployed',
 } as const;

@@ -60,11 +60,7 @@ networks:
     external: true
 ```
 
-Start the app manually once so RollHook can discover it from the running container's labels:
-
-```bash
-docker compose -f /srv/stacks/my-api/compose.yml up -d
-```
+Put the file where RollHook reads it: in `ROLLHOOK_APPS_DIR` (the reference `compose.yml` sets it to `COMPOSE_DIR`), directly or one directory below, as `compose.yml`, `compose.yaml`, `docker-compose.yml` or `docker-compose.yaml`. The first deploy needs no container started by hand: RollHook finds the service by the repository in its `image:` default, checks `rollhook.allowed_repos` and `rollhook.allowed_refs` from the file, and starts one replica with the same health check. If it does not turn healthy, the container is removed and nothing runs. `GET /services` lists the service as `not_deployed` until then. Once a container runs, RollHook finds the service by that container and the file is not consulted. The file is as trusted as a container's labels (both come from the host's owner), and a symlink that leaves the directory is not followed.
 
 ### 3. Trigger deploys from GitHub Actions
 
@@ -133,29 +129,30 @@ See [`e2e/hello-world/`](e2e/hello-world/) for a complete reference app.
 
 ## Environment Variables
 
-| Var                           | Required | Description                                                                                                                                              |
-| ----------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ROLLHOOK_SECRET`             | yes      | Admin/static bearer token (min 7 chars)                                                                                                                  |
-| `ROLLHOOK_URL`                | no       | Public server URL — OIDC `aud` check, ntfy click-through links                                                                                           |
-| `ROLLHOOK_OIDC_ISSUER`        | no       | OIDC issuer URL (default: GitHub Actions)                                                                                                                |
-| `DATA_DIR`                    | no       | SQLite DB, job logs and the push receiver's blob cache (image: `/data`, mount a volume)                                                                  |
-| `PORT`                        | no       | HTTP listen port (default `7700`)                                                                                                                        |
-| `ROLLHOOK_HEALTH_TIMEOUT_MS`  | no       | Max wait for a new container to turn healthy (default `60000`)                                                                                           |
-| `ROLLHOOK_DRAIN_DELAY_MS`     | no       | Wait after new containers turn healthy before the old ones are stopped, so the reverse proxy routes to the new ones first (default `5000`, `0` disables) |
-| `ROLLHOOK_SYNC_TIMEOUT_MIN`   | no       | Max wait of a synchronous `/deploy` (default: health timeout + 5 min)                                                                                    |
-| `DOCKER_HOST`                 | no       | Docker daemon endpoint (default: local socket)                                                                                                           |
-| `PUSHOVER_USER_KEY`           | no       | Pushover mobile notifications                                                                                                                            |
-| `PUSHOVER_APP_TOKEN`          | no       | Pushover mobile notifications                                                                                                                            |
-| `NOTIFICATION_WEBHOOK_URL`    | no       | POST full job result JSON on completion                                                                                                                  |
-| `SLACK_WEBHOOK_URL`           | no       | Slack incoming-webhook URL for deploy notifications                                                                                                      |
-| `NTFY_URL`                    | no       | ntfy topic URL, optional `https://:<token>@host/topic` basic auth                                                                                        |
-| `NTFY_TOKEN`                  | no       | ntfy access token, sent as Bearer (wins over URL credentials)                                                                                            |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | no       | OTLP/HTTP base URL — emits one log per deploy as a marker                                                                                                |
-| `OTEL_EXPORTER_OTLP_HEADERS`  | no       | Comma-separated `key=value` headers (e.g. `Authorization=Bearer ...`)                                                                                    |
-| `DEPLOY_ENVIRONMENT`          | no       | Sets `deployment.environment.name` on the OTLP log (`prod` or `dev`); omitted if unset                                                                   |
-| `OTEL_RESOURCE_ATTRIBUTES`    | no       | Comma-separated `key=value` resource attributes (percent-encoded values); override the defaults below except `service.name`                              |
-| `ROLLHOOK_IMAGE_KEEP_COUNT`   | no       | Docker images kept per app on the host (default `5`, `0` = disable pruning)                                                                              |
-| `ROLLHOOK_LOG_RETENTION_DAYS` | no       | Days a job log file is kept (default `30`, `0` = disable pruning)                                                                                        |
+| Var                           | Required | Description                                                                                                                                                                                        |
+| ----------------------------- | -------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ROLLHOOK_SECRET`             | yes      | Admin/static bearer token (min 7 chars)                                                                                                                                                            |
+| `ROLLHOOK_URL`                | no       | Public server URL — OIDC `aud` check, ntfy click-through links                                                                                                                                     |
+| `ROLLHOOK_OIDC_ISSUER`        | no       | OIDC issuer URL (default: GitHub Actions)                                                                                                                                                          |
+| `DATA_DIR`                    | no       | SQLite DB, job logs and the push receiver's blob cache (image: `/data`, mount a volume)                                                                                                            |
+| `PORT`                        | no       | HTTP listen port (default `7700`)                                                                                                                                                                  |
+| `ROLLHOOK_HEALTH_TIMEOUT_MS`  | no       | Max wait for a new container to turn healthy (default `60000`)                                                                                                                                     |
+| `ROLLHOOK_DRAIN_DELAY_MS`     | no       | Wait after new containers turn healthy before the old ones are stopped, so the reverse proxy routes to the new ones first (default `5000`, `0` disables)                                           |
+| `ROLLHOOK_SYNC_TIMEOUT_MIN`   | no       | Max wait of a synchronous `/deploy` (default: health timeout + 5 min)                                                                                                                              |
+| `ROLLHOOK_APPS_DIR`           | no       | Absolute directory of app compose files (read one level deep, mounted at the same path as on the host). An app with no running container is found there, so its first deploy needs no manual start |
+| `DOCKER_HOST`                 | no       | Docker daemon endpoint (default: local socket)                                                                                                                                                     |
+| `PUSHOVER_USER_KEY`           | no       | Pushover mobile notifications                                                                                                                                                                      |
+| `PUSHOVER_APP_TOKEN`          | no       | Pushover mobile notifications                                                                                                                                                                      |
+| `NOTIFICATION_WEBHOOK_URL`    | no       | POST full job result JSON on completion                                                                                                                                                            |
+| `SLACK_WEBHOOK_URL`           | no       | Slack incoming-webhook URL for deploy notifications                                                                                                                                                |
+| `NTFY_URL`                    | no       | ntfy topic URL, optional `https://:<token>@host/topic` basic auth                                                                                                                                  |
+| `NTFY_TOKEN`                  | no       | ntfy access token, sent as Bearer (wins over URL credentials)                                                                                                                                      |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | no       | OTLP/HTTP base URL — emits one log per deploy as a marker                                                                                                                                          |
+| `OTEL_EXPORTER_OTLP_HEADERS`  | no       | Comma-separated `key=value` headers (e.g. `Authorization=Bearer ...`)                                                                                                                              |
+| `DEPLOY_ENVIRONMENT`          | no       | Sets `deployment.environment.name` on the OTLP log (`prod` or `dev`); omitted if unset                                                                                                             |
+| `OTEL_RESOURCE_ATTRIBUTES`    | no       | Comma-separated `key=value` resource attributes (percent-encoded values); override the defaults below except `service.name`                                                                        |
+| `ROLLHOOK_IMAGE_KEEP_COUNT`   | no       | Docker images kept per app on the host (default `5`, `0` = disable pruning)                                                                                                                        |
+| `ROLLHOOK_LOG_RETENTION_DAYS` | no       | Days a job log file is kept (default `30`, `0` = disable pruning)                                                                                                                                  |
 
 ---
 

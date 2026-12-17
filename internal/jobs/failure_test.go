@@ -25,7 +25,7 @@ func stepError(t *testing.T, kind db.FailureKind) error {
 	ctx := context.Background()
 	switch kind {
 	case db.FailureServiceNotFound:
-		_, err := steps.Discover(ctx, dockertest.New(), "ghcr.io/org/myapp:v1", steps.Target{})
+		_, err := steps.Discover(ctx, dockertest.New(), "ghcr.io/org/myapp:v1", steps.Target{}, "")
 		return err
 	case db.FailureServiceAmbiguous:
 		return fmt.Errorf("%w: web matches two services", steps.ErrAmbiguousImage)

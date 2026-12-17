@@ -6,7 +6,9 @@ package config
 import (
 	"log/slog"
 	"os"
+	"path/filepath"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -28,6 +30,10 @@ type Config struct {
 	HealthTimeoutMS int // ROLLHOOK_HEALTH_TIMEOUT_MS (positive)
 	SyncTimeoutMin  int // ROLLHOOK_SYNC_TIMEOUT_MIN (positive); 0 = derive from the health timeout
 	DrainDelayMS    int // ROLLHOOK_DRAIN_DELAY_MS; 0 = drain old containers immediately
+
+	// AppsDir is a directory of app compose files (ROLLHOOK_APPS_DIR, absolute); "" = discover running containers only.
+	// With it, an app that has no container yet is found by its compose file there, one level deep.
+	AppsDir string
 
 	// Zero is a documented "disable" escape hatch for these two.
 	ImageKeepCount   int // ROLLHOOK_IMAGE_KEEP_COUNT
@@ -63,6 +69,7 @@ func Load() Config {
 	}
 	return Config{
 		DataDir:          dataDir,
+		AppsDir:          envAbsDir("ROLLHOOK_APPS_DIR"),
 		HealthTimeoutMS:  envInt("ROLLHOOK_HEALTH_TIMEOUT_MS", DefaultHealthTimeoutMS, false),
 		SyncTimeoutMin:   envInt("ROLLHOOK_SYNC_TIMEOUT_MIN", 0, false),
 		DrainDelayMS:     envInt("ROLLHOOK_DRAIN_DELAY_MS", DefaultDrainDelayMS, true),
@@ -82,6 +89,20 @@ func (c Config) SyncTimeout() time.Duration {
 		healthMS = DefaultHealthTimeoutMS
 	}
 	return time.Duration(healthMS)*time.Millisecond + syncTimeoutBuffer
+}
+
+// envAbsDir reads a directory env var. Unset yields "", and so does a relative path (with a warning):
+// the compose path RollHook hands to docker compose must be absolute.
+func envAbsDir(key string) string {
+	v := strings.TrimSpace(os.Getenv(key))
+	if v == "" {
+		return ""
+	}
+	if !filepath.IsAbs(v) {
+		slog.Warn("invalid env var, ignoring: not an absolute path", "var", key, "value", v)
+		return ""
+	}
+	return filepath.Clean(v)
 }
 
 // envInt reads an integer env var. Unset, unparseable or negative values (and

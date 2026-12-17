@@ -8,7 +8,7 @@ import (
 func TestLoad_Defaults(t *testing.T) {
 	for _, k := range []string{
 		"DATA_DIR", "ROLLHOOK_HEALTH_TIMEOUT_MS", "ROLLHOOK_SYNC_TIMEOUT_MIN", "ROLLHOOK_DRAIN_DELAY_MS",
-		"ROLLHOOK_IMAGE_KEEP_COUNT", "ROLLHOOK_LOG_RETENTION_DAYS",
+		"ROLLHOOK_IMAGE_KEEP_COUNT", "ROLLHOOK_LOG_RETENTION_DAYS", "ROLLHOOK_APPS_DIR",
 	} {
 		t.Setenv(k, "")
 	}
@@ -18,6 +18,18 @@ func TestLoad_Defaults(t *testing.T) {
 	}
 	if got := Load(); got != want {
 		t.Errorf("Load() = %+v, want %+v", got, want)
+	}
+}
+
+func TestLoad_AppsDir(t *testing.T) {
+	t.Setenv("ROLLHOOK_APPS_DIR", " /srv/stacks/ ")
+	if got := Load().AppsDir; got != "/srv/stacks" {
+		t.Errorf("AppsDir = %q, want /srv/stacks", got)
+	}
+	// compose is run with the file's absolute path, so a relative directory is ignored
+	t.Setenv("ROLLHOOK_APPS_DIR", "stacks")
+	if got := Load().AppsDir; got != "" {
+		t.Errorf("relative AppsDir = %q, want empty", got)
 	}
 }
 

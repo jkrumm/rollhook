@@ -41,14 +41,15 @@ type TokenOutput struct {
 }
 
 // RegisterAuthToken serves POST /auth/token. publicURL is ROLLHOOK_URL: the host
-// of the registry token's scope, as the push receiver names it.
-func RegisterAuthToken(humaAPI huma.API, secret, publicURL string, cli dockerpkg.API) {
+// of the registry token's scope, as the push receiver names it. appsDir is
+// ROLLHOOK_APPS_DIR: where an app with no running container is found.
+func RegisterAuthToken(humaAPI huma.API, secret, publicURL string, cli dockerpkg.API, appsDir string) {
 	huma.Register(humaAPI, huma.Operation{
 		OperationID: "post-auth-token",
 		Method:      http.MethodPost,
 		Path:        "/auth/token",
 		Summary:     "Exchange a GitHub Actions OIDC JWT for a registry credential and a scoped deploy token",
-		Description: "Validates the OIDC token and checks allowed_repos/allowed_refs labels on the running service. Returns a registry password scoped to the repository that service runs for docker login and a short-lived deploy token scoped to that service (POST /deploy, GET /jobs/{id}, GET /jobs/{id}/logs). Never returns ROLLHOOK_SECRET. PR refs are always denied.",
+		Description: "Validates the OIDC token and checks allowed_repos/allowed_refs labels on the running service, or, when none runs, on the service's entry in a compose file under ROLLHOOK_APPS_DIR. Returns a registry password scoped to the repository that service runs for docker login and a short-lived deploy token scoped to that service (POST /deploy, GET /jobs/{id}, GET /jobs/{id}/logs). Never returns ROLLHOOK_SECRET. PR refs are always denied.",
 		Tags:        []string{"Auth"},
 		Security:    []map[string][]string{{"bearer": {}}},
 	}, func(ctx context.Context, input *TokenInput) (*TokenOutput, error) {
@@ -70,11 +71,12 @@ func RegisterAuthToken(humaAPI huma.API, secret, publicURL string, cli dockerpkg
 		}
 
 		// Discover the running container to get its labels, then check allowed_repos/refs.
-		// Fail-secure: if no container is running (first deploy), deny.
+		// A running container wins; with none, the compose file under ROLLHOOK_APPS_DIR (the first
+		// deploy). Fail-secure: found by neither, deny.
 		disc, err := steps.Discover(ctx, cli, imageName+":latest", steps.Target{
 			Project: strings.TrimSpace(input.Body.Project),
 			Service: strings.TrimSpace(input.Body.Service),
-		})
+		}, appsDir)
 		if err != nil {
 			return nil, discoverError(cli, err)
 		}
@@ -116,7 +118,7 @@ func discoverError(cli dockerpkg.API, err error) error {
 		// Fail-secure authorization denial: no running container means
 		// allowed_repos cannot be verified, so this is deliberately a 403,
 		// not a lookup-miss status.
-		return huma.NewError(http.StatusForbidden, "service not found — ensure the app is running before requesting a registry credential or deploying with a deploy token")
+		return huma.NewError(http.StatusForbidden, "service not found — ensure the app is running, or declared in a compose file under ROLLHOOK_APPS_DIR, before requesting a registry credential or deploying with a deploy token")
 	default:
 		return huma.NewError(http.StatusInternalServerError, "service discovery failed: "+err.Error())
 	}
