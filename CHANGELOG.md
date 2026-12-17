@@ -2,6 +2,13 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.28.0 - 2026-12-17 — README and rollhook.com say what RollHook is now
+The README and rollhook.com describe RollHook as it works today: an image pushed into the host's Docker, deployed from GitHub Actions or the command line, with notifications through a webhook or ntfy.
+
+
+### Changed
+
+* The README and rollhook.com describe the push into Docker, the rollhook command line and notifications through a webhook or ntfy, and the long reference moved to docs/REFERENCE.md.
 ## 1.27.1 - 2026-12-17
 
 ### Fixed

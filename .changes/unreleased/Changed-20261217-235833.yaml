@@ -1,3 +1,0 @@
-kind: Changed
-body: The README and rollhook.com describe the push into Docker, the rollhook command line and notifications through a webhook or ntfy, and the long reference moved to docs/REFERENCE.md.
-time: 2026-12-17T23:58:33.174975+01:00
