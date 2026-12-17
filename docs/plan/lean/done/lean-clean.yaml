@@ -1,7 +1,9 @@
 title: "Thin entry point, stricter lint, a coverage floor"
-seat: {role: lead, moveUp: true}
+seat: { role: lead, moveUp: true }
 prio: 64
-needs: ["lean-first","lean-otel"]
+needs: [ "lean-first", "lean-otel" ]
+issue: 8108
+outcome: done
 facts:
   why: |-
     After the features, main.go holds all wiring and three packages sit below half covered (jobs 40 %, middleware 37 %, docker 46 %, measured 2026-12-17). The linter runs three rules. The owner, 2026-12-17: "clean architecture, very good maintainability, good test coverage while being an efficient test coverage".
