@@ -1,8 +1,11 @@
 title: "Production runs without the registry"
 repo: vps
-seat: {role: lead, moveUp: true}
+seat: { role: lead, moveUp: true }
 prio: 78
-needs: ["lean-cutover", "lean-shutdown", "lean-keep"]
+needs: [ "lean-cutover", "lean-shutdown", "lean-keep" ]
+issue: 8085
+outcome: done
+closed: 2026-12-17T20:38:32.090Z
 facts:
   why: |-
     The change counts once real apps deploy through it. Cloudflare in front is the one part the proof could not cover.

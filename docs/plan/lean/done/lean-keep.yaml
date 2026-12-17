@@ -1,6 +1,9 @@
 title: "The image cleanup keeps what RollHook can roll back to"
 repo: vps
 prio: 80
+issue: 7979
+outcome: done
+closed: 2026-12-17T14:35:49.874Z
 facts:
   why: |-
     The nightly job removes unused images older than 48 hours, the disk-pressure job after 12. RollHook will hold its last five images per app only in Docker, so a rollback two days later would find nothing.

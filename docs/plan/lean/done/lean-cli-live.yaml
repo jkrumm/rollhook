@@ -1,8 +1,11 @@
 title: "The rollhook CLI on our machines, with a skill"
 repo: dotfiles
-seat: {role: lead, moveUp: true}
+seat: { role: lead, moveUp: true }
 prio: 74
-needs: ["lean-live", "lean-failure", "lean-rollback"]
+needs: [ "lean-live", "lean-failure", "lean-rollback" ]
+issue: 8097
+outcome: done
+closed: 2026-12-17T21:25:52.957Z
 facts:
   why: |-
     Agents find a CLI through rules/clis.md and its skill. Without both they keep using ssh.

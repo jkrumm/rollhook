@@ -1,7 +1,10 @@
 title: "make version and make verify ask RollHook"
 repo: email-gateway
 prio: 60
-needs: ["lean-cli-live"]
+needs: [ "lean-cli-live" ]
+issue: 8106
+outcome: done
+closed: 2026-12-17T21:44:17.257Z
 facts:
   why: |-
     make version, verify and logs read the production container over ssh. RollHook answers the first two with a read token.

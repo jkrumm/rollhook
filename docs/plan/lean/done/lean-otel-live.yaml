@@ -1,7 +1,10 @@
 title: "RollHook traces in production, on a dashboard"
 repo: vps
 prio: 68
-needs: ["lean-live","lean-otel","lean-cli-live"]
+needs: [ "lean-live", "lean-otel", "lean-cli-live" ]
+issue: 8109
+outcome: done
+closed: 2026-12-17T22:05:12.939Z
 facts:
   why: |-
     The telemetry registry knows RollHook as one log record per deploy. Traces and metrics that are not registered raise a finding, and nobody sees them.
