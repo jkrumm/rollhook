@@ -24,6 +24,10 @@ test('a service state maps to a verdict, a failed last deploy turns a running on
   expect(serviceVerdict({ ...base, state: 'running' })).toEqual({ tone: 'good', label: 'Running' })
   expect(serviceVerdict({ ...base, state: 'starting' }).tone).toBe('info')
   expect(serviceVerdict({ ...base, state: 'unhealthy' }).tone).toBe('bad')
+  expect(serviceVerdict({ replicas: [], last_job: undefined, state: 'not_deployed' })).toEqual({
+    tone: 'neutral',
+    label: 'Not deployed',
+  })
   expect(serviceVerdict({ replicas: null, last_job: undefined, state: 'stopped' }).tone).toBe(
     'neutral',
   )
