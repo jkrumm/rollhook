@@ -1,3 +1,0 @@
-kind: Removed
-body: 'RollHook no longer serves images: nobody can docker pull from it, and the bundled registry, its tag retention and ROLLHOOK_REGISTRY_KEEP_TAGS are gone.'
-time: 2026-12-17T19:33:08.455257+01:00

@@ -1,3 +1,0 @@
-kind: Added
-body: The rollhook binary is now also a command-line client — status, deploy, jobs, logs, verify and version, with json or plain output and fixed exit codes — and each release attaches builds for macOS arm64 and Linux amd64 and arm64.
-time: 2026-12-17T19:45:00.000000+01:00
