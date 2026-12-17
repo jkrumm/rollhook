@@ -1,6 +1,8 @@
 title: "rollhook on the command line: status, deploy, jobs, logs, verify"
 prio: 82
-needs: ["lean-services"]
+needs: [ "lean-services" ]
+issue: 8039
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-16: "api or CLI etc. for agents is probably way more important". Today every repo hand-writes ssh and docker calls to learn which commit is live.
