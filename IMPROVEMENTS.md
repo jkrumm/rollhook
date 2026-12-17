@@ -132,13 +132,13 @@ goroutine from polling for 30 minutes after that.
 
 ### E2E tests
 
-| Gap                                        | Status                                                                                       |
-| ------------------------------------------ | -------------------------------------------------------------------------------------------- |
-| **Rollout health failure + rollback**      | ✅ `e2e/tests/rollout-failure.test.ts` + `Dockerfile.unhealthy`                              |
-| **SIGTERM graceful shutdown**              | ⏳ Not yet — requires signalling the rollhook container and observing /health + process exit |
-| **Same image deployed twice concurrently** | ⏳ Not yet                                                                                   |
-| **Concurrent SSE streams**                 | ⏳ Not yet                                                                                   |
-| **Re-deploy to same version**              | ⏳ Not yet                                                                                   |
+| Gap                                        | Status                                                          |
+| ------------------------------------------ | --------------------------------------------------------------- |
+| **Rollout health failure + rollback**      | ✅ `e2e/tests/rollout-failure.test.ts` + `Dockerfile.unhealthy` |
+| **SIGTERM graceful shutdown**              | ✅ `e2e/tests/shutdown.test.ts` (docker stop during a rollout)  |
+| **Same image deployed twice concurrently** | ⏳ Not yet                                                      |
+| **Concurrent SSE streams**                 | ⏳ Not yet                                                      |
+| **Re-deploy to same version**              | ⏳ Not yet                                                      |
 
 ---
 
@@ -161,7 +161,7 @@ goroutine from polling for 30 minutes after that.
 | 15  | Auth middleware duplicated in tests             | Quality     | Small   | ✅     |
 | 16  | Sync deploy 30-min timeout                      | Quality     | Small   | ✅     |
 | E1  | E2E: rollout health failure + rollback          | Testing     | Medium  | ✅     |
-| E2  | E2E: SIGTERM shutdown sequence                  | Testing     | Medium  | ⏳     |
+| E2  | E2E: SIGTERM shutdown sequence                  | Testing     | Medium  | ✅     |
 | E3  | Unit: `AppFromRef` table tests                  | Testing     | Trivial | ✅     |
 | E4  | Unit: queue overflow                            | Testing     | Trivial | ✅     |
 | E5  | E2E: concurrent double-deploy                   | Testing     | Small   | ⏳     |

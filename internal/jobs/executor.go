@@ -102,6 +102,8 @@ func (e *Executor) run(ctx context.Context, job db.Job) {
 		if err := e.store.UpdateStatus(job.ID, db.StatusFailed, &msg); err != nil {
 			slog.Error("fail interrupted job", "job", job.ID, "err", err)
 		}
+		job.Status, job.Error = db.StatusFailed, &msg
+		e.notifyAsync(notifyConfigFromEnv(), job)
 		return
 	}
 
