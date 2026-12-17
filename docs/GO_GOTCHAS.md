@@ -81,7 +81,7 @@ huma routes and chi direct routes coexist on the same underlying chi router — 
 **Auth:** SSE handler must use `middleware.RequireAuthAllowScoped(secret, "stream-job-logs")` explicitly (chi middleware; plain `RequireAuth` refuses deploy tokens), not huma's security middleware.
 
 ### A log stream waits for the job, it does not poll
-`GET /jobs/{id}/logs` subscribes to `jobs.LogFeed` before its first read; the executor notifies after every log line and after the job's outcome is stored. The stream reads the status before the file, so a job that is finished at that moment has written every line it will write, and a finished job is read once. Notifications coalesce into one pending wake per reader.
+`GET /jobs/{id}/logs` subscribes to `jobs.LogFeed` before it reads the job; the executor notifies after every log line and after the job's outcome is stored. The stream reads the status before the file, so a job that is finished at that moment has written every line it will write, and a finished job is read once. Notifications coalesce into one pending wake per reader.
 
 ### `huma.Register` is safe with nil handler deps for spec generation
 `api.RegisterDeploy(humaAPI, nil, nil, nil)` works in `cmd/gendocs` because huma only invokes the handler closure on HTTP requests, not during registration. Spec is generated without any running deps.

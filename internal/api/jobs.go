@@ -181,6 +181,10 @@ func StreamLogsHandler(store *db.Store, dataDir string, feed LogFeed) http.Handl
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := chi.URLParam(r, "id")
 
+		// Subscribed before the job is read, so a job that finishes in between wakes the loop below.
+		wake, unsubscribe := feed.Subscribe(id)
+		defer unsubscribe()
+
 		job, err := store.Get(id)
 		if err != nil || job == nil || !jobVisible(r.Context(), job) {
 			http.NotFound(w, r)
@@ -205,10 +209,6 @@ func StreamLogsHandler(store *db.Store, dataDir string, feed LogFeed) http.Handl
 			fmt.Fprintf(w, "data: %s\n\n", line)
 			flusher.Flush()
 		}
-
-		// Subscribed before the first read, so news that arrives while reading is not lost.
-		wake, unsubscribe := feed.Subscribe(id)
-		defer unsubscribe()
 
 		var (
 			logFile *os.File
