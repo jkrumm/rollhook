@@ -21,6 +21,7 @@ import (
 	"github.com/jkrumm/rollhook/internal/docker/dockertest"
 	"github.com/jkrumm/rollhook/internal/jobs"
 	"github.com/jkrumm/rollhook/internal/middleware"
+	"github.com/jkrumm/rollhook/internal/state"
 )
 
 const testSecret = "test-secret-8"
@@ -29,6 +30,13 @@ const testSecret = "test-secret-8"
 // The executor's docker daemon is an empty fake, so actual deploys fail, but Submit (enqueue)
 // works fine — the async worker errors silently without affecting test responses.
 func newTestServer(t *testing.T) (http.Handler, *db.Store, string) {
+	t.Helper()
+	srv, store, dataDir, _ := newTestServerExec(t)
+	return srv, store, dataDir
+}
+
+// newTestServerExec is newTestServer that also returns the executor, for tests that drain it.
+func newTestServerExec(t *testing.T) (http.Handler, *db.Store, string, *jobs.Executor) {
 	t.Helper()
 	dataDir := t.TempDir()
 
@@ -68,7 +76,7 @@ func newTestServer(t *testing.T) (http.Handler, *db.Store, string) {
 	api.RegisterJobsAPI(humaAPI, store)
 	r.With(middleware.RequireAuthAllowScoped(testSecret, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir))
 
-	return r, store, dataDir
+	return r, store, dataDir, exec
 }
 
 func authHeader() string { return "Bearer " + testSecret }
@@ -85,6 +93,27 @@ func TestDeploy_MissingImageTag(t *testing.T) {
 	srv.ServeHTTP(w, req)
 	if w.Code != http.StatusUnprocessableEntity && w.Code != http.StatusBadRequest {
 		t.Errorf("expected 400/422, got %d", w.Code)
+	}
+}
+
+// During the shutdown drain a deploy is refused with 503 and Retry-After, and leaves no job behind.
+func TestDeploy_RefusedWhileDraining(t *testing.T) {
+	srv, store, _, exec := newTestServerExec(t)
+	exec.Drain(time.Second)
+	req := httptest.NewRequest(http.MethodPost, "/deploy?async=true",
+		strings.NewReader(`{"image_tag":"localhost:7700/myapp:v1"}`))
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Authorization", authHeader())
+	w := httptest.NewRecorder()
+	srv.ServeHTTP(w, req)
+	if w.Code != http.StatusServiceUnavailable {
+		t.Fatalf("expected 503, got %d: %s", w.Code, w.Body.String())
+	}
+	if got := w.Header().Get("Retry-After"); got != state.RetryAfterSeconds {
+		t.Errorf("Retry-After = %q, want %q", got, state.RetryAfterSeconds)
+	}
+	if jobs, err := store.List("", "", 10); err != nil || len(jobs) != 0 {
+		t.Errorf("a refused deploy left jobs behind: %v (%v)", jobs, err)
 	}
 }
 

@@ -81,7 +81,8 @@ const (
 	// shutdownDrain is how long the running deploy and the queued ones, and the uploads in flight,
 	// get to finish. New uploads and new jobs are refused (503, Retry-After) from its start.
 	shutdownDrain = 140 * time.Second
-	// shutdownCancelWait is how long the rollout gets to clean up after it was cancelled.
+	// shutdownCancelWait is how long the rollout gets to clean up after it was cancelled: it stops its new
+	// containers in parallel, so Docker's 10 s stop grace, not the replica count, sets the time it needs.
 	shutdownCancelWait = 20 * time.Second
 	// shutdownHTTP is how long the HTTP server gets to finish its open responses.
 	shutdownHTTP = 10 * time.Second

@@ -20,6 +20,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jkrumm/rollhook/internal/state"
 )
 
 // Loader is the one Docker call the receiver makes: docker.API satisfies it. The
@@ -59,9 +61,6 @@ type Receiver struct {
 	active   int           // requests being served
 	idle     chan struct{} // closed when active reaches 0 while Drain waits
 }
-
-// retryAfterSeconds is what a refused client is told to wait: a restart is a few seconds.
-const retryAfterSeconds = "10"
 
 // New prepares the cache directory, deletes uploads left over from earlier runs
 // and returns the handler.
@@ -210,7 +209,7 @@ func (rc *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	fresh := (rt.kind == routeUploadNew && r.Method == http.MethodPost) ||
 		(rt.kind == routeManifest && r.Method == http.MethodPut)
 	if !rc.enter(fresh) {
-		w.Header().Set("Retry-After", retryAfterSeconds)
+		w.Header().Set("Retry-After", state.RetryAfterSeconds)
 		writeError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "the server is shutting down: retry shortly")
 		return
 	}
