@@ -14,7 +14,7 @@ import {
   STACK_ID,
 } from '../setup/fixtures.ts'
 
-// Image tag that does not exist in the local registry → docker pull fails fast (no rollout)
+// Image tag nobody pushed: the pull step fails at once (no rollout)
 const NONEXISTENT_IMAGE = `${REGISTRY_HOST}/${HELLO_IMAGE}:does-not-exist`
 
 let failedJob: JobResult
@@ -36,20 +36,19 @@ beforeAll(async () => {
 })
 
 describe('failed deployment lifecycle', () => {
-  it('job reaches failed status when image pull fails', () => {
+  it('job reaches failed status when the image was never pushed', () => {
     expect(failedJob.status).toBe('failed')
   })
 
-  it('failed job has error field populated with docker pull message', () => {
+  it('failed job has error field populated with the push-first message', () => {
     expect(failedJob.error).toBeTruthy()
-    expect(failedJob.error).toContain('docker pull failed')
+    expect(failedJob.error).toContain('is not on this host; push it first')
   })
 
-  it('job logs contain pull step and executor error but not rollout', async () => {
+  it('job logs contain the executor error but not rollout', async () => {
     const res = await fetch(`${BASE_URL}/jobs/${failedJob.id}/logs`, { headers: adminHeaders() })
     expect(res.status).toBe(200)
     const text = await res.text()
-    expect(text).toContain('[pull]')
     expect(text).toContain('[executor] ERROR:')
     expect(text).not.toContain('[rollout]')
   })
@@ -69,11 +68,11 @@ describe('failed deployment lifecycle', () => {
     expect(updated).toBeGreaterThanOrEqual(created)
   })
 
-  it('job logs contain discover step before pull failure', async () => {
+  it('job logs contain discover step before the failed pull step', async () => {
     const res = await fetch(`${BASE_URL}/jobs/${failedJob.id}/logs`, { headers: adminHeaders() })
     const text = await res.text()
     expect(text).toContain('[discover] ')
-    expect(text).toContain('[pull]')
+    expect(text).toContain('is not on this host; push it first')
     expect(text).not.toContain('[rollout]')
   })
 
@@ -87,15 +86,14 @@ describe('failed deployment lifecycle', () => {
 // One validate failure end to end (no healthcheck). The other validate checks are covered by
 // internal/jobs/steps/validate_test.go; only a real daemon can prove the failed job's
 // stored error and logs. The image is re-tagged from the hello-world v1 the stack's app runs, so discover finds the
-// container. Validate fails before pull, so no registry push is needed.
+// container. Validate fails before the pull step, so nothing is pushed.
 describe('validate failure', () => {
   let containerId: string
 
   beforeAll(() => {
     const tag = `rollhook-validate-nohc-${STACK_ID}:v1`
-    // The host daemon holds only what RollHook delivered: v1 is there while the app runs it, and the pull is a no-op.
+    // The host daemon holds only what RollHook delivered: the push of v1 put it there, and the app runs it.
     const delivered = `${REGISTRY_HOST}/${HELLO_IMAGE}:v1`
-    execFileSync('docker', ['pull', '--quiet', delivered], { stdio: 'ignore' })
     execFileSync('docker', ['tag', delivered, tag])
     containerId = startContainerWithLabels(tag, {
       'com.docker.compose.project.config_files': join(

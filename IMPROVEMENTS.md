@@ -24,7 +24,7 @@ context, cancelled only if `Drain(5 * time.Minute)` times out. `cancelJobs()` is
 ### 2. ✅ Bearer token comparison is not constant-time
 
 **Fix applied:** `subtle.ConstantTimeCompare` in `middleware/auth.go`, `middleware/huma_auth.go`,
-and `registry/proxy.go` (both Bearer and Basic checks).
+and `receiver/auth.go` (both Bearer and Basic checks).
 
 ### 3. ✅ Auth response codes inconsistent across routes
 
@@ -40,15 +40,6 @@ missing/malformed header), matching the huma middleware. Both use `HumaAuth` fro
 
 **Fix applied:** Non-blocking send. `Enqueue` returns `ErrQueueFull` (sentinel) or `ErrQueueDrained`.
 `Submit` propagates. `RegisterDeploy` returns HTTP 503 via `errors.Is`.
-
-### 5. ✅ No Zot restart on unexpected crash
-
-**Fix applied:** `watch(ctx)` goroutine in `manager.go` restarts Zot with backoff (1s, 5s, 30s).
-Gives up after 3 consecutive crashes. Exits cleanly on `ctx.Done()`.
-
-### 6. ✅ Zot stderr logged at `slog.Info`
-
-**Fix applied:** Stderr scanner uses `slog.Error`.
 
 ### 7. ✅ `waitHealthy` sleep does not respect context cancellation
 
@@ -159,8 +150,6 @@ goroutine from polling for 30 minutes after that.
 | 2   | Non-constant-time token comparison              | Security    | Small   | ✅     |
 | 3   | 401/403 inconsistency across routes             | Security    | Small   | ✅     |
 | 4   | Queue full blocks forever                       | Stability   | Small   | ✅     |
-| 5   | No Zot restart on crash                         | Stability   | Medium  | ✅     |
-| 6   | Zot stderr at Info level                        | Stability   | Trivial | ✅     |
 | 7   | `waitHealthy` sleep ignores ctx                 | Correctness | Trivial | ✅     |
 | 8   | No HEALTHCHECK = hard failure, no early warning | Correctness | Medium  | ✅     |
 | 9   | `validate.go` image check is fragile            | Correctness | Small   | ✅     |

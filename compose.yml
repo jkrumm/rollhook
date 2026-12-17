@@ -38,7 +38,7 @@ services:
       # Set to your public RollHook URL to enable OIDC audience (aud) claim verification.
       # Recommended — prevents tokens issued for other services from being accepted here.
       ROLLHOOK_URL: ${ROLLHOOK_URL:-}
-      # Database, job logs and the built-in registry live here; the volume below persists them.
+      # Database, job logs and the push receiver's blob cache live here; the volume below persists them.
       DATA_DIR: /data
     # RollHook runs as a non-root user. Add the group that owns the Docker socket, or the
     # socket is unreadable and /ready returns 503. Set DOCKER_GID in your .env:
@@ -76,7 +76,7 @@ services:
   # No `ports:` needed — Traefik reaches your app via Docker's internal network.
   # The healthcheck and Traefik healthcheck labels are both required for zero-downtime deploys.
   app:
-    # RollHook acts as a registry proxy — push your images to rollhook.example.com/your-app:tag
+    # RollHook is a push target, not a registry — push your images to rollhook.example.com/your-app:tag; a push loads the image into Docker.
     # IMAGE_TAG is set by your CI pipeline on each deploy.
     image: ${IMAGE_TAG:-rollhook.example.com/your-app:latest}
     healthcheck:

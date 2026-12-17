@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -16,7 +17,6 @@ import (
 	"github.com/jkrumm/rollhook/internal/docker/dockertest"
 	"github.com/jkrumm/rollhook/internal/middleware"
 	oidcpkg "github.com/jkrumm/rollhook/internal/oidc"
-	"github.com/jkrumm/rollhook/internal/registry"
 )
 
 // mockVerifier satisfies oidcpkg.Verifiable and returns preset claims for any token.
@@ -41,7 +41,7 @@ func newMiddlewareGateTestServer(t *testing.T, claims oidcpkg.Claims) http.Handl
 	humaAPI := humachi.New(r, config)
 
 	humaAPI.UseMiddleware(middleware.HumaAuth(humaAPI, testSecret, &mockVerifier{claims: claims}))
-	api.RegisterAuthToken(humaAPI, testSecret, cli)
+	api.RegisterAuthToken(humaAPI, testSecret, "", cli)
 	return r
 }
 
@@ -76,7 +76,7 @@ func newAuthTestServer(t *testing.T, claims *oidcpkg.Claims, cli docker.API) htt
 		humaAPI.UseMiddleware(middleware.HumaAuth(humaAPI, testSecret, nil))
 	}
 
-	api.RegisterAuthToken(humaAPI, testSecret, cli)
+	api.RegisterAuthToken(humaAPI, testSecret, "", cli)
 	return r
 }
 
@@ -231,11 +231,53 @@ func TestAuthToken_RegistryTokenBoundToDiscoveredRepo(t *testing.T) {
 		if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
 			t.Fatalf("decode: %v", err)
 		}
-		if !registry.ValidateRegistryTokenForRepo(testSecret, body.Token, "org/myapp") {
-			t.Errorf("%s: token is not valid for org/myapp", imageName)
+		if got := tokenRepository(t, body.Token); got != "example.com/org/myapp" {
+			t.Errorf("%s: token is bound to %q, want example.com/org/myapp", imageName, got)
 		}
-		if registry.ValidateRegistryTokenForRepo(testSecret, body.Token, "myapp") {
-			t.Errorf("%s: token grants a repository the service does not run", imageName)
-		}
+	}
+}
+
+// tokenRepository returns the repository a registry token is bound to:
+// base64url("<expiry>:<repository>:<mac>").
+func tokenRepository(t *testing.T, token string) string {
+	t.Helper()
+	raw, err := base64.RawURLEncoding.DecodeString(token)
+	if err != nil {
+		t.Fatalf("decode token: %v", err)
+	}
+	s := string(raw)
+	s = s[:strings.LastIndex(s, ":")]
+	_, repository, _ := strings.Cut(s, ":")
+	return repository
+}
+
+// The scope names the host the image is pushed under: ROLLHOOK_URL when set.
+func TestAuthToken_RegistryTokenUsesPublicHost(t *testing.T) {
+	cli := dockertest.New()
+	cli.AddContainer(docker.Container{ID: "a", State: "running", Image: "rollhook.example.com/org/myapp:1", Labels: map[string]string{
+		"com.docker.compose.project":              "a",
+		"com.docker.compose.service":              "web",
+		"com.docker.compose.project.config_files": "/srv/a/compose.yml",
+		"rollhook.allowed_repos":                  "myorg/myapp",
+	}})
+	r := chi.NewRouter()
+	config := huma.DefaultConfig("RollHook", "test")
+	config.DocsPath = ""
+	humaAPI := humachi.New(r, config)
+	humaAPI.UseMiddleware(func(ctx huma.Context, next func(huma.Context)) {
+		next(huma.WithValue(ctx, oidcpkg.ClaimsContextKey, oidcpkg.Claims{Repository: "myorg/myapp", Ref: "refs/heads/main"}))
+	})
+	api.RegisterAuthToken(humaAPI, testSecret, "https://rollhook.example.com", cli)
+
+	w := doRequest(t, r, http.MethodPost, "/auth/token", `{"image_name":"myapp"}`, "Bearer test-token")
+	if w.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	var body struct{ Token string }
+	if err := json.Unmarshal(w.Body.Bytes(), &body); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if got := tokenRepository(t, body.Token); got != "rollhook.example.com/org/myapp" {
+		t.Errorf("token is bound to %q, want rollhook.example.com/org/myapp", got)
 	}
 }

@@ -204,12 +204,12 @@ func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) er
 	// pull would fetch whatever the registry serves under that tag today.
 	if job.SkipPull {
 		log(fmt.Sprintf("[pull] %s is already on the host, not pulling", job.ImageTag))
-	} else if err := steps.Pull(ctx, e.docker, job.ImageTag, e.secret, log); err != nil {
+	} else if err := steps.Pull(ctx, e.docker, job.ImageTag, log); err != nil {
 		return err
 	}
 
 	// Step 4: Rollout
-	if err := steps.Rollout(ctx, e.docker, result.ComposePath, result.Service, result.Project, job.ImageTag, job.SkipPull, e.cfg.HealthTimeoutMS, e.cfg.DrainDelayMS, log); err != nil {
+	if err := steps.Rollout(ctx, e.docker, result.ComposePath, result.Service, result.Project, job.ImageTag, e.cfg.HealthTimeoutMS, e.cfg.DrainDelayMS, log); err != nil {
 		return err
 	}
 

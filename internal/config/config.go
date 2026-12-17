@@ -16,7 +16,6 @@ const (
 	DefaultDrainDelayMS     = 5_000
 	DefaultImageKeepCount   = 5
 	DefaultLogRetentionDays = 30
-	DefaultRegistryKeepTags = 5
 
 	// syncTimeoutBuffer is added to the health timeout for image pull and queue wait.
 	syncTimeoutBuffer = 5 * time.Minute
@@ -30,10 +29,9 @@ type Config struct {
 	SyncTimeoutMin  int // ROLLHOOK_SYNC_TIMEOUT_MIN (positive); 0 = derive from the health timeout
 	DrainDelayMS    int // ROLLHOOK_DRAIN_DELAY_MS; 0 = drain old containers immediately
 
-	// Zero is a documented "disable" escape hatch for these three.
+	// Zero is a documented "disable" escape hatch for these two.
 	ImageKeepCount   int // ROLLHOOK_IMAGE_KEEP_COUNT
 	LogRetentionDays int // ROLLHOOK_LOG_RETENTION_DAYS
-	RegistryKeepTags int // ROLLHOOK_REGISTRY_KEEP_TAGS
 }
 
 // Load reads the environment. Unset, unparseable or out-of-range values fall
@@ -50,7 +48,6 @@ func Load() Config {
 		DrainDelayMS:     envInt("ROLLHOOK_DRAIN_DELAY_MS", DefaultDrainDelayMS, true),
 		ImageKeepCount:   envInt("ROLLHOOK_IMAGE_KEEP_COUNT", DefaultImageKeepCount, true),
 		LogRetentionDays: envInt("ROLLHOOK_LOG_RETENTION_DAYS", DefaultLogRetentionDays, true),
-		RegistryKeepTags: envInt("ROLLHOOK_REGISTRY_KEEP_TAGS", DefaultRegistryKeepTags, true),
 	}
 }
 

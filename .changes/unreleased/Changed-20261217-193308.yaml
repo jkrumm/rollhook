@@ -1,0 +1,3 @@
+kind: Changed
+body: A docker push to RollHook now loads the image straight into Docker on the host, so a deploy no longer pulls from RollHook and the server image is much smaller.
+time: 2026-12-17T19:33:08.562789+01:00

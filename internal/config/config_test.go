@@ -8,13 +8,13 @@ import (
 func TestLoad_Defaults(t *testing.T) {
 	for _, k := range []string{
 		"DATA_DIR", "ROLLHOOK_HEALTH_TIMEOUT_MS", "ROLLHOOK_SYNC_TIMEOUT_MIN", "ROLLHOOK_DRAIN_DELAY_MS",
-		"ROLLHOOK_IMAGE_KEEP_COUNT", "ROLLHOOK_LOG_RETENTION_DAYS", "ROLLHOOK_REGISTRY_KEEP_TAGS",
+		"ROLLHOOK_IMAGE_KEEP_COUNT", "ROLLHOOK_LOG_RETENTION_DAYS",
 	} {
 		t.Setenv(k, "")
 	}
 	want := Config{
 		DataDir: "data", HealthTimeoutMS: 60_000, DrainDelayMS: 5_000, ImageKeepCount: 5,
-		LogRetentionDays: 30, RegistryKeepTags: 5,
+		LogRetentionDays: 30,
 	}
 	if got := Load(); got != want {
 		t.Errorf("Load() = %+v, want %+v", got, want)
@@ -28,10 +28,9 @@ func TestLoad_ValidValues(t *testing.T) {
 	t.Setenv("ROLLHOOK_DRAIN_DELAY_MS", "1500")
 	t.Setenv("ROLLHOOK_IMAGE_KEEP_COUNT", "9")
 	t.Setenv("ROLLHOOK_LOG_RETENTION_DAYS", "7")
-	t.Setenv("ROLLHOOK_REGISTRY_KEEP_TAGS", "11")
 	want := Config{
 		DataDir: "/data", HealthTimeoutMS: 30000, SyncTimeoutMin: 20, DrainDelayMS: 1500,
-		ImageKeepCount: 9, LogRetentionDays: 7, RegistryKeepTags: 11,
+		ImageKeepCount: 9, LogRetentionDays: 7,
 	}
 	if got := Load(); got != want {
 		t.Errorf("Load() = %+v, want %+v", got, want)
@@ -55,9 +54,8 @@ func TestLoad_PositiveOnlyRejectsNonPositive(t *testing.T) {
 func TestLoad_ZeroAllowedForDisableKnobs(t *testing.T) {
 	t.Setenv("ROLLHOOK_IMAGE_KEEP_COUNT", "0")
 	t.Setenv("ROLLHOOK_LOG_RETENTION_DAYS", "0")
-	t.Setenv("ROLLHOOK_REGISTRY_KEEP_TAGS", "0")
 	got := Load()
-	if got.ImageKeepCount != 0 || got.LogRetentionDays != 0 || got.RegistryKeepTags != 0 {
+	if got.ImageKeepCount != 0 || got.LogRetentionDays != 0 {
 		t.Errorf("zero must pass through for disable knobs, got %+v", got)
 	}
 }
@@ -66,9 +64,8 @@ func TestLoad_DisableKnobsRejectNegativeAndGarbage(t *testing.T) {
 	for _, v := range []string{"-1", "abc"} {
 		t.Setenv("ROLLHOOK_IMAGE_KEEP_COUNT", v)
 		t.Setenv("ROLLHOOK_LOG_RETENTION_DAYS", v)
-		t.Setenv("ROLLHOOK_REGISTRY_KEEP_TAGS", v)
 		got := Load()
-		if got.ImageKeepCount != DefaultImageKeepCount || got.LogRetentionDays != DefaultLogRetentionDays || got.RegistryKeepTags != DefaultRegistryKeepTags {
+		if got.ImageKeepCount != DefaultImageKeepCount || got.LogRetentionDays != DefaultLogRetentionDays {
 			t.Errorf("value %q must fall back to defaults, got %+v", v, got)
 		}
 	}

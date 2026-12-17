@@ -23,7 +23,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o /rollhook ./cmd/rollhook
 
-# Download Docker CLI static binary and Zot in a throw-away stage.
+# Download the Docker CLI and Compose static binaries in a throw-away stage.
 # Static binaries work on any Linux regardless of libc version.
 FROM alpine:3.24 AS tool-downloader
 ARG TARGETARCH
@@ -47,28 +47,16 @@ RUN apk add --no-cache curl \
   && echo "${COMPOSE_SHA}  /usr/local/bin/docker-compose-plugin" | sha256sum -c - \
   && chmod +x /usr/local/bin/docker-compose-plugin
 
-ARG ZOT_VERSION=2.1.14
-ARG ZOT_AMD64_SHA256=c96e2394e1d94ddd3439f3b19d1d2b707e5bcbf34fec49532805bf3cd734bfc7
-ARG ZOT_ARM64_SHA256=e447ebe874d9b906feb2c769d535f1c8f4682f479a1320572c5201684b81c17c
-RUN ZOT_ARCH=$([ "$TARGETARCH" = "arm64" ] && echo "arm64" || echo "amd64") \
-  && ZOT_SHA=$([ "$TARGETARCH" = "arm64" ] && echo "${ZOT_ARM64_SHA256}" || echo "${ZOT_AMD64_SHA256}") \
-  && curl -fsSL \
-     "https://github.com/project-zot/zot/releases/download/v${ZOT_VERSION}/zot-linux-${ZOT_ARCH}" \
-     -o /usr/local/bin/zot \
-  && echo "${ZOT_SHA}  /usr/local/bin/zot" | sha256sum -c - \
-  && chmod +x /usr/local/bin/zot
-
-# debian:13-slim provides glibc required by Zot's pre-built binaries.
-FROM debian:13-slim AS runner
+FROM alpine:3.24 AS runner
 WORKDIR /app
 
-# Install curl (healthcheck) and ca-certificates (OIDC TLS verification).
-RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates && rm -rf /var/lib/apt/lists/*
+# curl (healthcheck) and ca-certificates (OIDC TLS verification). The Docker CLI,
+# Compose and RollHook are static binaries, so musl is enough.
+RUN apk add --no-cache curl ca-certificates
 
 COPY --from=tool-downloader /usr/local/bin/docker /usr/local/bin/docker
 RUN mkdir -p /usr/local/lib/docker/cli-plugins
 COPY --from=tool-downloader /usr/local/bin/docker-compose-plugin /usr/local/lib/docker/cli-plugins/docker-compose
-COPY --from=tool-downloader /usr/local/bin/zot /usr/local/bin/zot
 COPY --from=go-builder /rollhook /usr/local/bin/rollhook
 COPY --from=dashboard-builder /app/apps/dashboard/dist/ /app/public/
 
@@ -78,18 +66,22 @@ ENV VERSION=$VERSION
 ARG GIT_SHA=
 ENV GIT_SHA=$GIT_SHA
 
-# /data holds the SQLite DB, job logs and the embedded registry. It is created
+# /data holds the SQLite DB, job logs and the receiver's blob cache. It is created
 # owned by rollhook so a named volume mounted here inherits that ownership on
 # first use; the compose stack mounts its volume at /data.
 ENV DATA_DIR=/data
-RUN useradd --system --home-dir /app --shell /usr/sbin/nologin rollhook \
+# uid and gid are 999: hosts give that gid read access to their .env files. Alpine's own system group
+# (ping) holds 999, so a line using it is dropped first.
+RUN sed -i -E '/^[^:]*:[^:]*:999:/d' /etc/group /etc/passwd \
+  && addgroup -S -g 999 rollhook \
+  && adduser -S -u 999 -G rollhook -h /app -s /sbin/nologin rollhook \
   && mkdir -p /data \
   && chown rollhook:rollhook /data \
   && chown -R rollhook:rollhook /app
 
 # Liveness only — deliberately /health, NOT /ready. Do not "fix" this.
 # Traefik's Docker provider drops unhealthy containers from its config entirely,
-# so probing a dependency here 404s every route on the host, registry included.
+# so probing a dependency here 404s every route on the host, pushes included.
 # See docs/GO_GOTCHAS.md → "Traefik (reference stack)".
 # Point monitoring (Uptime Kuma, Prometheus, …) at /ready instead.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=5 \

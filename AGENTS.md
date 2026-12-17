@@ -28,7 +28,7 @@ The dashboard builds into `apps/dashboard/dist` (gitignored); the Dockerfile cop
 
 **One gate everywhere:** `make doctor` (read-only) names each tool `check` lacks (Go, Bun at the `packageManager` version or newer, golangci-lint at exactly `LINT_VERSION`, Node, git) with its install command and exits 1 when the gate cannot run. `check-js` and `check-go` run as the factory steps `js` and `go` (`project.yaml`) through `factory slot run` when `factory` is on PATH, plainly otherwise; the install stays outside it. On a step host they run in `tools/step-image/Dockerfile` (`make step-image`), whose literal tool versions `scripts/step-image.test.ts` holds equal to go.mod and the Makefile. The container suite runs on the dev host, a MacBook and GitHub, never on the production server: RollHook and Traefik act on every container of the daemon they talk to, and that daemon runs live apps.
 
-**Not in `make check` (Docker VM needed):** `make image` / `make image-smoke` and the E2E suite (`make e2e`, CI job `e2e`). `make e2e` (`e2e/run.ts`) runs two stacks side by side, each derived from its id (`e2e/setup/stack.ts`); files are split by `FILE_SECONDS` in `run.ts` (update it when a file's time changes). Tests take hosts and image names from `e2e/setup/fixtures.ts`, never a literal. Pushes to the registry go through `pushImage` (`e2e/setup/stack.ts`); the deploying daemon holds none. The suite bind-mounts the checkout, so the Docker VM must share it: setup fails naming this when it does not. The dev host's Colima shares only an allow-list (`colima/mounts.mini.txt` in `dotfiles`).
+**Not in `make check` (Docker VM needed):** `make image` / `make image-smoke` and the E2E suite (`make e2e`, CI job `e2e`). `make e2e` (`e2e/run.ts`) runs two stacks side by side, each derived from its id (`e2e/setup/stack.ts`); files are split by `FILE_SECONDS` in `run.ts` (update it when a file's time changes). Tests take hosts and image names from `e2e/setup/fixtures.ts`, never a literal. Pushes go through `pushImage` (`e2e/setup/stack.ts`); the deploying daemon holds only what the receiver loaded into it. The suite bind-mounts the checkout, so the Docker VM must share it: setup fails naming this when it does not. The dev host's Colima shares only an allow-list (`colima/mounts.mini.txt` in `dotfiles`).
 
 **OpenAPI generation chain:** huma operations → `cmd/gendocs` → `openapi.json` → orval → `src/api/generated/`. Commit `openapi.json` + `src/api/generated/` together.
 
@@ -70,7 +70,7 @@ The marketing site (`rollhook.com`) is separate: `.github/workflows/deploy-marke
 
 **`bun run X --cwd Y` recurses infinitely** in package.json scripts. Use `bun run --filter @pkg X` instead.
 
-**`/ready` must stay off the container healthcheck.** Traefik's Docker provider drops containers whose Docker health status is not `healthy`, so routing a daemon blip through it would 404 every route on this host — including the bundled registry at `/v2/*`. Keep container and load-balancer healthchecks on `/health`; point uptime monitoring at `/ready`. Details: `docs/GO_GOTCHAS.md`.
+**`/ready` must stay off the container healthcheck.** Traefik's Docker provider drops containers whose Docker health status is not `healthy`, so routing a daemon blip through it would 404 every route on this host — including the push receiver at `/v2/*`. Keep container and load-balancer healthchecks on `/health`; point uptime monitoring at `/ready`. Details: `docs/GO_GOTCHAS.md`.
 
 ---
 
@@ -90,7 +90,7 @@ The marketing site (`rollhook.com`) is separate: `.github/workflows/deploy-marke
 
 ## References
 
-- `docs/GO_GOTCHAS.md` — fixes for Go stdlib, SQLite, Docker client, Zot, huma, orval, compose-go
+- `docs/GO_GOTCHAS.md` — fixes for Go stdlib, SQLite, Docker client, huma, orval, compose-go
 - `compose.yml` — canonical production stack (Traefik + RollHook + example app service)
 - `IMPROVEMENTS.md` — open backlog items (SSE polling, remaining E2E gaps)
 - `e2e/hello-world/` — reference app with healthcheck + graceful shutdown

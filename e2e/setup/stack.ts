@@ -240,6 +240,33 @@ export async function pushImage(
   await inPusher(stack, ['docker', 'push', remoteTag])
 }
 
+// Pushes localTag as remoteTag with a docker config that holds a wrong password, so the push itself is what RollHook
+// refuses. Rejects when the push fails, which is what the caller expects.
+export async function pushImageWithWrongToken(
+  stack: StackConfig,
+  localTag: string,
+  remoteTag: string,
+): Promise<void> {
+  const host = stackNames(stack).registryHost
+  const auth = Buffer.from('rollhook:definitely-wrong-secret').toString('base64')
+  await inPusher(stack, ['docker', 'tag', localTag, remoteTag])
+  await inPusher(stack, [
+    'sh',
+    '-c',
+    `set -e; mkdir -p /tmp/wrong-config; printf '%s' '{"auths":{"${host}":{"auth":"${auth}"}}}' > /tmp/wrong-config/config.json; DOCKER_CONFIG=/tmp/wrong-config docker push ${remoteTag}`,
+  ])
+}
+
+// Builds a one-file image for linux/amd64 and linux/arm64 in the pusher and pushes it as remoteTag: an index of two
+// platforms. FROM scratch needs no base image and no emulation, since a COPY runs nothing.
+export async function pushMultiPlatformImage(stack: StackConfig, remoteTag: string): Promise<void> {
+  await inPusher(stack, [
+    'sh',
+    '-c',
+    `set -e; d=$(mktemp -d); cd "$d"; echo multi > marker; printf 'FROM scratch\\nCOPY marker /marker\\n' > Dockerfile; docker build --platform linux/amd64,linux/arm64 -t ${remoteTag} .; docker push ${remoteTag}`,
+  ])
+}
+
 // docker login and logout rewrite ~/.docker/config.json as a whole, so two stacks (or two runs) doing it at once
 // lose an entry. A directory is the lock; one older than a minute belongs to a dead process.
 export async function withDockerConfigLock<T>(fn: () => T | Promise<T>): Promise<T> {

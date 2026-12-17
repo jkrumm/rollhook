@@ -65,3 +65,15 @@ func tokenMAC(secret, message string) string {
 	h.Write([]byte(message))
 	return hex.EncodeToString(h.Sum(nil))
 }
+
+// Repository is the scope of a registry token for the repository path as it is
+// pushed to this server: the host of ROLLHOOK_URL (publicURL) or, when that is
+// unset, the host of the request (requestHost), then "/" and the path. It is the
+// value MintRegistryToken takes.
+func Repository(publicURL, requestHost, path string) string {
+	host := hostOfURL(publicURL)
+	if host == "" {
+		host = requestHost
+	}
+	return host + "/" + path
+}

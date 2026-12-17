@@ -3,7 +3,6 @@ package docker
 import (
 	"bufio"
 	"context"
-	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -82,23 +81,11 @@ func RemoveContainer(ctx context.Context, api API, id string) error {
 	return nil
 }
 
-// PullImage pulls a Docker image, streaming high-signal log lines to logFn.
-// For RollHook's own built-in registry — localhost OR the host in ROLLHOOK_URL —
-// registryPassword is used to inject X-Registry-Auth so the Docker daemon can
-// authenticate without relying on its credential store (e.g. on macOS where
-// keychain credentials are inaccessible via the Docker API, or production
-// daemons that don't have docker login state for the self-hosted registry).
-func PullImage(ctx context.Context, api API, imageTag string, logFn func(string), registryPassword string) error {
-	var auth string
-	if isOwnRegistry(imageTag) {
-		var err error
-		auth, err = buildRegistryAuth("rollhook", registryPassword, extractHost(imageTag))
-		if err != nil {
-			return fmt.Errorf("encoding registry auth: %w", err)
-		}
-	}
-
-	reader, err := api.PullImage(ctx, imageTag, auth)
+// PullImage pulls a Docker image from a registry other than RollHook itself,
+// streaming high-signal log lines to logFn. The daemon's own credential store
+// authenticates it.
+func PullImage(ctx context.Context, api API, imageTag string, logFn func(string)) error {
+	reader, err := api.PullImage(ctx, imageTag, "")
 	if err != nil {
 		return fmt.Errorf("docker pull failed: %w", err)
 	}
@@ -117,14 +104,12 @@ func isLocalhost(imageTag string) bool {
 	return strings.HasPrefix(host, "localhost:") || strings.HasPrefix(host, "127.0.0.1:")
 }
 
-// isOwnRegistry reports whether imageTag references RollHook's own built-in
-// registry — either via a localhost reference or via the public hostname set
-// in ROLLHOOK_URL. The public-hostname case matters for self-hosted setups
-// where compose files reference the registry by its external FQDN (e.g.
-// rollhook.example.com/myapp:latest); the Docker daemon then has no
-// credentials for that host and a `docker pull` would fall back to anonymous
-// and fail.
-func isOwnRegistry(imageTag string) bool {
+// IsOwnRegistry reports whether imageTag names RollHook itself as its registry:
+// a localhost reference, or the host in ROLLHOOK_URL (the name compose files use
+// for the host's own images, e.g. rollhook.example.com/myapp:latest). RollHook
+// serves pushes only, so such an image is never pulled: it is on the Docker host
+// because a push loaded it there.
+func IsOwnRegistry(imageTag string) bool {
 	if isLocalhost(imageTag) {
 		return true
 	}
@@ -146,20 +131,6 @@ func extractHost(imageTag string) string {
 		return ""
 	}
 	return imageTag[:slashIdx]
-}
-
-// buildRegistryAuth encodes registry credentials as a base64 JSON string
-// suitable for Docker's X-Registry-Auth header or image.PullOptions.RegistryAuth.
-func buildRegistryAuth(username, password, serverAddress string) (string, error) {
-	authJSON, err := json.Marshal(map[string]string{
-		"username":      username,
-		"password":      password,
-		"serveraddress": serverAddress,
-	})
-	if err != nil {
-		return "", err
-	}
-	return base64.StdEncoding.EncodeToString(authJSON), nil
 }
 
 type pullEvent struct {
