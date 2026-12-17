@@ -2,6 +2,19 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.26.0 - 2026-12-17 — Rollback, clear failures and a dry run
+RollHook can now roll a service back to an earlier version still on the host, check a deploy or a compose file before it runs, and say why a failed deploy failed. Pushover and Slack notifications are gone: send to NOTIFICATION_WEBHOOK_URL instead.
+
+
+### Added
+
+* `POST /rollback` and `rollhook rollback <service>` deploy an earlier version that is still on the host as a normal, health-checked rollout; the jobs list now says whether a job was a deploy or a rollback.
+* A failed deploy now says why: the job carries a failure with a kind, a hint that names the fix and the container that failed, and the new container's last output, exit code and health check output are saved before the rollback removes it (rollhook logs <job-id> --container, GET /jobs/{id}/container-logs for the secret and read or operate tokens).
+* `POST /deploy?dry_run=true` and `rollhook deploy --dry-run` report what would stop a deploy without creating a job, and `rollhook validate <compose.yml>` runs the same checks on a local file; validation now lists every problem at once instead of the first.
+
+### Removed
+
+* Pushover and Slack notifications are gone with PUSHOVER_USER_KEY, PUSHOVER_APP_TOKEN and SLACK_WEBHOOK_URL; send to NOTIFICATION_WEBHOOK_URL instead (RollHook logs a line at start when one of them is set).
 ## 1.25.0 - 2026-12-17 — Pushes load straight into Docker
 A docker push to RollHook now loads the image directly into Docker on the host, so deploys no longer pull from a bundled registry and the server image shrinks. The binary is also a command-line client for status, deploys, logs and tokens, and agents get scoped access tokens.
 

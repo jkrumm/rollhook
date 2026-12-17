@@ -1,3 +1,0 @@
-kind: Removed
-body: 'Pushover and Slack notifications are gone with PUSHOVER_USER_KEY, PUSHOVER_APP_TOKEN and SLACK_WEBHOOK_URL; send to NOTIFICATION_WEBHOOK_URL instead (RollHook logs a line at start when one of them is set).'
-time: 2026-12-17T20:00:01.000000+01:00

@@ -1,3 +1,0 @@
-kind: Added
-body: "`POST /deploy?dry_run=true` and `rollhook deploy --dry-run` report what would stop a deploy without creating a job, and `rollhook validate <compose.yml>` runs the same checks on a local file; validation now lists every problem at once instead of the first."
-time: 2026-12-17T20:01:00.000000+01:00
