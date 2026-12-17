@@ -147,9 +147,9 @@ See [`e2e/hello-world/`](e2e/hello-world/) for a complete reference app.
 | `SLACK_WEBHOOK_URL`           | no       | Slack incoming-webhook URL for deploy notifications                                                                                                                                                |
 | `NTFY_URL`                    | no       | ntfy topic URL, optional `https://:<token>@host/topic` basic auth                                                                                                                                  |
 | `NTFY_TOKEN`                  | no       | ntfy access token, sent as Bearer (wins over URL credentials)                                                                                                                                      |
-| `OTEL_EXPORTER_OTLP_ENDPOINT` | no       | OTLP/HTTP base URL — emits one log per deploy as a marker                                                                                                                                          |
+| `OTEL_EXPORTER_OTLP_ENDPOINT` | no       | OTLP/HTTP base URL — sends traces, metrics and logs; telemetry is off without it                                                                                                                   |
 | `OTEL_EXPORTER_OTLP_HEADERS`  | no       | Comma-separated `key=value` headers (e.g. `Authorization=Bearer ...`)                                                                                                                              |
-| `DEPLOY_ENVIRONMENT`          | no       | Sets `deployment.environment.name` on the OTLP log (`prod` or `dev`); omitted if unset                                                                                                             |
+| `DEPLOY_ENVIRONMENT`          | no       | Sets `deployment.environment.name` on the telemetry resource (`prod` or `dev`); omitted if unset                                                                                                   |
 | `OTEL_RESOURCE_ATTRIBUTES`    | no       | Comma-separated `key=value` resource attributes (percent-encoded values); override the defaults below except `service.name`                                                                        |
 | `ROLLHOOK_IMAGE_KEEP_COUNT`   | no       | Docker images kept per app on the host (default `5`, `0` = disable pruning)                                                                                                                        |
 | `ROLLHOOK_LOG_RETENTION_DAYS` | no       | Days a job log file is kept (default `30`, `0` = disable pruning)                                                                                                                                  |
@@ -264,20 +264,25 @@ Set `PUSHOVER_USER_KEY` + `PUSHOVER_APP_TOKEN` for mobile push on deploy complet
 Set `NOTIFICATION_WEBHOOK_URL` to POST the full `JobResult` JSON anywhere.
 Set `SLACK_WEBHOOK_URL` (incoming webhook) for a plain-text deploy summary in Slack.
 Set `NTFY_URL` (full topic URL, optional `https://:<token>@host/topic` basic-auth form) and optional `NTFY_TOKEN` (Bearer) for native ntfy push: title, tags, a short image reference, high priority on failure, and, when `ROLLHOOK_URL` is set, a click-through to the job in the dashboard.
-Set `OTEL_EXPORTER_OTLP_ENDPOINT` to emit one OTLP/HTTP log per deploy as a deployment marker. Optional `OTEL_EXPORTER_OTLP_HEADERS` (comma-separated `key=value`) for auth, and `DEPLOY_ENVIRONMENT` to set `deployment.environment.name` on the log. `OTEL_RESOURCE_ATTRIBUTES` adds or overrides resource attributes.
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send OpenTelemetry traces, metrics and logs over OTLP/HTTP (protobuf, or JSON with `OTEL_EXPORTER_OTLP_PROTOCOL=http/json`). Without it RollHook sets up nothing. The standard `OTEL_*` variables work (`OTEL_EXPORTER_OTLP_HEADERS` for auth, `OTEL_METRIC_EXPORT_INTERVAL`, `OTEL_TRACES_SAMPLER`, …); `DEPLOY_ENVIRONMENT` sets `deployment.environment.name` and `OTEL_RESOURCE_ATTRIBUTES` adds or overrides resource attributes. An unreachable collector never slows or fails a deploy; telemetry is dropped, and a final flush on shutdown takes at most 5 s.
 
-OTLP attribute schema:
+- **Traces:** every request is a server span named by its route (`/health` and `/ready` are left out) and continues an incoming `traceparent`. A job is a span `deploy <app>` in the trace of the request that created it, with the steps `discover`, `validate`, `image`, `rollout` (`scale up`, `wait healthy` per new container, `drain`) and `prune` as children. A push is one span `push <name>:<tag>` with `load image` below it. A failed job sets the span status and `failure.kind`. `GET /jobs/{id}` returns the job's `trace_id`; the CLI sends a `traceparent` when `TRACEPARENT` is set.
+- **Metrics (every 60 s):** `rollhook.deploy.duration` (by `service`, `result`, `failure.kind`), `rollhook.image.load.duration`, `rollhook.push.bytes`, `rollhook.queue.depth`.
+- **Logs:** RollHook's log lines go to the collector and still to stdout, with `trace_id` and `span_id` when written inside a span. Each finished job writes one record `Deploy: <app> <image>` (info on success, error on failure):
 
-| Attribute                     | Value                                                                  |
-| ----------------------------- | ---------------------------------------------------------------------- |
-| `service.name`                | `rollhook` (the emitter; fixed)                                        |
-| `service.namespace`           | `rollhook`                                                             |
-| `service.version`             | short git SHA of the build (release images; omitted when not baked in) |
-| `deployment.environment.name` | from `DEPLOY_ENVIRONMENT` (omitted if unset)                           |
-| `deploy.service`              | deployed app name                                                      |
-| `deploy.image_tag`            | full image reference                                                   |
-| `deploy.status`               | `success` \| `failed`                                                  |
-| `deploy.job_id`               | RollHook job ID                                                        |
+| Attribute                                  | Value                                                                  |
+| ------------------------------------------ | ---------------------------------------------------------------------- |
+| `service.name`                             | `rollhook` (the emitter; fixed)                                        |
+| `service.namespace`                        | `rollhook`                                                             |
+| `service.version`                          | short git SHA of the build (release images; omitted when not baked in) |
+| `deployment.environment.name`              | from `DEPLOY_ENVIRONMENT` (omitted if unset)                           |
+| `deploy.service`                           | deployed app name                                                      |
+| `deploy.image_tag`                         | full image reference                                                   |
+| `deploy.status`                            | `success` \| `failed`                                                  |
+| `deploy.job_id`                            | RollHook job ID                                                        |
+| `deploy.failure.kind`, `.message`, `.hint` | on a failed job                                                        |
+
+Tokens, `Authorization` headers, environment values and container output are never recorded.
 
 Notification failures are written to the job log — they never affect job status.
 

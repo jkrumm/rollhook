@@ -204,6 +204,14 @@ func (rc *Receiver) Drain(timeout time.Duration) bool {
 	}
 }
 
+// TracedRequest reports whether a request to the receiver gets a span: the PUT of a
+// manifest by tag, the one request of a push that loads the image. A blob chunk,
+// a ping or a manifest by digest does not, so a push is one span and not hundreds.
+func TracedRequest(r *http.Request) bool {
+	rt := parseRoute(r.URL.Path)
+	return rt.kind == routeManifest && r.Method == http.MethodPut && validTag(rt.ref)
+}
+
 func (rc *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	rt := parseRoute(r.URL.Path)
 	fresh := (rt.kind == routeUploadNew && r.Method == http.MethodPost) ||

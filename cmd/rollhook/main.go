@@ -27,6 +27,7 @@ import (
 	oidcpkg "github.com/jkrumm/rollhook/internal/oidc"
 	"github.com/jkrumm/rollhook/internal/receiver"
 	"github.com/jkrumm/rollhook/internal/state"
+	"github.com/jkrumm/rollhook/internal/telemetry"
 )
 
 // scalarHTML serves the API reference UI. The script is pinned to an exact
@@ -74,7 +75,7 @@ func serveScalar(w http.ResponseWriter, _ *http.Request) {
 
 // The shutdown fits the reference stack's `stop_grace_period: 3m` (compose.yml): Docker
 // SIGKILLs the process when it runs past that, and a kill in the middle of a rollout
-// leaves the old and the new containers running. 3 + 140 + 20 + 10 = 173 s of 180 s.
+// leaves the old and the new containers running. 3 + 140 + 20 + 10 + 5 = 178 s of 180 s.
 const (
 	// shutdownProxyWait is how long the proxy gets to see /health turn 503 and stop routing here.
 	shutdownProxyWait = 3 * time.Second
@@ -86,6 +87,8 @@ const (
 	shutdownCancelWait = 20 * time.Second
 	// shutdownHTTP is how long the HTTP server gets to finish its open responses.
 	shutdownHTTP = 10 * time.Second
+	// shutdownTelemetry is how long the exporters get to flush the last spans, metrics and logs.
+	shutdownTelemetry = telemetry.ShutdownTimeout
 )
 
 // shutdown stops the process in the steps above and returns when it may exit.
@@ -121,6 +124,13 @@ func serve() {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	// Telemetry first, so every later log line and span goes through it. Off without
+	// an OTLP endpoint; a setup that fails never stops the server.
+	tele, err := telemetry.Setup(ctx)
+	if err != nil {
+		slog.Error("telemetry disabled: setup failed", "err", err)
+	}
 
 	cfg := config.Load()
 	config.WarnRemovedNotifiers()
@@ -200,6 +210,7 @@ func serve() {
 	}
 
 	r := chi.NewRouter()
+	r.Use(telemetry.RoutePattern)
 
 	apiConfig := huma.DefaultConfig("RollHook API", "0.1.0")
 	apiConfig.Info.Description = "Webhook-driven rolling deployment orchestrator for Docker Compose stacks"
@@ -272,9 +283,14 @@ func serve() {
 		port = "7700"
 	}
 
+	var handler http.Handler = r
+	if tele.Active() {
+		handler = telemetry.Handler(r, untraced)
+	}
+
 	srv := &http.Server{
 		Addr:    ":" + port,
-		Handler: r,
+		Handler: handler,
 		// ReadHeaderTimeout guards against Slowloris attacks (client that sends headers slowly).
 		// WriteTimeout is intentionally absent: synchronous /deploy and SSE /jobs/{id}/logs
 		// hold the connection open for the duration of a job (up to ROLLHOOK_HEALTH_TIMEOUT_MS),
@@ -296,7 +312,22 @@ func serve() {
 	}
 	// ListenAndServe returns as soon as Shutdown starts; the process must outlive the whole sequence.
 	<-shutdownDone
+	flushCtx, flush := context.WithTimeout(context.Background(), shutdownTelemetry)
+	defer flush()
+	if err := tele.Shutdown(flushCtx); err != nil {
+		slog.Warn("telemetry: flush on shutdown failed", "err", err)
+	}
 	slog.Info("RollHook stopped")
+}
+
+// untraced is the requests that get no server span: the probes that run every few
+// seconds, and every request of a push except the manifest PUT that loads the image.
+func untraced(r *http.Request) bool {
+	switch r.URL.Path {
+	case "/health", "/ready":
+		return true
+	}
+	return strings.HasPrefix(r.URL.Path, "/v2") && !receiver.TracedRequest(r)
 }
 
 // logOldRegistryDir reports the registry directory an earlier RollHook kept under

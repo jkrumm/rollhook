@@ -44,6 +44,32 @@ services:
     networks:
       - traefik
 
+  # OTLP sink — keeps the traces, metrics and logs RollHook sends, so telemetry.test.ts can read them back.
+  otlp-sink:
+    image: oven/bun:1.4.4-slim
+    command: bun run /otlp-sink/server.ts
+    labels:
+      rollhook.e2e.stack: ${E2E_STACK}
+    ports:
+      - '${E2E_SINK_PORT}:8080'
+    volumes:
+      - type: bind
+        source: ${PROJECT_ROOT}/e2e/otlp-sink
+        target: /otlp-sink
+    healthcheck:
+      test:
+        [
+          CMD,
+          bun,
+          -e,
+          "fetch('http://localhost:8080/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))",
+        ]
+      interval: 1s
+      timeout: 5s
+      retries: 15
+    networks:
+      - traefik
+
   # RollHook runs as a container — mirrors real production deployment.
   # PROJECT_ROOT is set by global.ts to the monorepo root so that compose file paths
   # discovered from Docker labels (absolute host paths) are accessible inside this container.
@@ -74,6 +100,13 @@ services:
       # The stack's directory under e2e/.stacks: the hello-world app's own directory is one level below it, and
       # first-deploy.test.ts writes the compose files of apps that have no container yet.
       ROLLHOOK_APPS_DIR: ${PROJECT_ROOT}/e2e/.stacks/${E2E_STACK}
+      # Telemetry on, to the sink of the stack, as JSON so the sink needs no protobuf. The short intervals let the
+      # test read spans and metrics seconds after a deploy, not minutes.
+      OTEL_EXPORTER_OTLP_ENDPOINT: http://otlp-sink:8080
+      OTEL_EXPORTER_OTLP_PROTOCOL: http/json
+      OTEL_BSP_SCHEDULE_DELAY: '200'
+      OTEL_BLRP_SCHEDULE_DELAY: '200'
+      OTEL_METRIC_EXPORT_INTERVAL: '2000'
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - type: bind
@@ -83,6 +116,8 @@ services:
       traefik:
         condition: service_started
       mock-oidc:
+        condition: service_healthy
+      otlp-sink:
         condition: service_healthy
     networks:
       - traefik

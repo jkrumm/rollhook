@@ -10,8 +10,11 @@ import (
 	"sync"
 	"time"
 
+	"go.opentelemetry.io/otel/attribute"
+
 	"github.com/jkrumm/rollhook/internal/db"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
+	"github.com/jkrumm/rollhook/internal/telemetry"
 )
 
 const pollIntervalMS = 1_000
@@ -101,7 +104,8 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, comp
 	// otherwise pull from this host, which serves no images. Naming the service
 	// with --no-deps keeps compose off the rest of the project: a bare `up`
 	// creates and starts every sibling, so one broken sibling would fail this deploy.
-	out, err := compose(ctx, cwd,
+	scaleCtx, scaleSpan := telemetry.StartSpan(ctx, "scale up", attribute.Int("replicas.from", len(oldIDs)), attribute.Int("replicas.to", scaleCount))
+	out, err := compose(scaleCtx, cwd,
 		"-f", composePath,
 		"--env-file", tmpEnv,
 		"up", "-d", "--no-deps", "--no-recreate", "--pull", "never",
@@ -114,7 +118,9 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, comp
 				logFn(fmt.Sprintf("[rollout] %s", line))
 			}
 		}
-		return fail(db.FailureComposeUpFailed, fmt.Errorf("docker compose up --scale failed: %w", err))
+		err = fail(db.FailureComposeUpFailed, fmt.Errorf("docker compose up --scale failed: %w", err))
+		telemetry.EndSpan(scaleSpan, err)
+		return err
 	}
 
 	// 3. Find new containers — poll until all expected replicas appear.
@@ -122,7 +128,8 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, comp
 	if expectedNew < 1 {
 		expectedNew = 1
 	}
-	newContainers, err := pollNewContainers(ctx, api, project, service, oldIDs, expectedNew)
+	newContainers, err := pollNewContainers(scaleCtx, api, project, service, oldIDs, expectedNew)
+	telemetry.EndSpan(scaleSpan, err)
 	if err != nil {
 		return err
 	}
@@ -135,12 +142,15 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, comp
 	// A reverse proxy only routes to a new container after its own discovery lag
 	// (e.g. Traefik's provider throttle), while it drops a SIGTERMed old one within
 	// ~0.5s. Draining immediately opens a window with no healthy backend.
+	drainCtx, drainSpan := telemetry.StartSpan(ctx, "drain", attribute.Int("containers.old", len(oldIDs)))
 	if len(oldIDs) > 0 && drainDelayMS > 0 {
 		delay := time.Duration(drainDelayMS) * time.Millisecond
 		logFn(fmt.Sprintf("[rollout] New containers healthy; waiting %s before draining old containers (reverse-proxy discovery)", delay))
 		select {
 		case <-ctx.Done():
-			return fmt.Errorf("rolling deploy cancelled while waiting to drain: %w", ctx.Err())
+			err = fmt.Errorf("rolling deploy cancelled while waiting to drain: %w", ctx.Err())
+			telemetry.EndSpan(drainSpan, err)
+			return err
 		case <-time.After(delay):
 		}
 	}
@@ -149,13 +159,14 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, comp
 	for id := range oldIDs {
 		short := id[:min(12, len(id))]
 		logFn(fmt.Sprintf("[rollout] Draining old container %s", short))
-		if err := dockerpkg.StopContainer(ctx, api, id); err != nil {
+		if err := dockerpkg.StopContainer(drainCtx, api, id); err != nil {
 			logFn(fmt.Sprintf("[rollout] Warning stopping %s: %s", short, err))
 		}
-		if err := dockerpkg.RemoveContainer(ctx, api, id); err != nil {
+		if err := dockerpkg.RemoveContainer(drainCtx, api, id); err != nil {
 			logFn(fmt.Sprintf("[rollout] Warning removing %s: %s", short, err))
 		}
 	}
+	drainSpan.End()
 
 	logFn(fmt.Sprintf("[rollout] Service %s rolled out successfully", service))
 	return nil
@@ -187,7 +198,10 @@ func waitAllHealthy(ctx context.Context, api dockerpkg.API, containers []dockerp
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if err := waitHealthy(wctx, api, id, timeoutMS, logFn); err != nil {
+			cctx, span := telemetry.StartSpan(wctx, "wait healthy", attribute.String("container.id", id[:min(12, len(id))]))
+			err := waitHealthy(cctx, api, id, timeoutMS, logFn)
+			telemetry.EndSpan(span, err)
+			if err != nil {
 				firstMu.Lock()
 				if firstErr == nil {
 					firstErr = err

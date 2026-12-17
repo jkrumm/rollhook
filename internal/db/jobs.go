@@ -27,7 +27,7 @@ const (
 )
 
 // jobColumns is the column list every job read selects, in scanJob's order.
-const jobColumns = "id, app, status, image_tag, trigger, compose_path, service, error, failure, created_at, updated_at"
+const jobColumns = "id, app, status, image_tag, trigger, compose_path, service, error, failure, trace_id, created_at, updated_at"
 
 // Job represents a deployment job record.
 type Job struct {
@@ -40,7 +40,9 @@ type Job struct {
 	Service     *string   `json:"service,omitempty"`
 	Error       *string   `json:"error,omitempty"`
 	// Failure is set on a failed job: the kind, message, hint and failing container.
-	Failure   *Failure  `json:"failure,omitempty"`
+	Failure *Failure `json:"failure,omitempty"`
+	// TraceID is the OpenTelemetry trace of the request that created the job; empty when telemetry is off.
+	TraceID   string    `json:"trace_id,omitempty" doc:"OpenTelemetry trace id of the request that created the job; absent when telemetry is off"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
 
@@ -71,9 +73,9 @@ func (s *Store) Insert(job Job) error {
 		trigger = TriggerDeploy
 	}
 	_, err := s.db.Exec(
-		`INSERT INTO jobs (id, app, status, image_tag, trigger, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
-		job.ID, job.App, job.Status, job.ImageTag, trigger,
+		`INSERT INTO jobs (id, app, status, image_tag, trigger, trace_id, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
+		job.ID, job.App, job.Status, job.ImageTag, trigger, nullIfEmpty(job.TraceID),
 		job.CreatedAt.UTC().Format(time.RFC3339),
 		job.UpdatedAt.UTC().Format(time.RFC3339),
 	)
@@ -194,13 +196,14 @@ type rowScanner interface {
 // scanJob scans a row into a Job using the shared column order.
 func scanJob(s rowScanner) (*Job, error) {
 	var j Job
-	var composePath, service, errMsg, failure sql.NullString
+	var composePath, service, errMsg, failure, traceID sql.NullString
 	var createdAt, updatedAt string
 
 	if err := s.Scan(&j.ID, &j.App, &j.Status, &j.ImageTag, &j.Trigger,
-		&composePath, &service, &errMsg, &failure, &createdAt, &updatedAt); err != nil {
+		&composePath, &service, &errMsg, &failure, &traceID, &createdAt, &updatedAt); err != nil {
 		return nil, err
 	}
+	j.TraceID = traceID.String
 
 	if composePath.Valid {
 		j.ComposePath = &composePath.String
@@ -215,6 +218,14 @@ func scanJob(s rowScanner) (*Job, error) {
 	j.CreatedAt = parseTime(createdAt)
 	j.UpdatedAt = parseTime(updatedAt)
 	return &j, nil
+}
+
+// nullIfEmpty stores an empty string as NULL.
+func nullIfEmpty(s string) any {
+	if s == "" {
+		return nil
+	}
+	return s
 }
 
 // scanRow scans a single *sql.Row into a Job, returning nil for ErrNoRows.

@@ -37,6 +37,7 @@ const FILE_SECONDS: Record<string, number> = {
   'tests/oidc.test.ts': 1,
   'tests/failure.test.ts': 1,
   'tests/health.test.ts': 1,
+  'tests/telemetry.test.ts': 15,
 }
 const DEFAULT_SECONDS = 10
 // zero-downtime.test.ts measures dropped requests against the default drain window, so its stack keeps the default.
@@ -249,13 +250,14 @@ async function main(): Promise<number> {
 
   const stacks: StackConfig[] = []
   for (const [i, id] of ids.entries()) {
-    const [rollhookPort, traefikPort, oidcPort] = await freePorts(3)
+    const [rollhookPort, traefikPort, oidcPort, sinkPort] = await freePorts(4)
     stacks.push({
       id,
       serverImage,
       rollhookPort: rollhookPort!,
       traefikPort: traefikPort!,
       oidcPort: oidcPort!,
+      sinkPort: sinkPort!,
       drainDelayMs: groups[i]!.includes(DEFAULT_DRAIN_FILE) || single ? null : FAST_DRAIN_MS,
     })
   }

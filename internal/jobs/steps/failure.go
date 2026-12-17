@@ -21,6 +21,9 @@ type FailError struct {
 func (e *FailError) Error() string { return e.Err.Error() }
 func (e *FailError) Unwrap() error { return e.Err }
 
+// FailureKind lets a span record the kind (telemetry.Kinded).
+func (e *FailError) FailureKind() string { return string(e.Kind) }
+
 // fail tags err with kind.
 func fail(kind db.FailureKind, err error) error {
 	return &FailError{Kind: kind, Err: err}

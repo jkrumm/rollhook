@@ -26,6 +26,8 @@ export interface StackConfig {
   rollhookPort: number
   traefikPort: number
   oidcPort: number
+  // Host port of the OTLP sink (e2e/otlp-sink) RollHook sends its telemetry to.
+  sinkPort: number
   // RollHook's wait before it stops the old containers; the stack that runs zero-downtime.test.ts keeps the default.
   drainDelayMs: number | null
 }
@@ -68,6 +70,7 @@ export function composeEnv(stack: StackConfig): Record<string, string> {
     E2E_ROLLHOOK_PORT: String(stack.rollhookPort),
     E2E_TRAEFIK_PORT: String(stack.traefikPort),
     E2E_OIDC_PORT: String(stack.oidcPort),
+    E2E_SINK_PORT: String(stack.sinkPort),
     E2E_DRAIN_DELAY_MS: stack.drainDelayMs === null ? '' : String(stack.drainDelayMs),
   }
 }

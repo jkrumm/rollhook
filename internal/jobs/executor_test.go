@@ -108,7 +108,7 @@ func TestShutdown_CancelWaitsForCleanupAndInterruptsQueuedJobs(t *testing.T) {
 	<-running
 
 	queued := NewJob("registry.example.com/org/queued:v1")
-	if err := e.Submit(queued); err != nil {
+	if err := e.Submit(context.Background(), queued); err != nil {
 		t.Fatal(err)
 	}
 
@@ -138,7 +138,7 @@ func TestShutdown_CancelWaitsForCleanupAndInterruptsQueuedJobs(t *testing.T) {
 	}
 
 	late := NewJob("registry.example.com/org/late:v1")
-	if err := e.Submit(late); !errors.Is(err, ErrQueueDrained) {
+	if err := e.Submit(context.Background(), late); !errors.Is(err, ErrQueueDrained) {
 		t.Errorf("Submit after the drain = %v, want ErrQueueDrained", err)
 	}
 	if row, _ := e.store.Get(late.ID); row != nil {

@@ -7,6 +7,8 @@ import (
 	"mime"
 	"net/http"
 	"strings"
+
+	"github.com/jkrumm/rollhook/internal/telemetry"
 )
 
 const maxManifestBytes = 4 << 20
@@ -145,6 +147,7 @@ func (rc *Receiver) putManifest(w http.ResponseWriter, r *http.Request, reposito
 	}
 
 	if isTag {
+		telemetry.NameSpan(r.Context(), "push "+name+":"+ref)
 		if err := rc.load(r.Context(), repository, ref, sum, mediaType, body, doc); err != nil {
 			writeLoadError(w, err)
 			return

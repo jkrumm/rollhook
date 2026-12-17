@@ -36,6 +36,26 @@ func makeJob(id, app, imageTag string) Job {
 	}
 }
 
+func TestStore_KeepsTheTraceID(t *testing.T) {
+	s := newTestStore(t)
+	traced, plain := makeJob("traced", "app", "app:v1"), makeJob("plain", "app", "app:v1")
+	traced.TraceID = "4bf92f3577b34da6a3ce929d0e0e4736"
+	for _, j := range []Job{traced, plain} {
+		if err := s.Insert(j); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for id, want := range map[string]string{"traced": traced.TraceID, "plain": ""} {
+		got, err := s.Get(id)
+		if err != nil || got == nil {
+			t.Fatalf("get %s: %v %v", id, got, err)
+		}
+		if got.TraceID != want {
+			t.Errorf("%s trace id = %q, want %q", id, got.TraceID, want)
+		}
+	}
+}
+
 func TestMigrate_AddsTriggerToAnOlderTable(t *testing.T) {
 	database, err := sql.Open("sqlite", ":memory:")
 	if err != nil {

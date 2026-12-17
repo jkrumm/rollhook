@@ -135,7 +135,7 @@ func TestRun_StoresFailureAndNotifiesWithIt(t *testing.T) {
 		notify:  func(_ context.Context, _ notifier.Config, j db.Job) { notified <- j },
 	}
 	job := NewJob("ghcr.io/org/myapp:v1")
-	if err := e.Submit(job); err != nil {
+	if err := e.Submit(context.Background(), job); err != nil {
 		t.Fatal(err)
 	}
 	select {

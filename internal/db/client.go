@@ -65,6 +65,7 @@ func migrate(db *sql.DB) error {
 			service      TEXT,
 			error        TEXT,
 			failure      TEXT,
+			trace_id     TEXT,
 			created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			updated_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 		)
@@ -117,6 +118,11 @@ func migrate(db *sql.DB) error {
 	if !cols["failure"] {
 		if _, err := db.Exec("ALTER TABLE jobs ADD COLUMN failure TEXT"); err != nil {
 			return fmt.Errorf("add failure column: %w", err)
+		}
+	}
+	if !cols["trace_id"] {
+		if _, err := db.Exec("ALTER TABLE jobs ADD COLUMN trace_id TEXT"); err != nil {
+			return fmt.Errorf("add trace_id column: %w", err)
 		}
 	}
 

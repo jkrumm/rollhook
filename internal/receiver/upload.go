@@ -3,10 +3,31 @@ package receiver
 import (
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"strings"
+
+	"github.com/jkrumm/rollhook/internal/telemetry"
 )
+
+// countedBody reads from a request body and counts the bytes for rollhook.push.bytes.
+type countedBody struct {
+	r io.Reader
+	n int64
+}
+
+func (c *countedBody) Read(p []byte) (int, error) {
+	n, err := c.r.Read(p)
+	c.n += int64(n)
+	return n, err
+}
+
+// countBody wraps the body of r; the returned function adds what was read to the metric.
+func countBody(r *http.Request) (io.Reader, func()) {
+	c := &countedBody{r: r.Body}
+	return c, func() { telemetry.AddPushBytes(r.Context(), c.n) }
+}
 
 func uploadLocation(name, id string) string { return "/v2/" + name + "/blobs/uploads/" + id }
 
@@ -44,7 +65,9 @@ func (rc *Receiver) patchUpload(w http.ResponseWriter, r *http.Request, name, id
 			return
 		}
 	}
-	size, err := rc.store.appendUpload(id, r.Body)
+	body, counted := countBody(r)
+	defer counted()
+	size, err := rc.store.appendUpload(id, body)
 	if err != nil {
 		uploadError(w, err)
 		return
@@ -65,7 +88,9 @@ func (rc *Receiver) finishUpload(w http.ResponseWriter, r *http.Request, reposit
 		writeError(w, http.StatusBadRequest, "DIGEST_INVALID", err.Error())
 		return
 	}
-	if _, err := rc.store.appendUpload(id, r.Body); err != nil {
+	body, counted := countBody(r)
+	defer counted()
+	if _, err := rc.store.appendUpload(id, body); err != nil {
 		uploadError(w, err)
 		return
 	}

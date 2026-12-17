@@ -143,7 +143,7 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 			return dryRunDeploy(ctx, cli, appsDir, job, imageProblem)
 		}
 
-		if err := exec.Submit(job); err != nil {
+		if err := exec.Submit(ctx, job); err != nil {
 			if errors.Is(err, jobspkg.ErrQueueDrained) {
 				return nil, huma.ErrorWithHeaders(
 					huma.NewError(http.StatusServiceUnavailable, "server is shutting down, try again shortly"),

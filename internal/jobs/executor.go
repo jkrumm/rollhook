@@ -6,16 +6,23 @@ import (
 	"log/slog"
 	"os"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/google/uuid"
+	"go.opentelemetry.io/otel/attribute"
+	"go.opentelemetry.io/otel/trace"
 
 	"github.com/jkrumm/rollhook/internal/config"
 	"github.com/jkrumm/rollhook/internal/db"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 	"github.com/jkrumm/rollhook/internal/jobs/steps"
 	"github.com/jkrumm/rollhook/internal/notifier"
+	"github.com/jkrumm/rollhook/internal/telemetry"
 )
+
+// rolloutFunc has the signature of steps.Rollout.
+type rolloutFunc func(ctx context.Context, api dockerpkg.API, composePath, service, project, imageTag string, healthTimeoutMS, drainDelayMS int, logFn func(string), report steps.ReportFunc) error
 
 // Executor orchestrates sequential job execution via the internal queue.
 type Executor struct {
@@ -26,15 +33,19 @@ type Executor struct {
 	dataDir string
 	cfg     config.Config
 
+	// pending counts the jobs queued or running: the rollhook.queue.depth gauge.
+	pending  atomic.Int64
 	notifyWG sync.WaitGroup
 	// notify overrides notifier.Notify; nil means the real notifier (tests inject a fake).
 	notify func(context.Context, notifier.Config, db.Job)
+	// rollout overrides steps.Rollout, which runs docker compose; nil means the real one.
+	rollout rolloutFunc
 }
 
 // NewExecutor creates an Executor with a started internal queue.
 // ctx is forwarded to the queue so SIGTERM can interrupt in-flight deploys.
 func NewExecutor(ctx context.Context, store *db.Store, cli dockerpkg.API, secret string, cfg config.Config) *Executor {
-	return &Executor{
+	e := &Executor{
 		store:   store,
 		docker:  cli,
 		queue:   NewQueue(ctx),
@@ -42,6 +53,8 @@ func NewExecutor(ctx context.Context, store *db.Store, cli dockerpkg.API, secret
 		dataDir: cfg.DataDir,
 		cfg:     cfg,
 	}
+	telemetry.ObserveQueueDepth(e.pending.Load)
+	return e
 }
 
 // Queue returns the underlying queue for graceful drain on shutdown.
@@ -64,8 +77,10 @@ func NewJob(imageTag string) db.Job {
 }
 
 // Submit persists job in the database, writes the initial log entry, and
-// enqueues asynchronous execution. Returns immediately.
-func (e *Executor) Submit(job db.Job) error {
+// enqueues asynchronous execution. Returns immediately. The job joins the trace
+// of ctx (the request that created it) and stores that trace's id; ctx does not
+// bound the job, which runs on after the request has answered.
+func (e *Executor) Submit(ctx context.Context, job db.Job) error {
 	// Refused before anything is recorded: a job nobody will run must leave no row behind.
 	if e.queue.Draining() {
 		return fmt.Errorf("executor: %w", ErrQueueDrained)
@@ -73,6 +88,8 @@ func (e *Executor) Submit(job db.Job) error {
 	if err := db.EnsureLogDir(e.dataDir); err != nil {
 		return fmt.Errorf("executor: ensure log dir: %w", err)
 	}
+	parent := trace.SpanContextFromContext(ctx)
+	job.TraceID = telemetry.TraceID(ctx)
 	if err := e.store.Insert(job); err != nil {
 		return fmt.Errorf("executor: insert job: %w", err)
 	}
@@ -84,7 +101,12 @@ func (e *Executor) Submit(job db.Job) error {
 	}
 	_ = db.AppendLog(logPath, fmt.Sprintf("[queue] %s queued: %s @ %s", what, job.App, job.ImageTag))
 
-	if err := e.queue.Enqueue(func(ctx context.Context) { e.run(ctx, job) }); err != nil {
+	e.pending.Add(1)
+	if err := e.queue.Enqueue(func(ctx context.Context) {
+		defer e.pending.Add(-1)
+		e.run(ctx, job, parent)
+	}); err != nil {
+		e.pending.Add(-1)
 		// Drain won the race between the check above and here: the row exists, so close it.
 		msg := "not run: " + err.Error()
 		if updErr := e.store.UpdateOutcome(job.ID, db.StatusFailed, &msg, interrupted(job.ID, msg)); updErr != nil {
@@ -100,8 +122,17 @@ func interrupted(jobID, msg string) *db.Failure {
 	return &db.Failure{Kind: db.FailureInterrupted, Message: msg, Hint: hintFor(db.FailureInterrupted, jobID)}
 }
 
-func (e *Executor) run(ctx context.Context, job db.Job) {
+func (e *Executor) run(ctx context.Context, job db.Job, parent trace.SpanContext) {
 	logPath := db.LogPath(e.dataDir, job.ID)
+	start := time.Now()
+
+	// The job is a span of the request that created it: same trace, its own lifetime.
+	ctx, span := telemetry.StartDetached(ctx, parent, "deploy "+job.App,
+		attribute.String("deploy.service", job.App),
+		attribute.String("deploy.image_tag", job.ImageTag),
+		attribute.String("deploy.job_id", job.ID),
+		attribute.String("deploy.trigger", cmpOr(job.Trigger, db.TriggerDeploy)),
+	)
 
 	// The jobs context is cancelled when the shutdown drain ran out. A job still waiting
 	// then never starts: it is failed as interrupted, like one a restart finds in the queue.
@@ -113,6 +144,7 @@ func (e *Executor) run(ctx context.Context, job db.Job) {
 			slog.Error("fail interrupted job", "job", job.ID, "err", err)
 		}
 		job.Status, job.Error, job.Failure = db.StatusFailed, &msg, failure
+		e.finish(ctx, span, job, start)
 		e.notifyAsync(notifyConfigFromEnv(), job)
 		return
 	}
@@ -164,21 +196,57 @@ func (e *Executor) run(ctx context.Context, job db.Job) {
 	notifyJob.Status = finalStatus
 	notifyJob.Error = finalErr
 	notifyJob.Failure = failure
+	e.finish(ctx, span, notifyJob, start)
 	e.notifyAsync(notifyConfigFromEnv(), notifyJob)
+}
+
+func cmpOr(s, fallback string) string {
+	if s == "" {
+		return fallback
+	}
+	return s
+}
+
+// finish closes the job's span, records its duration and writes the one log record
+// per finished job ("Deploy: <app> <image>", with the deploy.* attributes) inside
+// the span, so the record carries the trace and span id.
+func (e *Executor) finish(ctx context.Context, span trace.Span, job db.Job, start time.Time) {
+	result, level, kind := "success", slog.LevelInfo, ""
+	if job.Status != db.StatusSuccess {
+		result, level = "failed", slog.LevelError
+	}
+	attrs := []slog.Attr{
+		slog.String("deploy.service", job.App),
+		slog.String("deploy.image_tag", job.ImageTag),
+		slog.String("deploy.status", result),
+		slog.String("deploy.job_id", job.ID),
+	}
+	if f := job.Failure; f != nil && result == "failed" {
+		kind = string(f.Kind)
+		attrs = append(attrs,
+			slog.String("deploy.failure.kind", kind),
+			slog.String("deploy.failure.message", f.Message),
+			slog.String("deploy.failure.hint", f.Hint),
+		)
+	}
+	slog.LogAttrs(ctx, level, fmt.Sprintf("Deploy: %s %s", job.App, job.ImageTag), attrs...)
+
+	span.SetAttributes(attribute.String("deploy.status", result))
+	if result == "success" {
+		span.End()
+	} else {
+		telemetry.EndSpanKind(span, kind)
+	}
+	telemetry.RecordDeploy(ctx, job.App, result, kind, time.Since(start))
 }
 
 // notifyConfigFromEnv reads notification settings from the environment.
 func notifyConfigFromEnv() notifier.Config {
 	return notifier.Config{
-		WebhookURL:        os.Getenv("NOTIFICATION_WEBHOOK_URL"),
-		NtfyURL:           os.Getenv("NTFY_URL"),
-		NtfyToken:         os.Getenv("NTFY_TOKEN"),
-		DashboardURL:      os.Getenv("ROLLHOOK_URL"),
-		OTLPEndpoint:      os.Getenv("OTEL_EXPORTER_OTLP_ENDPOINT"),
-		OTLPHeaders:       os.Getenv("OTEL_EXPORTER_OTLP_HEADERS"),
-		DeployEnvironment: os.Getenv("DEPLOY_ENVIRONMENT"),
-		ServiceVersion:    os.Getenv("GIT_SHA"),
-		ResourceAttrs:     os.Getenv("OTEL_RESOURCE_ATTRIBUTES"),
+		WebhookURL:   os.Getenv("NOTIFICATION_WEBHOOK_URL"),
+		NtfyURL:      os.Getenv("NTFY_URL"),
+		NtfyToken:    os.Getenv("NTFY_TOKEN"),
+		DashboardURL: os.Getenv("ROLLHOOK_URL"),
 	}
 }
 
@@ -235,9 +303,23 @@ func (e *Executor) Shutdown(drain, cancelWait time.Duration, cancel func()) bool
 	return false
 }
 
+// step runs one step of a job as a span of its own.
+func step[T any](ctx context.Context, name string, attrs []attribute.KeyValue, fn func(context.Context) (T, error)) (T, error) {
+	sctx, span := telemetry.StartSpan(ctx, name, attrs...)
+	v, err := fn(sctx)
+	if err != nil {
+		telemetry.EndSpanKind(span, string(kindOf(ctx, err)))
+	} else {
+		span.End()
+	}
+	return v, err
+}
+
 func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) error {
 	// Step 1: Discover
-	result, err := steps.Discover(ctx, e.docker, job.ImageTag, steps.Target{Project: job.TargetProject, Service: job.TargetService}, e.cfg.AppsDir)
+	result, err := step(ctx, "discover", nil, func(ctx context.Context) (*steps.DiscoveryResult, error) {
+		return steps.Discover(ctx, e.docker, job.ImageTag, steps.Target{Project: job.TargetProject, Service: job.TargetService}, e.cfg.AppsDir)
+	})
 	if err != nil {
 		return err
 	}
@@ -247,7 +329,9 @@ func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) er
 	log(fmt.Sprintf("[discover] %s in %s", result.Service, result.ComposePath))
 
 	// Step 2: Validate
-	if err := steps.Validate(result.ComposePath, result.Service, job.ImageTag, log); err != nil {
+	if _, err := step(ctx, "validate", nil, func(context.Context) (struct{}, error) {
+		return struct{}{}, steps.Validate(result.ComposePath, result.Service, job.ImageTag, log)
+	}); err != nil {
 		log("[validate] FAILED")
 		return err
 	}
@@ -255,9 +339,13 @@ func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) er
 
 	// Step 3: Pull — never for a job that deploys what is already on the host: a
 	// pull would fetch whatever the registry serves under that tag today.
-	if job.SkipPull {
-		log(fmt.Sprintf("[pull] %s is already on the host, not pulling", job.ImageTag))
-	} else if err := steps.Pull(ctx, e.docker, job.ImageTag, log); err != nil {
+	if _, err := step(ctx, "image", []attribute.KeyValue{attribute.Bool("image.pull", !job.SkipPull)}, func(ctx context.Context) (struct{}, error) {
+		if job.SkipPull {
+			log(fmt.Sprintf("[pull] %s is already on the host, not pulling", job.ImageTag))
+			return struct{}{}, nil
+		}
+		return struct{}{}, steps.Pull(ctx, e.docker, job.ImageTag, log)
+	}); err != nil {
 		return err
 	}
 
@@ -267,12 +355,20 @@ func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) er
 			log(fmt.Sprintf("[rollout] Warning: could not save the new containers' logs: %s", err))
 		}
 	}
-	if err := steps.Rollout(ctx, e.docker, result.ComposePath, result.Service, result.Project, job.ImageTag, e.cfg.HealthTimeoutMS, e.cfg.DrainDelayMS, log, report); err != nil {
+	rollout := e.rollout
+	if rollout == nil {
+		rollout = steps.Rollout
+	}
+	if _, err := step(ctx, "rollout", nil, func(ctx context.Context) (struct{}, error) {
+		return struct{}{}, rollout(ctx, e.docker, result.ComposePath, result.Service, result.Project, job.ImageTag, e.cfg.HealthTimeoutMS, e.cfg.DrainDelayMS, log, report)
+	}); err != nil {
 		return err
 	}
 
 	// Step 5: Prune — best-effort, never fails a successful deploy.
-	if err := steps.Prune(ctx, e.docker, job.ImageTag, e.cfg.ImageKeepCount, log); err != nil {
+	if _, err := step(ctx, "prune", nil, func(ctx context.Context) (struct{}, error) {
+		return struct{}{}, steps.Prune(ctx, e.docker, job.ImageTag, e.cfg.ImageKeepCount, log)
+	}); err != nil {
 		log(fmt.Sprintf("[prune] WARNING: %s", err))
 	}
 

@@ -105,7 +105,7 @@ func RegisterRollback(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store,
 		job.TargetProject, job.TargetService = svc.Project, svc.Service
 		// The image is on the host, and a pull would fetch whatever the registry serves under the tag today.
 		job.SkipPull = true
-		if err := exec.Submit(job); err != nil {
+		if err := exec.Submit(ctx, job); err != nil {
 			if errors.Is(err, jobspkg.ErrQueueFull) || errors.Is(err, jobspkg.ErrQueueDrained) {
 				return nil, huma.NewError(http.StatusServiceUnavailable, "server busy, try again later")
 			}
