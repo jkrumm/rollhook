@@ -1,6 +1,8 @@
 title: "Move to the maintained Docker client, and make the vulnerability check count"
-seat: {role: lead, moveUp: true}
+seat: { role: lead, moveUp: true }
 prio: 90
+issue: 7996
+outcome: done
 needs: ["lean-ci-gate"]
 facts:
   why: |-
