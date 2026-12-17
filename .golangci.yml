@@ -15,7 +15,6 @@ linters:
         - (*database/sql.Rows).Close
         - (io.ReadCloser).Close
         - (io.Closer).Close
-        - (*github.com/docker/docker/client.Client).Close
         - fmt.Fprintf
         - os.Remove
 formatters:
