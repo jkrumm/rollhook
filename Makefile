@@ -1,25 +1,18 @@
 # RollHook Makefile — thin wrappers over the repo's own scripts and the exact CI gates.
 # Self-documenting: `make` (or `make help`) lists every target below.
 # Go runs with the native toolchain: go.mod's `toolchain` line makes `go` fetch the exact version itself,
-# and golangci-lint is version-checked. `make check` needs no Docker; GO_VIA=docker restores the pinned
-# container path for a machine without Go (see AGENTS.md §Validate).
+# and golangci-lint is version-checked. `make check` needs no Docker. `make doctor` says what a machine lacks.
+# On the factory's step hosts the `js` and `go` steps run in tools/step-image/Dockerfile (project.yaml `steps`).
 
 .DEFAULT_GOAL := help
 
-GO_VIA       ?= native
-GO_IMAGE     := golang:1.27.5-alpine
 LINT_VERSION := v2.16.0
-LINT_IMAGE   := golangci/golangci-lint:$(LINT_VERSION)
 
-ifeq ($(GO_VIA),docker)
-GO_RUN   := docker run --rm -v "$(CURDIR)":/workspace -w /workspace $(GO_IMAGE)
-LINT_RUN := docker run --rm -v "$(CURDIR)":/workspace -w /workspace $(LINT_IMAGE) golangci-lint run
-else ifeq ($(GO_VIA),native)
-GO_RUN   :=
-LINT_RUN := @golangci-lint --version | grep -q "version $(LINT_VERSION:v%=%) " || { echo "golangci-lint $(LINT_VERSION) required (found: $$(golangci-lint --version)); install it or use GO_VIA=docker"; exit 1; }; golangci-lint run
-else
-$(error GO_VIA must be native or docker)
-endif
+# The factory's step host runs a step as the command written: a bare `make` (the image has one), never `$(MAKE)`, which is
+# the mini's absolute path. The step is named after the project, never the worktree directory: the factory learns a step's
+# peak by name. Without `factory` (CI, a MacBook, a bare clone) the command runs plainly. The install stays outside the
+# slot: the host installs on its own.
+slot = $(if $(shell command -v factory 2>/dev/null),factory slot run --name "rollhook $(1)" --,)
 
 # Production coordinates: the public prod domain and an ssh alias; the environment overrides both.
 ROLLHOOK_URL      ?= https://rollhook.jkrumm.com
@@ -29,20 +22,27 @@ ROLLHOOK_SSH_HOST ?= vps
 JUNIT_BUN   = $(if $(FACTORY_JUNIT_DIR),--reporter=junit --reporter-outfile=$(FACTORY_JUNIT_DIR)/$(1).xml)
 GOTESTSUM_VERSION := v1.13.0
 OPENAPI_FRESH := /tmp/rollhook-openapi.json
-# gotestsum writes the Go JUnit file; the docker path has no FACTORY_JUNIT_DIR mount, so it runs plain go test.
-GO_TEST = $(if $(and $(FACTORY_JUNIT_DIR),$(filter native,$(GO_VIA))),go run gotest.tools/gotestsum@$(GOTESTSUM_VERSION) --junitfile $(FACTORY_JUNIT_DIR)/go.xml --format pkgname -- ./...,$(GO_RUN) go test ./...)
+# gotestsum writes the Go JUnit file: the installed one (the step image has it), else go run fetches it.
+GOTESTSUM = $(if $(shell command -v gotestsum 2>/dev/null),gotestsum,go run gotest.tools/gotestsum@$(GOTESTSUM_VERSION))
+GO_TEST = $(if $(FACTORY_JUNIT_DIR),$(GOTESTSUM) --junitfile $(FACTORY_JUNIT_DIR)/go.xml --format pkgname -- ./...,go test ./...)
 
-.PHONY: help check check-full check-js check-go check-fragment test-unit go-test go-vet go-lint go-openapi vuln lanes e2e image image-smoke deploy verify logs
+.PHONY: help doctor check check-full check-js js-steps check-go go-steps check-fragment test-unit go-test go-vet go-lint go-openapi vuln lanes e2e image image-smoke step-image deploy verify logs
 
 help: ## List available targets
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-8s\033[0m %s\n", $$1, $$2}'
 
-check: check-js check-go check-fragment ## Run the local validation CI runs (lint, format, typecheck, basalt, unit tests, Go, release-note fragments; no Docker with GO_VIA=native, the default) plus the missing-fragment gate
+doctor: ## Read-only: names each tool `make check` needs and the machine lacks (Go, Bun, golangci-lint, gotestsum) with its install command; exit 1 when check cannot run
+	@bash scripts/doctor.sh
+
+check: check-js check-go check-fragment ## Run the local validation CI runs (lint, format, typecheck, basalt, unit tests, Go, release-note fragments; no Docker) plus the missing-fragment gate
 
 check-full: check image-smoke e2e ## check, then the image smoke test and the container suite (Docker)
 
-check-js: ## CI's job js: install, lint, format, typecheck, basalt, unit tests, release-notes fragments parse
+check-js: ## CI's job js: install, lint, format, typecheck, basalt, unit tests, release-notes fragments parse (the step `js`)
 	bun install --frozen-lockfile
+	@$(call slot,js) make --no-print-directory js-steps
+
+js-steps:
 	bun run lint
 	bun run format:check
 	bun run typecheck
@@ -56,27 +56,31 @@ test-unit: ## Dashboard tests and the scripts' tests (the gate, the lanes, the r
 	bun test scripts $(call JUNIT_BUN,scripts)
 
 # CI's job go: build first, so the four steps after it share a warm build cache, then they run side by side.
-check-go: ## CI's job go: build, then test, vet, golangci-lint and OpenAPI drift side by side (GO_VIA=docker runs them in the pinned images)
-	$(GO_RUN) go build ./...
+check-go: ## CI's job go: build, then test, vet, golangci-lint and OpenAPI drift side by side (the step `go`)
+	@$(call slot,go) make --no-print-directory go-steps
+
+go-steps:
+	go build ./...
 	$(MAKE) -j4 go-test go-vet go-lint go-openapi
 
 go-test:
 	$(GO_TEST)
 
 go-vet:
-	$(GO_RUN) go vet ./...
+	go vet ./...
 
 go-lint:
-	$(LINT_RUN)
+	@golangci-lint --version | grep -q "version $(LINT_VERSION:v%=%) " || { echo "golangci-lint $(LINT_VERSION) required (found: $$(golangci-lint --version 2>&1)); make doctor names the install command"; exit 1; }
+	golangci-lint run
 
 go-openapi:
-	$(GO_RUN) go run ./cmd/gendocs 2>/dev/null > $(OPENAPI_FRESH)
+	go run ./cmd/gendocs 2>/dev/null > $(OPENAPI_FRESH)
 	diff -u apps/dashboard/openapi.json $(OPENAPI_FRESH)
 
 # Blocking: a reachable advisory fails the run (CI's job vuln). An advisory that has no fix and is not reachable is
 # printed by govulncheck as informational, never filtered out here.
 vuln: ## govulncheck over the module (blocking)
-	$(GO_RUN) go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+	go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
 
 check-fragment: ## Missing-fragment gate: a feat/fix commit under the product paths needs a changie fragment (local only; CI has no base branch to compare)
 	bash scripts/check-fragment.sh origin/master
@@ -90,6 +94,10 @@ e2e: ## The container suite (Docker); builds the server image from the checkout 
 
 image: ## Build the server image (rollhook:local) from the Dockerfile
 	docker build -t rollhook:local .
+
+# The image of the factory's `js` and `go` steps, built as the step host builds it (BUN from package.json's packageManager, no build context).
+step-image: ## Build tools/step-image/Dockerfile (rollhook-step:local), the image the js and go steps run in on a step host
+	docker build -t rollhook-step:local --build-arg BUN=$$(sed -n 's/.*"packageManager": "bun@\(.*\)".*/\1/p' package.json) - < tools/step-image/Dockerfile
 
 image-smoke: image ## Smoke-test the built image: non-root user, DATA_DIR=/data owned by rollhook, named-volume data survives recreate
 	docker run --rm --entrypoint sh rollhook:local -c 'test "$$(id -un)" = rollhook && test "$$DATA_DIR" = /data && test "$$(stat -c %U /data)" = rollhook'
