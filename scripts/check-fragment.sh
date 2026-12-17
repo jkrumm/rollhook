@@ -10,7 +10,7 @@ BASE_REF="${1:-origin/master}"
 
 # What a user of the server image can notice. Not apps/marketing, e2e, docs, CI, or test files.
 PRODUCT_PATHS=(
-  cmd internal apps/dashboard packages Dockerfile
+  cmd internal apps/dashboard Dockerfile
   ':(exclude)**/*_test.go' ':(exclude)**/*.test.ts' ':(exclude)**/*.test.tsx'
 )
 

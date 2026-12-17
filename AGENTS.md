@@ -6,7 +6,7 @@
 
 **CI shape:** `.github/lanes` maps paths to the lanes `js`, `go` and `e2e` (`.github/lanes.sh` reads the diff); the three jobs start together and the last job `ci` (`.github/gate.sh`) is red when a due lane did not pass. A change of `apps/marketing` or documentation alone skips `e2e`; `package.json` and `bun.lock` start `js` only. A master push whose tree equals the merged pull request's green head skips everything (`scripts/ci-proven.ts`, job `proven`); any doubt runs the whole gate. Hosted runners only (public repository). With `FACTORY_JUNIT_DIR` set, the test targets write JUnit there (Go through gotestsum).
 
-**Release notes:** a `feat` or `fix` commit under `cmd/`, `internal/`, `apps/dashboard/`, `packages/` or `Dockerfile` adds one sentence for the user in the same commit: `bunx changie new --kind <Added|Changed|Fixed|Removed|Security> --body "<sentence>" --interactive=false`. `make check` fails without it; a commit that needs none carries the trailer `Changelog: none`. The sentence rules are those of the `repo-standards` skill (`release.md`).
+**Release notes:** a `feat` or `fix` commit under `cmd/`, `internal/`, `apps/dashboard/` or `Dockerfile` adds one sentence for the user in the same commit: `bunx changie new --kind <Added|Changed|Fixed|Removed|Security> --body "<sentence>" --interactive=false`. `make check` fails without it; a commit that needs none carries the trailer `Changelog: none`. The sentence rules are those of the `repo-standards` skill (`release.md`).
 
 **Go:** `make check-go` runs the native `go` (go.mod's `toolchain go1.27.5` line makes `go` fetch that exact toolchain if the installed one is older) and requires `golangci-lint` v2.16.0 (the Makefile's `LINT_VERSION`). Direct commands:
 
@@ -80,7 +80,7 @@ The marketing site (`rollhook.com`) is separate: `.github/workflows/deploy-marke
 
 **No `!` or `BREAKING CHANGE` in commits** — greenfield, no external consumers. All changes are `feat:` or `fix:`.
 
-**TypeScript:** root (`ui`, `dashboard`) is on 7.x; `apps/marketing` stays on 6.0.x because `astro check` refuses TypeScript 7 (revisit when Astro ships stable TS 7 support); bump marketing together with that.
+**TypeScript:** root (`dashboard`) is on 7.x; `apps/marketing` stays on 6.0.x because `astro check` refuses TypeScript 7 (revisit when Astro ships stable TS 7 support); bump marketing together with that.
 
 **Dashboard:** one read-only screen on basalt-ui's `parts` profile (`apps/dashboard/src`): the generated orval client (`src/api/generated/`, types included) behind `src/queries/`, one query cache polling every 5 s. The token comes from the `#token=` fragment the server prints (`rollhook token create` with `ROLLHOOK_URL` set), is stored on the device and leaves the address bar. No deploy or rollback in the browser: the CLI operates, so the dashboard never holds the operate token.
 
