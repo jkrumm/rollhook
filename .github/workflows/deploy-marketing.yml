@@ -31,17 +31,19 @@ permissions:
   packages: write
   id-token: write
 
+# Actions are pinned by commit, the tag in the comment.
 jobs:
   deploy:
     name: Deploy Marketing to VPS
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
 
       - name: Log in to GitHub Container Registry
-        uses: docker/login-action@v4
+        uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
           username: ${{ github.actor }}
@@ -56,7 +58,7 @@ jobs:
           docker push ghcr.io/jkrumm/rollhook-marketing:${{ github.sha }}
           docker push ghcr.io/jkrumm/rollhook-marketing:latest
 
-      - uses: jkrumm/rollhook-action@v1
+      - uses: jkrumm/rollhook-action@118bb365901628d38c3c1b965ffd45e5135caca9 # v1.10.1
         with:
           url: https://rollhook.jkrumm.com
           image_name: rollhook-marketing

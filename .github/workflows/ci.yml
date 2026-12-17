@@ -1,105 +1,174 @@
 name: CI
 
+# What every pull request and every master push must pass, and the job `ci` that says so. Master's ruleset names no
+# required check: the merge guard reads this run, whose conclusion is `ci`'s.
+#
+# Lanes by a file and a script, not by `paths:` here: a workflow a path filter skips never starts, while a job skipped
+# by a condition is visible to `ci`. `lanes` reads .github/lanes and the diff; `js`, `go` and `e2e` start together once
+# it ends and each runs one make target (make check-js, make check-go, make e2e), so a lead repeats a job by running
+# its target. A lane job's `if` starts with `!cancelled()` and names the result of every job it needs: without a status
+# function GitHub adds success() over the whole `needs` chain, and `proven`, skipped on a pull request, skips the job.
+# A job added here goes into the `needs` of `ci` and into `lane_of` of .github/gate.sh, which is red when a lane said
+# true and its job was skipped.
 on:
+  pull_request:
   push:
     branches: [master]
-  pull_request:
-    branches: [master]
 
-# Ref-based group: a new push to a PR branch cancels its superseded run.
-# Master pushes are never cancelled (each one must complete), so they get a
-# unique group per commit.
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels its older run; pushes to master always finish.
 concurrency:
-  group: ci-${{ github.ref == 'refs/heads/master' && github.sha || github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Actions are pinned by commit, the tag in the comment. Bun is the version of package.json's packageManager, Go the
+# version of go.mod. Hosted runners only: the repository is public, and a fork's pull request must never reach a
+# self-hosted one.
+#
+# A master push may stand on the merged pull request's run: `proven` (scripts/ci-proven.ts) names that run when the
+# pushed commit has exactly the tree of the pull request's green head, master's last judged run is green and the head
+# contains the master tip the push moved from. `lanes` and every lane job are then skipped, the run is still a
+# `success` of this workflow, and the job summary names the run it stands on. Any doubt (a direct push, another tree, a
+# head with no green run, a red master, a lookup that failed) leaves its output empty and the whole gate runs.
+# On a pull request `proven` is skipped and takes no runner.
 jobs:
-  lint-typecheck:
-    name: Lint & Typecheck
-    runs-on: ubuntu-latest
+  proven:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    # An optimisation, never a verdict: whatever goes wrong here (a download, a checkout, the script) leaves the output
+    # empty and the gate runs, so the run's conclusion is the gate's alone.
+    continue-on-error: true
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+    outputs:
+      run: ${{ steps.judge.outputs.run }}
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      # The script and package.json (setup-bun reads the Bun version from it): no install, no history.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          node-version: 22
-      - uses: oven-sh/setup-bun@v2
+          sparse-checkout: |
+            scripts/ci-proven.ts
+            package.json
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          bun-version: 1.4.4
-      - uses: actions/cache@v6
-        with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
-          restore-keys: ${{ runner.os }}-bun-
-      - run: bun install --frozen-lockfile
-      - run: bun run lint
-      - run: bun run format:check
-      - run: bun run typecheck
-      - run: bun run check:basalt
-      - run: bun run test:unit
-      # A fragment that does not parse makes changie refuse the next release.
-      - run: node_modules/.bin/changie batch 999.0.0 --dry-run >/dev/null
-
-  go-checks:
-    name: Go Build, Test & OpenAPI Drift
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-go@v7
-        with:
-          go-version: 1.27.3
-          cache: true
-      - run: go build ./...
-      - run: go vet ./...
-      - run: go test ./...
-      # Advisory until github.com/docker/docker moves to moby/moby: GO-2026-4887 and
-      # GO-2026-4883 have no fixed release there (Fixed in: N/A), so a blocking
-      # step would fail every run. Drop continue-on-error after the migration.
-      - name: govulncheck
+          bun-version-file: package.json
+      # A crash is no verdict: the step may fail, the output stays empty and the gate runs.
+      - id: judge
         continue-on-error: true
-        run: go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
-      - name: golangci-lint
-        uses: golangci/golangci-lint-action@v9
+        run: bun scripts/ci-proven.ts
+        env:
+          GH_TOKEN: ${{ github.token }}
+
+  lanes:
+    needs: proven
+    if: ${{ !cancelled() && needs.proven.outputs.run == '' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    outputs:
+      js: ${{ steps.lanes.outputs.js }}
+      go: ${{ steps.lanes.outputs.go }}
+      e2e: ${{ steps.lanes.outputs.e2e }}
+    steps:
+      # Depth 2: a pull request is checked out as its merge commit, whose first parent is the base it merges into.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - id: lanes
+        run: .github/lanes.sh
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+
+  # make check-js: install, lint, format, typecheck, basalt, the unit tests and the release-notes fragments.
+  # No dependency cache: a restored bun cache cost about 19 s to restore and save for an install of under a second.
+  js:
+    needs: lanes
+    if: ${{ !cancelled() && needs.lanes.result == 'success' && needs.lanes.outputs.js == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - run: make check-js
+
+  # make check-go: build, then test, vet, golangci-lint and the OpenAPI drift check side by side.
+  go:
+    needs: lanes
+    if: ${{ !cancelled() && needs.lanes.result == 'success' && needs.lanes.outputs.go == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      # Install only: make check-go runs it, and fails when the version differs from the Makefile's LINT_VERSION.
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
           version: v2.16.0
-      - name: Check OpenAPI spec is up to date
-        run: |
-          go run ./cmd/gendocs 2>/dev/null > /tmp/fresh_openapi.json
-          if ! diff -u apps/dashboard/openapi.json /tmp/fresh_openapi.json; then
-            echo ""
-            echo "openapi.json is out of date. Regenerate:"
-            echo "  docker run --rm -v \$(pwd):/workspace -w /workspace golang:1.27.3-alpine go run ./cmd/gendocs 2>/dev/null > apps/dashboard/openapi.json"
-            exit 1
-          fi
+          install-only: true
+      - run: make check-go
 
-  e2e-test:
-    name: E2E Tests
-    runs-on: ubuntu-latest
-    needs: [lint-typecheck, go-checks]
+  # Advisory until github.com/docker/docker moves to moby/moby (lean-moby): GO-2026-4887 and GO-2026-4883 have no fixed
+  # release there (Fixed in: N/A), so a blocking job would fail every run. A failed job counts as a success of its
+  # needs entry; drop continue-on-error after the migration.
+  vuln:
+    needs: lanes
+    if: ${{ !cancelled() && needs.lanes.result == 'success' && needs.lanes.outputs.go == 'true' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+          cache: true
+      - run: make vuln
+
+  # make e2e: the container suite against the server image built here with BuildKit's GitHub cache. Pull requests
+  # read the cache (scope shared with release.yml) and never write it: writing cost 34 s on every run.
+  e2e:
+    needs: lanes
+    if: ${{ !cancelled() && needs.lanes.result == 'success' && needs.lanes.outputs.e2e == 'true' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v7
-      - uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          bun-version: 1.4.4
-      - uses: actions/cache@v6
+          persist-credentials: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
-          path: ~/.bun/install/cache
-          key: ${{ runner.os }}-bun-${{ hashFiles('**/bun.lock') }}
-          restore-keys: ${{ runner.os }}-bun-
-      - run: bun install --frozen-lockfile
-      - uses: docker/setup-buildx-action@v4
-      # Build the server image once here; under GitHub Actions e2e/setup/global.ts
-      # skips its own build when rollhook-e2e-server:latest already exists. Shares
-      # the gha cache scope with release.yml.
+          bun-version-file: package.json
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      # Build the server image once here; under GitHub Actions e2e/setup/global.ts skips its own build when
+      # rollhook-e2e-server:latest already exists.
       - name: Build server image
-        uses: docker/build-push-action@v7
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: Dockerfile
           load: true
           tags: rollhook-e2e-server:latest
           cache-from: type=gha,scope=server
-          cache-to: type=gha,mode=max,scope=server
+          cache-to: ${{ github.ref == 'refs/heads/master' && 'type=gha,mode=max,scope=server' || '' }}
       - name: Pre-pull Docker images (with retry)
         run: |
           pulled=0
@@ -117,13 +186,28 @@ jobs:
             echo "Failed to pull oven/bun:1.4.4-slim after 3 attempts"
             exit 1
           fi
-      - name: Run E2E tests
-        run: bun run test:e2e
-        timeout-minutes: 12
+      - run: make e2e
       - name: Upload E2E job logs on failure
         if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: e2e-job-logs
           path: data/logs/
           if-no-files-found: ignore
+
+  # The last job: it runs whatever happened before it and is red when a needed job failed or was cancelled, or a lane
+  # was due and its job did not run (.github/gate.sh).
+  ci:
+    needs: [proven, lanes, js, go, vuln, e2e]
+    if: always()
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          sparse-checkout: .github/gate.sh
+          sparse-checkout-cone-mode: false
+          persist-credentials: false
+      - run: .github/gate.sh
+        env:
+          NEEDS: ${{ toJSON(needs) }}
