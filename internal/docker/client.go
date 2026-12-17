@@ -152,7 +152,7 @@ func (e *Engine) PullImage(ctx context.Context, ref, registryAuth string) (io.Re
 }
 
 func (e *Engine) LoadImage(ctx context.Context, archive io.Reader) (io.ReadCloser, error) {
-	resp, err := e.cli.ImageLoad(ctx, archive)
+	resp, err := e.cli.ImageLoad(ctx, archive, client.ImageLoadWithQuiet(true))
 	if err != nil {
 		return nil, e.classify(err)
 	}
