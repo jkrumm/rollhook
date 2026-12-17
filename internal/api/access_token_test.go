@@ -63,7 +63,7 @@ func fullServerApps(t *testing.T, appsDir string) (http.Handler, *db.Store, *doc
 	api.RegisterAuthToken(humaAPI, testSecret, "", cli, appsDir)
 	api.RegisterJobsAPI(humaAPI, store, dataDir)
 	api.RegisterServices(humaAPI, cli, store, appsDir)
-	r.With(middleware.RequireAuthAllowScoped(testSecret, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir))
+	r.With(middleware.RequireAuthAllowScoped(testSecret, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir, exec.Logs()))
 	rc, err := receiver.New(receiver.Config{Dir: t.TempDir(), Secret: testSecret, Loader: cli})
 	if err != nil {
 		t.Fatalf("receiver: %v", err)

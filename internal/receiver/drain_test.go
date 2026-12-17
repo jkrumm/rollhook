@@ -58,7 +58,6 @@ func TestDrainWaitsForRunningLoad(t *testing.T) {
 	go func() {
 		resp := c.putManifest("app", "v1", img.mediaType, img.manifest)
 		done <- resp.StatusCode
-		resp.Body.Close()
 	}()
 	<-started
 

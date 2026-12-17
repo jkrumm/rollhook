@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"testing"
 	"time"
 )
@@ -115,6 +116,19 @@ func TestLoad_DrainDelay(t *testing.T) {
 		t.Setenv("ROLLHOOK_DRAIN_DELAY_MS", tt.env)
 		if got := Load().DrainDelayMS; got != tt.want {
 			t.Errorf("drain=%q -> %d, want %d", tt.env, got, tt.want)
+		}
+	}
+}
+
+func TestSecret(t *testing.T) {
+	t.Setenv("ROLLHOOK_SECRET", "abcdefg")
+	if got, err := Secret(); err != nil || got != "abcdefg" {
+		t.Errorf("Secret() = %q, %v", got, err)
+	}
+	for _, short := range []string{"", "abcdef"} {
+		t.Setenv("ROLLHOOK_SECRET", short)
+		if _, err := Secret(); !errors.Is(err, ErrSecret) {
+			t.Errorf("Secret() with %q = %v, want ErrSecret", short, err)
 		}
 	}
 }

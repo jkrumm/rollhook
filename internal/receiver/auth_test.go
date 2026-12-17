@@ -127,7 +127,6 @@ func TestEverythingElseIs404WithAnOCIErrorBody(t *testing.T) {
 			t.Errorf("%s %s = %d, want 404", req.method, req.path, resp.StatusCode)
 		}
 		if req.method == "HEAD" {
-			resp.Body.Close()
 			continue
 		}
 		if body := expect(t, resp, 404); !strings.Contains(body, `"errors"`) {

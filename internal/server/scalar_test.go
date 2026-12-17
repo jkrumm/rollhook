@@ -1,4 +1,4 @@
-package main
+package server
 
 import (
 	"crypto/sha256"
@@ -14,7 +14,7 @@ import (
 // pinned and integrity-checked, and the page must carry a CSP.
 func TestServeScalar_PinnedScriptAndCSP(t *testing.T) {
 	w := httptest.NewRecorder()
-	serveScalar(w, httptest.NewRequest(http.MethodGet, "/openapi", nil))
+	serveScalar(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/openapi", nil))
 	body := w.Body.String()
 
 	scripts := regexp.MustCompile(`<script[^>]*\ssrc="([^"]+)"[^>]*>`).FindAllStringSubmatch(body, -1)
@@ -44,7 +44,7 @@ func TestServeScalar_PinnedScriptAndCSP(t *testing.T) {
 // exact content hash must be listed in script-src.
 func TestServeScalar_InlineScriptsAllowedByCSP(t *testing.T) {
 	w := httptest.NewRecorder()
-	serveScalar(w, httptest.NewRequest(http.MethodGet, "/openapi", nil))
+	serveScalar(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/openapi", nil))
 	csp := w.Header().Get("Content-Security-Policy")
 	scriptSrc := cspDirective(csp, "script-src")
 	if scriptSrc == "" {
@@ -76,7 +76,7 @@ func TestServeScalar_InlineScriptsAllowedByCSP(t *testing.T) {
 // Resources the pinned bundle loads at runtime (see scalarCSP).
 func TestServeScalar_CSPAllowsBundleResources(t *testing.T) {
 	w := httptest.NewRecorder()
-	serveScalar(w, httptest.NewRequest(http.MethodGet, "/openapi", nil))
+	serveScalar(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/openapi", nil))
 	csp := w.Header().Get("Content-Security-Policy")
 	for directive, want := range map[string]string{
 		"font-src":  "https://fonts.scalar.com",

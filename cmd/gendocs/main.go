@@ -7,6 +7,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"net/http"
@@ -44,7 +45,7 @@ func main() {
 	api.RegisterServices(humaAPI, nil, nil, "")
 
 	// Fetch the spec via the huma-registered /openapi.json route.
-	req := httptest.NewRequest(http.MethodGet, "/openapi.json", nil)
+	req := httptest.NewRequestWithContext(context.Background(), http.MethodGet, "/openapi.json", nil)
 	rr := httptest.NewRecorder()
 	r.ServeHTTP(rr, req)
 

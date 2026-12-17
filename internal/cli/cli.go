@@ -63,12 +63,6 @@ var verbs = map[string]verb{
 	"version":  {runVersion},
 }
 
-// IsVerb reports whether name is a client verb.
-func IsVerb(name string) bool {
-	_, ok := verbs[name]
-	return ok
-}
-
 // Run runs the verb name with its arguments and returns the exit code.
 func Run(ctx context.Context, name string, args []string, env Env) int {
 	v, ok := verbs[name]

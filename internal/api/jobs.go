@@ -3,12 +3,12 @@ package api
 import (
 	"bufio"
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"os"
 	"strings"
-	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/go-chi/chi/v5"
@@ -166,9 +166,18 @@ func isTerminal(status db.JobStatus) bool {
 	return status == db.StatusSuccess || status == db.StatusFailed
 }
 
+// LogFeed tells a log stream that its job wrote a line or finished: jobs.LogFeed.
+type LogFeed interface {
+	// Subscribe returns a channel that receives after the job's next news, and ends the subscription.
+	Subscribe(jobID string) (wake <-chan struct{}, unsubscribe func())
+}
+
 // StreamLogsHandler returns an http.HandlerFunc that streams job logs as SSE.
 // Register this directly on Chi (not through huma) to avoid response wrapping.
-func StreamLogsHandler(store *db.Store, dataDir string) http.HandlerFunc {
+//
+// The stream reads what the log file holds, then waits for the feed to say the job wrote
+// more or finished. A finished job is read once and ends with [DONE].
+func StreamLogsHandler(store *db.Store, dataDir string, feed LogFeed) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
 		id := chi.URLParam(r, "id")
 
@@ -188,75 +197,84 @@ func StreamLogsHandler(store *db.Store, dataDir string) http.HandlerFunc {
 		w.Header().Set("Cache-Control", "no-cache")
 		w.Header().Set("X-Accel-Buffering", "no")
 
-		logPath := db.LogPath(dataDir, id)
+		// The client sees the stream open before the job has written anything.
+		w.WriteHeader(http.StatusOK)
+		flusher.Flush()
 
-		f, err := os.Open(logPath)
-		if err != nil && isTerminal(job.Status) {
-			// Job already finished and its log is gone — the retention reaper
-			// removes log files but keeps job rows, so this is not transient.
-			// Retrying would just burn 2s holding the connection open.
-			fmt.Fprintf(w, "data: [log removed by retention policy — see ROLLHOOK_LOG_RETENTION_DAYS]\n\n")
+		send := func(line string) {
+			fmt.Fprintf(w, "data: %s\n\n", line)
 			flusher.Flush()
-			fmt.Fprintf(w, "data: [DONE]\n\n")
-			flusher.Flush()
-			return
 		}
 
-		// The executor writes the first log line synchronously in Submit before
-		// returning the job_id to the client. Still retry briefly in case of
-		// filesystem latency or a queued job that hasn't started yet. The first
-		// attempt above already counts toward the 20, so this covers the rest.
-		for i := 1; err != nil && i < 20; i++ {
-			select {
-			case <-r.Context().Done():
-				return
-			case <-time.After(100 * time.Millisecond):
+		// Subscribed before the first read, so news that arrives while reading is not lost.
+		wake, unsubscribe := feed.Subscribe(id)
+		defer unsubscribe()
+
+		var (
+			logFile *os.File
+			reader  *bufio.Reader
+			pending string // the start of a line whose end has not been written yet
+		)
+		defer func() {
+			if logFile != nil {
+				logFile.Close()
 			}
-			f, err = os.Open(logPath)
-		}
-		if err != nil {
-			// Log file never appeared — send [DONE] so clients don't hang.
-			fmt.Fprintf(w, "data: [DONE]\n\n")
-			flusher.Flush()
-			return
-		}
-		defer f.Close()
-
-		reader := bufio.NewReader(f)
+		}()
 		for {
-			line, readErr := reader.ReadString('\n')
-			if readErr == nil {
-				// Complete line (includes the '\n' delimiter).
-				line = strings.TrimRight(line, "\r\n")
-				if line != "" {
-					fmt.Fprintf(w, "data: %s\n\n", line)
-					flusher.Flush()
-				}
-				continue
-			}
-			if readErr != io.EOF {
-				return // Unexpected read error.
-			}
+			// The status is read before the file: a job that is finished here has written all its lines.
+			finished := isTerminal(job.Status)
 
-			// At EOF: check if job has reached a terminal state.
-			current, _ := store.Get(id)
-			if current != nil && isTerminal(current.Status) {
-				// Flush any partial line that arrived without a newline.
-				if line != "" {
-					fmt.Fprintf(w, "data: %s\n\n", strings.TrimRight(line, "\r\n"))
-					flusher.Flush()
+			if reader == nil {
+				if f, openErr := os.Open(db.LogPath(dataDir, id)); openErr == nil {
+					logFile, reader = f, bufio.NewReader(f)
 				}
-				fmt.Fprintf(w, "data: [DONE]\n\n")
-				flusher.Flush()
+			}
+			if reader == nil && finished {
+				// The retention reaper removes log files but keeps job rows, so this is not transient.
+				send("[log removed by retention policy — see ROLLHOOK_LOG_RETENTION_DAYS]")
+				send("[DONE]")
+				return
+			}
+			if reader != nil {
+				var atEnd bool
+				pending, atEnd = sendLines(reader, pending, send)
+				if !atEnd {
+					return // the file cannot be read
+				}
+			}
+			if finished {
+				if pending != "" {
+					send(strings.TrimRight(pending, "\r\n"))
+				}
+				send("[DONE]")
 				return
 			}
 
-			// Job still running — wait for more data.
 			select {
 			case <-r.Context().Done():
 				return
-			case <-time.After(100 * time.Millisecond):
+			case <-wake:
+			}
+			// A failed read keeps the last known state: the next wake tries again.
+			if current, getErr := store.Get(id); getErr == nil && current != nil {
+				job = current
 			}
 		}
+	}
+}
+
+// sendLines sends each complete line reader holds and returns the unfinished rest, and whether the
+// read stopped at the end of the file (false: the file could not be read).
+func sendLines(reader *bufio.Reader, pending string, send func(string)) (rest string, atEnd bool) {
+	for {
+		chunk, err := reader.ReadString('\n')
+		pending += chunk
+		if err != nil {
+			return pending, errors.Is(err, io.EOF)
+		}
+		if line := strings.TrimRight(pending, "\r\n"); line != "" {
+			send(line)
+		}
+		pending = ""
 	}
 }

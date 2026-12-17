@@ -1,0 +1,266 @@
+// Package server builds RollHook's HTTP server from its parts and runs it until the process is
+// told to stop: the routes, the auth, the dashboard, the push receiver and the shutdown sequence.
+// It reads no environment: Run (run.go) does that and hands the result to New.
+package server
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"log/slog"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/danielgtaylor/huma/v2"
+	"github.com/danielgtaylor/huma/v2/adapters/humachi"
+	"github.com/go-chi/chi/v5"
+
+	"github.com/jkrumm/rollhook/internal/api"
+	"github.com/jkrumm/rollhook/internal/config"
+	"github.com/jkrumm/rollhook/internal/db"
+	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
+	"github.com/jkrumm/rollhook/internal/jobs"
+	"github.com/jkrumm/rollhook/internal/middleware"
+	oidcpkg "github.com/jkrumm/rollhook/internal/oidc"
+	"github.com/jkrumm/rollhook/internal/receiver"
+	"github.com/jkrumm/rollhook/internal/state"
+	"github.com/jkrumm/rollhook/internal/telemetry"
+)
+
+// The shutdown fits the reference stack's `stop_grace_period: 3m` (compose.yml): Docker
+// SIGKILLs the process when it runs past that, and a kill in the middle of a rollout
+// leaves the old and the new containers running. 3 + 140 + 20 + 10 + 5 = 178 s of 180 s.
+const (
+	// shutdownProxyWait is how long the proxy gets to see /health turn 503 and stop routing here.
+	shutdownProxyWait = 3 * time.Second
+	// shutdownDrain is how long the running deploy and the queued ones, and the uploads in flight,
+	// get to finish. New uploads and new jobs are refused (503, Retry-After) from its start.
+	shutdownDrain = 140 * time.Second
+	// shutdownCancelWait is how long the rollout gets to clean up after it was cancelled: it stops its new
+	// containers in parallel, so Docker's 10 s stop grace, not the replica count, sets the time it needs.
+	shutdownCancelWait = 20 * time.Second
+	// shutdownHTTP is how long the HTTP server gets to finish its open responses.
+	shutdownHTTP = 10 * time.Second
+	// shutdownTelemetry is how long the exporters get to flush the last spans, metrics and logs.
+	shutdownTelemetry = telemetry.ShutdownTimeout
+)
+
+// Timings are the waits of the shutdown. The zero value of each field means its default.
+type Timings struct {
+	ProxyWait  time.Duration
+	Drain      time.Duration
+	CancelWait time.Duration
+	HTTP       time.Duration
+}
+
+func (t Timings) withDefaults() Timings {
+	return Timings{
+		ProxyWait:  cmpOr(t.ProxyWait, shutdownProxyWait),
+		Drain:      cmpOr(t.Drain, shutdownDrain),
+		CancelWait: cmpOr(t.CancelWait, shutdownCancelWait),
+		HTTP:       cmpOr(t.HTTP, shutdownHTTP),
+	}
+}
+
+func cmpOr(d, fallback time.Duration) time.Duration {
+	if d == 0 {
+		return fallback
+	}
+	return d
+}
+
+// Params is everything the server is built from.
+type Params struct {
+	Config config.Config
+	// Secret signs and is the static credential of every token.
+	Secret string
+	// PublicURL is ROLLHOOK_URL: the address clients reach the server at ("" when unset).
+	PublicURL string
+	Store     *db.Store
+	Docker    dockerpkg.API
+	// OIDC verifies GitHub Actions tokens; nil rejects them.
+	OIDC oidcpkg.Verifiable
+	// DashboardDir holds the built dashboard; "" or a directory without index.html serves none.
+	DashboardDir string
+	// Traced puts a server span around each request that is not a probe or a push chunk.
+	Traced  bool
+	Timings Timings
+}
+
+// Server is the HTTP server with the executor and the push receiver behind it.
+type Server struct {
+	http       *http.Server
+	exec       *jobs.Executor
+	receiver   *receiver.Receiver
+	cancelJobs context.CancelFunc
+	timings    Timings
+}
+
+// New builds the server. Nothing listens until Serve.
+func New(p Params) (*Server, error) {
+	// The jobs context is decoupled from the signal context so SIGTERM does not cancel a
+	// deploy in flight: it is cancelled only when the drain ran out.
+	jobCtx, cancelJobs := context.WithCancel(context.Background())
+	exec := jobs.NewExecutor(jobCtx, p.Store, p.Docker, p.Secret, p.Config)
+
+	rc, err := receiver.New(receiver.Config{
+		Dir:       filepath.Join(p.Config.DataDir, "receiver"),
+		Secret:    p.Secret,
+		PublicURL: p.PublicURL,
+		Loader:    p.Docker,
+	})
+	if err != nil {
+		cancelJobs()
+		return nil, err
+	}
+
+	handler := routes(p, exec, rc)
+	if p.Traced {
+		handler = telemetry.Handler(handler, untraced)
+	}
+	return &Server{
+		http: &http.Server{
+			Handler: handler,
+			// ReadHeaderTimeout guards against Slowloris attacks (client that sends headers slowly).
+			// WriteTimeout is intentionally absent: synchronous /deploy and SSE /jobs/{id}/logs
+			// hold the connection open for the duration of a job (up to ROLLHOOK_HEALTH_TIMEOUT_MS),
+			// so a blanket WriteTimeout would kill those connections mid-flight.
+			ReadHeaderTimeout: 5 * time.Second,
+			IdleTimeout:       120 * time.Second,
+		},
+		exec:       exec,
+		receiver:   rc,
+		cancelJobs: cancelJobs,
+		timings:    p.Timings.withDefaults(),
+	}, nil
+}
+
+// Handler is the server's routes, for a caller that serves them itself.
+func (s *Server) Handler() http.Handler { return s.http.Handler }
+
+// routes is every route of the server.
+func routes(p Params, exec *jobs.Executor, rc *receiver.Receiver) http.Handler {
+	r := chi.NewRouter()
+	r.Use(telemetry.RoutePattern)
+
+	apiConfig := huma.DefaultConfig("RollHook API", "0.1.0")
+	apiConfig.Info.Description = "Webhook-driven rolling deployment orchestrator for Docker Compose stacks"
+	apiConfig.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
+		"bearer": {Type: "http", Scheme: "bearer"},
+	}
+	// Disable huma's built-in docs UI: Scalar is served at /openapi.
+	apiConfig.DocsPath = ""
+	humaAPI := humachi.New(r, apiConfig)
+
+	// Operations with a Security requirement are checked; public ones (health, openapi) pass through.
+	// No Authorization header or a non-Bearer one is 401, a wrong token 403.
+	humaAPI.UseMiddleware(middleware.HumaAuth(humaAPI, p.Secret, p.OIDC))
+
+	r.Get("/openapi", serveScalar)
+
+	cfg := p.Config
+	api.RegisterHealth(humaAPI)
+	api.RegisterReady(humaAPI, p.Docker, p.Secret)
+	api.RegisterDeploy(humaAPI, exec, p.Store, p.Docker, cfg.SyncTimeout(), cfg.AppsDir)
+	api.RegisterRollback(humaAPI, exec, p.Store, p.Docker, cfg.SyncTimeout())
+	api.RegisterAuthToken(humaAPI, p.Secret, p.PublicURL, p.Docker, cfg.AppsDir)
+	api.RegisterJobsAPI(humaAPI, p.Store, cfg.DataDir)
+	api.RegisterServices(humaAPI, p.Docker, p.Store, cfg.AppsDir)
+
+	// The SSE log stream is registered on Chi to bypass huma's response wrapping.
+	r.With(middleware.RequireAuthAllowScoped(p.Secret, "stream-job-logs")).
+		Get("/jobs/{id}/logs", api.StreamLogsHandler(p.Store, cfg.DataDir, exec.Logs()))
+
+	// OCI distribution routes: the push receiver loads a pushed image straight into Docker.
+	r.Handle("/v2", rc)
+	r.Handle("/v2/", rc)
+	r.Handle("/v2/*", rc)
+
+	if dashboard := dashboardHandler(p.DashboardDir); dashboard != nil {
+		r.NotFound(dashboard)
+		slog.Info("Dashboard enabled", "path", "/")
+	}
+	return r
+}
+
+// dashboardHandler serves the single-page dashboard from dir: a file that exists, else index.html.
+// It is nil when dir holds no index.html (a local run without a build).
+func dashboardHandler(dir string) http.HandlerFunc {
+	if dir == "" {
+		return nil
+	}
+	if _, err := os.Stat(filepath.Join(dir, "index.html")); err != nil {
+		return nil
+	}
+	files := http.FileServer(http.Dir(dir))
+	return func(w http.ResponseWriter, req *http.Request) {
+		if !strings.Contains(req.URL.Path, ".") {
+			// No file extension: a SPA route.
+			req.URL.Path = "/"
+		} else if _, err := fs.Stat(os.DirFS(dir), strings.TrimPrefix(req.URL.Path, "/")); err != nil {
+			// A file with an extension that does not exist is also the SPA's.
+			req.URL.Path = "/"
+		}
+		files.ServeHTTP(w, req)
+	}
+}
+
+// untraced is the requests that get no server span: the probes that run every few
+// seconds, and every request of a push except the manifest PUT that loads the image.
+func untraced(r *http.Request) bool {
+	switch r.URL.Path {
+	case "/health", "/ready":
+		return true
+	}
+	return strings.HasPrefix(r.URL.Path, "/v2") && !receiver.TracedRequest(r)
+}
+
+// Serve answers on ln until ctx is done, then shuts down in the steps of the constants above
+// and returns when the process may exit. It returns the error that stopped the listener, if any.
+func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
+	served := make(chan error, 1)
+	go func() { served <- s.http.Serve(ln) }()
+
+	select {
+	case err := <-served:
+		s.cancelJobs()
+		return err
+	case <-ctx.Done():
+	}
+	s.shutdown()
+	if err := <-served; !errors.Is(err, http.ErrServerClosed) {
+		return err
+	}
+	return nil
+}
+
+// shutdown stops the server in the steps of the constants above.
+func (s *Server) shutdown() {
+	defer s.cancelJobs()
+
+	// Signal /health to return 503 so the proxy stops routing traffic here.
+	state.StartShutdown()
+	time.Sleep(s.timings.ProxyWait)
+
+	// The deploy runs under the jobs context, independent of the signal context, so it runs to completion.
+	// Uploads and jobs share the one drain window; neither takes new work from here on.
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		if !s.receiver.Drain(s.timings.Drain) {
+			slog.Warn("shutdown: uploads still running after the drain")
+		}
+	}()
+	s.exec.Shutdown(s.timings.Drain, s.timings.CancelWait, s.cancelJobs)
+	wg.Wait()
+
+	httpCtx, cancel := context.WithTimeout(context.Background(), s.timings.HTTP)
+	defer cancel()
+	_ = s.http.Shutdown(httpCtx)
+}

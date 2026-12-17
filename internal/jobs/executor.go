@@ -29,6 +29,7 @@ type Executor struct {
 	store   *db.Store
 	docker  dockerpkg.API
 	queue   *Queue
+	feed    LogFeed
 	secret  string
 	dataDir string
 	cfg     config.Config
@@ -57,9 +58,9 @@ func NewExecutor(ctx context.Context, store *db.Store, cli dockerpkg.API, secret
 	return e
 }
 
-// Queue returns the underlying queue for graceful drain on shutdown.
-func (e *Executor) Queue() *Queue {
-	return e.queue
+// Logs is the feed that wakes the readers of a job's log.
+func (e *Executor) Logs() *LogFeed {
+	return &e.feed
 }
 
 // NewJob builds a db.Job for the given imageTag with queued status.
@@ -100,6 +101,7 @@ func (e *Executor) Submit(ctx context.Context, job db.Job) error {
 		what = "Rollback"
 	}
 	_ = db.AppendLog(logPath, fmt.Sprintf("[queue] %s queued: %s @ %s", what, job.App, job.ImageTag))
+	e.feed.Notify(job.ID)
 
 	e.pending.Add(1)
 	if err := e.queue.Enqueue(func(ctx context.Context) {
@@ -112,6 +114,7 @@ func (e *Executor) Submit(ctx context.Context, job db.Job) error {
 		if updErr := e.store.UpdateOutcome(job.ID, db.StatusFailed, &msg, interrupted(job.ID, msg)); updErr != nil {
 			slog.Error("fail refused job", "job", job.ID, "err", updErr)
 		}
+		e.feed.Notify(job.ID)
 		return fmt.Errorf("executor: %w", err)
 	}
 	return nil
@@ -143,6 +146,7 @@ func (e *Executor) run(ctx context.Context, job db.Job, parent trace.SpanContext
 		if err := e.store.UpdateOutcome(job.ID, db.StatusFailed, &msg, failure); err != nil {
 			slog.Error("fail interrupted job", "job", job.ID, "err", err)
 		}
+		e.feed.Notify(job.ID)
 		job.Status, job.Error, job.Failure = db.StatusFailed, &msg, failure
 		e.finish(ctx, span, job, start)
 		e.notifyAsync(notifyConfigFromEnv(), job)
@@ -165,6 +169,7 @@ func (e *Executor) run(ctx context.Context, job db.Job, parent trace.SpanContext
 		if err := db.AppendLogLine(logFile, line); err != nil {
 			slog.Warn("append log failed", "job", job.ID, "err", err)
 		}
+		e.feed.Notify(job.ID)
 	}
 
 	if err := e.store.UpdateStatus(job.ID, db.StatusRunning, nil); err != nil {
@@ -191,6 +196,7 @@ func (e *Executor) run(ctx context.Context, job db.Job, parent trace.SpanContext
 	if err := e.store.UpdateOutcome(job.ID, finalStatus, finalErr, failure); err != nil {
 		slog.Error("update job status failed", "job", job.ID, "err", err)
 	}
+	e.feed.Notify(job.ID)
 
 	notifyJob := job
 	notifyJob.Status = finalStatus

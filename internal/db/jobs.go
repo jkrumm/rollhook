@@ -1,7 +1,9 @@
 package db
 
 import (
+	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"log/slog"
 	"os"
@@ -72,7 +74,7 @@ func (s *Store) Insert(job Job) error {
 	if trigger == "" {
 		trigger = TriggerDeploy
 	}
-	_, err := s.db.Exec(
+	_, err := s.db.ExecContext(context.Background(),
 		`INSERT INTO jobs (id, app, status, image_tag, trigger, trace_id, created_at, updated_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
 		job.ID, job.App, job.Status, job.ImageTag, trigger, nullIfEmpty(job.TraceID),
@@ -84,7 +86,7 @@ func (s *Store) Insert(job Job) error {
 
 // Get returns a job by ID, or nil if not found (not an error).
 func (s *Store) Get(id string) (*Job, error) {
-	row := s.db.QueryRow(
+	row := s.db.QueryRowContext(context.Background(),
 		`SELECT `+jobColumns+`
 		 FROM jobs WHERE id = ?`, id,
 	)
@@ -116,7 +118,7 @@ func (s *Store) List(app, status string, limit int) ([]Job, error) {
 	query += " ORDER BY created_at DESC LIMIT ?"
 	args = append(args, limit)
 
-	rows, err := s.db.Query(query, args...)
+	rows, err := s.db.QueryContext(context.Background(), query, args...)
 	if err != nil {
 		return nil, err
 	}
@@ -140,7 +142,7 @@ func (s *Store) ListForService(composePath, service string, limit int) ([]Job, e
 	if limit <= 0 {
 		limit = 50
 	}
-	rows, err := s.db.Query(
+	rows, err := s.db.QueryContext(context.Background(),
 		`SELECT `+jobColumns+`
 		 FROM jobs WHERE compose_path = ? AND service = ?
 		 ORDER BY created_at DESC, rowid DESC LIMIT ?`, composePath, service, limit)
@@ -172,7 +174,7 @@ func (s *Store) UpdateOutcome(id string, status JobStatus, errMsg *string, failu
 	if err != nil {
 		return err
 	}
-	_, err = s.db.Exec(
+	_, err = s.db.ExecContext(context.Background(),
 		`UPDATE jobs SET status = ?, error = ?, failure = ?, updated_at = ? WHERE id = ?`,
 		status, errMsg, col, time.Now().UTC().Format(time.RFC3339), id,
 	)
@@ -181,7 +183,7 @@ func (s *Store) UpdateOutcome(id string, status JobStatus, errMsg *string, failu
 
 // UpdateDiscovery sets compose_path and service after the discover step completes.
 func (s *Store) UpdateDiscovery(id string, composePath, service string) error {
-	_, err := s.db.Exec(
+	_, err := s.db.ExecContext(context.Background(),
 		`UPDATE jobs SET compose_path = ?, service = ?, updated_at = ? WHERE id = ?`,
 		composePath, service, time.Now().UTC().Format(time.RFC3339), id,
 	)
@@ -231,7 +233,7 @@ func nullIfEmpty(s string) any {
 // scanRow scans a single *sql.Row into a Job, returning nil for ErrNoRows.
 func scanRow(row *sql.Row) (*Job, error) {
 	j, err := scanJob(row)
-	if err == sql.ErrNoRows {
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
 	return j, err
@@ -270,7 +272,7 @@ func (s *Store) MarkInterruptedJobsFailed() {
 			slog.Error("mark interrupted jobs failed", "err", err)
 			return
 		}
-		res, err := s.db.Exec(
+		res, err := s.db.ExecContext(context.Background(),
 			`UPDATE jobs SET status = 'failed', error = ?, failure = ?, updated_at = CURRENT_TIMESTAMP WHERE status = ?`,
 			from.message, col, from.status,
 		)

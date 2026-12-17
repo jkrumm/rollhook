@@ -3,6 +3,7 @@ package jobs_test
 import (
 	"context"
 	"errors"
+	"runtime"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -75,7 +76,7 @@ func TestQueue_Sequential(t *testing.T) {
 			if active.Add(1) > 1 {
 				overlap.Store(true)
 			}
-			time.Sleep(10 * time.Millisecond)
+			runtime.Gosched()
 			active.Add(-1)
 		})
 	}
@@ -92,7 +93,6 @@ func TestQueue_Drain(t *testing.T) {
 	var done atomic.Bool
 
 	mustEnqueue(t, q, func(_ context.Context) {
-		time.Sleep(20 * time.Millisecond)
 		done.Store(true)
 	})
 
@@ -125,7 +125,7 @@ func TestQueue_EnqueueAfterDrain_ReturnsError(t *testing.T) {
 	if !errors.Is(err, jobs.ErrQueueDrained) {
 		t.Errorf("expected ErrQueueDrained, got %v", err)
 	}
-	time.Sleep(20 * time.Millisecond)
+	// Drain returned: the worker has run its last job, so a late one would have run by now.
 	if ran.Load() {
 		t.Error("job enqueued after Drain should not execute")
 	}

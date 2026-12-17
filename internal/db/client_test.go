@@ -12,7 +12,7 @@ func TestOpen_PingSucceeds(t *testing.T) {
 	}
 	defer database.Close()
 
-	if err := database.Ping(); err != nil {
+	if err := database.PingContext(t.Context()); err != nil {
 		t.Errorf("Ping failed after Open: %v", err)
 	}
 }

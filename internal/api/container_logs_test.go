@@ -14,7 +14,8 @@ import (
 const crashOutput = "FATAL: cannot open /run/secrets/db-password (token=hunter2)"
 
 // failedJobWithContainerLog inserts a failed job whose rollback saved crashOutput.
-func failedJobWithContainerLog(t *testing.T, store *db.Store, dataDir, id string) {
+func failedJobWithContainerLog(t *testing.T, store *db.Store, dataDir string) {
+	const id = "job-1"
 	t.Helper()
 	j := db.Job{ID: id, App: "myapp", Status: db.StatusFailed, ImageTag: myRepo + ":v1", CreatedAt: time.Now(), UpdatedAt: time.Now()}
 	if err := store.Insert(j); err != nil {
@@ -33,7 +34,7 @@ func failedJobWithContainerLog(t *testing.T, store *db.Store, dataDir, id string
 
 func TestContainerLogs_SecretAndReadAndOperateTokens(t *testing.T) {
 	srv, store, dataDir := newTestServer(t)
-	failedJobWithContainerLog(t, store, dataDir, "job-1")
+	failedJobWithContainerLog(t, store, dataDir)
 
 	for name, auth := range map[string]string{
 		"secret":  authHeader(),
@@ -56,14 +57,14 @@ func TestContainerLogs_SecretAndReadAndOperateTokens(t *testing.T) {
 
 func TestContainerLogs_DeployTokenIsForbidden(t *testing.T) {
 	srv, store, dataDir := newTestServer(t)
-	failedJobWithContainerLog(t, store, dataDir, "job-1")
+	failedJobWithContainerLog(t, store, dataDir)
 
 	// The token of the job's own repository: it may read the job, not an app's crash output.
-	w := doRequest(t, srv, http.MethodGet, "/jobs/job-1", "", deployTokenHeader(myRepo))
+	w := doRequest(t, srv, http.MethodGet, "/jobs/job-1", "", deployTokenHeader())
 	if w.Code != http.StatusOK {
 		t.Fatalf("the deploy token must read its own job: status %d", w.Code)
 	}
-	w = doRequest(t, srv, http.MethodGet, "/jobs/job-1/container-logs", "", deployTokenHeader(myRepo))
+	w = doRequest(t, srv, http.MethodGet, "/jobs/job-1/container-logs", "", deployTokenHeader())
 	if w.Code != http.StatusForbidden {
 		t.Errorf("deploy token: status %d, want 403: %s", w.Code, w.Body.String())
 	}
@@ -84,7 +85,7 @@ func TestGetJob_DeployTokenDoesNotSeeHealthOutput(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	scoped := doRequest(t, srv, http.MethodGet, "/jobs/job-1", "", deployTokenHeader(myRepo))
+	scoped := doRequest(t, srv, http.MethodGet, "/jobs/job-1", "", deployTokenHeader())
 	if scoped.Code != http.StatusOK || strings.Contains(scoped.Body.String(), "hunter2") {
 		t.Errorf("deploy token: status %d, body %s", scoped.Code, scoped.Body.String())
 	}
@@ -101,7 +102,7 @@ func TestGetJob_DeployTokenDoesNotSeeHealthOutput(t *testing.T) {
 
 func TestContainerLogs_RefusedWithoutOrWithABadCredential(t *testing.T) {
 	srv, store, dataDir := newTestServer(t)
-	failedJobWithContainerLog(t, store, dataDir, "job-1")
+	failedJobWithContainerLog(t, store, dataDir)
 
 	if w := doRequest(t, srv, http.MethodGet, "/jobs/job-1/container-logs", "", ""); w.Code != http.StatusUnauthorized {
 		t.Errorf("no credential: status %d, want 401", w.Code)
@@ -127,9 +128,9 @@ func TestContainerLogs_NotFound(t *testing.T) {
 // for a public repository that stream is public.
 func TestJobLogs_NeverCarryTheContainerOutput(t *testing.T) {
 	srv, store, dataDir := newTestServer(t)
-	failedJobWithContainerLog(t, store, dataDir, "job-1")
+	failedJobWithContainerLog(t, store, dataDir)
 
-	for name, auth := range map[string]string{"secret": authHeader(), "deploy token": deployTokenHeader(myRepo)} {
+	for name, auth := range map[string]string{"secret": authHeader(), "deploy token": deployTokenHeader()} {
 		w := doRequest(t, srv, http.MethodGet, "/jobs/job-1/logs", "", auth)
 		if w.Code != http.StatusOK {
 			t.Fatalf("%s: logs status %d: %s", name, w.Code, w.Body.String())

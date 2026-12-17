@@ -20,7 +20,7 @@ func TestDeploy_JobJoinsTheCallersTrace(t *testing.T) {
 	handler := telemetry.Handler(srv, func(*http.Request) bool { return false })
 
 	const traceID = "4bf92f3577b34da6a3ce929d0e0e4736"
-	req := httptest.NewRequest(http.MethodPost, "/deploy?async=true", strings.NewReader(`{"image_tag":"localhost:7700/myapp:v1"}`))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/deploy?async=true", strings.NewReader(`{"image_tag":"localhost:7700/myapp:v1"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", authHeader())
 	req.Header.Set("traceparent", "00-"+traceID+"-00f067aa0ba902b7-01")
@@ -37,7 +37,7 @@ func TestDeploy_JobJoinsTheCallersTrace(t *testing.T) {
 	}
 	exec.Drain(5 * time.Second) // the job fails at discovery on the empty daemon: its spans end
 
-	get := httptest.NewRequest(http.MethodGet, "/jobs/"+deployed.JobID, nil)
+	get := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/jobs/"+deployed.JobID, nil)
 	get.Header.Set("Authorization", authHeader())
 	gw := httptest.NewRecorder()
 	handler.ServeHTTP(gw, get)

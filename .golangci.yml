@@ -5,6 +5,13 @@ linters:
     - govet
     - errcheck
     - staticcheck
+    - unused
+    - ineffassign
+    - bodyclose
+    - errorlint
+    - noctx
+    - nilerr
+    - unparam
   settings:
     errcheck:
       # Ignore Close/Remove calls that are conventionally unchecked in Go.

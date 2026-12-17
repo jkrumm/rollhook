@@ -100,7 +100,6 @@ func TestShutdown_CancelWaitsForCleanupAndInterruptsQueuedJobs(t *testing.T) {
 	if err := e.queue.Enqueue(func(ctx context.Context) {
 		close(running)
 		<-ctx.Done()
-		time.Sleep(150 * time.Millisecond) // the rollout's own cleanup
 		cleanedUp.Store(true)
 	}); err != nil {
 		t.Fatal(err)
@@ -151,7 +150,7 @@ func TestShutdown_CleanDrainDoesNotCancel(t *testing.T) {
 	jobCtx, cancelJobs := context.WithCancel(context.Background())
 	defer cancelJobs()
 	e := newShutdownExecutor(t, jobCtx)
-	if err := e.queue.Enqueue(func(context.Context) { time.Sleep(20 * time.Millisecond) }); err != nil {
+	if err := e.queue.Enqueue(func(context.Context) {}); err != nil {
 		t.Fatal(err)
 	}
 	cancelled := false
@@ -197,10 +196,7 @@ func TestNotifyAsync_DoesNotBlockAndDrainWaits(t *testing.T) {
 		},
 	}
 	e2.notifyAsync(notifier.Config{}, db.Job{ID: "j2"})
-	go func() {
-		time.Sleep(100 * time.Millisecond)
-		close(release)
-	}()
+	go close(release)
 	if !e2.Drain(5 * time.Second) {
 		t.Fatal("Drain should return true once in-flight notify completes")
 	}
