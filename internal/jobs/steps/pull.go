@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/jkrumm/rollhook/internal/db"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 )
 
@@ -40,17 +41,21 @@ func Pull(ctx context.Context, api dockerpkg.API, imageTag string, logFn func(st
 		return ensureOnHost(ctx, api, imageTag, logFn)
 	}
 	logFn(fmt.Sprintf("[pull] Pulling %s", imageTag))
-	return retryTransientPull(ctx, pullRetryDelays, logFn, func() error {
+	err := retryTransientPull(ctx, pullRetryDelays, logFn, func() error {
 		return dockerpkg.PullImage(ctx, api, imageTag, func(line string) {
 			logFn(fmt.Sprintf("[pull] %s", line))
 		})
 	})
+	if err != nil {
+		return fail(db.FailurePullFailed, err)
+	}
+	return nil
 }
 
 func ensureOnHost(ctx context.Context, api dockerpkg.API, imageTag string, logFn func(string)) error {
 	if _, err := api.InspectImage(ctx, imageTag); err != nil {
 		if errors.Is(err, dockerpkg.ErrNotFound) {
-			return fmt.Errorf("image %s is not on this host; push it first", imageTag)
+			return fail(db.FailureImageMissing, fmt.Errorf("image %s is not on this host; push it first", imageTag))
 		}
 		return fmt.Errorf("inspecting image %s: %w", imageTag, err)
 	}

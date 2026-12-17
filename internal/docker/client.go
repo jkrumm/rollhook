@@ -1,12 +1,15 @@
 package docker
 
 import (
+	"bytes"
 	"context"
 	"fmt"
 	"io"
+	"strconv"
 	"time"
 
 	cerrdefs "github.com/containerd/errdefs"
+	"github.com/moby/moby/api/pkg/stdcopy"
 	"github.com/moby/moby/client"
 )
 
@@ -95,8 +98,13 @@ func (e *Engine) InspectContainer(ctx context.Context, id string) (ContainerDeta
 		detail.Labels = res.Container.Config.Labels
 	}
 	if res.Container.State != nil {
-		if res.Container.State.Health != nil {
-			detail.Health = string(res.Container.State.Health.Status)
+		detail.State = string(res.Container.State.Status)
+		detail.ExitCode = res.Container.State.ExitCode
+		if h := res.Container.State.Health; h != nil {
+			detail.Health = string(h.Status)
+			if n := len(h.Log); n > 0 && h.Log[n-1] != nil {
+				detail.HealthOutput = h.Log[n-1].Output
+			}
 		}
 		// An unparseable or never-started time stays zero.
 		if at, err := time.Parse(time.RFC3339Nano, res.Container.State.StartedAt); err == nil && at.Unix() > 0 {
@@ -104,6 +112,34 @@ func (e *Engine) InspectContainer(ctx context.Context, id string) (ContainerDeta
 		}
 	}
 	return detail, nil
+}
+
+// ContainerLogs reads the last tail lines of a container's output. The daemon
+// multiplexes stdout and stderr unless the container has a TTY, so the stream
+// is demultiplexed first; a TTY container's stream is already plain.
+func (e *Engine) ContainerLogs(ctx context.Context, id string, tail int) ([]byte, error) {
+	rc, err := e.cli.ContainerLogs(ctx, id, client.ContainerLogsOptions{
+		ShowStdout: true, ShowStderr: true, Tail: strconv.Itoa(tail),
+	})
+	if err != nil {
+		return nil, e.classify(err)
+	}
+	defer rc.Close()
+
+	insp, err := e.cli.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
+	if err != nil {
+		return nil, e.classify(err)
+	}
+	var buf bytes.Buffer
+	if insp.Container.Config != nil && insp.Container.Config.Tty {
+		_, err = io.Copy(&buf, rc)
+	} else {
+		_, err = stdcopy.StdCopy(&buf, &buf, rc)
+	}
+	if err != nil {
+		return buf.Bytes(), e.classify(err)
+	}
+	return buf.Bytes(), nil
 }
 
 // StopContainer treats an already-stopped container (304) as success.

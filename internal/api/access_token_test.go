@@ -55,7 +55,7 @@ func fullServer(t *testing.T) (http.Handler, *db.Store, *dockertest.Fake) {
 	api.RegisterDeploy(humaAPI, exec, store, cli, cfg.SyncTimeout())
 	api.RegisterRollback(humaAPI, exec, store, cli, cfg.SyncTimeout())
 	api.RegisterAuthToken(humaAPI, testSecret, "", cli)
-	api.RegisterJobsAPI(humaAPI, store)
+	api.RegisterJobsAPI(humaAPI, store, dataDir)
 	api.RegisterServices(humaAPI, cli, store)
 	r.With(middleware.RequireAuthAllowScoped(testSecret, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir))
 	rc, err := receiver.New(receiver.Config{Dir: t.TempDir(), Secret: testSecret, Loader: cli})

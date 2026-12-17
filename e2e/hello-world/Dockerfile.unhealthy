@@ -10,6 +10,7 @@ HEALTHCHECK --interval=2s --timeout=2s --retries=3 \
 
 EXPOSE 3000
 
-# Starts on the correct port but always returns 503 for /health.
+# Starts on the correct port but always returns 503 for /health, and says so on stdout:
+# the e2e suite reads that line back from the job's container log.
 # Triggers the rollout health-failure path and rollbackContainers().
-CMD ["bun", "--eval", "Bun.serve({ port: 3000, fetch: req => { const u = new URL(req.url); if (u.pathname === '/health') return new Response('sick', { status: 503 }); return new Response('ok'); } })"]
+CMD ["bun", "--eval", "console.log('unhealthy-fixture: listening on :3000'); Bun.serve({ port: 3000, fetch: req => { const u = new URL(req.url); if (u.pathname === '/health') { console.log('unhealthy-fixture: /health answers 503'); return new Response('sick', { status: 503 }); } return new Response('ok'); } })"]

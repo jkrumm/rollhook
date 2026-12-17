@@ -43,6 +43,21 @@ type Service struct {
 	RollbackTo []string    `json:"rollback_to"`
 }
 
+// ContainerFailure is the new container a failed rollout gave up on.
+type ContainerFailure struct {
+	ID           string `json:"id"`
+	ExitCode     *int   `json:"exit_code,omitempty"`
+	HealthOutput string `json:"health_output,omitempty"`
+}
+
+// Failure is why a job failed: a kind to branch on, the message, one sentence naming the fix.
+type Failure struct {
+	Kind      string            `json:"kind"`
+	Message   string            `json:"message"`
+	Hint      string            `json:"hint"`
+	Container *ContainerFailure `json:"container,omitempty"`
+}
+
 // Job is one entry of GET /jobs and the body of GET /jobs/{id}.
 type Job struct {
 	ID          string    `json:"id"`
@@ -53,6 +68,7 @@ type Job struct {
 	ComposePath *string   `json:"compose_path,omitempty"`
 	Service     *string   `json:"service,omitempty"`
 	Error       *string   `json:"error,omitempty"`
+	Failure     *Failure  `json:"failure,omitempty"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 }
@@ -246,6 +262,32 @@ func (c *Client) job(ctx context.Context, id string) (Job, error) {
 	var out Job
 	err := c.do(ctx, http.MethodGet, "/jobs/"+url.PathEscape(id), nil, nil, &out)
 	return out, err
+}
+
+// containerLogs reads GET /jobs/{id}/container-logs: the saved output of the containers a
+// failed rollout rolled back, as plain text.
+func (c *Client) containerLogs(ctx context.Context, id string) (string, error) {
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+	path := "/jobs/" + url.PathEscape(id) + "/container-logs"
+	req, err := c.newRequest(ctx, http.MethodGet, path, nil, nil)
+	if err != nil {
+		return "", err
+	}
+	req.Header.Set("Accept", "text/plain")
+	res, err := c.httpc.Do(req)
+	if err != nil {
+		return "", &networkError{err}
+	}
+	defer res.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(res.Body, 16<<20))
+	if err != nil {
+		return "", &networkError{err}
+	}
+	if res.StatusCode < 200 || res.StatusCode > 299 {
+		return "", &apiError{status: res.StatusCode, path: path, detail: errorDetail(res.StatusCode, raw)}
+	}
+	return string(raw), nil
 }
 
 type deployRequest struct {

@@ -37,6 +37,8 @@ type fake struct {
 	fail     int             // every request answers this status
 	// newJob is the state the job POST /deploy creates ends in.
 	newJob Job
+	// containerLogs is the text GET /jobs/{id}/container-logs serves; a job without an entry has none.
+	containerLogs map[string]string
 
 	token, agent string
 	deployBody   deployRequest
@@ -103,6 +105,14 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			out = append(out, j)
 		}
 		writeJSON(w, out)
+	case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/container-logs"):
+		text, ok := f.containerLogs[strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/jobs/"), "/container-logs")]
+		if !ok {
+			http.Error(w, `{"detail":"job has no container log"}`, http.StatusNotFound)
+			return
+		}
+		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
+		_, _ = w.Write([]byte(text))
 	case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/logs"):
 		f.serveLogs(w, r, strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/jobs/"), "/logs"))
 	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/jobs/"):

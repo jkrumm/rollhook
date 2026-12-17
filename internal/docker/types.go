@@ -19,6 +19,9 @@ type API interface {
 	// ListContainers returns running containers, or every container with All.
 	ListContainers(ctx context.Context, opts ListContainersOptions) ([]Container, error)
 	InspectContainer(ctx context.Context, id string) (ContainerDetail, error)
+	// ContainerLogs returns the last tail lines of the container's stdout and
+	// stderr, merged, in the order the daemon holds them.
+	ContainerLogs(ctx context.Context, id string, tail int) ([]byte, error)
 	// StopContainer treats an already-stopped container as success.
 	StopContainer(ctx context.Context, id string) error
 	// RemoveContainer treats an already-removed container as success.
@@ -65,6 +68,13 @@ type ContainerDetail struct {
 	Health string
 	// StartedAt is when the container last started; zero when it never did.
 	StartedAt time.Time
+	// State is the container's state: created, running, restarting, exited, dead, ...
+	State string
+	// ExitCode is the exit code of the last run; meaningful once State is exited or dead.
+	ExitCode int
+	// HealthOutput is the output of the container's last healthcheck run; empty
+	// when it ran none.
+	HealthOutput string
 }
 
 // Image is one entry of the daemon's image list.

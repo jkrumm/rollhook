@@ -6,10 +6,13 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './containerFailure';
 export * from './deployInputBody';
 export * from './deployOutputBody';
 export * from './errorDetail';
 export * from './errorModel';
+export * from './failure';
+export * from './failureKind';
 export * from './getJobsParams';
 export * from './healthOutputBody';
 export * from './job';

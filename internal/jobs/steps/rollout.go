@@ -10,6 +10,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jkrumm/rollhook/internal/db"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 )
 
@@ -37,12 +38,14 @@ func runCompose(ctx context.Context, dir string, args ...string) ([]byte, error)
 
 // Rollout performs a zero-downtime rolling deploy:
 // scale up new containers, wait for health, drain old containers.
-// On any failure after scale-up it rolls back new containers before returning the error.
-func Rollout(ctx context.Context, api dockerpkg.API, composePath, service, project, imageTag string, healthTimeoutMS, drainDelayMS int, logFn func(string)) error {
-	return rollout(ctx, api, runCompose, composePath, service, project, imageTag, healthTimeoutMS, drainDelayMS, logFn)
+// On any failure after scale-up it hands each new container's state and output
+// to report (which may be nil), then rolls the containers back before returning
+// the error. A failure is a *FailError for every cause the rollout knows.
+func Rollout(ctx context.Context, api dockerpkg.API, composePath, service, project, imageTag string, healthTimeoutMS, drainDelayMS int, logFn func(string), report ReportFunc) error {
+	return rollout(ctx, api, runCompose, composePath, service, project, imageTag, healthTimeoutMS, drainDelayMS, logFn, report)
 }
 
-func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, composePath, service, project, imageTag string, healthTimeoutMS, drainDelayMS int, rawLog func(string)) (err error) {
+func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, composePath, service, project, imageTag string, healthTimeoutMS, drainDelayMS int, rawLog func(string), report ReportFunc) (err error) {
 	cwd := filepath.Dir(composePath)
 
 	// Replicas are awaited in parallel, so the log callback must be goroutine-safe.
@@ -89,7 +92,7 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, comp
 	// From here on any failure may have left new containers behind.
 	defer func() {
 		if err != nil {
-			cleanupNewContainers(api, project, service, oldIDs, err.Error(), logFn)
+			cleanupNewContainers(api, project, service, oldIDs, err.Error(), logFn, report)
 		}
 	}()
 
@@ -111,7 +114,7 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, comp
 				logFn(fmt.Sprintf("[rollout] %s", line))
 			}
 		}
-		return fmt.Errorf("docker compose up --scale failed: %w", err)
+		return fail(db.FailureComposeUpFailed, fmt.Errorf("docker compose up --scale failed: %w", err))
 	}
 
 	// 3. Find new containers — poll until all expected replicas appear.
@@ -200,7 +203,7 @@ func waitAllHealthy(ctx context.Context, api dockerpkg.API, containers []dockerp
 
 // cleanupNewContainers rolls back every container that is not in oldIDs. It uses
 // a fresh context so a cancelled deploy context does not skip the cleanup.
-func cleanupNewContainers(api dockerpkg.API, project, service string, oldIDs map[string]struct{}, reason string, logFn func(string)) {
+func cleanupNewContainers(api dockerpkg.API, project, service string, oldIDs map[string]struct{}, reason string, logFn func(string), report ReportFunc) {
 	lctx, cancel := context.WithTimeout(context.Background(), rollbackTimeout)
 	defer cancel()
 	created, err := findNewContainers(lctx, api, project, service, oldIDs)
@@ -211,6 +214,9 @@ func cleanupNewContainers(api dockerpkg.API, project, service string, oldIDs map
 	if len(created) == 0 {
 		return
 	}
+	// Their output goes before they do: the rollback removes the container and
+	// its logs with it. Bounded, so it can never hold the rollback up.
+	reportContainers(api, created, report, logFn)
 	ids := make([]string, len(created))
 	for i, c := range created {
 		ids[i] = c.ID
@@ -236,7 +242,9 @@ func waitHealthy(ctx context.Context, cli dockerpkg.API, id string, timeoutMS in
 
 	for {
 		if time.Now().After(deadline) {
-			return fmt.Errorf("container %s did not become healthy within %ds", short, timeoutMS/1000)
+			// One more look so the failure carries the container as it stands now.
+			cf := containerFailure(cli, id)
+			return &FailError{Kind: db.FailureHealthTimeout, Container: cf, Err: fmt.Errorf("container %s did not become healthy within %ds", short, timeoutMS/1000)}
 		}
 
 		if time.Since(lastProgress) >= 10*time.Second {
@@ -249,8 +257,14 @@ func waitHealthy(ctx context.Context, cli dockerpkg.API, id string, timeoutMS in
 			return fmt.Errorf("container inspection failed: %w", err)
 		}
 
+		// A container that is gone cannot become healthy: fail at once with its exit
+		// code instead of waiting out the timeout.
+		if detail.State == "exited" || detail.State == "dead" {
+			return &FailError{Kind: db.FailureExited, Container: containerFailureOf(detail), Err: fmt.Errorf("container %s exited with code %d before it became healthy", short, detail.ExitCode)}
+		}
+
 		if detail.Health == "" {
-			return fmt.Errorf("container %s has no healthcheck — add a HEALTHCHECK to your service for zero-downtime deploys", short)
+			return fail(db.FailureComposeInvalid, fmt.Errorf("container %s has no healthcheck — add a HEALTHCHECK to your service for zero-downtime deploys", short))
 		}
 
 		switch detail.Health {
@@ -259,7 +273,7 @@ func waitHealthy(ctx context.Context, cli dockerpkg.API, id string, timeoutMS in
 			logFn(fmt.Sprintf("[rollout] %s healthy after %.1fs", short, elapsed))
 			return nil
 		case "unhealthy":
-			return fmt.Errorf("container %s became unhealthy", short)
+			return &FailError{Kind: db.FailureUnhealthy, Container: containerFailureOf(detail), Err: fmt.Errorf("container %s became unhealthy", short)}
 		}
 
 		select {
@@ -268,6 +282,41 @@ func waitHealthy(ctx context.Context, cli dockerpkg.API, id string, timeoutMS in
 		case <-time.After(healthPollInterval):
 		}
 	}
+}
+
+// containerFailureOf is detail as the failure of a job reports it. The exit code
+// is only meaningful for a container that exited.
+func containerFailureOf(detail dockerpkg.ContainerDetail) *db.ContainerFailure {
+	cf := &db.ContainerFailure{ID: detail.ID, HealthOutput: truncateOutput(detail.HealthOutput)}
+	if detail.State == "exited" || detail.State == "dead" {
+		code := detail.ExitCode
+		cf.ExitCode = &code
+	}
+	return cf
+}
+
+// containerFailure inspects id for a failure on a deadline: a healthcheck timeout
+// has no inspect at hand, and a context that is done must not hide the container.
+func containerFailure(api dockerpkg.API, id string) *db.ContainerFailure {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	detail, err := dockerpkg.InspectContainer(ctx, api, id)
+	if err != nil {
+		return &db.ContainerFailure{ID: id}
+	}
+	detail.ID = id
+	return containerFailureOf(detail)
+}
+
+// maxHealthOutput keeps the health output a job stores to what a person reads.
+const maxHealthOutput = 2000
+
+func truncateOutput(s string) string {
+	s = strings.TrimSpace(s)
+	if len(s) <= maxHealthOutput {
+		return s
+	}
+	return strings.ToValidUTF8(s[:maxHealthOutput], "") + "…"
 }
 
 // rollbackContainers stops and removes the given container IDs.
@@ -331,7 +380,7 @@ func pollNewContainers(ctx context.Context, cli dockerpkg.API, project, service 
 		}
 	}
 
-	return nil, fmt.Errorf("scale-up produced only %d/%d new containers for service %s after %s", len(found), expectedNew, service, time.Duration(newContainerPollAttempts)*newContainerPollInterval)
+	return nil, fail(db.FailureComposeUpFailed, fmt.Errorf("scale-up produced only %d/%d new containers for service %s after %s", len(found), expectedNew, service, time.Duration(newContainerPollAttempts)*newContainerPollInterval))
 }
 
 func findNewContainers(ctx context.Context, cli dockerpkg.API, project, service string, oldIDs map[string]struct{}) ([]dockerpkg.Container, error) {

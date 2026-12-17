@@ -5,6 +5,7 @@
  * Webhook-driven rolling deployment orchestrator for Docker Compose stacks
  * OpenAPI spec version: 0.1.0
  */
+import type { Failure } from './failure';
 
 export interface Job {
   /** A URL to the JSON Schema for this object. */
@@ -13,6 +14,7 @@ export interface Job {
   compose_path?: string;
   created_at: string;
   error?: string;
+  failure?: Failure;
   id: string;
   image_tag: string;
   service?: string;

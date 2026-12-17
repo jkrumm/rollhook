@@ -1,6 +1,28 @@
 {
   "components": {
     "schemas": {
+      "ContainerFailure": {
+        "additionalProperties": false,
+        "properties": {
+          "exit_code": {
+            "description": "Exit code of the container; absent while it was still running",
+            "format": "int64",
+            "type": "integer"
+          },
+          "health_output": {
+            "description": "Output of the container's last healthcheck run",
+            "type": "string"
+          },
+          "id": {
+            "description": "Container ID of the new container the rollout gave up on",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "type": "object"
+      },
       "DeployInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -173,6 +195,44 @@
         },
         "type": "object"
       },
+      "Failure": {
+        "additionalProperties": false,
+        "properties": {
+          "container": {
+            "$ref": "#/components/schemas/ContainerFailure"
+          },
+          "hint": {
+            "description": "One sentence naming the fix",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "service_not_found",
+              "service_ambiguous",
+              "compose_invalid",
+              "image_missing",
+              "pull_failed",
+              "compose_up_failed",
+              "unhealthy",
+              "health_timeout",
+              "exited",
+              "docker_unreachable",
+              "interrupted",
+              "internal"
+            ],
+            "type": "string"
+          },
+          "message": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "message",
+          "hint"
+        ],
+        "type": "object"
+      },
       "HealthOutputBody": {
         "additionalProperties": false,
         "properties": {
@@ -222,6 +282,9 @@
           },
           "error": {
             "type": "string"
+          },
+          "failure": {
+            "$ref": "#/components/schemas/Failure"
           },
           "id": {
             "type": "string"
@@ -814,7 +877,7 @@
     },
     "/jobs/{id}": {
       "get": {
-        "description": "Returns a single deployment job by ID. Returns 404 if not found. compose_path and service are populated after discovery completes; error is set only when status is failed.",
+        "description": "Returns a single deployment job by ID. Returns 404 if not found. compose_path and service are populated after discovery completes; error and failure are set only when status is failed; a deploy token does not receive failure.container.health_output.",
         "operationId": "get-job",
         "parameters": [
           {
@@ -856,6 +919,62 @@
           }
         ],
         "summary": "Get job by ID",
+        "tags": [
+          "Jobs"
+        ]
+      }
+    },
+    "/jobs/{id}/container-logs": {
+      "get": {
+        "description": "Returns plain text: for each new container the rollout removed, its state, exit code, last healthcheck output and last log lines (at most 200 lines, 64 KB), saved before the rollback removed it. 404 when the job has none: it succeeded, it failed before a container started, or log retention removed the file. Requires ROLLHOOK_SECRET or a read or operate access token; deploy tokens get 403, because an app's crash output can hold secrets. The output is never part of GET /jobs/{id}/logs.",
+        "operationId": "get-job-container-logs",
+        "parameters": [
+          {
+            "description": "Job UUID returned by POST /deploy",
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "description": "Job UUID returned by POST /deploy",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            },
+            "description": "Container output as plain text",
+            "headers": {
+              "Content-Type": {
+                "schema": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Get the output of the containers a failed rollout rolled back",
         "tags": [
           "Jobs"
         ]

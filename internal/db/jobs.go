@@ -26,8 +26,8 @@ const (
 	TriggerRollback = "rollback"
 )
 
-// jobColumns is the column order scanJob reads.
-const jobColumns = "id, app, status, image_tag, trigger, compose_path, service, error, created_at, updated_at"
+// jobColumns is the column list every job read selects, in scanJob's order.
+const jobColumns = "id, app, status, image_tag, trigger, compose_path, service, error, failure, created_at, updated_at"
 
 // Job represents a deployment job record.
 type Job struct {
@@ -39,8 +39,10 @@ type Job struct {
 	ComposePath *string   `json:"compose_path,omitempty"`
 	Service     *string   `json:"service,omitempty"`
 	Error       *string   `json:"error,omitempty"`
-	CreatedAt   time.Time `json:"created_at"`
-	UpdatedAt   time.Time `json:"updated_at"`
+	// Failure is set on a failed job: the kind, message, hint and failing container.
+	Failure   *Failure  `json:"failure,omitempty"`
+	CreatedAt time.Time `json:"created_at"`
+	UpdatedAt time.Time `json:"updated_at"`
 
 	// TargetProject / TargetService pin discovery to one Compose service when
 	// the image runs in several. Request-time only: not persisted, not exposed.
@@ -158,9 +160,19 @@ func (s *Store) ListForService(composePath, service string, limit int) ([]Job, e
 
 // UpdateStatus sets a job's status and optional error message.
 func (s *Store) UpdateStatus(id string, status JobStatus, errMsg *string) error {
-	_, err := s.db.Exec(
-		`UPDATE jobs SET status = ?, error = ?, updated_at = ? WHERE id = ?`,
-		status, errMsg, time.Now().UTC().Format(time.RFC3339), id,
+	return s.UpdateOutcome(id, status, errMsg, nil)
+}
+
+// UpdateOutcome sets a job's status, error message and failure in one write, so
+// a reader that sees the job failed sees why.
+func (s *Store) UpdateOutcome(id string, status JobStatus, errMsg *string, failure *Failure) error {
+	col, err := failureJSON(failure)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Exec(
+		`UPDATE jobs SET status = ?, error = ?, failure = ?, updated_at = ? WHERE id = ?`,
+		status, errMsg, col, time.Now().UTC().Format(time.RFC3339), id,
 	)
 	return err
 }
@@ -182,11 +194,11 @@ type rowScanner interface {
 // scanJob scans a row into a Job using the shared column order.
 func scanJob(s rowScanner) (*Job, error) {
 	var j Job
-	var composePath, service, errMsg sql.NullString
+	var composePath, service, errMsg, failure sql.NullString
 	var createdAt, updatedAt string
 
 	if err := s.Scan(&j.ID, &j.App, &j.Status, &j.ImageTag, &j.Trigger,
-		&composePath, &service, &errMsg, &createdAt, &updatedAt); err != nil {
+		&composePath, &service, &errMsg, &failure, &createdAt, &updatedAt); err != nil {
 		return nil, err
 	}
 
@@ -199,6 +211,7 @@ func scanJob(s rowScanner) (*Job, error) {
 	if errMsg.Valid {
 		j.Error = &errMsg.String
 	}
+	j.Failure = decodeFailure(failure)
 	j.CreatedAt = parseTime(createdAt)
 	j.UpdatedAt = parseTime(updatedAt)
 	return &j, nil
@@ -233,18 +246,32 @@ func parseTime(s string) time.Time {
 // 'failed'. Called on startup: the queue is in-memory, so neither state can
 // survive a restart. Failures are logged, not returned, so startup proceeds.
 func (s *Store) MarkInterruptedJobsFailed() {
-	res, err := s.db.Exec(
-		`UPDATE jobs SET status = 'failed',
-		 error = CASE status WHEN 'queued' THEN 'interrupted: server restarted before the job started'
-		                     ELSE 'interrupted: server restarted while the job was running' END,
-		 updated_at = CURRENT_TIMESTAMP WHERE status IN ('running', 'queued')`,
-	)
-	if err != nil {
-		slog.Error("mark interrupted jobs failed", "err", err)
-		return
+	var total int64
+	for _, from := range []struct {
+		status  JobStatus
+		message string
+	}{
+		{StatusQueued, "interrupted: server restarted before the job started"},
+		{StatusRunning, "interrupted: server restarted while the job was running"},
+	} {
+		col, err := failureJSON(&Failure{Kind: FailureInterrupted, Message: from.message, Hint: InterruptedHint})
+		if err != nil {
+			slog.Error("mark interrupted jobs failed", "err", err)
+			return
+		}
+		res, err := s.db.Exec(
+			`UPDATE jobs SET status = 'failed', error = ?, failure = ?, updated_at = CURRENT_TIMESTAMP WHERE status = ?`,
+			from.message, col, from.status,
+		)
+		if err != nil {
+			slog.Error("mark interrupted jobs failed", "err", err)
+			return
+		}
+		n, _ := res.RowsAffected()
+		total += n
 	}
-	if n, _ := res.RowsAffected(); n > 0 {
-		slog.Warn("marked interrupted jobs failed", "count", n)
+	if total > 0 {
+		slog.Warn("marked interrupted jobs failed", "count", total)
 	}
 }
 
@@ -253,6 +280,13 @@ func (s *Store) MarkInterruptedJobsFailed() {
 // LogPath returns the absolute path for a job's log file.
 func LogPath(dataDir, jobID string) string {
 	return filepath.Join(dataDir, "logs", jobID+".log")
+}
+
+// ContainerLogPath returns the path of the file that holds the output of the
+// containers a failed rollout rolled back. It sits beside the job log, and the
+// retention reaper removes both.
+func ContainerLogPath(dataDir, jobID string) string {
+	return filepath.Join(dataDir, "logs", jobID+".container.log")
 }
 
 // EnsureLogDir creates the logs directory if it doesn't exist.

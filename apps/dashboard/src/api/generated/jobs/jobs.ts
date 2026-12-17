@@ -98,12 +98,55 @@ export const getGetJobUrl = (id: string,) => {
 }
 
 /**
- * Returns a single deployment job by ID. Returns 404 if not found. compose_path and service are populated after discovery completes; error is set only when status is failed.
+ * Returns a single deployment job by ID. Returns 404 if not found. compose_path and service are populated after discovery completes; error and failure are set only when status is failed; a deploy token does not receive failure.container.health_output.
  * @summary Get job by ID
  */
 export const getJob = async (id: string, options?: Parameters<typeof customInstance>[1]): Promise<getJobResponse> => {
 
   return customInstance<getJobResponse>(getGetJobUrl(id),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export type getJobContainerLogsResponse200 = {
+  data: string
+  status: 200
+}
+
+export type getJobContainerLogsResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type getJobContainerLogsResponseSuccess = (getJobContainerLogsResponse200) & {
+  headers: Headers;
+};
+export type getJobContainerLogsResponseError = (getJobContainerLogsResponseDefault) & {
+  headers: Headers;
+};
+
+export type getJobContainerLogsResponse = (getJobContainerLogsResponseSuccess | getJobContainerLogsResponseError)
+
+export const getGetJobContainerLogsUrl = (id: string,) => {
+
+
+
+
+  return `/jobs/${id}/container-logs`
+}
+
+/**
+ * Returns plain text: for each new container the rollout removed, its state, exit code, last healthcheck output and last log lines (at most 200 lines, 64 KB), saved before the rollback removed it. 404 when the job has none: it succeeded, it failed before a container started, or log retention removed the file. Requires ROLLHOOK_SECRET or a read or operate access token; deploy tokens get 403, because an app's crash output can hold secrets. The output is never part of GET /jobs/{id}/logs.
+ * @summary Get the output of the containers a failed rollout rolled back
+ */
+export const getJobContainerLogs = async (id: string, options?: Parameters<typeof customInstance>[1]): Promise<getJobContainerLogsResponse> => {
+
+  return customInstance<getJobContainerLogsResponse>(getGetJobContainerLogsUrl(id),
   {
     ...options,
     method: 'GET'

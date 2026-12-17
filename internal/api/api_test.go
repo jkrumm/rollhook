@@ -73,7 +73,7 @@ func newTestServerExec(t *testing.T) (http.Handler, *db.Store, string, *jobs.Exe
 	humaAPI.UseMiddleware(middleware.HumaAuth(humaAPI, testSecret, nil))
 
 	api.RegisterDeploy(humaAPI, exec, store, cli, cfg.SyncTimeout())
-	api.RegisterJobsAPI(humaAPI, store)
+	api.RegisterJobsAPI(humaAPI, store, dataDir)
 	r.With(middleware.RequireAuthAllowScoped(testSecret, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir))
 
 	return r, store, dataDir, exec
@@ -197,7 +197,7 @@ func TestListJobs_WithFilter(t *testing.T) {
 	humaCfg.DocsPath = ""
 	humaAPI := humachi.New(r, humaCfg)
 	humaAPI.UseMiddleware(middleware.HumaAuth(humaAPI, testSecret, nil))
-	api.RegisterJobsAPI(humaAPI, store)
+	api.RegisterJobsAPI(humaAPI, store, t.TempDir())
 
 	req := httptest.NewRequest(http.MethodGet, "/jobs?status=queued", nil)
 	req.Header.Set("Authorization", authHeader())

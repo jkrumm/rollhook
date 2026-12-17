@@ -18,10 +18,7 @@ import (
 
 // Config holds optional notification settings loaded from environment variables.
 type Config struct {
-	PushoverUserKey   string // PUSHOVER_USER_KEY
-	PushoverAppToken  string // PUSHOVER_APP_TOKEN
 	WebhookURL        string // NOTIFICATION_WEBHOOK_URL
-	SlackWebhookURL   string // SLACK_WEBHOOK_URL
 	NtfyURL           string // NTFY_URL (topic URL, optional userinfo)
 	NtfyToken         string // NTFY_TOKEN (Bearer; wins over URL userinfo)
 	DashboardURL      string // ROLLHOOK_URL (base for links to a job in the dashboard)
@@ -31,9 +28,6 @@ type Config struct {
 	ServiceVersion    string // GIT_SHA (short SHA baked at build; service.version)
 	ResourceAttrs     string // OTEL_RESOURCE_ATTRIBUTES
 }
-
-// pushoverEndpoint is the Pushover API URL. Override in tests.
-var pushoverEndpoint = "https://api.pushover.net/1/messages.json"
 
 // sendTimeout bounds every individual notification request. Override in tests.
 var sendTimeout = 10 * time.Second
@@ -48,7 +42,7 @@ var gitSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 // backstop; each send additionally runs under a sendTimeout context. Override in tests.
 var httpClient = &http.Client{Timeout: 10 * time.Second} //nolint:gochecknoglobals
 
-// Notify sends Pushover, webhook, Slack, ntfy and OTLP notifications for a
+// Notify sends webhook, ntfy and OTLP notifications for a
 // completed job. Sinks run sequentially, each bounded by sendTimeout, so Notify
 // returns within roughly (number of sinks x sendTimeout) even if every sink hangs.
 // Notification failures are logged but never cause the deploy to fail.
@@ -60,16 +54,8 @@ func Notify(ctx context.Context, cfg Config, job db.Job) {
 			slog.Warn(name+" notification failed", "job", job.ID, "err", err)
 		}
 	}
-	if cfg.PushoverUserKey != "" && cfg.PushoverAppToken != "" {
-		send("pushover", func(c context.Context) error {
-			return sendPushover(c, cfg.PushoverUserKey, cfg.PushoverAppToken, job)
-		})
-	}
 	if cfg.WebhookURL != "" {
 		send("webhook", func(c context.Context) error { return sendWebhook(c, cfg.WebhookURL, job) })
-	}
-	if cfg.SlackWebhookURL != "" {
-		send("slack", func(c context.Context) error { return sendSlack(c, cfg.SlackWebhookURL, job) })
 	}
 	if cfg.NtfyURL != "" {
 		send("ntfy", func(c context.Context) error { return sendNtfy(c, cfg.NtfyURL, cfg.NtfyToken, cfg.DashboardURL, job) })
@@ -85,40 +71,6 @@ func Notify(ctx context.Context, cfg Config, job db.Job) {
 	}
 }
 
-func sendSlack(ctx context.Context, webhookURL string, job db.Job) error {
-	var text string
-	if job.Status == db.StatusSuccess {
-		text = fmt.Sprintf("✅ Deployed %s\nImage: %s", job.App, job.ImageTag)
-	} else {
-		text = fmt.Sprintf("❌ Deployment failed: %s\nImage: %s\nStatus: %s", job.App, job.ImageTag, job.Status)
-		if job.Error != nil {
-			text += fmt.Sprintf("\nError: %s", *job.Error)
-		}
-	}
-
-	body, err := json.Marshal(map[string]string{"text": text})
-	if err != nil {
-		return err
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, webhookURL, bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 300 {
-		return fmt.Errorf("slack returned %d", resp.StatusCode)
-	}
-	return nil
-}
-
 func sendNtfy(ctx context.Context, rawURL, token, dashboardURL string, job db.Job) error {
 	u, err := url.Parse(rawURL)
 	if err != nil || u.Host == "" {
@@ -130,9 +82,7 @@ func sendNtfy(ctx context.Context, rawURL, token, dashboardURL string, job db.Jo
 	title, tags, body := "Deployed "+job.App, "white_check_mark", shortImage(job.ImageTag)
 	if job.Status != db.StatusSuccess {
 		title, tags = "Deployment failed: "+job.App, "x"
-		if job.Error != nil {
-			body = truncate(*job.Error, ntfyMaxErrorRunes) + "\n\n" + body
-		}
+		body = failureBody(job) + "\n\n" + body
 	}
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, u.String(), strings.NewReader(body))
@@ -189,44 +139,6 @@ func truncate(s string, maxRunes int) string {
 	return string(r[:maxRunes]) + "…"
 }
 
-func sendPushover(ctx context.Context, userKey, appToken string, job db.Job) error {
-	title := fmt.Sprintf("✅ Deployed %s", job.App)
-	if job.Status != db.StatusSuccess {
-		title = fmt.Sprintf("❌ Deployment failed: %s", job.App)
-	}
-	message := fmt.Sprintf("Image: %s\nStatus: %s", job.ImageTag, job.Status)
-	if job.Error != nil {
-		message += fmt.Sprintf("\nError: %s", *job.Error)
-	}
-
-	body, err := json.Marshal(map[string]string{
-		"token":   appToken,
-		"user":    userKey,
-		"title":   title,
-		"message": message,
-	})
-	if err != nil {
-		return err
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, pushoverEndpoint, bytes.NewReader(body))
-	if err != nil {
-		return err
-	}
-	req.Header.Set("Content-Type", "application/json")
-
-	resp, err := httpClient.Do(req)
-	if err != nil {
-		return err
-	}
-	defer resp.Body.Close()
-
-	if resp.StatusCode >= 300 {
-		return fmt.Errorf("pushover returned %d", resp.StatusCode)
-	}
-	return nil
-}
-
 func sendWebhook(ctx context.Context, url string, job db.Job) error {
 	body, err := json.Marshal(job)
 	if err != nil {
@@ -249,4 +161,21 @@ func sendWebhook(ctx context.Context, url string, job db.Job) error {
 		return fmt.Errorf("webhook returned %d", resp.StatusCode)
 	}
 	return nil
+}
+
+// failureBody is the text of a failed job's ntfy message: kind, message and the
+// hint that names the fix. A job without a failure (a reader of an old row) falls
+// back to its error text.
+func failureBody(job db.Job) string {
+	if f := job.Failure; f != nil {
+		body := string(f.Kind) + ": " + truncate(f.Message, ntfyMaxErrorRunes)
+		if f.Hint != "" {
+			body += "\n" + f.Hint
+		}
+		return body
+	}
+	if job.Error != nil {
+		return truncate(*job.Error, ntfyMaxErrorRunes)
+	}
+	return string(job.Status)
 }

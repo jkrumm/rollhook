@@ -43,13 +43,17 @@ func runJobs(ctx context.Context, env *Env, args []string) error {
 	if p.format == formatJSON {
 		return printJSON(env.Stdout, jobs)
 	}
-	rows := [][]string{{"ID", "APP", "STATUS", "VERSION", "WHEN"}}
+	rows := [][]string{{"ID", "APP", "STATUS", "VERSION", "WHEN", "KIND", "HINT"}}
 	for _, j := range jobs {
 		version := imageTag(j.ImageTag)
 		if version == "" {
 			version = "-"
 		}
-		rows = append(rows, []string{short(j.ID, shortIDLen), j.App, j.Status, version, age(env.Now(), j.UpdatedAt)})
+		kind, hint := "", ""
+		if j.Failure != nil {
+			kind, hint = j.Failure.Kind, j.Failure.Hint
+		}
+		rows = append(rows, []string{short(j.ID, shortIDLen), j.App, j.Status, version, age(env.Now(), j.UpdatedAt), kind, hint})
 	}
 	table(env.Stdout, rows)
 	return nil

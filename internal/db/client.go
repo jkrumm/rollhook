@@ -64,6 +64,7 @@ func migrate(db *sql.DB) error {
 			compose_path TEXT,
 			service      TEXT,
 			error        TEXT,
+			failure      TEXT,
 			created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			updated_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 		)
@@ -111,6 +112,11 @@ func migrate(db *sql.DB) error {
 	if !cols["trigger"] {
 		if _, err := db.Exec("ALTER TABLE jobs ADD COLUMN trigger TEXT NOT NULL DEFAULT 'deploy'"); err != nil {
 			return fmt.Errorf("add trigger column: %w", err)
+		}
+	}
+	if !cols["failure"] {
+		if _, err := db.Exec("ALTER TABLE jobs ADD COLUMN failure TEXT"); err != nil {
+			return fmt.Errorf("add failure column: %w", err)
 		}
 	}
 
