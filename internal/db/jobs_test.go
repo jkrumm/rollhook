@@ -63,12 +63,12 @@ func TestMigrate_AddsTriggerToAnOlderTable(t *testing.T) {
 	}
 	t.Cleanup(func() { database.Close() })
 	database.SetMaxOpenConns(1)
-	if _, err := database.Exec(`CREATE TABLE jobs (id TEXT PRIMARY KEY, app TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued',
+	if _, err := database.ExecContext(t.Context(), `CREATE TABLE jobs (id TEXT PRIMARY KEY, app TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued',
 		image_tag TEXT NOT NULL, compose_path TEXT, service TEXT, error TEXT,
 		created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := database.Exec(`INSERT INTO jobs (id, app, image_tag) VALUES ('old', 'web', 'web:v1')`); err != nil {
+	if _, err := database.ExecContext(t.Context(), `INSERT INTO jobs (id, app, image_tag) VALUES ('old', 'web', 'web:v1')`); err != nil {
 		t.Fatal(err)
 	}
 	if err := migrate(database); err != nil {

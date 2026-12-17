@@ -14,17 +14,10 @@ import (
 
 	"github.com/jkrumm/rollhook/internal/accesstoken"
 	"github.com/jkrumm/rollhook/internal/cli"
+	"github.com/jkrumm/rollhook/internal/config"
 )
 
-const (
-	minSecretLen = 7
-	maxNameLen   = 64
-)
-
-var errSecret = errors.New("ROLLHOOK_SECRET must be set and at least 7 characters")
-
-// version is the release this binary was built from; release.yml sets it with -ldflags "-X main.version=...".
-var version = "dev"
+const maxNameLen = 64
 
 const usage = `rollhook: webhook-driven rolling deployments for Docker Compose
 
@@ -41,37 +34,6 @@ Environment:
   ROLLHOOK_URL      server: with it, "token create" also prints the dashboard link; client: the server's address
   ROLLHOOK_TOKEN    client: a token from "rollhook token create", or ROLLHOOK_SECRET itself
 `
-
-func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr))
-}
-
-// run dispatches the command line and returns the process exit code. Only
-// "serve" does not return until the server stops.
-func run(args []string, stdout, stderr io.Writer) int {
-	if len(args) == 0 {
-		fmt.Fprintf(stderr, "%s", usage)
-		return 2
-	}
-	switch args[0] {
-	case "serve":
-		if len(args) > 1 {
-			fmt.Fprintf(stderr, "rollhook serve takes no arguments, got %q\n\n%s", args[1], usage)
-			return 2
-		}
-		serve()
-		return 0
-	case "token":
-		return runToken(args[1:], stdout, stderr)
-	case "status", "deploy", "rollback", "validate", "jobs", "logs", "verify", "version":
-		return runClient(args[0], args[1:], stdout, stderr)
-	case "help", "-h", "--help":
-		fmt.Fprintf(stdout, "%s", usage)
-		return 0
-	}
-	fmt.Fprintf(stderr, "unknown command %q\n\n%s", args[0], usage)
-	return 2
-}
 
 // runClient runs one client verb against the server named by ROLLHOOK_URL.
 func runClient(verb string, args []string, stdout, stderr io.Writer) int {
@@ -123,9 +85,9 @@ func runToken(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "--name %v\n", err)
 		return 2
 	}
-	secret := os.Getenv("ROLLHOOK_SECRET")
-	if len(secret) < minSecretLen {
-		fmt.Fprintf(stderr, "%v\n", errSecret)
+	secret, err := config.Secret()
+	if err != nil {
+		fmt.Fprintf(stderr, "%v\n", err)
 		return 1
 	}
 

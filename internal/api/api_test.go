@@ -74,7 +74,7 @@ func newTestServerExec(t *testing.T) (http.Handler, *db.Store, string, *jobs.Exe
 
 	api.RegisterDeploy(humaAPI, exec, store, cli, cfg.SyncTimeout(), "")
 	api.RegisterJobsAPI(humaAPI, store, dataDir)
-	r.With(middleware.RequireAuthAllowScoped(testSecret, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir))
+	r.With(middleware.RequireAuthAllowScoped(testSecret, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir, exec.Logs()))
 
 	return r, store, dataDir, exec
 }
@@ -85,7 +85,7 @@ func authHeader() string { return "Bearer " + testSecret }
 
 func TestDeploy_MissingImageTag(t *testing.T) {
 	srv, _, _ := newTestServer(t)
-	req := httptest.NewRequest(http.MethodPost, "/deploy",
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/deploy",
 		strings.NewReader(`{}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", authHeader())
@@ -100,7 +100,7 @@ func TestDeploy_MissingImageTag(t *testing.T) {
 func TestDeploy_RefusedWhileDraining(t *testing.T) {
 	srv, store, _, exec := newTestServerExec(t)
 	exec.Drain(time.Second)
-	req := httptest.NewRequest(http.MethodPost, "/deploy?async=true",
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/deploy?async=true",
 		strings.NewReader(`{"image_tag":"localhost:7700/myapp:v1"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", authHeader())
@@ -120,7 +120,7 @@ func TestDeploy_RefusedWhileDraining(t *testing.T) {
 func TestDeploy_Valid(t *testing.T) {
 	srv, _, _ := newTestServer(t)
 	body := `{"image_tag":"localhost:7700/myapp:v1"}`
-	req := httptest.NewRequest(http.MethodPost, "/deploy?async=true",
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/deploy?async=true",
 		strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", authHeader())
@@ -150,7 +150,7 @@ func TestDeploy_Valid(t *testing.T) {
 
 func TestDeploy_Unauthorized(t *testing.T) {
 	srv, _, _ := newTestServer(t)
-	req := httptest.NewRequest(http.MethodPost, "/deploy",
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/deploy",
 		strings.NewReader(`{"image_tag":"x:v1"}`))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
@@ -164,7 +164,7 @@ func TestDeploy_Unauthorized(t *testing.T) {
 
 func TestListJobs_Empty(t *testing.T) {
 	srv, _, _ := newTestServer(t)
-	req := httptest.NewRequest(http.MethodGet, "/jobs", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/jobs", nil)
 	req.Header.Set("Authorization", authHeader())
 	w := httptest.NewRecorder()
 	srv.ServeHTTP(w, req)
@@ -199,7 +199,7 @@ func TestListJobs_WithFilter(t *testing.T) {
 	humaAPI.UseMiddleware(middleware.HumaAuth(humaAPI, testSecret, nil))
 	api.RegisterJobsAPI(humaAPI, store, t.TempDir())
 
-	req := httptest.NewRequest(http.MethodGet, "/jobs?status=queued", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/jobs?status=queued", nil)
 	req.Header.Set("Authorization", authHeader())
 	w := httptest.NewRecorder()
 	r.ServeHTTP(w, req)
@@ -217,7 +217,7 @@ func TestListJobs_WithFilter(t *testing.T) {
 
 func TestListJobs_InvalidStatus(t *testing.T) {
 	srv, _, _ := newTestServer(t)
-	req := httptest.NewRequest(http.MethodGet, "/jobs?status=succes", nil) // typo
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/jobs?status=succes", nil) // typo
 	req.Header.Set("Authorization", authHeader())
 	w := httptest.NewRecorder()
 	srv.ServeHTTP(w, req)
@@ -230,7 +230,7 @@ func TestListJobs_InvalidStatus(t *testing.T) {
 
 func TestGetJob_NotFound(t *testing.T) {
 	srv, _, _ := newTestServer(t)
-	req := httptest.NewRequest(http.MethodGet, "/jobs/nonexistent", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/jobs/nonexistent", nil)
 	req.Header.Set("Authorization", authHeader())
 	w := httptest.NewRecorder()
 	srv.ServeHTTP(w, req)
@@ -245,7 +245,7 @@ func TestGetJob_Found(t *testing.T) {
 		CreatedAt: time.Now(), UpdatedAt: time.Now()}
 	_ = store.Insert(j)
 
-	req := httptest.NewRequest(http.MethodGet, "/jobs/job-abc", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/jobs/job-abc", nil)
 	req.Header.Set("Authorization", authHeader())
 	w := httptest.NewRecorder()
 	srv.ServeHTTP(w, req)
@@ -268,7 +268,7 @@ func TestGetJob_Found(t *testing.T) {
 
 func TestStreamLogs_NotFound(t *testing.T) {
 	srv, _, _ := newTestServer(t)
-	req := httptest.NewRequest(http.MethodGet, "/jobs/no-such-job/logs", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/jobs/no-such-job/logs", nil)
 	req.Header.Set("Authorization", authHeader())
 	w := httptest.NewRecorder()
 	srv.ServeHTTP(w, req)
@@ -295,9 +295,9 @@ func TestStreamLogs_TerminalJob(t *testing.T) {
 
 	// Build a minimal chi server for the SSE handler.
 	r := chi.NewRouter()
-	r.With(middleware.RequireAuthAllowScoped(testSecret, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir))
+	r.With(middleware.RequireAuthAllowScoped(testSecret, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir, &jobs.LogFeed{}))
 
-	req := httptest.NewRequest(http.MethodGet, "/jobs/log-job/logs", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/jobs/log-job/logs", nil)
 	req.Header.Set("Authorization", authHeader())
 
 	// Use a context with timeout so the SSE handler exits once [DONE] is sent.
@@ -359,9 +359,9 @@ func TestStreamLogs_TerminalJobLogReaped(t *testing.T) {
 	_ = store.Insert(j)
 
 	r := chi.NewRouter()
-	r.With(middleware.RequireAuthAllowScoped(testSecret, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir))
+	r.With(middleware.RequireAuthAllowScoped(testSecret, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir, &jobs.LogFeed{}))
 
-	req := httptest.NewRequest(http.MethodGet, "/jobs/reaped-job/logs", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/jobs/reaped-job/logs", nil)
 	req.Header.Set("Authorization", authHeader())
 
 	// No retry loop should fire for a terminal job with no log file, so this
@@ -392,7 +392,7 @@ func TestStreamLogs_TerminalJobLogReaped(t *testing.T) {
 func TestStreamLogs_Unauthorized(t *testing.T) {
 	srv, _, _ := newTestServer(t)
 	// Insert a job so the handler doesn't 404.
-	req := httptest.NewRequest(http.MethodGet, "/jobs/any-id/logs", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/jobs/any-id/logs", nil)
 	// No Authorization header.
 	w := httptest.NewRecorder()
 	srv.ServeHTTP(w, req)
@@ -416,7 +416,7 @@ func TestDeploy_AppNameExtraction(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.imageTag, func(t *testing.T) {
 			body := fmt.Sprintf(`{"image_tag":%q}`, tc.imageTag)
-			req := httptest.NewRequest(http.MethodPost, "/deploy?async=true",
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/deploy?async=true",
 				strings.NewReader(body))
 			req.Header.Set("Content-Type", "application/json")
 			req.Header.Set("Authorization", authHeader())

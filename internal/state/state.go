@@ -15,3 +15,8 @@ func IsShuttingDown() bool {
 func StartShutdown() {
 	shuttingDown.Store(true)
 }
+
+// Reset clears the flag. Only a test uses it: a process that began its shutdown never resumes.
+func Reset() {
+	shuttingDown.Store(false)
+}

@@ -2,7 +2,7 @@
 
 ## Validate
 
-`make check` runs the local gates CI runs (`.github/workflows/ci.yml`), one make target per CI job: `make check-js` (job `js`: `bun install --frozen-lockfile`, `bun run lint` (oxlint --type-aware), `format:check` (oxfmt), `typecheck`, `check:basalt`, `make test-unit` (dashboard and `scripts/` `bun test`), the fragment-gate test and a changie dry run that every pending fragment parses), `make check-go` (job `go`: Go `build`, then `test`, `vet`, `golangci-lint` and the OpenAPI drift check side by side), and `make check-fragment` (the missing-fragment check, local only: it compares with `origin/master`). `make check` needs no Docker. `make check-full` adds `make image-smoke` and `make e2e` (Docker VM required). `make vuln` is the blocking govulncheck (job `vuln`).
+`make check` runs the local gates CI runs (`.github/workflows/ci.yml`), one make target per CI job: `make check-js` (job `js`: `bun install --frozen-lockfile`, `bun run lint` (oxlint --type-aware), `format:check` (oxfmt), `typecheck`, `check:basalt`, `make test-unit` (dashboard and `scripts/` `bun test`), the fragment-gate test and a changie dry run that every pending fragment parses), `make check-go` (job `go`: Go `build`, then `test` with the floor of `scripts/coverage.sh` (80 % of `internal/`, 60 % per package: hold it, do not raise it), `vet`, `golangci-lint`, `deadcode -test` and the OpenAPI drift check side by side), and `make check-fragment` (the missing-fragment check, local only: it compares with `origin/master`). `make check` needs no Docker. `make check-full` adds `make image-smoke` and `make e2e` (Docker VM required). `make vuln` is the blocking govulncheck (job `vuln`).
 
 **CI shape:** `.github/lanes` maps paths to the lanes `js`, `go` and `e2e` (`.github/lanes.sh` reads the diff); the three jobs start together and the last job `ci` (`.github/gate.sh`) is red when a due lane did not pass. A change of `apps/marketing` or documentation alone skips `e2e`; `package.json` and `bun.lock` start `js` only. A master push whose tree equals the merged pull request's green head skips everything (`scripts/ci-proven.ts`, job `proven`); any doubt runs the whole gate. Hosted runners only (public repository). With `FACTORY_JUNIT_DIR` set, the test targets write JUnit there (Go through gotestsum).
 
@@ -90,7 +90,7 @@ The marketing site (`rollhook.com`) is separate: `.github/workflows/deploy-marke
 
 - `docs/GO_GOTCHAS.md` — fixes for Go stdlib, SQLite, Docker client, huma, orval, compose-go
 - `compose.yml` — canonical production stack (Traefik + RollHook + example app service)
-- `IMPROVEMENTS.md` — open backlog items (SSE polling, remaining E2E gaps)
+- `IMPROVEMENTS.md` — open backlog (test gaps)
 - `e2e/hello-world/` — reference app with healthcheck + graceful shutdown
 
 ---

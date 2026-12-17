@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-func openStore(t *testing.T) (*Store, string) {
+func openStore(t *testing.T) *Store {
 	t.Helper()
 	dir := t.TempDir()
 	sqlDB, err := Open(dir)
@@ -16,7 +16,7 @@ func openStore(t *testing.T) (*Store, string) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { sqlDB.Close() })
-	return NewStore(sqlDB), dir
+	return NewStore(sqlDB)
 }
 
 func newJob(id string, status JobStatus) Job {
@@ -25,7 +25,7 @@ func newJob(id string, status JobStatus) Job {
 }
 
 func TestFailure_RoundTripsWithItsStatus(t *testing.T) {
-	store, _ := openStore(t)
+	store := openStore(t)
 	if err := store.Insert(newJob("j1", StatusRunning)); err != nil {
 		t.Fatal(err)
 	}
@@ -59,7 +59,7 @@ func TestFailure_RoundTripsWithItsStatus(t *testing.T) {
 }
 
 func TestFailure_AbsentOnSuccessAndPlainStatusUpdates(t *testing.T) {
-	store, _ := openStore(t)
+	store := openStore(t)
 	if err := store.Insert(newJob("j1", StatusQueued)); err != nil {
 		t.Fatal(err)
 	}
@@ -78,12 +78,12 @@ func TestMigrate_AddsTheFailureColumnToAnOlderDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := old.Exec(`CREATE TABLE jobs (id TEXT PRIMARY KEY, app TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued',
+	if _, err := old.ExecContext(t.Context(), `CREATE TABLE jobs (id TEXT PRIMARY KEY, app TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued',
 		image_tag TEXT NOT NULL, compose_path TEXT, service TEXT, error TEXT,
 		created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)`); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := old.Exec(`INSERT INTO jobs (id, app, status, image_tag, error) VALUES ('old', 'app', 'failed', 'reg/app:v1', 'boom')`); err != nil {
+	if _, err := old.ExecContext(t.Context(), `INSERT INTO jobs (id, app, status, image_tag, error) VALUES ('old', 'app', 'failed', 'reg/app:v1', 'boom')`); err != nil {
 		t.Fatal(err)
 	}
 	old.Close()
@@ -105,7 +105,7 @@ func TestMigrate_AddsTheFailureColumnToAnOlderDatabase(t *testing.T) {
 }
 
 func TestMarkInterruptedJobsFailed_SetsTheFailure(t *testing.T) {
-	store, _ := openStore(t)
+	store := openStore(t)
 	for _, j := range []Job{newJob("q", StatusQueued), newJob("r", StatusRunning), newJob("s", StatusSuccess)} {
 		if err := store.Insert(j); err != nil {
 			t.Fatal(err)

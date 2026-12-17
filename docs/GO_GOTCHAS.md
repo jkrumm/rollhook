@@ -15,9 +15,8 @@ Applied in: `internal/middleware/auth.go`, `internal/receiver/auth.go`.
 In Go's `net/http`, calling `w.WriteHeader(code)` before `w.Header().Set(...)` silently drops the headers. No error, no panic.
 **Fix:** set all headers first, then call `WriteHeader`.
 
-### `bufio.Reader` tail-follow at EOF preserves position
-`ReadString('\n')` returns `("partial", io.EOF)` when the file hasn't been fully written yet. The reader's internal position does NOT reset — on the next call after a sleep it continues from where it left off, appending to the partial buffer correctly.
-No seek required. Used in `GET /jobs/{id}/logs` SSE handler.
+### `bufio.Reader` tail-follow at EOF returns the partial line once
+`ReadString('\n')` returns `("partial", io.EOF)` when the writer has not finished the line, and the next call returns only the rest: the caller keeps the partial text itself and prepends it (`sendLines` in `internal/api/jobs.go`). The reader's position survives EOF, so no seek is needed.
 
 ### `time.RFC3339` vs SQLite `CURRENT_TIMESTAMP`
 SQLite's `CURRENT_TIMESTAMP` default writes `"YYYY-MM-DD HH:MM:SS"` (no T, no Z). `time.RFC3339` won't parse it.
@@ -77,9 +76,12 @@ huma passes `out.Status` directly to `http.ResponseWriter.WriteHeader()`. Go zer
 Set `DocsPath = ""` to disable default SwaggerUI.
 
 ### SSE endpoints cannot go through huma
-huma has no SSE support. Register SSE handlers directly on the chi router after calling huma.NewAPI.
+huma has no SSE support. Register SSE handlers directly on the chi router after calling huma.NewAPI (`routes` in `internal/server/server.go`). Send the headers and flush before the first line, or a client of a job that has written nothing yet waits for response headers.
 huma routes and chi direct routes coexist on the same underlying chi router — chi's radix tree treats them as distinct routes.
-**Auth:** SSE handler must use `middleware.RequireAuthAllowScoped(secret)` explicitly (chi middleware; plain `RequireAuth` refuses deploy tokens), not huma's security middleware.
+**Auth:** SSE handler must use `middleware.RequireAuthAllowScoped(secret, "stream-job-logs")` explicitly (chi middleware; plain `RequireAuth` refuses deploy tokens), not huma's security middleware.
+
+### A log stream waits for the job, it does not poll
+`GET /jobs/{id}/logs` subscribes to `jobs.LogFeed` before its first read; the executor notifies after every log line and after the job's outcome is stored. The stream reads the status before the file, so a job that is finished at that moment has written every line it will write, and a finished job is read once. Notifications coalesce into one pending wake per reader.
 
 ### `huma.Register` is safe with nil handler deps for spec generation
 `api.RegisterDeploy(humaAPI, nil, nil, nil)` works in `cmd/gendocs` because huma only invokes the handler closure on HTTP requests, not during registration. Spec is generated without any running deps.
@@ -164,7 +166,7 @@ Two knobs change the failure shape; neither makes a dependency-driven healthchec
 
 ### The whole shutdown fits `stop_grace_period: 3m`
 
-Docker SIGKILLs the server when it runs past the grace period. A kill in the middle of a rollout leaves the old and the new containers running, and the next deploy doubles that number. The numbers are one const block in `cmd/rollhook/main.go`: 3 s for the proxy to see `/health` 503, a 140 s drain, 20 s for the rollout's cleanup after a cancel, 10 s for the HTTP server, 173 s in all (`TestShutdownFitsTheGracePeriod` keeps the sum under 180 s).
+Docker SIGKILLs the server when it runs past the grace period. A kill in the middle of a rollout leaves the old and the new containers running, and the next deploy doubles that number. The numbers are one const block in `internal/server/server.go`: 3 s for the proxy to see `/health` 503, a 140 s drain, 20 s for the rollout's cleanup after a cancel, 10 s for the HTTP server, 5 s to flush telemetry, 178 s in all (`TestShutdownFitsTheGracePeriod` keeps the sum under 180 s).
 
 During the drain `POST /deploy` and a new upload or load (`POST .../blobs/uploads/`, `PUT .../manifests/<tag>`) answer 503 with `Retry-After`; a request that continues an upload or reads is let in, and a load already running finishes. When the drain runs out the job context is cancelled: the running rollout rolls back its new containers (`cleanupNewContainers`, its own context, all containers in parallel so Docker's 10 s stop grace bounds it), and jobs still queued are failed as `interrupted` without starting. `Executor.Shutdown` waits for that cleanup; `Queue.Drain` may be called twice and waits both times.
 

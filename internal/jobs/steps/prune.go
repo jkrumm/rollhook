@@ -10,8 +10,10 @@ import (
 // cancelled (e.g. SIGTERM arrived during rollout), it skips quietly rather
 // than logging a scary error for work that was never attempted.
 func Prune(ctx context.Context, api dockerpkg.API, imageTag string, keep int, logFn func(string)) error {
-	if ctx.Err() != nil {
+	select {
+	case <-ctx.Done():
 		return nil
+	default:
 	}
 	return dockerpkg.PruneImages(ctx, api, imageTag, keep, logFn)
 }

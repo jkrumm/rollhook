@@ -14,6 +14,7 @@ __unconfig*
 data/
 
 # Go build artifacts
+/.cover.out
 /rollhook
 /rollhook-go
 

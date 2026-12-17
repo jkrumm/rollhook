@@ -4,6 +4,7 @@
 package config
 
 import (
+	"errors"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -38,6 +39,21 @@ type Config struct {
 	// Zero is a documented "disable" escape hatch for these two.
 	ImageKeepCount   int // ROLLHOOK_IMAGE_KEEP_COUNT
 	LogRetentionDays int // ROLLHOOK_LOG_RETENTION_DAYS
+}
+
+// MinSecretLen is the shortest ROLLHOOK_SECRET the server and "token create" accept.
+const MinSecretLen = 7
+
+// ErrSecret is the failure of Secret.
+var ErrSecret = errors.New("ROLLHOOK_SECRET must be set and at least 7 characters")
+
+// Secret reads ROLLHOOK_SECRET, which signs every token the server accepts.
+func Secret() (string, error) {
+	secret := os.Getenv("ROLLHOOK_SECRET")
+	if len(secret) < MinSecretLen {
+		return "", ErrSecret
+	}
+	return secret, nil
 }
 
 // RemovedNotifierEnv are the notification variables an earlier RollHook read

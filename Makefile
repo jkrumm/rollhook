@@ -21,12 +21,15 @@ ROLLHOOK_SSH_HOST ?= vps
 # JUnit for one test step, only when the factory asks for it (factory slot run sets FACTORY_JUNIT_DIR).
 JUNIT_BUN   = $(if $(FACTORY_JUNIT_DIR),--reporter=junit --reporter-outfile=$(FACTORY_JUNIT_DIR)/$(1).xml)
 GOTESTSUM_VERSION := v1.13.0
+DEADCODE_VERSION := v0.54.0
+# The profile of the one `go test`: scripts/coverage.sh holds the floor over it (80 % of internal/, 60 % of any package).
+COVER_PROFILE := $(CURDIR)/.cover.out
 OPENAPI_FRESH := /tmp/rollhook-openapi.json
 # gotestsum writes the Go JUnit file: the installed one (the step image has it), else go run fetches it.
 GOTESTSUM = $(if $(shell command -v gotestsum 2>/dev/null),gotestsum,go run gotest.tools/gotestsum@$(GOTESTSUM_VERSION))
-GO_TEST = $(if $(FACTORY_JUNIT_DIR),$(GOTESTSUM) --junitfile $(FACTORY_JUNIT_DIR)/go.xml --format pkgname -- ./...,go test ./...)
+GO_TEST = $(if $(FACTORY_JUNIT_DIR),$(GOTESTSUM) --junitfile $(FACTORY_JUNIT_DIR)/go.xml --format pkgname -- -coverprofile=$(COVER_PROFILE) ./...,go test -coverprofile=$(COVER_PROFILE) ./...)
 
-.PHONY: help doctor check check-full check-js js-steps check-go go-steps check-fragment test-unit go-test go-vet go-lint go-openapi vuln lanes e2e image image-smoke step-image deploy verify logs
+.PHONY: help doctor check check-full check-js js-steps check-go go-steps check-fragment test-unit go-test go-vet go-lint go-deadcode go-openapi vuln lanes e2e image image-smoke step-image deploy verify logs
 
 help: ## List available targets
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-8s\033[0m %s\n", $$1, $$2}'
@@ -56,15 +59,16 @@ test-unit: ## Dashboard tests and the scripts' tests (the gate, the lanes, the r
 	bun test scripts $(call JUNIT_BUN,scripts)
 
 # CI's job go: build first, so the four steps after it share a warm build cache, then they run side by side.
-check-go: ## CI's job go: build, then test, vet, golangci-lint and OpenAPI drift side by side (the step `go`)
+check-go: ## CI's job go: build, then test with the coverage floor, vet, golangci-lint, deadcode and OpenAPI drift side by side (the step `go`)
 	@$(call slot,go) make --no-print-directory go-steps
 
 go-steps:
 	go build ./...
-	$(MAKE) -j4 go-test go-vet go-lint go-openapi
+	$(MAKE) -j5 go-test go-vet go-lint go-deadcode go-openapi
 
 go-test:
 	$(GO_TEST)
+	bash scripts/coverage.sh $(COVER_PROFILE)
 
 go-vet:
 	go vet ./...
@@ -72,6 +76,10 @@ go-vet:
 go-lint:
 	@golangci-lint --version | grep -q "version $(LINT_VERSION:v%=%) " || { echo "golangci-lint $(LINT_VERSION) required (found: $$(golangci-lint --version 2>&1)); make doctor names the install command"; exit 1; }
 	golangci-lint run
+
+# Unreachable functions, tests counted as entry points (-test): the fakes in dockertest and telemetrytest are reached from tests.
+go-deadcode:
+	@out="$$(go run golang.org/x/tools/cmd/deadcode@$(DEADCODE_VERSION) -test ./... 2>&1)"; test -z "$$out" || { echo "$$out"; echo "deadcode: unreachable functions above: delete them"; exit 1; }
 
 go-openapi:
 	go run ./cmd/gendocs 2>/dev/null > $(OPENAPI_FRESH)

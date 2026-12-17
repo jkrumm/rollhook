@@ -8,6 +8,7 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -72,7 +73,7 @@ func (d *fakeDaemon) LoadImage(_ context.Context, archive io.Reader) (io.ReadClo
 	tr := tar.NewReader(archive)
 	for {
 		hdr, err := tr.Next()
-		if err == io.EOF {
+		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
@@ -147,9 +148,16 @@ func (c *client) with(cred, host string) *client {
 	return &cp
 }
 
-func (c *client) do(method, path string, body []byte, headers ...string) *http.Response {
+// reply is a response read to its end: the body is closed before the test sees it.
+type reply struct {
+	StatusCode int
+	Header     http.Header
+	Body       []byte
+}
+
+func (c *client) do(method, path string, body []byte, headers ...string) *reply {
 	c.t.Helper()
-	req, err := http.NewRequest(method, c.base+path, bytes.NewReader(body))
+	req, err := http.NewRequestWithContext(c.t.Context(), method, c.base+path, bytes.NewReader(body))
 	if err != nil {
 		c.t.Fatal(err)
 	}
@@ -166,18 +174,21 @@ func (c *client) do(method, path string, body []byte, headers ...string) *http.R
 	if err != nil {
 		c.t.Fatal(err)
 	}
-	return resp
+	defer resp.Body.Close()
+	data, err := io.ReadAll(resp.Body)
+	if err != nil {
+		c.t.Fatal(err)
+	}
+	return &reply{StatusCode: resp.StatusCode, Header: resp.Header, Body: data}
 }
 
-// expect reads and closes resp, failing unless it has the wanted status, and returns the body.
-func expect(t *testing.T, resp *http.Response, status int) string {
+// expect fails unless resp has the wanted status, and returns the body.
+func expect(t *testing.T, resp *reply, status int) string {
 	t.Helper()
-	body, _ := io.ReadAll(resp.Body)
-	resp.Body.Close()
 	if resp.StatusCode != status {
-		t.Fatalf("status = %d, want %d: %s", resp.StatusCode, status, body)
+		t.Fatalf("status = %d, want %d: %s", resp.StatusCode, status, resp.Body)
 	}
-	return string(body)
+	return string(resp.Body)
 }
 
 func sum(b []byte) string {
@@ -214,7 +225,7 @@ func (c *client) pushBlob(name string, data []byte) {
 	expect(c.t, c.do("POST", "/v2/"+name+"/blobs/uploads/?digest="+sum(data), data), 201)
 }
 
-func (c *client) putManifest(name, ref, mediaType string, body []byte) *http.Response {
+func (c *client) putManifest(name, ref, mediaType string, body []byte) *reply {
 	c.t.Helper()
 	return c.do("PUT", "/v2/"+name+"/manifests/"+ref, body, "Content-Type", mediaType)
 }

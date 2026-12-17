@@ -124,7 +124,6 @@ func TestPathTraversalIsRefused(t *testing.T) {
 			if resp.StatusCode != 400 {
 				t.Errorf("status = %d, want 400", resp.StatusCode)
 			}
-			resp.Body.Close()
 		})
 	}
 }

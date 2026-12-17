@@ -43,14 +43,6 @@ func newTestStore(t *testing.T) (*store, *fakeClock) {
 	return s, clock
 }
 
-func stored(s *store, ds ...digest) []bool {
-	out := make([]bool, len(ds))
-	for i, d := range ds {
-		_, out[i] = s.size(d)
-	}
-	return out
-}
-
 func wantStored(t *testing.T, s *store, want map[digest]bool) {
 	t.Helper()
 	for d, w := range want {

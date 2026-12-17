@@ -200,9 +200,9 @@ type dryRunBody struct {
 	} `json:"problems"`
 }
 
-func dryRun(t *testing.T, srv http.Handler, image, auth string) (dryRunBody, string) {
+func dryRun(t *testing.T, srv http.Handler, auth string) (dryRunBody, string) {
 	t.Helper()
-	w := doRequest(t, srv, http.MethodPost, "/deploy?dry_run=true", `{"image_tag":"`+image+`"}`, auth)
+	w := doRequest(t, srv, http.MethodPost, "/deploy?dry_run=true", `{"image_tag":"`+appRepo+`:v2"}`, auth)
 	if w.Code != http.StatusOK {
 		t.Fatalf("dry run: expected 200, got %d: %s", w.Code, w.Body.String())
 	}
@@ -219,7 +219,7 @@ func TestDryRun_OKLeavesNoJob(t *testing.T) {
 	cli.AddImage(dockerpkg.Image{ID: "sha256:img-v1", RepoTags: []string{appRepo + ":v1"}})
 	cli.AddContainer(composeContainer("aaaaaaaaaaaaaaaa", "shop", "web", compose, appRepo+":v1", "sha256:img-v1", "running", 200, nil))
 
-	out, raw := dryRun(t, srv, appRepo+":v2", authHeader())
+	out, raw := dryRun(t, srv, authHeader())
 	if out.OK == nil || !*out.OK || out.Service != "web" || out.ComposePath != compose || out.Current != "v1" || out.Next != "v2" || out.JobID != "" {
 		t.Errorf("unexpected dry run: %s", raw)
 	}
@@ -240,7 +240,7 @@ func TestDryRun_ReportsEveryProblem(t *testing.T) {
 	}
 	cli.AddContainer(composeContainer("aaaaaaaaaaaaaaaa", "shop", "web", compose, appRepo+":v1", "sha256:img-v1", "running", 200, nil))
 
-	out, raw := dryRun(t, srv, appRepo+":v2", authHeader())
+	out, raw := dryRun(t, srv, authHeader())
 	if out.OK == nil || *out.OK {
 		t.Fatalf("expected ok=false: %s", raw)
 	}
@@ -263,7 +263,7 @@ func TestDryRun_ReportsEveryProblem(t *testing.T) {
 
 func TestDryRun_NoRunningServiceIsAProblem(t *testing.T) {
 	srv, store, _ := fullServer(t)
-	out, raw := dryRun(t, srv, appRepo+":v2", authHeader())
+	out, raw := dryRun(t, srv, authHeader())
 	if out.OK == nil || *out.OK || len(out.Problems) != 1 || out.Problems[0].Kind != "discover" {
 		t.Errorf("unexpected dry run: %s", raw)
 	}
@@ -277,12 +277,12 @@ func TestDryRun_OperateTokenNeedsTheImageOnTheHost(t *testing.T) {
 	compose := writeHealthyCompose(t, "web")
 	cli.AddContainer(composeContainer("aaaaaaaaaaaaaaaa", "shop", "web", compose, appRepo+":v1", "sha256:img-v1", "running", 200, nil))
 
-	out, raw := dryRun(t, srv, appRepo+":v2", accessHeader(accesstoken.Operate))
+	out, raw := dryRun(t, srv, accessHeader(accesstoken.Operate))
 	if out.OK == nil || *out.OK || len(out.Problems) != 1 || out.Problems[0].Kind != "image_not_on_host" {
 		t.Errorf("unexpected dry run: %s", raw)
 	}
 	// The master secret pulls, so the same image is no problem for it.
-	if out, raw := dryRun(t, srv, appRepo+":v2", authHeader()); out.OK == nil || !*out.OK {
+	if out, raw := dryRun(t, srv, authHeader()); out.OK == nil || !*out.OK {
 		t.Errorf("master secret dry run should be ok: %s", raw)
 	}
 }

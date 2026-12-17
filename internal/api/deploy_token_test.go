@@ -21,18 +21,18 @@ const (
 // Deploy tokens minted by POST /auth/token must only reach the service they were
 // issued for — never the admin surface that ROLLHOOK_SECRET unlocks.
 
-func deployTokenHeader(repo string) string {
-	return "Bearer " + deploytoken.Mint(testSecret, deploytoken.Scope{Repo: repo, Project: "proj", Service: "web"})
+func deployTokenHeader() string {
+	return "Bearer " + deploytoken.Mint(testSecret, deploytoken.Scope{Repo: myRepo, Project: "proj", Service: "web"})
 }
 
 func doRequest(t *testing.T, srv http.Handler, method, path, body, auth string) *httptest.ResponseRecorder {
 	t.Helper()
 	var req *http.Request
 	if body != "" {
-		req = httptest.NewRequest(method, path, strings.NewReader(body))
+		req = httptest.NewRequestWithContext(t.Context(), method, path, strings.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
 	} else {
-		req = httptest.NewRequest(method, path, nil)
+		req = httptest.NewRequestWithContext(t.Context(), method, path, nil)
 	}
 	req.Header.Set("Authorization", auth)
 	w := httptest.NewRecorder()
@@ -51,7 +51,7 @@ func insertJob(t *testing.T, store *db.Store, id, imageTag string) {
 
 func TestDeployToken_RejectedOnListJobs(t *testing.T) {
 	srv, _, _ := newTestServer(t)
-	w := doRequest(t, srv, http.MethodGet, "/jobs", "", deployTokenHeader(myRepo))
+	w := doRequest(t, srv, http.MethodGet, "/jobs", "", deployTokenHeader())
 	if w.Code != http.StatusForbidden {
 		t.Errorf("expected 403, got %d: %s", w.Code, w.Body.String())
 	}
@@ -74,7 +74,7 @@ func TestDeployToken_InvalidRejected(t *testing.T) {
 func TestDeployToken_DeployOtherAppForbidden(t *testing.T) {
 	srv, store, _ := newTestServer(t)
 	w := doRequest(t, srv, http.MethodPost, "/deploy?async=true",
-		`{"image_tag":"registry.example.com/otherapp:v1"}`, deployTokenHeader(myRepo))
+		`{"image_tag":"registry.example.com/otherapp:v1"}`, deployTokenHeader())
 	if w.Code != http.StatusForbidden {
 		t.Errorf("expected 403, got %d: %s", w.Code, w.Body.String())
 	}
@@ -89,14 +89,14 @@ func TestDeployToken_GetJobScoped(t *testing.T) {
 	insertJob(t, store, "job-other", "ghcr.io/org/otherapp:v1")
 	insertJob(t, store, "job-foreign", foreignRepo+":v1")
 
-	if w := doRequest(t, srv, http.MethodGet, "/jobs/job-mine", "", deployTokenHeader(myRepo)); w.Code != http.StatusOK {
+	if w := doRequest(t, srv, http.MethodGet, "/jobs/job-mine", "", deployTokenHeader()); w.Code != http.StatusOK {
 		t.Errorf("own job: expected 200, got %d: %s", w.Code, w.Body.String())
 	}
-	if w := doRequest(t, srv, http.MethodGet, "/jobs/job-other", "", deployTokenHeader(myRepo)); w.Code != http.StatusNotFound {
+	if w := doRequest(t, srv, http.MethodGet, "/jobs/job-other", "", deployTokenHeader()); w.Code != http.StatusNotFound {
 		t.Errorf("other app's job: expected 404, got %d: %s", w.Code, w.Body.String())
 	}
 	// Same app name (last path segment), different repository → not visible.
-	if w := doRequest(t, srv, http.MethodGet, "/jobs/job-foreign", "", deployTokenHeader(myRepo)); w.Code != http.StatusNotFound {
+	if w := doRequest(t, srv, http.MethodGet, "/jobs/job-foreign", "", deployTokenHeader()); w.Code != http.StatusNotFound {
 		t.Errorf("foreign repo's job: expected 404, got %d: %s", w.Code, w.Body.String())
 	}
 	// Static secret keeps full access.
@@ -112,13 +112,13 @@ func TestDeployToken_StreamLogsScoped(t *testing.T) {
 	insertJob(t, store, "job-other", "ghcr.io/org/otherapp:v1")
 	insertJob(t, store, "job-foreign", foreignRepo+":v1")
 
-	if w := doRequest(t, srv, http.MethodGet, "/jobs/job-mine/logs", "", deployTokenHeader(myRepo)); w.Code != http.StatusOK {
+	if w := doRequest(t, srv, http.MethodGet, "/jobs/job-mine/logs", "", deployTokenHeader()); w.Code != http.StatusOK {
 		t.Errorf("own job logs: expected 200, got %d: %s", w.Code, w.Body.String())
 	}
-	if w := doRequest(t, srv, http.MethodGet, "/jobs/job-other/logs", "", deployTokenHeader(myRepo)); w.Code != http.StatusNotFound {
+	if w := doRequest(t, srv, http.MethodGet, "/jobs/job-other/logs", "", deployTokenHeader()); w.Code != http.StatusNotFound {
 		t.Errorf("other app's logs: expected 404, got %d: %s", w.Code, w.Body.String())
 	}
-	if w := doRequest(t, srv, http.MethodGet, "/jobs/job-foreign/logs", "", deployTokenHeader(myRepo)); w.Code != http.StatusNotFound {
+	if w := doRequest(t, srv, http.MethodGet, "/jobs/job-foreign/logs", "", deployTokenHeader()); w.Code != http.StatusNotFound {
 		t.Errorf("foreign repo's logs: expected 404, got %d: %s", w.Code, w.Body.String())
 	}
 }
@@ -136,7 +136,7 @@ func TestDeployToken_DeployForeignRepoSameBaseNameForbidden(t *testing.T) {
 	} {
 		srv, store, _ := newTestServer(t)
 		w := doRequest(t, srv, http.MethodPost, "/deploy?async=true",
-			fmt.Sprintf(`{"image_tag":%q}`, imageTag), deployTokenHeader(myRepo))
+			fmt.Sprintf(`{"image_tag":%q}`, imageTag), deployTokenHeader())
 		if w.Code != http.StatusForbidden {
 			t.Errorf("%s: expected 403, got %d: %s", imageTag, w.Code, w.Body.String())
 		}
@@ -153,7 +153,7 @@ func TestDeployToken_DeployOtherServiceForbidden(t *testing.T) {
 		`{"image_tag":"` + myRepo + `:v2","project":"proj","service":"worker"}`,
 	} {
 		srv, store, _ := newTestServer(t)
-		w := doRequest(t, srv, http.MethodPost, "/deploy?async=true", body, deployTokenHeader(myRepo))
+		w := doRequest(t, srv, http.MethodPost, "/deploy?async=true", body, deployTokenHeader())
 		if w.Code != http.StatusForbidden {
 			t.Errorf("%s: expected 403, got %d: %s", body, w.Code, w.Body.String())
 		}

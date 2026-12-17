@@ -88,7 +88,7 @@ func newAuthTestServerApps(t *testing.T, claims *oidcpkg.Claims, cli docker.API,
 
 func TestAuthToken_NoAuth(t *testing.T) {
 	srv := newAuthTestServer(t, nil, nil)
-	req := httptest.NewRequest(http.MethodPost, "/auth/token",
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/token",
 		strings.NewReader(`{"image_name":"myapp"}`))
 	req.Header.Set("Content-Type", "application/json")
 	w := httptest.NewRecorder()
@@ -100,7 +100,7 @@ func TestAuthToken_NoAuth(t *testing.T) {
 
 func TestAuthToken_StaticSecretRejected(t *testing.T) {
 	srv := newAuthTestServer(t, nil, nil)
-	req := httptest.NewRequest(http.MethodPost, "/auth/token",
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/token",
 		strings.NewReader(`{"image_name":"myapp"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", authHeader()) // static secret, no OIDC claims injected
@@ -122,7 +122,7 @@ func TestAuthToken_PRRefDenied(t *testing.T) {
 	}
 	// nil cli — handler returns 403 on PR ref check before reaching steps.Discover.
 	srv := newAuthTestServer(t, claims, nil)
-	req := httptest.NewRequest(http.MethodPost, "/auth/token",
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/token",
 		strings.NewReader(`{"image_name":"myapp"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer test-token")
@@ -145,7 +145,7 @@ func TestAuthToken_DiscoverFailsDenied(t *testing.T) {
 		Actor:      "testuser",
 	}
 	srv := newAuthTestServer(t, claims, cli)
-	req := httptest.NewRequest(http.MethodPost, "/auth/token",
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/token",
 		strings.NewReader(`{"image_name":"nonexistent-test-app-for-unit-tests"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer test-token")
@@ -169,7 +169,7 @@ func TestAuthToken_OIDCMiddlewareGate(t *testing.T) {
 		Repository: "myorg/myapp",
 		Ref:        "refs/heads/main",
 	})
-	req := httptest.NewRequest(http.MethodPost, "/auth/token",
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/token",
 		strings.NewReader(`{"image_name":"nonexistent-test-app-for-unit-tests"}`))
 	req.Header.Set("Content-Type", "application/json")
 	// eyJ prefix makes IsJWT return true, triggering the real OIDC path in HumaAuth.
@@ -201,7 +201,7 @@ func TestAuthToken_AmbiguousImageIsConflict(t *testing.T) {
 
 	claims := &oidcpkg.Claims{Repository: "myorg/myapp", Ref: "refs/heads/main", Actor: "testuser"}
 	srv := newAuthTestServer(t, claims, cli)
-	req := httptest.NewRequest(http.MethodPost, "/auth/token", strings.NewReader(`{"image_name":"myapp"}`))
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/token", strings.NewReader(`{"image_name":"myapp"}`))
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("Authorization", "Bearer test-token")
 	w := httptest.NewRecorder()

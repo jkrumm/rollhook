@@ -29,8 +29,8 @@ func newReadyTestServer(cli docker.API) http.Handler {
 // recorder. Assertions run against the HTTP response only — RegisterReady keeps
 // package-level state for transition logging, so tests must not depend on the
 // order they run in.
-func getReady(h http.Handler, authenticated bool) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodGet, "/ready", nil)
+func getReady(t *testing.T, h http.Handler, authenticated bool) *httptest.ResponseRecorder {
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/ready", nil)
 	if authenticated {
 		req.Header.Set("Authorization", "Bearer "+testSecret)
 	}
@@ -56,7 +56,7 @@ func fakeDockerClient(t *testing.T) docker.API {
 }
 
 func TestReady_DaemonUnreachable(t *testing.T) {
-	w := getReady(newReadyTestServer(unreachableDockerClient(t)), false)
+	w := getReady(t, newReadyTestServer(unreachableDockerClient(t)), false)
 
 	if w.Code != http.StatusServiceUnavailable {
 		t.Fatalf("expected 503, got %d: %s", w.Code, w.Body.String())
@@ -74,7 +74,7 @@ func TestReady_DaemonUnreachable(t *testing.T) {
 // but Traefik routes every path here — so the internal Docker endpoint and the
 // raw connection error must never reach an anonymous caller.
 func TestReady_AnonymousCallerGetsNoHostDetail(t *testing.T) {
-	w := getReady(newReadyTestServer(unreachableDockerClient(t)), false)
+	w := getReady(t, newReadyTestServer(unreachableDockerClient(t)), false)
 
 	body := w.Body.String()
 	if strings.Contains(body, "docker_host") || strings.Contains(body, "127.0.0.1:1") {
@@ -86,7 +86,7 @@ func TestReady_AnonymousCallerGetsNoHostDetail(t *testing.T) {
 }
 
 func TestReady_AuthenticatedCallerGetsHostDetail(t *testing.T) {
-	w := getReady(newReadyTestServer(unreachableDockerClient(t)), true)
+	w := getReady(t, newReadyTestServer(unreachableDockerClient(t)), true)
 
 	if w.Code != http.StatusServiceUnavailable {
 		t.Fatalf("expected 503, got %d: %s", w.Code, w.Body.String())
@@ -102,7 +102,7 @@ func TestReady_AuthenticatedCallerGetsHostDetail(t *testing.T) {
 
 func TestReady_WrongSecretIsTreatedAsAnonymous(t *testing.T) {
 	h := newReadyTestServer(unreachableDockerClient(t))
-	req := httptest.NewRequest(http.MethodGet, "/ready", nil)
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/ready", nil)
 	req.Header.Set("Authorization", "Bearer not-the-secret")
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
@@ -117,7 +117,7 @@ func TestReady_WrongSecretIsTreatedAsAnonymous(t *testing.T) {
 }
 
 func TestReady_DaemonReachable(t *testing.T) {
-	w := getReady(newReadyTestServer(fakeDockerClient(t)), false)
+	w := getReady(t, newReadyTestServer(fakeDockerClient(t)), false)
 
 	if w.Code != http.StatusOK {
 		t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())

@@ -35,11 +35,9 @@ func fastTiming(t *testing.T) {
 	t.Cleanup(func() { newContainerPollInterval, newContainerPollAttempts, healthPollInterval = oi, oa, oh })
 }
 
-func runRollout(t *testing.T, ctx context.Context, f *dockertest.Fake, compose composeRunner) ([]string, error) {
+func runRollout(t *testing.T, ctx context.Context, f *dockertest.Fake, compose composeRunner) error {
 	t.Helper()
-	var logs []string
-	err := rollout(ctx, f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 2000, 0, func(l string) { logs = append(logs, l) }, nil)
-	return logs, err
+	return rollout(ctx, f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 2000, 0, func(string) {}, nil)
 }
 
 func TestRollout_RollsBackNewContainersOnFailure(t *testing.T) {
@@ -105,7 +103,7 @@ func TestRollout_RollsBackNewContainersOnFailure(t *testing.T) {
 			ctx, cancel := context.WithCancel(context.Background())
 			defer cancel()
 
-			_, err := runRollout(t, ctx, f, tt.compose(f, cancel))
+			err := runRollout(t, ctx, f, tt.compose(f, cancel))
 			if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
 				t.Fatalf("err = %v, want containing %q", err, tt.wantErr)
 			}
@@ -129,7 +127,7 @@ func TestRollout_SuccessDoesNotRollBack(t *testing.T) {
 	add(f, "stale", "exited")
 
 	var composeArgs []string
-	_, err := runRollout(t, context.Background(), f, func(_ context.Context, _ string, args ...string) ([]byte, error) {
+	err := runRollout(t, context.Background(), f, func(_ context.Context, _ string, args ...string) ([]byte, error) {
 		composeArgs = args
 		add(f, "new1", "running")
 		add(f, "new2", "running")

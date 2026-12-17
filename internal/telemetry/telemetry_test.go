@@ -142,7 +142,7 @@ func TestHandler_ContinuesTheIncomingTrace(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	const traceID = "4bf92f3577b34da6a3ce929d0e0e4736"
-	req, _ := http.NewRequest(http.MethodGet, srv.URL+"/jobs/4711", nil)
+	req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+"/jobs/4711", nil)
 	req.Header.Set("traceparent", "00-"+traceID+"-00f067aa0ba902b7-01")
 	resp, err := http.DefaultClient.Do(req)
 	if err != nil {
@@ -174,7 +174,8 @@ func TestHandler_SkipsFilteredRequests(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	for _, p := range []string{"/health", "/other"} {
-		resp, err := http.Get(srv.URL + p)
+		req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, srv.URL+p, nil)
+		resp, err := http.DefaultClient.Do(req)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -196,7 +197,7 @@ func TestHandler_RecordsNoSecret(t *testing.T) {
 	t.Cleanup(srv.Close)
 
 	const secret = "s3cr3t-token-value"
-	req, _ := http.NewRequest(http.MethodPost, srv.URL+"/deploy?token="+secret+"&async=true", strings.NewReader("{}"))
+	req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, srv.URL+"/deploy?token="+secret+"&async=true", strings.NewReader("{}"))
 	req.Header.Set("Authorization", "Bearer "+secret)
 	req.Header.Set("Cookie", "rh_token="+secret)
 	req.Header.Set("X-Api-Key", secret)
