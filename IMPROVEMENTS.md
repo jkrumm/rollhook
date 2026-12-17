@@ -14,8 +14,8 @@ Status legend: ✅ Done | 📝 Notes added below | ⏳ Pending
 **File:** `cmd/rollhook/main.go`, `internal/jobs/queue.go`
 
 **Fix applied:** `jobCtx` decoupled from signal context. Jobs get a `context.Background()`-derived
-context, cancelled only if `Drain(5 * time.Minute)` times out. `cancelJobs()` is the safety valve.
-`stop_grace_period: 3m` note added to AGENTS.md for production compose.
+context, cancelled only if the drain times out. `cancelJobs()` is the safety valve; the shutdown now waits
+for the cancelled rollout's cleanup and fits inside `stop_grace_period: 3m` (see AGENTS.md Gotchas).
 
 ---
 

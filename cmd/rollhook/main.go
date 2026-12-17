@@ -11,6 +11,7 @@ import (
 	"os/signal"
 	"path/filepath"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 
@@ -69,6 +70,45 @@ func serveScalar(w http.ResponseWriter, _ *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.Header().Set("Content-Security-Policy", scalarCSP)
 	_, _ = w.Write([]byte(scalarHTML))
+}
+
+// The shutdown fits the reference stack's `stop_grace_period: 3m` (compose.yml): Docker
+// SIGKILLs the process when it runs past that, and a kill in the middle of a rollout
+// leaves the old and the new containers running. 3 + 140 + 20 + 10 = 173 s of 180 s.
+const (
+	// shutdownProxyWait is how long the proxy gets to see /health turn 503 and stop routing here.
+	shutdownProxyWait = 3 * time.Second
+	// shutdownDrain is how long the running deploy and the queued ones, and the uploads in flight,
+	// get to finish. New uploads and new jobs are refused (503, Retry-After) from its start.
+	shutdownDrain = 140 * time.Second
+	// shutdownCancelWait is how long the rollout gets to clean up after it was cancelled.
+	shutdownCancelWait = 20 * time.Second
+	// shutdownHTTP is how long the HTTP server gets to finish its open responses.
+	shutdownHTTP = 10 * time.Second
+)
+
+// shutdown stops the process in the steps above and returns when it may exit.
+func shutdown(exec *jobs.Executor, rc *receiver.Receiver, cancelJobs func(), srv *http.Server) {
+	// Signal /health to return 503 so Traefik stops routing traffic here.
+	state.StartShutdown()
+	time.Sleep(shutdownProxyWait)
+
+	// The deploy runs under jobCtx, independent of the signal context, so it runs to completion.
+	// Uploads and jobs share the one drain window; neither takes new work from here on.
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		if !rc.Drain(shutdownDrain) {
+			slog.Warn("shutdown: uploads still running after the drain")
+		}
+	}()
+	exec.Shutdown(shutdownDrain, shutdownCancelWait, cancelJobs)
+	wg.Wait()
+
+	httpCtx, cancel := context.WithTimeout(context.Background(), shutdownHTTP)
+	defer cancel()
+	_ = srv.Shutdown(httpCtx)
 }
 
 // serve runs the server until SIGINT or SIGTERM.
@@ -240,27 +280,19 @@ func serve() {
 		IdleTimeout:       120 * time.Second,
 	}
 
+	shutdownDone := make(chan struct{})
 	go func() {
+		defer close(shutdownDone)
 		<-ctx.Done()
-		// Signal /health to return 503 so Traefik stops routing traffic here.
-		state.StartShutdown()
-		// Allow Traefik time to deregister this backend before we stop accepting.
-		time.Sleep(3 * time.Second)
-		// Wait for any in-flight job to complete (up to 5 minutes).
-		// jobCtx is independent of the signal context, so in-flight deploys run to completion.
-		// If they don't finish within the timeout, cancelJobs() force-kills them.
-		if !exec.Drain(5 * time.Minute) {
-			cancelJobs()
-		}
-		shutdownCtx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		_ = srv.Shutdown(shutdownCtx)
+		shutdown(exec, rc, cancelJobs, srv)
 	}()
 
 	slog.Info("RollHook starting", "port", port)
 	if err := srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
+	// ListenAndServe returns as soon as Shutdown starts; the process must outlive the whole sequence.
+	<-shutdownDone
 	slog.Info("RollHook stopped")
 }
 

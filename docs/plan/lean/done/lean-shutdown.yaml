@@ -1,6 +1,8 @@
 title: "A restart never leaves a half-finished rollout"
 prio: 80
 needs: ["lean-cutover"]
+issue: 8075
+outcome: done
 facts:
   why: |-
     The server waits up to 5 minutes for a running deploy, but the reference stack kills it after 3. A kill in the middle leaves the old and the new containers running, and the next deploy doubles that number.

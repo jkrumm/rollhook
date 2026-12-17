@@ -53,7 +53,15 @@ type Receiver struct {
 	os, arch   string
 	store      *store
 	loadMu     sync.Mutex // one load at a time
+
+	gate     sync.Mutex    // guards the three fields below
+	stopping bool          // set by Drain: no new upload and no new load
+	active   int           // requests being served
+	idle     chan struct{} // closed when active reaches 0 while Drain waits
 }
+
+// retryAfterSeconds is what a refused client is told to wait: a restart is a few seconds.
+const retryAfterSeconds = "10"
 
 // New prepares the cache directory, deletes uploads left over from earlier runs
 // and returns the handler.
@@ -150,8 +158,63 @@ func validName(name string) bool { return len(name) <= 255 && namePattern.MatchS
 
 func validTag(tag string) bool { return tagPattern.MatchString(tag) && !strings.Contains(tag, "..") }
 
+// enter counts a request as being served. During a drain a request that would
+// start an upload or a load is refused; one that continues an upload or only reads
+// is let in, so a push that began before the signal can finish its blobs.
+func (rc *Receiver) enter(fresh bool) bool {
+	rc.gate.Lock()
+	defer rc.gate.Unlock()
+	if rc.stopping && fresh {
+		return false
+	}
+	rc.active++
+	return true
+}
+
+func (rc *Receiver) leave() {
+	rc.gate.Lock()
+	defer rc.gate.Unlock()
+	rc.active--
+	if rc.active == 0 && rc.idle != nil {
+		close(rc.idle)
+		rc.idle = nil
+	}
+}
+
+// Drain refuses new uploads and loads from now on (503 with Retry-After) and
+// waits up to timeout for the requests being served to finish. It reports whether
+// they did; it may be called again to wait once more.
+func (rc *Receiver) Drain(timeout time.Duration) bool {
+	rc.gate.Lock()
+	rc.stopping = true
+	if rc.active == 0 {
+		rc.gate.Unlock()
+		return true
+	}
+	if rc.idle == nil {
+		rc.idle = make(chan struct{})
+	}
+	idle := rc.idle
+	rc.gate.Unlock()
+
+	select {
+	case <-idle:
+		return true
+	case <-time.After(timeout):
+		return false
+	}
+}
+
 func (rc *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	rt := parseRoute(r.URL.Path)
+	fresh := (rt.kind == routeUploadNew && r.Method == http.MethodPost) ||
+		(rt.kind == routeManifest && r.Method == http.MethodPut)
+	if !rc.enter(fresh) {
+		w.Header().Set("Retry-After", retryAfterSeconds)
+		writeError(w, http.StatusServiceUnavailable, "UNAVAILABLE", "the server is shutting down: retry shortly")
+		return
+	}
+	defer rc.leave()
 	host := rc.host(r)
 
 	// The scope of a token is the whole reference path, host included. A request

@@ -73,7 +73,7 @@ export function pushImage(localTag: string, remoteTag: string): Promise<void> {
 }
 
 // The stack's server container: the rollhook binary inside it is the CLI the tests run.
-function rollhookContainer(): string {
+export function rollhookContainer(): string {
   const container = execFileSync(
     'docker',
     [
