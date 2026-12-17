@@ -8,5 +8,5 @@ every: .github/workflows/ci.yml .github/gate.sh .github/lanes.sh .github/lanes M
 js: . :!cmd :!internal :!go.mod :!go.sum :!.golangci.yml
 # go: the server, its module files and its linter configuration, and the spec the drift check compares it with.
 go: cmd internal go.mod go.sum .golangci.yml apps/dashboard/openapi.json
-# e2e: what the server image and the container suite are built from (the dashboard and its UI package ship in the image).
-e2e: cmd internal e2e Dockerfile .dockerignore tsconfig.json go.mod go.sum packages apps/dashboard
+# e2e: what the server image and the container suite are built from (the dashboard ships in the image).
+e2e: cmd internal e2e Dockerfile .dockerignore tsconfig.json go.mod go.sum apps/dashboard

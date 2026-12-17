@@ -33,7 +33,6 @@ const TREE = [
   'scripts/a.ts',
   'e2e/package.json',
   'e2e/tests/a.test.ts',
-  'packages/ui/src/a.ts',
   'apps/dashboard/package.json',
   'apps/dashboard/openapi.json',
   'apps/dashboard/src/a.ts',
@@ -117,9 +116,8 @@ describe('lanes.sh', () => {
     expect(lanes('.golangci.yml')).toEqual({ js: false, go: true, e2e: false })
   })
 
-  test('the Dockerfile and the UI package run the container suite', () => {
+  test('the Dockerfile runs the container suite', () => {
     expect(lanes('Dockerfile')).toMatchObject({ e2e: true, go: false })
-    expect(lanes('packages/ui/src/a.ts')).toMatchObject({ js: true, e2e: true })
   })
 
   test('the root tsconfig.json, which the image copies, runs the container suite', () => {

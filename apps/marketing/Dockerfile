@@ -4,7 +4,6 @@ WORKDIR /app
 COPY package.json bun.lock ./
 COPY apps/marketing/package.json ./apps/marketing/
 COPY apps/dashboard/package.json ./apps/dashboard/
-COPY packages/ui/package.json ./packages/ui/
 COPY e2e/package.json ./e2e/
 RUN bun install --frozen-lockfile --ignore-scripts
 
