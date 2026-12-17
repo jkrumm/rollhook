@@ -82,76 +82,37 @@ describe('failed deployment lifecycle', () => {
   })
 })
 
-// Validate-failure tests: each test uses a unique image tag (re-tagged from hello-world:v1)
-// so discover finds the right container. Validate fails before pull, so no registry push needed.
-describe('validate failures', () => {
-  const FIXTURES_DIR = join(E2E_DIR, 'fixtures', 'validate')
-  const containers: string[] = []
-
-  function tagAndStart(tag: string, composePath: string, service: string, project: string): void {
-    execFileSync('docker', ['tag', 'rollhook-e2e-hello:v1', tag])
-    const id = startContainerWithLabels(tag, {
-      'com.docker.compose.project.config_files': composePath,
-      'com.docker.compose.service': service,
-      'com.docker.compose.project': project,
-    })
-    containers.push(id)
-  }
+// One validate failure end to end (no healthcheck). The other validate checks are covered by
+// internal/jobs/steps/validate_test.go; only a real daemon can prove the failed job's
+// stored error and logs. The image is re-tagged from hello-world:v1 so discover finds the
+// container. Validate fails before pull, so no registry push is needed.
+describe('validate failure', () => {
+  let containerId: string
 
   beforeAll(() => {
-    tagAndStart(
-      'rollhook-validate-notfound:v1',
-      '/nonexistent/rollhook-test/compose.yml',
-      'web',
-      'validate-notfound',
-    )
-    tagAndStart(
-      'rollhook-validate-noservice:v1',
-      join(FIXTURES_DIR, 'no-service.yml'),
-      'nonexistent-service',
-      'validate-noservice',
-    )
-    tagAndStart(
-      'rollhook-validate-badyaml:v1',
-      join(FIXTURES_DIR, 'invalid.yml'),
-      'web',
-      'validate-badyaml',
-    )
-    tagAndStart(
-      'rollhook-validate-ports:v1',
-      join(FIXTURES_DIR, 'ports.yml'),
-      'web',
-      'validate-ports',
-    )
-    tagAndStart(
-      'rollhook-validate-cname:v1',
-      join(FIXTURES_DIR, 'container-name.yml'),
-      'web',
-      'validate-cname',
-    )
-    tagAndStart(
-      'rollhook-validate-nohc:v1',
-      join(FIXTURES_DIR, 'no-healthcheck.yml'),
-      'web',
-      'validate-nohc',
-    )
-    tagAndStart(
-      'rollhook-validate-noimgtag:v1',
-      join(FIXTURES_DIR, 'hardcoded-image.yml'),
-      'web',
-      'validate-noimgtag',
-    )
+    const tag = 'rollhook-validate-nohc:v1'
+    execFileSync('docker', ['tag', 'rollhook-e2e-hello:v1', tag])
+    containerId = startContainerWithLabels(tag, {
+      'com.docker.compose.project.config_files': join(
+        E2E_DIR,
+        'fixtures',
+        'validate',
+        'no-healthcheck.yml',
+      ),
+      'com.docker.compose.service': 'web',
+      'com.docker.compose.project': 'validate-nohc',
+    })
   })
 
   afterAll(() => {
-    for (const id of containers) stopContainer(id)
+    stopContainer(containerId)
   })
 
-  async function deployAndFail(imageTag: string): Promise<{ job: JobResult; logs: string }> {
+  it('fails when service has no healthcheck', async () => {
     const res = await fetch(`${BASE_URL}/deploy`, {
       method: 'POST',
       headers: adminHeaders(),
-      body: JSON.stringify({ image_tag: imageTag }),
+      body: JSON.stringify({ image_tag: 'rollhook-validate-nohc:v1' }),
     })
     expect(res.status).toBe(500)
     const { job_id } = (await res.json()) as { job_id: string }
@@ -159,61 +120,8 @@ describe('validate failures', () => {
     const job = (await jobRes.json()) as JobResult
     const logsRes = await fetch(`${BASE_URL}/jobs/${job_id}/logs`, { headers: adminHeaders() })
     const logs = await logsRes.text()
-    return { job, logs }
-  }
-
-  it('fails when compose file is not found', async () => {
-    const { job, logs } = await deployAndFail('rollhook-validate-notfound:v1')
-    expect(job.status).toBe('failed')
-    expect(job.error).toContain('compose file not found')
-    expect(logs).toContain('[validate]')
-    expect(logs).not.toContain('[rollout]')
-  })
-
-  it('fails when service is not in compose file', async () => {
-    const { job, logs } = await deployAndFail('rollhook-validate-noservice:v1')
-    expect(job.status).toBe('failed')
-    expect(job.error).toContain('not found')
-    expect(logs).toContain('[validate]')
-    expect(logs).not.toContain('[rollout]')
-  })
-
-  it('fails when compose file has invalid YAML', async () => {
-    const { job, logs } = await deployAndFail('rollhook-validate-badyaml:v1')
-    expect(job.status).toBe('failed')
-    expect(job.error).toContain('compose file invalid')
-    expect(logs).toContain('[validate]')
-    expect(logs).not.toContain('[rollout]')
-  })
-
-  it('fails when service has port bindings', async () => {
-    const { job, logs } = await deployAndFail('rollhook-validate-ports:v1')
-    expect(job.status).toBe('failed')
-    expect(job.error).toContain('must not expose ports')
-    expect(logs).toContain('[validate]')
-    expect(logs).not.toContain('[rollout]')
-  })
-
-  it('fails when service sets container_name', async () => {
-    const { job, logs } = await deployAndFail('rollhook-validate-cname:v1')
-    expect(job.status).toBe('failed')
-    expect(job.error).toContain('must not set container_name')
-    expect(logs).toContain('[validate]')
-    expect(logs).not.toContain('[rollout]')
-  })
-
-  it('fails when service has no healthcheck', async () => {
-    const { job, logs } = await deployAndFail('rollhook-validate-nohc:v1')
     expect(job.status).toBe('failed')
     expect(job.error).toContain('healthcheck')
-    expect(logs).toContain('[validate]')
-    expect(logs).not.toContain('[rollout]')
-  })
-
-  it('fails when service image does not reference IMAGE_TAG', async () => {
-    const { job, logs } = await deployAndFail('rollhook-validate-noimgtag:v1')
-    expect(job.status).toBe('failed')
-    expect(job.error).toContain('IMAGE_TAG')
     expect(logs).toContain('[validate]')
     expect(logs).not.toContain('[rollout]')
   })

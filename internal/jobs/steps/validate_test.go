@@ -32,6 +32,18 @@ func TestValidate_MissingFile(t *testing.T) {
 	}
 }
 
+func TestValidate_InvalidYAML(t *testing.T) {
+	dir := t.TempDir()
+	path := writeCompose(t, dir, "{bad: yaml: [broken\n")
+	err := steps.Validate(path, "web", "myapp:v1", nil)
+	if err == nil {
+		t.Fatal("expected error for invalid YAML")
+	}
+	if !strings.Contains(err.Error(), "compose file invalid") {
+		t.Errorf("expected error to mention compose file invalid, got: %q", err)
+	}
+}
+
 func TestValidate_ServiceNotFound(t *testing.T) {
 	dir := t.TempDir()
 	path := writeCompose(t, dir, `
