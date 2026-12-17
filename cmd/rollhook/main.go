@@ -130,7 +130,7 @@ func main() {
 	// Startup connectivity check — non-fatal so the process stays up and /ready
 	// can report why, instead of the container never becoming healthy at all.
 	startupPingCtx, cancelStartupPing := context.WithTimeout(ctx, 5*time.Second)
-	if pingErr := dockerpkg.Ping(startupPingCtx, cli); pingErr != nil {
+	if pingErr := cli.Ping(startupPingCtx); pingErr != nil {
 		slog.Error("docker daemon unreachable at startup — deploys will fail until this is fixed",
 			"docker_host", cli.DaemonHost(), "error", pingErr)
 	} else {

@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/docker/docker/client"
 	"github.com/jkrumm/rollhook/internal/db"
 	"github.com/jkrumm/rollhook/internal/deploytoken"
+	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 	jobspkg "github.com/jkrumm/rollhook/internal/jobs"
 	"github.com/jkrumm/rollhook/internal/jobs/steps"
 	oidcpkg "github.com/jkrumm/rollhook/internal/oidc"
@@ -71,7 +71,7 @@ func checkOIDCLabels(claims oidcpkg.Claims, labels map[string]string) error {
 	return fmt.Errorf("ref %q is not in rollhook.allowed_refs", claims.Ref)
 }
 
-func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, cli *client.Client, syncTimeout time.Duration) {
+func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, cli dockerpkg.API, syncTimeout time.Duration) {
 	huma.Register(humaAPI, huma.Operation{
 		OperationID: "post-deploy",
 		Method:      http.MethodPost,

@@ -1,9 +1,165 @@
 package docker
 
-import "github.com/docker/docker/client"
+import (
+	"context"
+	"fmt"
+	"io"
 
-// NewClient creates a Docker client from DOCKER_HOST env or default socket.
-// Caller is responsible for closing.
-func NewClient() (*client.Client, error) {
-	return client.NewClientWithOpts(client.FromEnv, client.WithAPIVersionNegotiation())
+	cerrdefs "github.com/containerd/errdefs"
+	"github.com/moby/moby/client"
+)
+
+// Engine is the Docker daemon behind API: the one place that speaks the Moby
+// client library. Every error it returns is classified (ErrDaemonUnreachable,
+// ErrNotFound, ErrConflict) so callers never inspect library error types.
+type Engine struct {
+	cli *client.Client
+}
+
+var _ API = (*Engine)(nil)
+
+// NewClient creates an Engine from DOCKER_HOST env or the default socket. The
+// client negotiates the API version on its first request; DOCKER_API_VERSION
+// pins one. The caller is responsible for closing it.
+func NewClient() (*Engine, error) {
+	return newEngine(client.FromEnv)
+}
+
+func newEngine(opts ...client.Opt) (*Engine, error) {
+	cli, err := client.New(opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &Engine{cli: cli}, nil
+}
+
+// Close releases the client's connections; there is nothing to do about a failure.
+func (e *Engine) Close() { _ = e.cli.Close() }
+
+// DaemonHost returns the Docker API endpoint being dialled.
+func (e *Engine) DaemonHost() string { return e.cli.DaemonHost() }
+
+// classify tags a client error with the sentinel callers branch on:
+// transport-level failures with ErrDaemonUnreachable (and the endpoint dialled),
+// well-formed 404 and 409 responses with ErrNotFound and ErrConflict. client.IsErrConnectionFailed
+// matches by type (errors.As), so it survives wrapping from the client's transport.
+// Other errors pass through untouched.
+func (e *Engine) classify(err error) error {
+	switch {
+	case err == nil:
+		return nil
+	case client.IsErrConnectionFailed(err):
+		return fmt.Errorf("%w at %s: %w", ErrDaemonUnreachable, e.cli.DaemonHost(), err)
+	case cerrdefs.IsNotFound(err):
+		return fmt.Errorf("%w: %w", ErrNotFound, err)
+	case cerrdefs.IsConflict(err):
+		return fmt.Errorf("%w: %w", ErrConflict, err)
+	}
+	return err
+}
+
+// Ping is the cheapest possible call against the API — no container or image
+// state is touched — which makes it safe to poll from a readiness probe.
+func (e *Engine) Ping(ctx context.Context) error {
+	_, err := e.cli.Ping(ctx, client.PingOptions{})
+	return e.classify(err)
+}
+
+func (e *Engine) ListContainers(ctx context.Context, opts ListContainersOptions) ([]Container, error) {
+	filters := client.Filters{}
+	for _, l := range opts.Labels {
+		filters.Add("label", l)
+	}
+	res, err := e.cli.ContainerList(ctx, client.ContainerListOptions{All: opts.All, Filters: filters})
+	if err != nil {
+		return nil, e.classify(err)
+	}
+	out := make([]Container, len(res.Items))
+	for i, c := range res.Items {
+		out[i] = Container{
+			ID: c.ID, Names: c.Names, Image: c.Image, ImageID: c.ImageID,
+			State: string(c.State), Labels: c.Labels, Created: c.Created,
+		}
+	}
+	return out, nil
+}
+
+func (e *Engine) InspectContainer(ctx context.Context, id string) (ContainerDetail, error) {
+	res, err := e.cli.ContainerInspect(ctx, id, client.ContainerInspectOptions{})
+	if err != nil {
+		return ContainerDetail{}, e.classify(err)
+	}
+	detail := ContainerDetail{ID: res.Container.ID}
+	if res.Container.Config != nil {
+		detail.Labels = res.Container.Config.Labels
+	}
+	if res.Container.State != nil && res.Container.State.Health != nil {
+		detail.Health = string(res.Container.State.Health.Status)
+	}
+	return detail, nil
+}
+
+// StopContainer treats an already-stopped container (304) as success.
+func (e *Engine) StopContainer(ctx context.Context, id string) error {
+	_, err := e.cli.ContainerStop(ctx, id, client.ContainerStopOptions{})
+	if err != nil && !cerrdefs.IsNotModified(err) {
+		return e.classify(err)
+	}
+	return nil
+}
+
+// RemoveContainer treats an already-removed container (404) as success.
+func (e *Engine) RemoveContainer(ctx context.Context, id string) error {
+	_, err := e.cli.ContainerRemove(ctx, id, client.ContainerRemoveOptions{})
+	if err != nil && !cerrdefs.IsNotFound(err) {
+		return e.classify(err)
+	}
+	return nil
+}
+
+func (e *Engine) InspectImage(ctx context.Context, ref string) (ImageDetail, error) {
+	res, err := e.cli.ImageInspect(ctx, ref)
+	if err != nil {
+		return ImageDetail{}, e.classify(err)
+	}
+	return ImageDetail{ID: res.ID, RepoTags: res.RepoTags, RepoDigests: res.RepoDigests}, nil
+}
+
+func (e *Engine) ListImages(ctx context.Context, repo string) ([]Image, error) {
+	res, err := e.cli.ImageList(ctx, client.ImageListOptions{All: true, Filters: client.Filters{}.Add("reference", repo)})
+	if err != nil {
+		return nil, e.classify(err)
+	}
+	out := make([]Image, len(res.Items))
+	for i, img := range res.Items {
+		out[i] = Image{ID: img.ID, RepoTags: img.RepoTags, Created: img.Created}
+	}
+	return out, nil
+}
+
+// RemoveImage never forces: an image in use is reported as ErrConflict.
+func (e *Engine) RemoveImage(ctx context.Context, id string) error {
+	_, err := e.cli.ImageRemove(ctx, id, client.ImageRemoveOptions{PruneChildren: true})
+	return e.classify(err)
+}
+
+func (e *Engine) PullImage(ctx context.Context, ref, registryAuth string) (io.ReadCloser, error) {
+	resp, err := e.cli.ImagePull(ctx, ref, client.ImagePullOptions{RegistryAuth: registryAuth})
+	if err != nil {
+		return nil, e.classify(err)
+	}
+	return resp, nil
+}
+
+func (e *Engine) LoadImage(ctx context.Context, archive io.Reader) (io.ReadCloser, error) {
+	resp, err := e.cli.ImageLoad(ctx, archive)
+	if err != nil {
+		return nil, e.classify(err)
+	}
+	return resp, nil
+}
+
+func (e *Engine) TagImage(ctx context.Context, source, target string) error {
+	_, err := e.cli.ImageTag(ctx, client.ImageTagOptions{Source: source, Target: target})
+	return e.classify(err)
 }

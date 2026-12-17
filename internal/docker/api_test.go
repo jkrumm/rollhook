@@ -6,8 +6,6 @@ import (
 	"encoding/json"
 	"strings"
 	"testing"
-
-	"github.com/docker/docker/api/types/container"
 )
 
 // --- Unit tests for unexported helpers (no Docker required) ---
@@ -237,7 +235,7 @@ func TestIsStale(t *testing.T) {
 		"running": false, "restarting": false, "paused": false,
 		"exited": true, "created": true, "dead": true,
 	} {
-		if got := IsStale(container.Summary{State: state}); got != want {
+		if got := IsStale(Container{State: state}); got != want {
 			t.Errorf("IsStale(%q) = %v, want %v", state, got, want)
 		}
 	}
@@ -250,7 +248,7 @@ func TestListRunningContainers_Integration(t *testing.T) {
 	if err != nil {
 		t.Skip("Docker not available:", err)
 	}
-	if _, err := cli.Ping(context.Background()); err != nil {
+	if err := cli.Ping(context.Background()); err != nil {
 		cli.Close()
 		t.Skip("Docker daemon not reachable:", err)
 	}
@@ -268,7 +266,7 @@ func TestPullImage_Integration(t *testing.T) {
 	if err != nil {
 		t.Skip("Docker not available:", err)
 	}
-	if _, err := cli.Ping(context.Background()); err != nil {
+	if err := cli.Ping(context.Background()); err != nil {
 		cli.Close()
 		t.Skip("Docker daemon not reachable:", err)
 	}

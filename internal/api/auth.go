@@ -9,7 +9,6 @@ import (
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/docker/docker/client"
 	"github.com/jkrumm/rollhook/internal/deploytoken"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 	"github.com/jkrumm/rollhook/internal/jobs/steps"
@@ -33,7 +32,7 @@ type TokenOutput struct {
 	}
 }
 
-func RegisterAuthToken(humaAPI huma.API, secret string, cli *client.Client) {
+func RegisterAuthToken(humaAPI huma.API, secret string, cli dockerpkg.API) {
 	huma.Register(humaAPI, huma.Operation{
 		OperationID: "post-auth-token",
 		Method:      http.MethodPost,
@@ -92,7 +91,7 @@ func RegisterAuthToken(humaAPI huma.API, secret string, cli *client.Client) {
 
 // discoverError maps a steps.Discover failure on an authorization path to an
 // HTTP error. A missing service is a fail-secure 403, not a lookup miss.
-func discoverError(cli *client.Client, err error) error {
+func discoverError(cli dockerpkg.API, err error) error {
 	switch {
 	case errors.Is(err, dockerpkg.ErrDaemonUnreachable):
 		slog.Error("docker daemon unreachable during service discovery",

@@ -12,7 +12,7 @@ COPY apps/dashboard/ apps/dashboard/
 COPY packages/ui/ packages/ui/
 RUN bun run --filter @rollhook/dashboard build
 
-FROM golang:1.27.3-alpine AS go-builder
+FROM golang:1.27.5-alpine AS go-builder
 WORKDIR /app
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod \

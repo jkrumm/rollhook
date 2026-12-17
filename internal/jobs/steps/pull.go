@@ -6,8 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/docker/docker/client"
-
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 )
 
@@ -32,10 +30,10 @@ var transientPullErrors = []string{
 // Pull pulls imageTag, logging high-signal events via logFn. A transient
 // transfer failure is retried after each of pullRetryDelays.
 // secret is the ROLLHOOK_SECRET used to authenticate against localhost registries.
-func Pull(ctx context.Context, cli *client.Client, imageTag, secret string, logFn func(string)) error {
+func Pull(ctx context.Context, api dockerpkg.API, imageTag, secret string, logFn func(string)) error {
 	logFn(fmt.Sprintf("[pull] Pulling %s", imageTag))
 	return retryTransientPull(ctx, pullRetryDelays, logFn, func() error {
-		return dockerpkg.PullImage(ctx, cli, imageTag, func(line string) {
+		return dockerpkg.PullImage(ctx, api, imageTag, func(line string) {
 			logFn(fmt.Sprintf("[pull] %s", line))
 		}, secret)
 	})

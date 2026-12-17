@@ -2,13 +2,13 @@
 
 ## Validate
 
-`make check` runs the local gates CI runs (`.github/workflows/ci.yml`), one make target per CI job: `make check-js` (job `js`: `bun install --frozen-lockfile`, `bun run lint` (oxlint --type-aware), `format:check` (oxfmt), `typecheck`, `check:basalt`, `make test-unit` (dashboard and `scripts/` `bun test`), the fragment-gate test and a changie dry run that every pending fragment parses), `make check-go` (job `go`: Go `build`, then `test`, `vet`, `golangci-lint` and the OpenAPI drift check side by side), and `make check-fragment` (the missing-fragment check: local only, as it compares the branch with `origin/master`). **`make check` needs no Docker:** Go runs natively. `make check-full` adds `make image-smoke` and `make e2e` (Docker VM required). `make vuln` is the advisory govulncheck (job `vuln`). `make lanes` prints which CI lanes the branch touches.
+`make check` runs the local gates CI runs (`.github/workflows/ci.yml`), one make target per CI job: `make check-js` (job `js`: `bun install --frozen-lockfile`, `bun run lint` (oxlint --type-aware), `format:check` (oxfmt), `typecheck`, `check:basalt`, `make test-unit` (dashboard and `scripts/` `bun test`), the fragment-gate test and a changie dry run that every pending fragment parses), `make check-go` (job `go`: Go `build`, then `test`, `vet`, `golangci-lint` and the OpenAPI drift check side by side), and `make check-fragment` (the missing-fragment check: local only, as it compares the branch with `origin/master`). **`make check` needs no Docker:** Go runs natively. `make check-full` adds `make image-smoke` and `make e2e` (Docker VM required). `make vuln` is the blocking govulncheck (job `vuln`). `make lanes` prints which CI lanes the branch touches.
 
 **CI shape:** `.github/lanes` maps paths to the lanes `js`, `go` and `e2e` (`.github/lanes.sh` reads the diff); the three jobs start together and the last job `ci` (`.github/gate.sh`) is red when a due lane did not pass. A change of `apps/marketing` or documentation alone skips `e2e`; `package.json` and `bun.lock` start `js` only. A master push whose tree equals the merged pull request's green head skips everything (`scripts/ci-proven.ts`, job `proven`); any doubt runs the whole gate. Hosted runners only (public repository). With `FACTORY_JUNIT_DIR` set, the test targets write JUnit there (Go through gotestsum).
 
 **Release notes:** a `feat` or `fix` commit under `cmd/`, `internal/`, `apps/dashboard/`, `packages/` or `Dockerfile` adds one sentence for the user in the same commit: `bunx changie new --kind <Added|Changed|Fixed|Removed|Security> --body "<sentence>" --interactive=false`. `make check` fails without it; a commit that needs none carries the trailer `Changelog: none`. The sentence rules are those of the `repo-standards` skill (`release.md`).
 
-**Go:** `make check-go` runs the native `go` (go.mod's `toolchain go1.27.3` line makes `go` fetch that exact toolchain if the installed one is older) and requires `golangci-lint` v2.16.0 (the Makefile's `LINT_VERSION`; it fails with the wanted version otherwise). `GO_VIA=docker make check-go` runs the same steps in the pinned images (`golang:1.27.3-alpine`, `golangci/golangci-lint:v2.16.0`) for a machine without Go; the bind-mounted checkout must be visible to the Docker VM. Direct commands:
+**Go:** `make check-go` runs the native `go` (go.mod's `toolchain go1.27.5` line makes `go` fetch that exact toolchain if the installed one is older) and requires `golangci-lint` v2.16.0 (the Makefile's `LINT_VERSION`; it fails with the wanted version otherwise). `GO_VIA=docker make check-go` runs the same steps in the pinned images (`golang:1.27.5-alpine`, `golangci/golangci-lint:v2.16.0`) for a machine without Go; the bind-mounted checkout must be visible to the Docker VM. Direct commands:
 
 ```bash
 # Build / test
@@ -22,7 +22,7 @@ go run ./cmd/gendocs 2>/dev/null > apps/dashboard/openapi.json
 bun run --filter @rollhook/dashboard generate:api
 ```
 
-CI runs Go natively through `make check-go` and `make vuln`. Go 1.27.3 is pinned in the Dockerfile, go.mod (`toolchain`, which CI's `go-version-file` reads), Makefile and e2e fixtures; Bun 1.4.4 in `package.json` (`packageManager`, which CI's `bun-version-file` reads), the Dockerfiles, the pre-pulled `oven/bun` tag in `ci.yml` and e2e fixtures — bump them together.
+CI runs Go natively through `make check-go` and `make vuln`. Go 1.27.5 is pinned in the Dockerfile, go.mod (`toolchain`, which CI's `go-version-file` reads), Makefile and e2e fixtures; Bun 1.4.4 in `package.json` (`packageManager`, which CI's `bun-version-file` reads), the Dockerfiles, the pre-pulled `oven/bun` tag in `ci.yml` and e2e fixtures — bump them together.
 
 The dashboard builds into `apps/dashboard/dist` (gitignored); the Dockerfile copies it to `/app/public`, which the server serves. `make image` builds the server image and `make image-smoke` checks its user, `DATA_DIR` and volume persistence.
 
@@ -94,7 +94,7 @@ services:
 
 ## References
 
-- `docs/GO_GOTCHAS.md` — battle-tested fixes for Go stdlib, SQLite, Docker SDK, Zot, huma, orval, compose-go
+- `docs/GO_GOTCHAS.md` — fixes for Go stdlib, SQLite, Docker client, Zot, huma, orval, compose-go
 - `compose.yml` — canonical production stack (Traefik + RollHook + example app service)
 - `IMPROVEMENTS.md` — open backlog items (SSE polling, remaining E2E gaps)
 - `e2e/hello-world/` — reference app with healthcheck + graceful shutdown

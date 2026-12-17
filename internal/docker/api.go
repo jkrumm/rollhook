@@ -5,18 +5,13 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/url"
 	"os"
 	"sort"
 	"strings"
-
-	cerrdefs "github.com/containerd/errdefs"
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/api/types/filters"
-	"github.com/docker/docker/api/types/image"
-	"github.com/docker/docker/client"
 )
 
 // pullLogPrefixes are the high-signal pull events forwarded to logFn.
@@ -25,28 +20,11 @@ var pullLogPrefixes = []string{
 	"Status:",
 }
 
-// ContainerAPI is the narrow slice of the Docker client used for container
-// lifecycle operations. *client.Client satisfies it; tests inject a fake.
-type ContainerAPI interface {
-	ContainerList(ctx context.Context, options container.ListOptions) ([]container.Summary, error)
-	ContainerInspect(ctx context.Context, containerID string) (container.InspectResponse, error)
-	ContainerStop(ctx context.Context, containerID string, options container.StopOptions) error
-	ContainerRemove(ctx context.Context, containerID string, options container.RemoveOptions) error
-}
-
-// wrapAPIErr adds daemon-unreachable context when api is a real client.
-func wrapAPIErr(api ContainerAPI, err error) error {
-	if cli, ok := api.(*client.Client); ok {
-		return wrapConnErr(cli, err)
-	}
-	return err
-}
-
 // ListRunningContainers returns all running containers on the Docker host.
-func ListRunningContainers(ctx context.Context, cli *client.Client) ([]container.Summary, error) {
-	containers, err := cli.ContainerList(ctx, container.ListOptions{})
+func ListRunningContainers(ctx context.Context, api API) ([]Container, error) {
+	containers, err := api.ListContainers(ctx, ListContainersOptions{})
 	if err != nil {
-		return nil, fmt.Errorf("listing running containers: %w", wrapConnErr(cli, err))
+		return nil, fmt.Errorf("listing running containers: %w", err)
 	}
 	return containers, nil
 }
@@ -55,23 +33,23 @@ func ListRunningContainers(ctx context.Context, cli *client.Client) ([]container
 // Compose project and service labels. Includes created/starting containers so
 // rollout health polling can track newly scaled replicas. Callers sizing
 // replica counts must filter with IsStale / the State field.
-func ListServiceContainers(ctx context.Context, cli ContainerAPI, project, service string) ([]container.Summary, error) {
-	f := filters.NewArgs()
-	f.Add("label", "com.docker.compose.project="+project)
-	f.Add("label", "com.docker.compose.service="+service)
-	containers, err := cli.ContainerList(ctx, container.ListOptions{
-		All:     true,
-		Filters: f,
+func ListServiceContainers(ctx context.Context, api API, project, service string) ([]Container, error) {
+	containers, err := api.ListContainers(ctx, ListContainersOptions{
+		All: true,
+		Labels: []string{
+			"com.docker.compose.project=" + project,
+			"com.docker.compose.service=" + service,
+		},
 	})
 	if err != nil {
-		return nil, fmt.Errorf("listing service containers for %s/%s: %w", project, service, wrapAPIErr(cli, err))
+		return nil, fmt.Errorf("listing service containers for %s/%s: %w", project, service, err)
 	}
 	return containers, nil
 }
 
 // IsStale reports whether a container is a leftover that serves no traffic
 // (exited, created or dead) and must not count toward the live replica count.
-func IsStale(c container.Summary) bool {
+func IsStale(c Container) bool {
 	switch c.State {
 	case "exited", "created", "dead":
 		return true
@@ -80,27 +58,25 @@ func IsStale(c container.Summary) bool {
 }
 
 // InspectContainer returns detailed info about a container.
-func InspectContainer(ctx context.Context, cli ContainerAPI, id string) (container.InspectResponse, error) {
-	resp, err := cli.ContainerInspect(ctx, id)
+func InspectContainer(ctx context.Context, api API, id string) (ContainerDetail, error) {
+	resp, err := api.InspectContainer(ctx, id)
 	if err != nil {
-		return container.InspectResponse{}, fmt.Errorf("inspecting container %s: %w", shortID(id), wrapAPIErr(cli, err))
+		return ContainerDetail{}, fmt.Errorf("inspecting container %s: %w", shortID(id), err)
 	}
 	return resp, nil
 }
 
-// StopContainer stops a container. Already-stopped (304) is treated as success.
-func StopContainer(ctx context.Context, cli ContainerAPI, id string) error {
-	err := cli.ContainerStop(ctx, id, container.StopOptions{})
-	if err != nil && !cerrdefs.IsNotModified(err) {
+// StopContainer stops a container. Already stopped is treated as success.
+func StopContainer(ctx context.Context, api API, id string) error {
+	if err := api.StopContainer(ctx, id); err != nil {
 		return fmt.Errorf("stopping container %s: %w", shortID(id), err)
 	}
 	return nil
 }
 
-// RemoveContainer removes a container. Already-removed (404) is treated as success.
-func RemoveContainer(ctx context.Context, cli ContainerAPI, id string) error {
-	err := cli.ContainerRemove(ctx, id, container.RemoveOptions{})
-	if err != nil && !cerrdefs.IsNotFound(err) {
+// RemoveContainer removes a container. Already removed is treated as success.
+func RemoveContainer(ctx context.Context, api API, id string) error {
+	if err := api.RemoveContainer(ctx, id); err != nil {
 		return fmt.Errorf("removing container %s: %w", shortID(id), err)
 	}
 	return nil
@@ -112,17 +88,17 @@ func RemoveContainer(ctx context.Context, cli ContainerAPI, id string) error {
 // authenticate without relying on its credential store (e.g. on macOS where
 // keychain credentials are inaccessible via the Docker API, or production
 // daemons that don't have docker login state for the self-hosted registry).
-func PullImage(ctx context.Context, cli *client.Client, imageTag string, logFn func(string), registryPassword string) error {
-	opts := image.PullOptions{}
+func PullImage(ctx context.Context, api API, imageTag string, logFn func(string), registryPassword string) error {
+	var auth string
 	if isOwnRegistry(imageTag) {
-		auth, err := buildRegistryAuth("rollhook", registryPassword, extractHost(imageTag))
+		var err error
+		auth, err = buildRegistryAuth("rollhook", registryPassword, extractHost(imageTag))
 		if err != nil {
 			return fmt.Errorf("encoding registry auth: %w", err)
 		}
-		opts.RegistryAuth = auth
 	}
 
-	reader, err := cli.ImagePull(ctx, imageTag, opts)
+	reader, err := api.PullImage(ctx, imageTag, auth)
 	if err != nil {
 		return fmt.Errorf("docker pull failed: %w", err)
 	}
@@ -224,7 +200,7 @@ func parsePullStream(r io.Reader, logFn func(string)) error {
 // imageTag itself, regardless of its position. Never removes an image
 // backing any container, running or stopped. keep <= 0 is a no-op — the
 // escape hatch for "keep every pulled image forever".
-func PruneImages(ctx context.Context, cli *client.Client, imageTag string, keep int, logFn func(string)) error {
+func PruneImages(ctx context.Context, api API, imageTag string, keep int, logFn func(string)) error {
 	if keep <= 0 {
 		return nil
 	}
@@ -234,19 +210,17 @@ func PruneImages(ctx context.Context, cli *client.Client, imageTag string, keep 
 		return nil
 	}
 
-	f := filters.NewArgs()
-	f.Add("reference", repo)
-	images, err := cli.ImageList(ctx, image.ListOptions{All: true, Filters: f})
+	images, err := api.ListImages(ctx, repo)
 	if err != nil {
 		return fmt.Errorf("listing images for %s: %w", repo, err)
 	}
 
-	inUse, err := inUseImageIDs(ctx, cli)
+	inUse, err := inUseImageIDs(ctx, api)
 	if err != nil {
 		return fmt.Errorf("listing containers for prune: %w", err)
 	}
 
-	candidates := make([]image.Summary, 0, len(images))
+	candidates := make([]Image, 0, len(images))
 	for _, img := range images {
 		if _, used := inUse[img.ID]; !used {
 			candidates = append(candidates, img)
@@ -260,15 +234,15 @@ func PruneImages(ctx context.Context, cli *client.Client, imageTag string, keep 
 		if i < keep || hasTag(img, imageTag) {
 			continue
 		}
-		removeImage(ctx, cli, img, logFn)
+		removeImage(ctx, api, img, logFn)
 	}
 	return nil
 }
 
 // inUseImageIDs returns the set of image IDs backing any container, running
 // or stopped — these must never be pruned.
-func inUseImageIDs(ctx context.Context, cli *client.Client) (map[string]struct{}, error) {
-	containers, err := cli.ContainerList(ctx, container.ListOptions{All: true})
+func inUseImageIDs(ctx context.Context, api API) (map[string]struct{}, error) {
+	containers, err := api.ListContainers(ctx, ListContainersOptions{All: true})
 	if err != nil {
 		return nil, err
 	}
@@ -281,14 +255,14 @@ func inUseImageIDs(ctx context.Context, cli *client.Client) (map[string]struct{}
 
 // removeImage removes a single image, logging the outcome. Force is
 // intentionally false — an in-use conflict should be skipped, not forced.
-func removeImage(ctx context.Context, cli *client.Client, img image.Summary, logFn func(string)) {
+func removeImage(ctx context.Context, api API, img Image, logFn func(string)) {
 	label := imageLabel(img)
-	_, err := cli.ImageRemove(ctx, img.ID, image.RemoveOptions{PruneChildren: true})
+	err := api.RemoveImage(ctx, img.ID)
 	if err == nil {
 		logFn(fmt.Sprintf("[prune] Removed image %s", label))
 		return
 	}
-	if cerrdefs.IsNotFound(err) || cerrdefs.IsConflict(err) {
+	if errors.Is(err, ErrNotFound) || errors.Is(err, ErrConflict) {
 		logFn(fmt.Sprintf("[prune] Skipped image %s: %s", label, err))
 		return
 	}
@@ -296,7 +270,7 @@ func removeImage(ctx context.Context, cli *client.Client, img image.Summary, log
 }
 
 // hasTag reports whether img is tagged as tag.
-func hasTag(img image.Summary, tag string) bool {
+func hasTag(img Image, tag string) bool {
 	for _, t := range img.RepoTags {
 		if t == tag {
 			return true
@@ -307,7 +281,7 @@ func hasTag(img image.Summary, tag string) bool {
 
 // imageLabel returns a human-readable identifier for logging: the first repo
 // tag if present, otherwise the short image ID.
-func imageLabel(img image.Summary) string {
+func imageLabel(img Image) string {
 	if len(img.RepoTags) > 0 {
 		return img.RepoTags[0]
 	}
