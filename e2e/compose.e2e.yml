@@ -100,7 +100,7 @@ services:
       # The stack's directory under e2e/.stacks: the hello-world app's own directory is one level below it, and
       # first-deploy.test.ts writes the compose files of apps that have no container yet.
       ROLLHOOK_APPS_DIR: ${PROJECT_ROOT}/e2e/.stacks/${E2E_STACK}
-      # Telemetry on, to the sink of the stack, as JSON so the sink needs no protobuf. The short intervals let the
+      # Telemetry on, to the sink of the stack, as JSON (traces; the metric and log exporters have no JSON mode). The short intervals let the
       # test read spans and metrics seconds after a deploy, not minutes.
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otlp-sink:8080
       OTEL_EXPORTER_OTLP_PROTOCOL: http/json
