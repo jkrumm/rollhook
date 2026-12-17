@@ -30,6 +30,10 @@ export interface JobResult {
   service?: string
 }
 
+// Compose project of the hello-world app (what GET /services reports) and of the stack's infrastructure (RollHook, Traefik).
+export const HELLO_PROJECT = names.helloProject
+export const INFRA_PROJECT = names.infraProject
+
 export const BASE_URL = `http://localhost:${stack.rollhookPort}`
 export const TRAEFIK_URL = `http://localhost:${stack.traefikPort}`
 export const MOCK_OIDC_URL = `http://localhost:${stack.oidcPort}`
@@ -59,6 +63,32 @@ export function getContainerCount(nameFilter: string = CONTAINER_NAME_FILTER): n
 // it. A localTag the pusher holds (the hello-world tags setup pushed) needs no host copy.
 export function pushImage(localTag: string, remoteTag: string): Promise<void> {
   return pushFromPusher(stack, localTag, remoteTag)
+}
+
+// An access token minted the way an operator does: by the rollhook binary inside the server container.
+export function createAccessToken(scope: 'read' | 'operate', name: string): string {
+  const container = execFileSync(
+    'docker',
+    [
+      'ps',
+      '--quiet',
+      '--filter',
+      `label=com.docker.compose.project=${INFRA_PROJECT}`,
+      '--filter',
+      'label=com.docker.compose.service=rollhook',
+    ],
+    { encoding: 'utf-8' },
+  ).trim()
+  if (!container) throw new Error(`No rollhook container in project ${INFRA_PROJECT}`)
+  return execFileSync(
+    'docker',
+    ['exec', container, 'rollhook', 'token', 'create', '--scope', scope, '--name', name],
+    { encoding: 'utf-8' },
+  ).trim()
+}
+
+export function bearer(token: string): HeadersInit {
+  return { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
 }
 
 export function adminHeaders(): HeadersInit {

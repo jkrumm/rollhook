@@ -36,6 +36,10 @@ type Job struct {
 	// the image runs in several. Request-time only: not persisted, not exposed.
 	TargetProject string `json:"-"`
 	TargetService string `json:"-"`
+
+	// SkipPull deploys the image as it is on the host, without pulling it first.
+	// Request-time only: not persisted, not exposed.
+	SkipPull bool `json:"-"`
 }
 
 // Store wraps a *sql.DB and provides job CRUD operations.
@@ -95,6 +99,33 @@ func (s *Store) List(app, status string, limit int) ([]Job, error) {
 	args = append(args, limit)
 
 	rows, err := s.db.Query(query, args...)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var jobs []Job
+	for rows.Next() {
+		job, err := scanRows(rows)
+		if err != nil {
+			return nil, err
+		}
+		jobs = append(jobs, *job)
+	}
+	return jobs, rows.Err()
+}
+
+// ListForService returns the jobs that deployed one Compose service, identified
+// by the compose file and service name discovery recorded on the job, newest
+// first. limit <= 0 defaults to 50.
+func (s *Store) ListForService(composePath, service string, limit int) ([]Job, error) {
+	if limit <= 0 {
+		limit = 50
+	}
+	rows, err := s.db.Query(
+		`SELECT id, app, status, image_tag, compose_path, service, error, created_at, updated_at
+		 FROM jobs WHERE compose_path = ? AND service = ?
+		 ORDER BY created_at DESC, rowid DESC LIMIT ?`, composePath, service, limit)
 	if err != nil {
 		return nil, err
 	}

@@ -97,4 +97,4 @@ HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=5 \
 
 EXPOSE 7700
 USER rollhook
-CMD ["/usr/local/bin/rollhook"]
+CMD ["/usr/local/bin/rollhook", "serve"]

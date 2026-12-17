@@ -70,10 +70,11 @@ func serveScalar(w http.ResponseWriter, _ *http.Request) {
 	_, _ = w.Write([]byte(scalarHTML))
 }
 
-func main() {
+// serve runs the server until SIGINT or SIGTERM.
+func serve() {
 	secret := os.Getenv("ROLLHOOK_SECRET")
-	if len(secret) < 7 {
-		log.Fatal("ROLLHOOK_SECRET must be set and at least 7 characters")
+	if len(secret) < minSecretLen {
+		log.Fatal(errSecret)
 	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
@@ -189,9 +190,10 @@ func main() {
 	api.RegisterDeploy(humaAPI, exec, store, cli, cfg.SyncTimeout())
 	api.RegisterAuthToken(humaAPI, secret, cli)
 	api.RegisterJobsAPI(humaAPI, store)
+	api.RegisterServices(humaAPI, cli, store)
 
 	// SSE log stream — registered directly on Chi to bypass huma's response wrapping.
-	r.With(middleware.RequireAuthAllowScoped(secret)).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir))
+	r.With(middleware.RequireAuthAllowScoped(secret, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir))
 
 	// OCI distribution routes — proxied to internal Zot (127.0.0.1:5000).
 	proxyHandler := registry.NewProxy("http://127.0.0.1:5000", secret)

@@ -21,6 +21,21 @@ type rawComposeFile struct {
 	Services map[string]rawComposeService `yaml:"services"`
 }
 
+// ComposeServiceUsesImageTag reports whether the raw image field of service in
+// the compose file at composePath references IMAGE_TAG, the mark of a service
+// RollHook deploys. A file that cannot be read or parsed answers false.
+func ComposeServiceUsesImageTag(composePath, service string) bool {
+	rawBytes, err := os.ReadFile(composePath)
+	if err != nil {
+		return false
+	}
+	var raw rawComposeFile
+	if err := yaml.Unmarshal(rawBytes, &raw); err != nil {
+		return false
+	}
+	return strings.Contains(raw.Services[service].Image, "IMAGE_TAG")
+}
+
 // Validate checks that composePath is absolute, the compose file is parseable,
 // and the named service satisfies all rolling-deploy requirements:
 //   - no port bindings (prevents a second instance from starting)

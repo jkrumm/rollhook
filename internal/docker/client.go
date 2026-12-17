@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"time"
 
 	cerrdefs "github.com/containerd/errdefs"
 	"github.com/moby/moby/client"
@@ -93,8 +94,14 @@ func (e *Engine) InspectContainer(ctx context.Context, id string) (ContainerDeta
 	if res.Container.Config != nil {
 		detail.Labels = res.Container.Config.Labels
 	}
-	if res.Container.State != nil && res.Container.State.Health != nil {
-		detail.Health = string(res.Container.State.Health.Status)
+	if res.Container.State != nil {
+		if res.Container.State.Health != nil {
+			detail.Health = string(res.Container.State.Health.Status)
+		}
+		// An unparseable or never-started time stays zero.
+		if at, err := time.Parse(time.RFC3339Nano, res.Container.State.StartedAt); err == nil && at.Unix() > 0 {
+			detail.StartedAt = at
+		}
 	}
 	return detail, nil
 }
@@ -132,7 +139,7 @@ func (e *Engine) ListImages(ctx context.Context, repo string) ([]Image, error) {
 	}
 	out := make([]Image, len(res.Items))
 	for i, img := range res.Items {
-		out[i] = Image{ID: img.ID, RepoTags: img.RepoTags, Created: img.Created}
+		out[i] = Image{ID: img.ID, RepoTags: img.RepoTags, RepoDigests: img.RepoDigests, Created: img.Created}
 	}
 	return out, nil
 }

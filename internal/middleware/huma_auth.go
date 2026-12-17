@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/jkrumm/rollhook/internal/accesstoken"
 	"github.com/jkrumm/rollhook/internal/deploytoken"
 	oidcpkg "github.com/jkrumm/rollhook/internal/oidc"
 )
@@ -17,6 +18,9 @@ import (
 //   - OIDC JWT (starts with "eyJ"): verified via verifier → claims stored in request context
 //   - Deploy token (starts with "rhd_", minted by POST /auth/token): HMAC-verified,
 //     accepted only on deployTokenOperations; its scope is stored in the request context
+//   - Access token (starts with "rha_", minted by "rollhook token create"): HMAC-verified,
+//     accepted only on the operations accessOperations lists for its scope; its claims
+//     are stored in the request context
 //   - Static secret: constant-time comparison against secret
 //   - Missing/malformed Bearer → 401
 //   - Invalid JWT or wrong static secret → 403
@@ -68,6 +72,20 @@ func HumaAuth(api huma.API, secret string, verifier oidcpkg.Verifiable) func(hum
 				return
 			}
 			next(huma.WithValue(ctx, deploytoken.ContextKey, scope))
+			return
+		}
+
+		if accesstoken.IsAccessToken(token) {
+			claims, valid := accesstoken.Parse(secret, token)
+			if !valid {
+				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "invalid access token")
+				return
+			}
+			if !accessAllowed(claims, ctx.Operation().OperationID) {
+				_ = huma.WriteErr(api, ctx, http.StatusForbidden, "this access token's scope does not allow this operation")
+				return
+			}
+			next(huma.WithValue(ctx, accesstoken.ContextKey, claims))
 			return
 		}
 

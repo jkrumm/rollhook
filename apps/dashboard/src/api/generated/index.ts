@@ -8,3 +8,4 @@ export * from './auth/auth';
 export * from './deploy/deploy';
 export * from './health/health';
 export * from './jobs/jobs';
+export * from './services/services';

@@ -178,18 +178,21 @@ The alternative is [docker-socket-proxy](https://github.com/Tecnativa/docker-soc
 
 Interactive docs at `/openapi` on your running instance. Key routes:
 
-| Method | Route             | Auth         | Description                                                       |
-| ------ | ----------------- | ------------ | ----------------------------------------------------------------- |
-| `POST` | `/auth/token`     | OIDC JWT     | Exchange OIDC token for registry credential + scoped deploy token |
-| `POST` | `/deploy`         | bearer       | Trigger deploy (`?async=true` to not block)                       |
-| `GET`  | `/jobs/{id}`      | bearer       | Job status + metadata                                             |
-| `GET`  | `/jobs/{id}/logs` | bearer       | SSE log stream                                                    |
-| `GET`  | `/jobs`           | bearer       | History (`?app=&status=&limit=`)                                  |
-| `GET`  | `/health`         | none         | Liveness — `{ status, version }`                                  |
-| `GET`  | `/ready`          | none         | Readiness — `{ status, docker }`                                  |
-| `*`    | `/v2/*`           | bearer/basic | Built-in OCI registry (push & pull)                               |
+| Method | Route             | Auth         | Description                                                        |
+| ------ | ----------------- | ------------ | ------------------------------------------------------------------ |
+| `POST` | `/auth/token`     | OIDC JWT     | Exchange OIDC token for registry credential + scoped deploy token  |
+| `POST` | `/deploy`         | bearer       | Trigger deploy (`?async=true` to not block)                        |
+| `GET`  | `/services`       | bearer       | Deployable services: what runs, last job, versions to roll back to |
+| `GET`  | `/jobs/{id}`      | bearer       | Job status + metadata                                              |
+| `GET`  | `/jobs/{id}/logs` | bearer       | SSE log stream                                                     |
+| `GET`  | `/jobs`           | bearer       | History (`?app=&status=&limit=`)                                   |
+| `GET`  | `/health`         | none         | Liveness — `{ status, version }`                                   |
+| `GET`  | `/ready`          | none         | Readiness — `{ status, docker }`                                   |
+| `*`    | `/v2/*`           | bearer/basic | Built-in OCI registry (push & pull)                                |
 
-**Auth:** `POST /auth/token` accepts GitHub Actions OIDC JWTs and returns an image-scoped registry credential plus a short-lived deploy token (field `secret`, never `ROLLHOOK_SECRET`). The deploy token is bound to the full image repository (registry host + path) of the service it was issued for and to that Compose service. It is valid only for `POST /deploy` of that repository to that service and for `GET /jobs/{id}` / `GET /jobs/{id}/logs` of that repository's jobs. All other routes require `Bearer <ROLLHOOK_SECRET>`.
+**Auth:** `POST /auth/token` accepts GitHub Actions OIDC JWTs and returns an image-scoped registry credential plus a short-lived deploy token (field `secret`, never `ROLLHOOK_SECRET`). The deploy token is bound to the full image repository (registry host + path) of the service it was issued for and to that Compose service. It is valid only for `POST /deploy` of that repository to that service and for `GET /jobs/{id}` / `GET /jobs/{id}/logs` of that repository's jobs. All other routes require `Bearer <ROLLHOOK_SECRET>` or, where the next paragraph allows it, an access token.
+
+**Access tokens** are for agents and the dashboard, so that `ROLLHOOK_SECRET` stays out of their hands. Mint one inside the server container, for example `docker exec rollhook rollhook token create --scope read --name my-agent` (with `ROLLHOOK_URL` set it also prints the dashboard link `<url>/#token=<token>` on stderr). The token (prefix `rha_`) is signed with `ROLLHOOK_SECRET`, carries its scope and name, has no expiry and is not stored: rotating `ROLLHOOK_SECRET` revokes every one, and a leaked one cannot be revoked alone. `read` may call `GET /services`, `GET /jobs`, `GET /jobs/{id}` and `GET /jobs/{id}/logs`. `operate` may also `POST /deploy` an image that is already on the host (`409` otherwise; the job never pulls). Neither scope can push to `/v2/*` or call `/auth/token`. The container's command is `rollhook serve`; `rollhook` alone prints its usage and exits 2.
 
 **Treat `secret` as a credential.** It deploys your service for 30 minutes and can only be invalidated early by rotating `ROLLHOOK_SECRET`. Never echo or log it; in GitHub Actions mask it before any other step can print it (`echo "::add-mask::$SECRET"`). `jkrumm/rollhook-action` must do this for the `secret` (and registry `token`) it receives.
 

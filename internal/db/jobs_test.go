@@ -287,6 +287,48 @@ func TestListOrderedNewestFirst(t *testing.T) {
 	}
 }
 
+func TestListForService(t *testing.T) {
+	s := newTestStore(t)
+	base := time.Now().UTC().Truncate(time.Second)
+	insert := func(id string, offset time.Duration, compose, service string) {
+		job := makeJob(id, "myapp", "reg/myapp:"+id)
+		job.CreatedAt = base.Add(offset)
+		job.UpdatedAt = job.CreatedAt
+		if err := s.Insert(job); err != nil {
+			t.Fatal(err)
+		}
+		if compose != "" {
+			if err := s.UpdateDiscovery(id, compose, service); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	insert("old", 0, "/srv/a/compose.yml", "web")
+	insert("new", time.Minute, "/srv/a/compose.yml", "web")
+	insert("same-second-first", 2*time.Minute, "/srv/a/compose.yml", "web")
+	insert("same-second-second", 2*time.Minute, "/srv/a/compose.yml", "web")
+	insert("other-service", time.Minute, "/srv/a/compose.yml", "db")
+	insert("other-file", time.Minute, "/srv/b/compose.yml", "web")
+	insert("undiscovered", time.Minute, "", "")
+
+	got, err := s.ListForService("/srv/a/compose.yml", "web", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, j := range got {
+		ids = append(ids, j.ID)
+	}
+	if want := "same-second-second,same-second-first,new,old"; strings.Join(ids, ",") != want {
+		t.Errorf("ids = %v, want %s", ids, want)
+	}
+
+	limited, _ := s.ListForService("/srv/a/compose.yml", "web", 2)
+	if len(limited) != 2 {
+		t.Errorf("limit 2 returned %d", len(limited))
+	}
+}
+
 func TestParseTime_UnrecognisedFormat(t *testing.T) {
 	got := parseTime("not-a-date")
 	if !got.IsZero() {

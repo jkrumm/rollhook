@@ -62,6 +62,9 @@ func TestRequireAuth_DeployTokens(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	})
 
+	scoped := func(s string) func(http.Handler) http.Handler {
+		return middleware.RequireAuthAllowScoped(s, "stream-job-logs")
+	}
 	tests := []struct {
 		name       string
 		mw         func(string) func(http.Handler) http.Handler
@@ -72,10 +75,10 @@ func TestRequireAuth_DeployTokens(t *testing.T) {
 		{"default rejects valid deploy token", middleware.RequireAuth, valid, http.StatusForbidden, false},
 		{"default rejects forged deploy token", middleware.RequireAuth, forged, http.StatusForbidden, false},
 		{"default accepts secret", middleware.RequireAuth, "Bearer " + secret, http.StatusOK, false},
-		{"scoped accepts valid deploy token", middleware.RequireAuthAllowScoped, valid, http.StatusOK, true},
-		{"scoped rejects forged deploy token", middleware.RequireAuthAllowScoped, forged, http.StatusForbidden, false},
-		{"scoped accepts secret without scope", middleware.RequireAuthAllowScoped, "Bearer " + secret, http.StatusOK, false},
-		{"scoped rejects wrong token", middleware.RequireAuthAllowScoped, "Bearer wrong", http.StatusForbidden, false},
+		{"scoped accepts valid deploy token", scoped, valid, http.StatusOK, true},
+		{"scoped rejects forged deploy token", scoped, forged, http.StatusForbidden, false},
+		{"scoped accepts secret without scope", scoped, "Bearer " + secret, http.StatusOK, false},
+		{"scoped rejects wrong token", scoped, "Bearer wrong", http.StatusForbidden, false},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
