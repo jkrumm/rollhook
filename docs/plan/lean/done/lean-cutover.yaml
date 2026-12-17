@@ -1,7 +1,9 @@
 title: "Replace the bundled registry with the push receiver"
-seat: {role: lead, moveUp: true}
+seat: { role: lead, moveUp: true }
 prio: 86
-needs: ["lean-pusher", "lean-receiver"]
+needs: [ "lean-pusher", "lean-receiver" ]
+issue: 8038
+outcome: done
 facts:
   why: |-
     With the receiver in place Zot only costs: 212 MB of image, a child process to supervise, a second copy of every image, and the pull from itself that caused two of the five failed production deploys of the last 30 days.
