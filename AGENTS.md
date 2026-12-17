@@ -44,7 +44,7 @@ The dashboard builds into `apps/dashboard/dist` (gitignored); the Dockerfile cop
 
 The marketing site (`rollhook.com`) is separate: `.github/workflows/deploy-marketing.yml` deploys it after CI succeeds on a `master` push that touches it, via `jkrumm/rollhook-action@v1`.
 
-**Factory manifest:** `project.yaml` declares `deploy.mode none` (a merge deploys nothing the factory can verify) and `ship via pr` (this repo is PR-required). `make verify` remains a standalone production probe; there is no `make version` because the deployed image is not tied to a master commit.
+**Factory manifest:** `project.yaml` declares `deploy.mode none` (a merge deploys nothing the factory can verify) and `ship via pr` (this repo is PR-required). `make verify` is a standalone production probe; there is no `make version` (the image is not tied to a master commit).
 
 **Rollback:** pushed image tags are immutable. Roll the server back by pointing the VPS at the previous tag (or reverting the commit and cutting a new release). Revert a marketing change and push — the workflow redeploys it.
 
@@ -76,11 +76,10 @@ The marketing site (`rollhook.com`) is separate: `.github/workflows/deploy-marke
 
 ## Project-Specific Conventions
 
-**Companion repo:** `~/SourceRoot/rollhook-action` (`jkrumm/rollhook-action`) — versioned independently (`v1.x`). Users reference as `uses: jkrumm/rollhook-action@v1`.
-
+**Companion repo:** `~/SourceRoot/rollhook-action` (`jkrumm/rollhook-action`) — versioned independently (`v1.x`).
 **No `!` or `BREAKING CHANGE` in commits** — greenfield, no external consumers. All changes are `feat:` or `fix:`.
 
-**TypeScript:** root (`dashboard`) is on 7.x; `apps/marketing` stays on 6.0.x because `astro check` refuses TypeScript 7 (revisit with stable TS 7 support in Astro).
+**TypeScript:** root (`dashboard`) is on 7.x; `apps/marketing` stays on 6.0.x because `astro check` refuses TypeScript 7.
 
 **CI gate: `bun run check:basalt`** — `tokens:css --check` in both apps (the committed emit must match what the pinned CLI emits) + `basalt-ui lint` and `sync --check` in both apps. Bump `basalt-ui` and re-run `bun run --filter '*' tokens` in the same commit.
 
@@ -90,6 +89,7 @@ The marketing site (`rollhook.com`) is separate: `.github/workflows/deploy-marke
 
 - `docs/GO_GOTCHAS.md` — fixes for Go stdlib, SQLite, Docker client, huma, orval, compose-go
 - `compose.yml` — canonical production stack (Traefik + RollHook + example app service)
+- `docs/REFERENCE.md` — API, CLI verbs, telemetry, retention. The README settings table lists exactly the variables the code reads
 - `IMPROVEMENTS.md` — open backlog (test gaps)
 - `e2e/hello-world/` — reference app with healthcheck + graceful shutdown
 

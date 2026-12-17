@@ -2,44 +2,56 @@
 import { Code } from 'astro:components'
 import Layout from '../layouts/Layout.astro'
 
-const workflowCode = `- name: Build & push
-  uses: docker/build-push-action@v6
-  with:
-    push: true
-    tags: ghcr.io/you/my-api:\${{ github.sha }}
+const heroCliCode = `$ rollhook deploy ghcr.io/acme/api:9f2c1ab --wait
+[queue]    Deployment queued: api @ ghcr.io/acme/api:9f2c1ab
+[rollout]  Scaling api: 1→2
+[rollout]  3b4005785008 healthy after 6.0s
+[rollout]  Service api rolled out successfully
+[executor] Deployment successful: api`
 
-- name: Deploy via RollHook
-  uses: jkrumm/rollhook-action@v1
-  with:
-    url: \${{ secrets.ROLLHOOK_URL }}
-    token: \${{ secrets.ROLLHOOK_WEBHOOK_TOKEN }}
-    image_tag: ghcr.io/you/my-api:\${{ github.sha }}`
+const workflowCode = `permissions:
+  id-token: write # the OIDC token replaces a deploy secret
+  contents: read
+
+steps:
+  - uses: actions/checkout@v4
+  - uses: jkrumm/rollhook-action@v1
+    with:
+      url: \${{ vars.ROLLHOOK_URL }}
+      image_name: my-api`
 
 const composeVarsCode = `services:
-  backend:
-    # IMAGE_TAG is set by RollHook on each deploy.
-    # The running container's image name is the discovery key —
-    # RollHook finds it automatically via Docker Compose labels.
-    image: \${IMAGE_TAG:-ghcr.io/you/my-api:latest}
+  api:
+    # The host you push to. The repository of this default is how RollHook finds the service.
+    image: \${IMAGE_TAG:-rollhook.example.com/my-api:latest}
     healthcheck:
       test: [CMD, curl, -f, http://localhost:3000/health]
       interval: 5s
       start_period: 10s
-      retries: 5
-    # No ports: — proxy routes via Docker DNS (backend:3000)
-    # No container_name: — fixed names prevent the scaler from creating a second instance
-    networks:
-      - proxy
+    labels:
+      - rollhook.allowed_repos=myorg/my-api # who may deploy it
+    # No ports: — the proxy reaches the container over the network
+    # No container_name: — a fixed name stops a second replica from starting
+    networks: [proxy]
 
 networks:
   proxy:
     external: true`
 
+const cliCode = `rollhook status                   # what runs: version, state, replicas, last deploy
+rollhook deploy <image> --wait    # follow the log, exit 0 when it is live
+rollhook deploy <image> --dry-run # what would stop it, without a job
+rollhook rollback <service>       # back to the newest earlier version on the host
+rollhook validate compose.yml     # the deploy's checks on a local file, no server
+rollhook jobs --status failed     # recent jobs, newest first
+rollhook logs <job> --follow      # one job's log
+rollhook verify <service> --sha <sha>`
+
 ---
 
 <Layout
-  title="RollHook — Zero-downtime rolling Docker Compose deployments via webhooks"
-  description="Webhook-triggered rolling deployments for Docker Compose on VPS. Self-hosted, infra-as-code, integrates with GitHub Actions in minutes."
+  title="RollHook — Simple, lightweight, rolling Docker Compose deployments"
+  description="Push an image to RollHook and roll it out one container at a time, gated on its healthcheck. One small container, no config file, login or account. GitHub Actions and a CLI for agents."
 >
   <script
     is:inline
@@ -49,7 +61,7 @@ networks:
       '@type': 'SoftwareApplication',
       'name': 'RollHook',
       'description':
-        'Webhook-triggered rolling deployments for Docker Compose on VPS. Self-hosted, infra-as-code, integrates with GitHub Actions in minutes.',
+        'Push an image to RollHook and roll it out one container at a time, gated on its healthcheck. One small container, no config file, login or account. GitHub Actions and a CLI for agents.',
       'url': 'https://rollhook.com',
       'applicationCategory': 'DeveloperApplication',
       'operatingSystem': 'Linux',
@@ -88,8 +100,12 @@ networks:
           </div>
 
           <h2 class="text-lg text-(color:--basalt-ink-muted) max-w-xl mx-auto leading-relaxed">
-              Zero-downtime rolling Docker Compose deployments via webhooks.
+              Simple, lightweight, rolling Docker Compose deployments.
           </h2>
+          <p class="text-sm text-(color:--basalt-ink-muted) max-w-xl mx-auto leading-relaxed">
+            Push an image straight into your host’s Docker, deploy it from GitHub Actions or the CLI,
+            and RollHook replaces each container only after the new one passes its healthcheck.
+          </p>
 
           <div class="flex items-center justify-center gap-4 mt-6 pt-2">
             <a
@@ -110,6 +126,9 @@ networks:
               How it works &darr;
             </a>
           </div>
+          <div class="text-left rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/20 overflow-hidden mt-8">
+            <Code code={heroCliCode} lang="bash" theme="github-dark" class="m-0 p-4 text-xs leading-relaxed" />
+          </div>
         </div>
       </section>
 
@@ -119,7 +138,7 @@ networks:
           <div class="text-center mb-12">
             <h2 class="text-2xl font-semibold">Two things. That's the integration.</h2>
             <p class="text-(color:--basalt-ink-muted) mt-3 text-sm max-w-xl mx-auto">
-              Your CI workflow and a compose file — no server config, no registration, no YAML on the VPS.
+              Your CI workflow and a compose file — no config file on the server, no account, no registration.
             </p>
           </div>
           <div class="grid grid-cols-1 gap-8">
@@ -127,7 +146,7 @@ networks:
             <div>
               <div class="mb-3">
                 <p class="text-sm font-medium">1. Trigger from CI</p>
-                <p class="text-xs text-(color:--basalt-ink-muted) mt-0.5">Build your image and call RollHook in the same workflow step.</p>
+                <p class="text-xs text-(color:--basalt-ink-muted) mt-0.5">One step builds the image, pushes it to RollHook and deploys it. GitHub’s OIDC token replaces a deploy secret.</p>
               </div>
               <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/20 overflow-hidden">
                 <div class="flex items-center gap-2 px-4 py-3 border-b border-(color:--basalt-hairline)/40">
@@ -145,8 +164,8 @@ networks:
             <!-- 2: App compose.yml -->
             <div>
               <div class="mb-3">
-                <p class="text-sm font-medium">2. Use <code class="text-xs bg-(color:--basalt-raised)/40 px-1 rounded">image: $&#123;IMAGE_TAG&#125;</code> and add a healthcheck</p>
-                <p class="text-xs text-(color:--basalt-ink-muted) mt-0.5">RollHook finds the compose file automatically from the running container's labels. No registration needed.</p>
+                <p class="text-sm font-medium">2. Use <code class="text-xs bg-(color:--basalt-raised)/40 px-1 rounded">image: $&#123;IMAGE_TAG:-…&#125;</code> and add a healthcheck</p>
+                <p class="text-xs text-(color:--basalt-ink-muted) mt-0.5">RollHook finds the service from its running container, or from the compose file in its apps directory for the first deploy.</p>
               </div>
               <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/20 overflow-hidden">
                 <div class="flex items-center gap-2 px-4 py-3 border-b border-(color:--basalt-hairline)/40">
@@ -155,7 +174,7 @@ networks:
                     <div class="h-3 w-3 rounded-full bg-(color:--basalt-ink-muted)/30"></div>
                     <div class="h-3 w-3 rounded-full bg-(color:--basalt-ink-muted)/30"></div>
                   </div>
-                  <span class="text-xs text-(color:--basalt-ink-muted) ml-2">compose.yml</span>
+                  <span class="text-xs text-(color:--basalt-ink-muted) ml-2">my-api/compose.yml</span>
                 </div>
                 <Code code={composeVarsCode} lang="yaml" theme="github-dark" class="m-0 p-5 text-sm leading-relaxed" />
               </div>
@@ -170,32 +189,40 @@ networks:
           <h2 class="text-2xl font-semibold text-center mb-12">What it handles</h2>
           <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
             <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/10 p-5 space-y-2 hover:bg-(color:--basalt-raised)/20 transition-colors">
-              <p class="text-sm font-semibold uppercase tracking-wider">Webhook-Driven</p>
-              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed">POST /deploy from any CI pipeline. App derived from image_tag. Admin + webhook token roles.</p>
+              <p class="text-sm font-semibold uppercase tracking-wider">Push into Docker</p>
+              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed"><code>docker push</code> to RollHook loads the image into the host’s Docker. There is nothing to pull from RollHook and nothing else to run.</p>
             </div>
             <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/10 p-5 space-y-2 hover:bg-(color:--basalt-raised)/20 transition-colors">
-              <p class="text-sm font-semibold uppercase tracking-wider">Rolling Updates</p>
-              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed">TypeScript rolling deploy scales up, health-gates each container, then removes old ones.</p>
+              <p class="text-sm font-semibold uppercase tracking-wider">Rolling updates</p>
+              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed">Scales up, waits for each new container’s healthcheck, drains, then removes the old ones. The rest of the Compose project is left alone.</p>
             </div>
             <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/10 p-5 space-y-2 hover:bg-(color:--basalt-raised)/20 transition-colors">
-              <p class="text-sm font-semibold uppercase tracking-wider">Real-Time Logs</p>
-              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed">SSE stream delivers every log line to CI as it happens.</p>
+              <p class="text-sm font-semibold uppercase tracking-wider">Live logs</p>
+              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed">Every log line streams to CI over SSE as it happens, and the step fails when the deploy does. A failed deploy names the reason.</p>
             </div>
             <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/10 p-5 space-y-2 hover:bg-(color:--basalt-raised)/20 transition-colors">
-              <p class="text-sm font-semibold uppercase tracking-wider">Job History</p>
+              <p class="text-sm font-semibold uppercase tracking-wider">CLI for agents</p>
+              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed"><code>status</code>, <code>deploy</code>, <code>rollback</code>, <code>logs</code>, <code>verify</code> with JSON output, fixed exit codes and read or operate tokens that cannot push.</p>
+            </div>
+            <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/10 p-5 space-y-2 hover:bg-(color:--basalt-raised)/20 transition-colors">
+              <p class="text-sm font-semibold uppercase tracking-wider">Dry run and rollback</p>
+              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed">Check a deploy or a compose file before it runs, and go back to an earlier version still on the host.</p>
+            </div>
+            <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/10 p-5 space-y-2 hover:bg-(color:--basalt-raised)/20 transition-colors">
+              <p class="text-sm font-semibold uppercase tracking-wider">First deploy included</p>
+              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed">Point RollHook at a directory of compose files and the first deploy needs no container started by hand.</p>
+            </div>
+            <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/10 p-5 space-y-2 hover:bg-(color:--basalt-raised)/20 transition-colors">
+              <p class="text-sm font-semibold uppercase tracking-wider">Job history</p>
               <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed">SQLite-backed, no external dependencies. Query status and logs any time.</p>
             </div>
             <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/10 p-5 space-y-2 hover:bg-(color:--basalt-raised)/20 transition-colors">
-              <p class="text-sm font-semibold uppercase tracking-wider">Auto-Discovery</p>
-              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed">No config file. RollHook finds the compose file and service from Docker Compose labels on the running container.</p>
-            </div>
-            <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/10 p-5 space-y-2 hover:bg-(color:--basalt-raised)/20 transition-colors">
               <p class="text-sm font-semibold uppercase tracking-wider">Notifications</p>
-              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed">Pushover + configurable webhook on job completion.</p>
+              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed">A webhook or ntfy message on job completion.</p>
             </div>
             <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/10 p-5 space-y-2 hover:bg-(color:--basalt-raised)/20 transition-colors">
               <p class="text-sm font-semibold uppercase tracking-wider">Dashboard</p>
-              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed">Job list, deploy history chart, and live log view, all in one place.</p>
+              <p class="text-sm text-(color:--basalt-ink-muted) leading-relaxed">Services, the latest deploys and why one failed, on one screen.</p>
             </div>
           </div>
         </div>
@@ -209,70 +236,59 @@ networks:
             <li class="flex gap-5">
               <span class="shrink-0 font-(family-name:--rh-font-mono) text-xs text-(color:--basalt-ink-muted)/60 pt-1 w-8">01</span>
               <div class="space-y-1">
-                <p class="font-medium text-sm">CI pushes image, sends POST /deploy</p>
-                <p class="text-sm text-(color:--basalt-ink-muted)">Webhook body carries <code class="text-xs bg-(color:--basalt-raised)/40 px-1 rounded">&#123;"image_tag": "..."&#125;</code> &mdash; CI blocks until deployment completes. Returns HTTP 500 on failure.</p>
+                <p class="font-medium text-sm">CI pushes the image into RollHook</p>
+                <p class="text-sm text-(color:--basalt-ink-muted)"><code class="text-xs bg-(color:--basalt-raised)/40 px-1 rounded">docker push</code> uploads the layers and the tagged manifest loads the image into the host’s Docker.</p>
               </div>
             </li>
             <li class="flex gap-5">
               <span class="shrink-0 font-(family-name:--rh-font-mono) text-xs text-(color:--basalt-ink-muted)/60 pt-1 w-8">02</span>
               <div class="space-y-1">
-                <p class="font-medium text-sm">Discovers the running container automatically</p>
-                <p class="text-sm text-(color:--basalt-ink-muted)">Matches the image name against running containers, reads Docker Compose labels to find the compose file path and service name. No config file needed.</p>
+                <p class="font-medium text-sm">The deploy request names the image</p>
+                <p class="text-sm text-(color:--basalt-ink-muted)">The CLI or the action sends it with a token, and the job joins a queue that runs one at a time.</p>
               </div>
             </li>
             <li class="flex gap-5">
               <span class="shrink-0 font-(family-name:--rh-font-mono) text-xs text-(color:--basalt-ink-muted)/60 pt-1 w-8">03</span>
               <div class="space-y-1">
-                <p class="font-medium text-sm">Compose file validated, image pulled</p>
-                <p class="text-sm text-(color:--basalt-ink-muted)">Confirms the compose file exists on disk, then pulls the new image from your registry.</p>
+                <p class="font-medium text-sm">RollHook finds the service</p>
+                <p class="text-sm text-(color:--basalt-ink-muted)">It matches the image name against running Compose containers, or against the compose files in its apps directory when nothing runs yet.</p>
               </div>
             </li>
             <li class="flex gap-5">
               <span class="shrink-0 font-(family-name:--rh-font-mono) text-xs text-(color:--basalt-ink-muted)/60 pt-1 w-8">04</span>
               <div class="space-y-1">
-                <p class="font-medium text-sm">Rolling deploy scales up, waits for health, removes old containers</p>
-                <p class="text-sm text-(color:--basalt-ink-muted)">New container starts alongside the old one. Traffic continues to the old instance.</p>
+                <p class="font-medium text-sm">The compose file is validated</p>
+                <p class="text-sm text-(color:--basalt-ink-muted)">RollHook checks the file and that the image is on the host before it touches a container. A dry run stops here.</p>
               </div>
             </li>
             <li class="flex gap-5">
               <span class="shrink-0 font-(family-name:--rh-font-mono) text-xs text-(color:--basalt-ink-muted)/60 pt-1 w-8">05</span>
               <div class="space-y-1">
-                <p class="font-medium text-sm">Each step waits for healthcheck to pass</p>
-                <p class="text-sm text-(color:--basalt-ink-muted)">Old container removed only after the new one passes its healthcheck. No traffic loss.</p>
+                <p class="font-medium text-sm">Rolling deploy: scale up, wait healthy, drain</p>
+                <p class="text-sm text-(color:--basalt-ink-muted)">New containers start beside the old ones. Each must pass its healthcheck, then the old ones stop. A new container that does not turn healthy is removed and the old ones keep running.</p>
               </div>
             </li>
             <li class="flex gap-5">
               <span class="shrink-0 font-(family-name:--rh-font-mono) text-xs text-(color:--basalt-ink-muted)/60 pt-1 w-8">06</span>
               <div class="space-y-1">
-                <p class="font-medium text-sm">Full log stream via SSE; Pushover fires on completion</p>
-                <p class="text-sm text-(color:--basalt-ink-muted)">CI tails the log stream in real time. Notification sent with full job result on finish.</p>
+                <p class="font-medium text-sm">The log streams to CI</p>
+                <p class="text-sm text-(color:--basalt-ink-muted)">The step ends with the job, a failure names its kind, and a webhook or ntfy message goes out when it finishes.</p>
               </div>
             </li>
           </ol>
         </div>
       </section>
 
-      <!-- API Surface -->
+      <!-- Command line -->
       <section class="px-6 py-20 border-t border-(color:--basalt-hairline)/40">
         <div class="max-w-2xl mx-auto">
-          <h2 class="text-2xl font-semibold text-center mb-12">API Surface</h2>
+          <h2 class="text-2xl font-semibold text-center mb-4">One binary, built for agents</h2>
+          <p class="text-sm text-(color:--basalt-ink-muted) text-center mb-10">
+            The server image’s <code class="text-xs bg-(color:--basalt-raised)/40 px-1 rounded">rollhook</code> is also the client. Releases attach static builds for macOS arm64 and Linux amd64 and arm64.
+            Data goes to stdout as JSON, an error is one line that ends with the next command to run, and exit codes are fixed.
+          </p>
           <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/20 overflow-hidden">
-            <pre class="p-5 text-sm font-(family-name:--rh-font-mono) leading-relaxed overflow-x-auto"><code><span class="text-(color:--basalt-good)">POST  </span><span class="text-(color:--basalt-ink)/80">/deploy             </span><span class="text-(color:--basalt-ink-muted)"># Trigger a deployment</span>
-<span class="text-(color:--basalt-brand)">GET   </span><span class="text-(color:--basalt-ink)/80">/jobs/:id           </span><span class="text-(color:--basalt-ink-muted)"># Job status + metadata</span>
-<span class="text-(color:--basalt-brand)">GET   </span><span class="text-(color:--basalt-ink)/80">/jobs/:id/logs      </span><span class="text-(color:--basalt-ink-muted)"># SSE log stream</span>
-<span class="text-(color:--basalt-brand)">GET   </span><span class="text-(color:--basalt-ink)/80">/jobs               </span><span class="text-(color:--basalt-ink-muted)"># Deployment history (admin)</span>
-<span class="text-(color:--basalt-brand)">GET   </span><span class="text-(color:--basalt-ink)/80">/health             </span><span class="text-(color:--basalt-ink-muted)"># Health check (no auth)</span></code></pre>
-          </div>
-        </div>
-      </section>
-
-      <!-- Coming Soon -->
-      <section class="px-6 py-16 border-t border-(color:--basalt-hairline)/40">
-        <div class="max-w-2xl mx-auto">
-          <div class="flex flex-col sm:flex-row gap-4 justify-center">
-            <div class="border border-(color:--basalt-hairline)/40 border-dashed rounded-(--basalt-radius-card) px-5 py-3 text-sm text-(color:--basalt-ink-muted) text-center">
-              Multi-VPS support &mdash; coming soon
-            </div>
+            <Code code={cliCode} lang="bash" theme="github-dark" class="m-0 p-5 text-sm leading-relaxed" />
           </div>
         </div>
       </section>

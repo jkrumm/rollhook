@@ -1,10 +1,10 @@
-# RollHook — getting started
+# RollHook — the reference stack: Traefik with automatic TLS in front of RollHook.
 #
-# 1. Copy this file to your server and create a .env file next to it
-# 2. Replace "example.com" and "rollhook.example.com" with your actual domains
-# 3. Replace the "app" service with your own
-# 4. Run: docker compose up -d
+# 1. Copy this file to your server and create a .env file next to it (see the README quickstart)
+# 2. Point the DNS name in ROLLHOOK_HOST at the server
+# 3. Run: docker compose up -d
 #
+# Your apps live in their own compose files below COMPOSE_DIR and join the "proxy" network.
 # Supported reverse proxies: Traefik (used here), HAProxy, Nginx (nginx-proxy).
 # Caddy requires the caddy-docker-proxy community plugin.
 
@@ -13,6 +13,7 @@ services:
     image: traefik:v3
     command:
       - --providers.docker=true
+      - --providers.docker.network=proxy
       - --providers.docker.exposedbydefault=false
       - --entrypoints.web.address=:80
       - --entrypoints.web.http.redirections.entrypoint.to=websecure
@@ -35,10 +36,9 @@ services:
     image: ghcr.io/jkrumm/rollhook:latest
     environment:
       ROLLHOOK_SECRET: ${ROLLHOOK_SECRET}
-      # Set to your public RollHook URL to enable OIDC audience (aud) claim verification.
-      # Recommended — prevents tokens issued for other services from being accepted here.
-      ROLLHOOK_URL: ${ROLLHOOK_URL:-}
-      # Database, job logs and the push receiver's blob cache live here; the volume below persists them.
+      # The public URL: the audience of GitHub OIDC tokens, and the base of the dashboard links.
+      ROLLHOOK_URL: https://${ROLLHOOK_HOST}
+      # Database, job logs and the blobs of a push in progress live here; the volume below persists them.
       DATA_DIR: /data
       # Where RollHook finds an app that has no running container yet, so the first deploy needs no manual
       # `docker compose up`: the compose files in this directory and one level below. Mounted below at the same path.
@@ -54,9 +54,8 @@ services:
       # RollHook needs read-write socket access to manage container lifecycle.
       # To limit socket exposure, replace with: github.com/Tecnativa/docker-socket-proxy
       - /var/run/docker.sock:/var/run/docker.sock
-      # RollHook runs `docker compose up --scale` during deploys — the compose file
+      # RollHook runs `docker compose up --scale` during deploys — your apps' compose files
       # must be readable inside the container at the same path as on the host.
-      # Set COMPOSE_DIR in your .env to the directory where this compose.yml lives.
       - ${COMPOSE_DIR}:${COMPOSE_DIR}:ro
       - rollhook-data:/data
     # Required: RollHook's shutdown is sized to it (cmd/rollhook/main.go: 3 s for the proxy, 140 s drain, 20 s
@@ -70,7 +69,7 @@ services:
     # Why: docs/GO_GOTCHAS.md → "Traefik (reference stack)".
     labels:
       - traefik.enable=true
-      - traefik.http.routers.rollhook.rule=Host(`rollhook.example.com`)
+      - traefik.http.routers.rollhook.rule=Host(`${ROLLHOOK_HOST}`)
       - traefik.http.routers.rollhook.entrypoints=websecure
       - traefik.http.routers.rollhook.tls.certresolver=letsencrypt
       - traefik.http.services.rollhook.loadbalancer.server.port=7700
@@ -78,35 +77,11 @@ services:
       - traefik.http.services.rollhook.loadbalancer.healthcheck.interval=1s
     restart: unless-stopped
 
-  # Replace this with your own service.
-  # No `ports:` needed — Traefik reaches your app via Docker's internal network.
-  # The healthcheck and Traefik healthcheck labels are both required for zero-downtime deploys.
-  app:
-    # RollHook is a push target, not a registry — push your images to rollhook.example.com/your-app:tag; a push loads the image into Docker.
-    # IMAGE_TAG is set by your CI pipeline on each deploy.
-    image: ${IMAGE_TAG:-rollhook.example.com/your-app:latest}
-    healthcheck:
-      test: [CMD, curl, -f, 'http://localhost:3000/health']
-      interval: 5s
-      timeout: 3s
-      retries: 3
-      start_period: 5s # increase if your app takes longer to start
-    labels:
-      # Required for OIDC deploys: which GitHub repos may deploy this service.
-      # Multiple repos comma-separated: myorg/api,myorg/worker
-      - rollhook.allowed_repos=myorg/myapp
-      # Optional: restrict to specific git refs (default: refs/heads/main and refs/heads/master)
-      # - rollhook.allowed_refs=refs/heads/main,refs/heads/prod
-      - traefik.enable=true
-      - traefik.http.routers.app.rule=Host(`example.com`)
-      - traefik.http.routers.app.entrypoints=websecure
-      - traefik.http.routers.app.tls.certresolver=letsencrypt
-      # Change 3000 to your app's port (container-internal, not host-mapped)
-      - traefik.http.services.app.loadbalancer.server.port=3000
-      - traefik.http.services.app.loadbalancer.healthcheck.path=/health
-      - traefik.http.services.app.loadbalancer.healthcheck.interval=1s
-    restart: unless-stopped
-
 volumes:
   traefik-data:
   rollhook-data:
+
+# The network Traefik and your apps share. Apps declare it as `external: true` under the name "proxy".
+networks:
+  default:
+    name: proxy
