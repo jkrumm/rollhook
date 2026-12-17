@@ -1,0 +1,288 @@
+package api_test
+
+import (
+	"encoding/json"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jkrumm/rollhook/internal/accesstoken"
+	"github.com/jkrumm/rollhook/internal/db"
+	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
+	"github.com/jkrumm/rollhook/internal/docker/dockertest"
+)
+
+// rollbackFixture is a service "web" that runs v2 after deploys of v0, v1 and v2,
+// with the images of v0, v1 and v2 on the host and the image of v-gone not.
+func rollbackFixture(t *testing.T) (http.Handler, *db.Store, *dockertest.Fake) {
+	t.Helper()
+	srv, store, cli := fullServer(t)
+	compose := writeCompose(t, "web", "${IMAGE_TAG}")
+	for _, v := range []string{"v0", "v1", "v2"} {
+		cli.AddImage(dockerpkg.Image{ID: "sha256:img-" + v, RepoTags: []string{appRepo + ":" + v}})
+	}
+	cli.AddContainer(composeContainer("aaaaaaaaaaaaaaaa", "shop", "web", compose, appRepo+":v2", "sha256:img-v2", "running", 200, nil))
+	cli.SetHealth("aaaaaaaaaaaaaaaa", "healthy")
+
+	base := time.Now().UTC().Truncate(time.Second).Add(-time.Hour)
+	addDeployJob(t, store, "j-v0", appRepo+":v0", compose, "web", db.StatusSuccess, base)
+	addDeployJob(t, store, "j-gone", appRepo+":v-gone", compose, "web", db.StatusSuccess, base.Add(30*time.Second))
+	addDeployJob(t, store, "j-v1", appRepo+":v1", compose, "web", db.StatusSuccess, base.Add(time.Minute))
+	addDeployJob(t, store, "j-v2", appRepo+":v2", compose, "web", db.StatusSuccess, base.Add(2*time.Minute))
+	return srv, store, cli
+}
+
+type rollbackBody struct {
+	JobID    string `json:"job_id"`
+	App      string `json:"app"`
+	ImageTag string `json:"image_tag"`
+	Status   string `json:"status"`
+}
+
+func postRollback(t *testing.T, srv http.Handler, body, auth string, wantStatus int) (rollbackBody, string) {
+	t.Helper()
+	w := doRequest(t, srv, http.MethodPost, "/rollback?async=true", body, auth)
+	if w.Code != wantStatus {
+		t.Fatalf("POST /rollback %s: expected %d, got %d: %s", body, wantStatus, w.Code, w.Body.String())
+	}
+	var out rollbackBody
+	if wantStatus == http.StatusOK {
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatalf("decode: %v", err)
+		}
+	}
+	return out, w.Body.String()
+}
+
+func jobCount(t *testing.T, store *db.Store) int {
+	t.Helper()
+	list, err := store.List("", "", 100)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return len(list)
+}
+
+func TestRollback_DefaultsToTheNewestEarlierVersion(t *testing.T) {
+	srv, store, _ := rollbackFixture(t)
+	before := jobCount(t, store)
+
+	out, _ := postRollback(t, srv, `{"service":"web"}`, authHeader(), http.StatusOK)
+	if out.ImageTag != appRepo+":v1" || out.Status != "queued" || out.App != "myapp" {
+		t.Errorf("unexpected response: %+v", out)
+	}
+	job, err := store.Get(out.JobID)
+	if err != nil || job == nil {
+		t.Fatalf("job %q not stored: %v", out.JobID, err)
+	}
+	if job.Trigger != db.TriggerRollback || job.ImageTag != appRepo+":v1" {
+		t.Errorf("job trigger/image = %q/%q, want rollback/%s", job.Trigger, job.ImageTag, appRepo+":v1")
+	}
+	if jobCount(t, store) != before+1 {
+		t.Errorf("expected exactly one new job")
+	}
+}
+
+func TestRollback_ToATag(t *testing.T) {
+	srv, store, _ := rollbackFixture(t)
+	out, _ := postRollback(t, srv, `{"service":"web","project":"shop","to":"v0"}`, authHeader(), http.StatusOK)
+	if out.ImageTag != appRepo+":v0" {
+		t.Errorf("image_tag = %q, want %s:v0", out.ImageTag, appRepo)
+	}
+	if job, _ := store.Get(out.JobID); job == nil || job.Trigger != db.TriggerRollback {
+		t.Errorf("job = %+v, want trigger rollback", job)
+	}
+}
+
+func TestRollback_ImageGoneIsConflict(t *testing.T) {
+	srv, store, _ := rollbackFixture(t)
+	before := jobCount(t, store)
+
+	for _, to := range []string{"v-gone", "never-deployed"} {
+		_, body := postRollback(t, srv, `{"service":"web","to":"`+to+`"}`, authHeader(), http.StatusConflict)
+		if !strings.Contains(body, "v1, v0") {
+			t.Errorf("to=%s: the 409 should list the tags that are available, got %s", to, body)
+		}
+	}
+	// The version that runs now is no rollback either.
+	postRollback(t, srv, `{"service":"web","to":"v2"}`, authHeader(), http.StatusConflict)
+	if jobCount(t, store) != before {
+		t.Errorf("a refused rollback created a job")
+	}
+}
+
+func TestRollback_NothingToGoBackTo(t *testing.T) {
+	srv, store, cli := fullServer(t)
+	compose := writeCompose(t, "web", "${IMAGE_TAG}")
+	cli.AddImage(dockerpkg.Image{ID: "sha256:img-v1", RepoTags: []string{appRepo + ":v1"}})
+	cli.AddContainer(composeContainer("aaaaaaaaaaaaaaaa", "shop", "web", compose, appRepo+":v1", "sha256:img-v1", "running", 200, nil))
+	addDeployJob(t, store, "j-v1", appRepo+":v1", compose, "web", db.StatusSuccess, time.Now().UTC().Add(-time.Hour))
+
+	_, body := postRollback(t, srv, `{"service":"web"}`, authHeader(), http.StatusConflict)
+	if !strings.Contains(body, "no earlier version") {
+		t.Errorf("unexpected body: %s", body)
+	}
+}
+
+func TestRollback_UnknownService(t *testing.T) {
+	srv, store, _ := rollbackFixture(t)
+	before := jobCount(t, store)
+	postRollback(t, srv, `{"service":"nope"}`, authHeader(), http.StatusNotFound)
+	postRollback(t, srv, `{"service":"web","project":"other"}`, authHeader(), http.StatusNotFound)
+	if jobCount(t, store) != before {
+		t.Errorf("a refused rollback created a job")
+	}
+}
+
+func TestRollback_SameServiceInTwoProjectsNeedsTheProject(t *testing.T) {
+	srv, _, cli := rollbackFixture(t)
+	other := writeCompose(t, "web", "${IMAGE_TAG}")
+	cli.AddContainer(composeContainer("bbbbbbbbbbbbbbbb", "blog", "web", other, appRepo+":v2", "sha256:img-v2", "running", 200, nil))
+	_, body := postRollback(t, srv, `{"service":"web"}`, authHeader(), http.StatusConflict)
+	if !strings.Contains(body, "blog, shop") {
+		t.Errorf("the 409 should name the projects, got %s", body)
+	}
+}
+
+func TestRollback_Tokens(t *testing.T) {
+	srv, store, _ := rollbackFixture(t)
+	before := jobCount(t, store)
+
+	postRollback(t, srv, `{"service":"web"}`, accessHeader(accesstoken.Read), http.StatusForbidden)
+	if jobCount(t, store) != before {
+		t.Errorf("a read token created a job")
+	}
+	// A deploy token is for POST /deploy and GET /jobs/{id} only.
+	postRollback(t, srv, `{"service":"web"}`, "Bearer rhd_forged", http.StatusForbidden)
+	postRollback(t, srv, `{"service":"web"}`, "", http.StatusUnauthorized)
+
+	out, _ := postRollback(t, srv, `{"service":"web"}`, accessHeader(accesstoken.Operate), http.StatusOK)
+	if out.ImageTag != appRepo+":v1" {
+		t.Errorf("operate token rollback deployed %q", out.ImageTag)
+	}
+}
+
+// A job started by a rollback carries the pull-free flag: the image on the host is
+// what runs, never what the registry serves under the tag today.
+func TestRollback_JobLogSaysRollback(t *testing.T) {
+	srv, _, _ := rollbackFixture(t)
+	out, _ := postRollback(t, srv, `{"service":"web"}`, authHeader(), http.StatusOK)
+	w := doRequest(t, srv, http.MethodGet, "/jobs/"+out.JobID, "", authHeader())
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"trigger":"rollback"`) {
+		t.Errorf("GET /jobs/{id}: %d %s", w.Code, w.Body.String())
+	}
+}
+
+func writeHealthyCompose(t *testing.T, svc string) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "compose.yml")
+	content := "services:\n  " + svc + ":\n    image: ${IMAGE_TAG:-" + appRepo + ":v1}\n    healthcheck:\n      test: [CMD, 'true']\n      interval: 5s\n      timeout: 3s\n      retries: 3\n"
+	if err := os.WriteFile(path, []byte(content), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+type dryRunBody struct {
+	OK          *bool  `json:"ok"`
+	JobID       string `json:"job_id"`
+	Service     string `json:"service"`
+	ComposePath string `json:"compose_path"`
+	Current     string `json:"current"`
+	Next        string `json:"next"`
+	Problems    []struct {
+		Kind    string `json:"kind"`
+		Message string `json:"message"`
+		Hint    string `json:"hint"`
+	} `json:"problems"`
+}
+
+func dryRun(t *testing.T, srv http.Handler, image, auth string) (dryRunBody, string) {
+	t.Helper()
+	w := doRequest(t, srv, http.MethodPost, "/deploy?dry_run=true", `{"image_tag":"`+image+`"}`, auth)
+	if w.Code != http.StatusOK {
+		t.Fatalf("dry run: expected 200, got %d: %s", w.Code, w.Body.String())
+	}
+	var out dryRunBody
+	if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	return out, w.Body.String()
+}
+
+func TestDryRun_OKLeavesNoJob(t *testing.T) {
+	srv, store, cli := fullServer(t)
+	compose := writeHealthyCompose(t, "web")
+	cli.AddImage(dockerpkg.Image{ID: "sha256:img-v1", RepoTags: []string{appRepo + ":v1"}})
+	cli.AddContainer(composeContainer("aaaaaaaaaaaaaaaa", "shop", "web", compose, appRepo+":v1", "sha256:img-v1", "running", 200, nil))
+
+	out, raw := dryRun(t, srv, appRepo+":v2", authHeader())
+	if out.OK == nil || !*out.OK || out.Service != "web" || out.ComposePath != compose || out.Current != "v1" || out.Next != "v2" || out.JobID != "" {
+		t.Errorf("unexpected dry run: %s", raw)
+	}
+	if !strings.Contains(raw, `"problems":[]`) {
+		t.Errorf("problems should be an empty list, got %s", raw)
+	}
+	if n := jobCount(t, store); n != 0 {
+		t.Errorf("a dry run left %d job row(s)", n)
+	}
+}
+
+func TestDryRun_ReportsEveryProblem(t *testing.T) {
+	srv, store, cli := fullServer(t)
+	compose := filepath.Join(t.TempDir(), "compose.yml")
+	bad := "services:\n  web:\n    image: " + appRepo + ":latest\n    ports: ['80:80']\n"
+	if err := os.WriteFile(compose, []byte(bad), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cli.AddContainer(composeContainer("aaaaaaaaaaaaaaaa", "shop", "web", compose, appRepo+":v1", "sha256:img-v1", "running", 200, nil))
+
+	out, raw := dryRun(t, srv, appRepo+":v2", authHeader())
+	if out.OK == nil || *out.OK {
+		t.Fatalf("expected ok=false: %s", raw)
+	}
+	kinds := map[string]bool{}
+	for _, p := range out.Problems {
+		kinds[p.Kind] = true
+		if p.Message == "" || p.Hint == "" {
+			t.Errorf("problem %q lacks a message or hint", p.Kind)
+		}
+	}
+	for _, want := range []string{"ports", "healthcheck", "image_tag"} {
+		if !kinds[want] {
+			t.Errorf("missing problem %q in %s", want, raw)
+		}
+	}
+	if n := jobCount(t, store); n != 0 {
+		t.Errorf("a dry run left %d job row(s)", n)
+	}
+}
+
+func TestDryRun_NoRunningServiceIsAProblem(t *testing.T) {
+	srv, store, _ := fullServer(t)
+	out, raw := dryRun(t, srv, appRepo+":v2", authHeader())
+	if out.OK == nil || *out.OK || len(out.Problems) != 1 || out.Problems[0].Kind != "discover" {
+		t.Errorf("unexpected dry run: %s", raw)
+	}
+	if n := jobCount(t, store); n != 0 {
+		t.Errorf("a dry run left %d job row(s)", n)
+	}
+}
+
+func TestDryRun_OperateTokenNeedsTheImageOnTheHost(t *testing.T) {
+	srv, _, cli := fullServer(t)
+	compose := writeHealthyCompose(t, "web")
+	cli.AddContainer(composeContainer("aaaaaaaaaaaaaaaa", "shop", "web", compose, appRepo+":v1", "sha256:img-v1", "running", 200, nil))
+
+	out, raw := dryRun(t, srv, appRepo+":v2", accessHeader(accesstoken.Operate))
+	if out.OK == nil || *out.OK || len(out.Problems) != 1 || out.Problems[0].Kind != "image_not_on_host" {
+		t.Errorf("unexpected dry run: %s", raw)
+	}
+	// The master secret pulls, so the same image is no problem for it.
+	if out, raw := dryRun(t, srv, appRepo+":v2", authHeader()); out.OK == nil || !*out.OK {
+		t.Errorf("master secret dry run should be ok: %s", raw)
+	}
+}

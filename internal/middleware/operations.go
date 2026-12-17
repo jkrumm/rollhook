@@ -16,6 +16,7 @@ var accessOperations = map[string]accesstoken.Scope{
 	"get-job":         accesstoken.Read,
 	"stream-job-logs": accesstoken.Read,
 	"post-deploy":     accesstoken.Operate,
+	"post-rollback":   accesstoken.Operate,
 }
 
 // accessAllowed reports whether a token with claims may call operationID.

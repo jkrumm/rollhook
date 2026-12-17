@@ -9,7 +9,10 @@ import type {
   DeployInputBody,
   DeployOutputBody,
   ErrorModel,
-  PostDeployParams
+  PostDeployParams,
+  PostRollbackParams,
+  RollbackInputBody,
+  RollbackOutputBody
 } from '../models';
 
 import { customInstance } from '../../client';
@@ -103,7 +106,7 @@ export const getPostDeployUrl = (params?: PostDeployParams,) => {
 }
 
 /**
- * Enqueues a zero-downtime rolling deploy for the service matching image_tag. If the image matches more than one repository or Compose service and project and service do not select one, the job fails and its error names the candidates; it never picks one. By default blocks until the job reaches a terminal state and returns the result. Pass ?async=true to return immediately with status=queued. The app name is derived from the last path segment of image_tag before the colon (e.g. ghcr.io/org/my-api:sha → my-api). Returns 500 with an error field if the deploy fails. Accepts the static ROLLHOOK_SECRET, an operate access token or a deploy token from POST /auth/token; an operate token deploys only an image that is already on the host (409 otherwise) and never pulls it; a deploy token is only valid when the image_tag repository (registry host + path, tag/digest stripped) equals the repository the token was issued for, and only for that service.
+ * With ?dry_run=true it runs discover, validate and the image check without creating a job and returns {ok, service, compose_path, current, next, problems}. Otherwise enqueues a zero-downtime rolling deploy for the service matching image_tag. If the image matches more than one repository or Compose service and project and service do not select one, the job fails and its error names the candidates; it never picks one. By default blocks until the job reaches a terminal state and returns the result. Pass ?async=true to return immediately with status=queued. The app name is derived from the last path segment of image_tag before the colon (e.g. ghcr.io/org/my-api:sha → my-api). Returns 500 with an error field if the deploy fails. Accepts the static ROLLHOOK_SECRET, an operate access token or a deploy token from POST /auth/token; an operate token deploys only an image that is already on the host (409 otherwise) and never pulls it; a deploy token is only valid when the image_tag repository (registry host + path, tag/digest stripped) equals the repository the token was issued for, and only for that service.
  * @summary Trigger a rolling deployment
  */
 export const postDeploy = async (deployInputBody: NonReadonly<DeployInputBody>,
@@ -115,6 +118,57 @@ export const postDeploy = async (deployInputBody: NonReadonly<DeployInputBody>,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(deployInputBody)
+  }
+);}
+
+
+export type postRollbackResponse200 = {
+  data: RollbackOutputBody
+  status: 200
+}
+
+export type postRollbackResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type postRollbackResponseSuccess = (postRollbackResponse200) & {
+  headers: Headers;
+};
+export type postRollbackResponseError = (postRollbackResponseDefault) & {
+  headers: Headers;
+};
+
+export type postRollbackResponse = (postRollbackResponseSuccess | postRollbackResponseError)
+
+export const getPostRollbackUrl = (params?: PostRollbackParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/rollback?${stringifiedParams}` : `/rollback`
+}
+
+/**
+ * Deploys an earlier version of a service that is still on the Docker host: a normal deploy job of that image with trigger rollback, rolled out and health-checked like any other, never pulled. `to` is one of the service's rollback_to tags from GET /services; without it the newest one. By default blocks until the job reaches a terminal state; pass ?async=true to return at once with status=queued. 404 when no deployable service has that name, 409 when the image is not on the host (the answer lists the tags that are) or the service name is ambiguous. Returns 500 with an error field if the rollout fails. Accepts the static ROLLHOOK_SECRET or an operate access token.
+ * @summary Roll a service back to an earlier version
+ */
+export const postRollback = async (rollbackInputBody: NonReadonly<RollbackInputBody>,
+    params?: PostRollbackParams, options?: Parameters<typeof customInstance>[1]): Promise<postRollbackResponse> => {
+
+  return customInstance<postRollbackResponse>(getPostRollbackUrl(params),
+  {
+    ...options,
+    method: 'POST',
+    headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
+    body: JSON.stringify(rollbackInputBody)
   }
 );}
 

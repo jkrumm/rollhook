@@ -20,8 +20,9 @@ import (
 )
 
 type DeployInput struct {
-	Async bool `query:"async" doc:"Return immediately with status=queued instead of blocking until completion"`
-	Body  struct {
+	Async  bool `query:"async" doc:"Return immediately with status=queued instead of blocking until completion"`
+	DryRun bool `query:"dry_run" doc:"Check the deploy without running it: discover the service, validate its compose file and look for the image, and return the problems found. No job is created."`
+	Body   struct {
 		ImageTag string `json:"image_tag" required:"true" doc:"Full Docker image reference to deploy (e.g. registry.example.com/app:sha256)"`
 		Project  string `json:"project,omitempty" doc:"Compose project (com.docker.compose.project) of the service to deploy. Only needed when the image runs in more than one Compose service."`
 		Service  string `json:"service,omitempty" doc:"Compose service (com.docker.compose.service) to deploy. Only needed when the image runs in more than one Compose service."`
@@ -31,10 +32,18 @@ type DeployInput struct {
 type DeployOutput struct {
 	Status int
 	Body   struct {
-		JobID  string  `json:"job_id" doc:"Unique job identifier (UUID)"`
-		App    string  `json:"app" doc:"App name derived from image_tag (last path segment before the colon)"`
-		Status string  `json:"status" doc:"Job status: queued, running, success, or failed"`
+		JobID  string  `json:"job_id,omitzero" doc:"Unique job identifier (UUID); absent on a dry run"`
+		App    string  `json:"app,omitzero" doc:"App name derived from image_tag (last path segment before the colon); absent on a dry run"`
+		Status string  `json:"status,omitzero" doc:"Job status: queued, running, success, or failed; absent on a dry run"`
 		Error  *string `json:"error,omitempty" doc:"Error message present only when status is failed"`
+
+		// Dry run (?dry_run=true) only.
+		OK          *bool           `json:"ok,omitempty" doc:"Dry run only: true when the deploy would start, false when problems stand in the way"`
+		Service     string          `json:"service,omitzero" doc:"Dry run only: the Compose service the deploy would roll out"`
+		ComposePath string          `json:"compose_path,omitzero" doc:"Dry run only: the compose file of that service"`
+		Current     string          `json:"current,omitzero" doc:"Dry run only: the tag the service runs now; empty when it runs a digest"`
+		Next        string          `json:"next,omitzero" doc:"Dry run only: the tag the deploy would roll out"`
+		Problems    []steps.Problem `json:"problems,omitzero" doc:"Dry run only: what stands in the way, empty when ok"`
 	}
 }
 
@@ -42,7 +51,7 @@ type DeployOutput struct {
 // Returns an error if the repository or ref is not allowed.
 // PR refs (refs/pull/*) are hard-denied before this function is called.
 func checkOIDCLabels(claims oidcpkg.Claims, labels map[string]string) error {
-	allowedRepos := labels["rollhook.allowed_repos"]
+	allowedRepos := labels[labelAllowedRepo]
 	if allowedRepos == "" {
 		return fmt.Errorf("service has no rollhook.allowed_repos label — OIDC deploys are denied by default")
 	}
@@ -79,7 +88,7 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 		Method:      http.MethodPost,
 		Path:        "/deploy",
 		Summary:     "Trigger a rolling deployment",
-		Description: "Enqueues a zero-downtime rolling deploy for the service matching image_tag. If the image matches more than one repository or Compose service and project and service do not select one, the job fails and its error names the candidates; it never picks one. By default blocks until the job reaches a terminal state and returns the result. Pass ?async=true to return immediately with status=queued. The app name is derived from the last path segment of image_tag before the colon (e.g. ghcr.io/org/my-api:sha → my-api). Returns 500 with an error field if the deploy fails. Accepts the static ROLLHOOK_SECRET, an operate access token or a deploy token from POST /auth/token; an operate token deploys only an image that is already on the host (409 otherwise) and never pulls it; a deploy token is only valid when the image_tag repository (registry host + path, tag/digest stripped) equals the repository the token was issued for, and only for that service.",
+		Description: "With ?dry_run=true it runs discover, validate and the image check without creating a job and returns {ok, service, compose_path, current, next, problems}. Otherwise enqueues a zero-downtime rolling deploy for the service matching image_tag. If the image matches more than one repository or Compose service and project and service do not select one, the job fails and its error names the candidates; it never picks one. By default blocks until the job reaches a terminal state and returns the result. Pass ?async=true to return immediately with status=queued. The app name is derived from the last path segment of image_tag before the colon (e.g. ghcr.io/org/my-api:sha → my-api). Returns 500 with an error field if the deploy fails. Accepts the static ROLLHOOK_SECRET, an operate access token or a deploy token from POST /auth/token; an operate token deploys only an image that is already on the host (409 otherwise) and never pulls it; a deploy token is only valid when the image_tag repository (registry host + path, tag/digest stripped) equals the repository the token was issued for, and only for that service.",
 		Tags:        []string{"Deploy"},
 		Security:    []map[string][]string{{"bearer": {}}},
 	}, func(ctx context.Context, input *DeployInput) (*DeployOutput, error) {
@@ -93,12 +102,17 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 		// Operate-token callers deploy what is on the host and nothing else: the image
 		// must already be there, and the job does not pull, so a registry cannot
 		// substitute other content under the tag.
+		var imageProblem *steps.Problem
 		if claims, ok := accesstoken.ClaimsFromContext(ctx); ok && claims.Scope == accesstoken.Operate {
 			if _, err := cli.InspectImage(ctx, input.Body.ImageTag); err != nil {
-				if errors.Is(err, dockerpkg.ErrNotFound) {
-					return nil, huma.NewError(http.StatusConflict, fmt.Sprintf("image %s is not on the host: an operate token deploys only an image that is already there", input.Body.ImageTag))
+				if !errors.Is(err, dockerpkg.ErrNotFound) {
+					return nil, discoverError(cli, err)
 				}
-				return nil, discoverError(cli, err)
+				msg := fmt.Sprintf("image %s is not on the host: an operate token deploys only an image that is already there", input.Body.ImageTag)
+				if !input.DryRun {
+					return nil, huma.NewError(http.StatusConflict, msg)
+				}
+				imageProblem = &steps.Problem{Kind: problemImageNotOnHost, Message: msg, Hint: "push the image to RollHook first, or deploy with the master secret"}
 			}
 			job.SkipPull = true
 		}
@@ -124,6 +138,10 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 			}
 		}
 
+		if input.DryRun {
+			return dryRunDeploy(ctx, cli, job, imageProblem)
+		}
+
 		if err := exec.Submit(job); err != nil {
 			if errors.Is(err, jobspkg.ErrQueueDrained) {
 				return nil, huma.ErrorWithHeaders(
@@ -147,34 +165,92 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 			return out, nil
 		}
 
-		// Synchronous mode: poll DB until the job reaches a terminal state.
-		// Timeout = Config.SyncTimeout: ROLLHOOK_HEALTH_TIMEOUT_MS + 5 min for image pull + queue wait.
-		// Defaults to 10 minutes — well within Traefik's read timeout and long
-		// enough for most deploys. Set ROLLHOOK_SYNC_TIMEOUT_MIN to override.
-		ticker := time.NewTicker(200 * time.Millisecond)
-		defer ticker.Stop()
-		deadline := time.After(syncTimeout)
+		// Synchronous mode: wait for the terminal state.
+		completed, err := awaitJob(ctx, store, job.ID, syncTimeout)
+		if err != nil {
+			return nil, err
+		}
+		out.Body.Status = string(completed.Status)
+		out.Body.Error = completed.Error
+		if completed.Status == db.StatusFailed {
+			out.Status = http.StatusInternalServerError
+		}
+		return out, nil
+	})
+}
 
-		for {
-			select {
-			case <-ctx.Done():
-				return nil, huma.NewError(http.StatusServiceUnavailable, "request cancelled")
-			case <-deadline:
-				return nil, huma.NewError(http.StatusInternalServerError, "deploy timed out")
-			case <-ticker.C:
-				completed, err := store.Get(job.ID)
-				if err != nil || completed == nil {
-					continue
-				}
-				if completed.Status == db.StatusSuccess || completed.Status == db.StatusFailed {
-					out.Body.Status = string(completed.Status)
-					out.Body.Error = completed.Error
-					if completed.Status == db.StatusFailed {
-						out.Status = http.StatusInternalServerError
-					}
-					return out, nil
-				}
+// awaitJob polls the job until it reaches a terminal state. The timeout is
+// Config.SyncTimeout: ROLLHOOK_HEALTH_TIMEOUT_MS + 5 min for image pull + queue
+// wait, 10 minutes by default — well within Traefik's read timeout and long
+// enough for most deploys. ROLLHOOK_SYNC_TIMEOUT_MIN overrides it.
+func awaitJob(ctx context.Context, store *db.Store, id string, timeout time.Duration) (*db.Job, error) {
+	ticker := time.NewTicker(200 * time.Millisecond)
+	defer ticker.Stop()
+	deadline := time.After(timeout)
+	for {
+		select {
+		case <-ctx.Done():
+			return nil, huma.NewError(http.StatusServiceUnavailable, "request cancelled")
+		case <-deadline:
+			return nil, huma.NewError(http.StatusInternalServerError, "deploy timed out")
+		case <-ticker.C:
+			completed, err := store.Get(id)
+			if err != nil || completed == nil {
+				continue
+			}
+			if completed.Status == db.StatusSuccess || completed.Status == db.StatusFailed {
+				return completed, nil
 			}
 		}
-	})
+	}
+}
+
+const (
+	problemImageNotOnHost = "image_not_on_host"
+	problemDiscover       = "discover"
+)
+
+// dryRunDeploy runs what a deploy would run before it touches anything —
+// discover, validate, the image check — and reports every problem it finds. It
+// creates no job. imageProblem is the image check an operate token already failed.
+func dryRunDeploy(ctx context.Context, cli dockerpkg.API, job db.Job, imageProblem *steps.Problem) (*DeployOutput, error) {
+	out := &DeployOutput{}
+	out.Status = http.StatusOK
+	problems := []steps.Problem{}
+	out.Body.Next = tagOf(job.ImageTag)
+
+	disc, err := steps.Discover(ctx, cli, job.ImageTag, steps.Target{Project: job.TargetProject, Service: job.TargetService})
+	switch {
+	case errors.Is(err, steps.ErrServiceNotFound):
+		problems = append(problems, steps.Problem{Kind: problemDiscover, Message: err.Error(), Hint: "start the stack once with docker compose up, so RollHook can find the service"})
+	case errors.Is(err, steps.ErrAmbiguousImage):
+		problems = append(problems, steps.Problem{Kind: problemDiscover, Message: err.Error(), Hint: "pass project and service to select one"})
+	case err != nil:
+		return nil, discoverError(cli, err)
+	default:
+		out.Body.Service, out.Body.ComposePath = disc.Service, disc.ComposePath
+		out.Body.Current = runningTag(ctx, cli, disc.ImageRef)
+		problems = append(problems, steps.CheckService(disc.ComposePath, disc.Service)...)
+	}
+	if imageProblem != nil {
+		problems = append(problems, *imageProblem)
+	}
+
+	ok := len(problems) == 0
+	out.Body.OK = &ok
+	out.Body.Problems = problems
+	return out, nil
+}
+
+// runningTag is the tag of the image a container was created from, found through
+// the tags of the image itself when the container was created from an ID.
+func runningTag(ctx context.Context, cli dockerpkg.API, ref string) string {
+	if isImageID(ref) {
+		image, err := cli.InspectImage(ctx, ref)
+		if err != nil || len(image.RepoTags) == 0 {
+			return ""
+		}
+		ref = image.RepoTags[0]
+	}
+	return tagOf(ref)
 }

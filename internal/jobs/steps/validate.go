@@ -2,6 +2,7 @@ package steps
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/compose-spec/compose-go/v2/cli"
 	"github.com/compose-spec/compose-go/v2/loader"
+	"github.com/compose-spec/compose-go/v2/types"
 	"go.yaml.in/yaml/v4"
 )
 
@@ -25,30 +27,123 @@ type rawComposeFile struct {
 // the compose file at composePath references IMAGE_TAG, the mark of a service
 // RollHook deploys. A file that cannot be read or parsed answers false.
 func ComposeServiceUsesImageTag(composePath, service string) bool {
-	rawBytes, err := os.ReadFile(composePath)
-	if err != nil {
-		return false
-	}
-	var raw rawComposeFile
-	if err := yaml.Unmarshal(rawBytes, &raw); err != nil {
-		return false
-	}
-	return strings.Contains(raw.Services[service].Image, "IMAGE_TAG")
+	return strings.Contains(rawImage(composePath, service), "IMAGE_TAG")
+}
+
+// LabelAllowedRepos is the service label that marks a service RollHook may deploy for the listed repositories.
+const LabelAllowedRepos = "rollhook.allowed_repos"
+
+// Problem kinds, as reported by CheckService and the dry run.
+const (
+	ProblemComposePath         = "compose_path"
+	ProblemComposeNotFound     = "compose_not_found"
+	ProblemComposeInvalid      = "compose_invalid"
+	ProblemServiceNotFound     = "service_not_found"
+	ProblemPorts               = "ports"
+	ProblemContainerName       = "container_name"
+	ProblemHealthcheck         = "healthcheck"
+	ProblemImageTag            = "image_tag"
+	ProblemNoDeployableService = "no_deployable_service"
+)
+
+// Problem is one reason a service cannot be rolled out, with the change that fixes it.
+type Problem struct {
+	Kind    string `json:"kind" doc:"What is wrong, one of a fixed set such as ports, healthcheck or image_tag"`
+	Message string `json:"message" doc:"What is wrong"`
+	Hint    string `json:"hint" doc:"The change that fixes it"`
+}
+
+// ServiceCheck is the outcome of checking one service of a compose file.
+type ServiceCheck struct {
+	Service  string // empty for a problem of the whole file
+	Problems []Problem
 }
 
 // Validate checks that composePath is absolute, the compose file is parseable,
-// and the named service satisfies all rolling-deploy requirements:
+// and the named service satisfies all rolling-deploy requirements (see
+// CheckService). It returns every problem at once, joined, so one failed deploy
+// shows all that is wrong.
+func Validate(composePath, service, imageTag string, logFn func(string)) error {
+	problems := CheckService(composePath, service)
+	if len(problems) == 0 {
+		return nil
+	}
+	if logFn != nil {
+		for _, p := range problems {
+			logFn(fmt.Sprintf("[validate] %s: %s (%s)", p.Kind, p.Message, p.Hint))
+		}
+	}
+	return ProblemsError(problems)
+}
+
+// ProblemsError joins problems into one error; nil for none.
+func ProblemsError(problems []Problem) error {
+	switch len(problems) {
+	case 0:
+		return nil
+	case 1:
+		return errors.New(problems[0].Message)
+	}
+	msgs := make([]string, len(problems))
+	for i, p := range problems {
+		msgs[i] = p.Message
+	}
+	return fmt.Errorf("%d problems: %s", len(problems), strings.Join(msgs, "; "))
+}
+
+// CheckService reports every rolling-deploy problem of one service:
 //   - no port bindings (prevents a second instance from starting)
 //   - no fixed container_name (blocks scale-up)
 //   - healthcheck defined (required for zero-downtime polling)
 //   - image field references ${IMAGE_TAG} (ensures deploy uses the new image)
-func Validate(composePath, service, imageTag string, logFn func(string)) error {
-	if !filepath.IsAbs(composePath) {
-		return fmt.Errorf("compose_path must be absolute, got: %s", composePath)
+//
+// A problem that stops the file from being read (relative path, missing or
+// invalid file, unknown service) is the only one reported, as nothing else can
+// be checked.
+func CheckService(composePath, service string) []Problem {
+	project, problem := loadComposeProject(composePath)
+	if problem != nil {
+		return []Problem{*problem}
+	}
+	return checkLoadedService(composePath, project, service)
+}
+
+// CheckFile checks the services of one compose file: the named one, or without
+// service every service RollHook would deploy (its image references IMAGE_TAG or
+// it carries a rollhook label). A file with none is a problem of its own.
+func CheckFile(composePath, service string) []ServiceCheck {
+	project, problem := loadComposeProject(composePath)
+	if problem != nil {
+		return []ServiceCheck{{Service: service, Problems: []Problem{*problem}}}
+	}
+	if service != "" {
+		return []ServiceCheck{{Service: service, Problems: checkLoadedService(composePath, project, service)}}
 	}
 
+	var checks []ServiceCheck
+	for _, name := range project.ServiceNames() {
+		svc, _ := project.GetService(name)
+		if !strings.Contains(rawImage(composePath, name), "IMAGE_TAG") && svc.Labels[LabelAllowedRepos] == "" {
+			continue
+		}
+		checks = append(checks, ServiceCheck{Service: name, Problems: checkLoadedService(composePath, project, name)})
+	}
+	if len(checks) == 0 {
+		return []ServiceCheck{{Problems: []Problem{{
+			Kind:    ProblemNoDeployableService,
+			Message: fmt.Sprintf("no service in %s references IMAGE_TAG or carries a rollhook label, so RollHook has nothing to deploy", composePath),
+			Hint:    "set the service's image to ${IMAGE_TAG:-<repository>:<tag>}, or pass --service to check one service",
+		}}}}
+	}
+	return checks
+}
+
+func loadComposeProject(composePath string) (*types.Project, *Problem) {
+	if !filepath.IsAbs(composePath) {
+		return nil, &Problem{Kind: ProblemComposePath, Message: fmt.Sprintf("compose_path must be absolute, got: %s", composePath), Hint: "give the compose file by its absolute path"}
+	}
 	if _, err := os.Stat(composePath); err != nil {
-		return fmt.Errorf("compose file not found: %s", composePath)
+		return nil, &Problem{Kind: ProblemComposeNotFound, Message: fmt.Sprintf("compose file not found: %s", composePath), Hint: "check the path, and that the compose file still exists where the stack was started from"}
 	}
 
 	opts, err := cli.NewProjectOptions(
@@ -64,46 +159,71 @@ func Validate(composePath, service, imageTag string, logFn func(string)) error {
 		}),
 	)
 	if err != nil {
-		return fmt.Errorf("validate: compose options: %w", err)
+		return nil, &Problem{Kind: ProblemComposeInvalid, Message: fmt.Sprintf("validate: compose options: %v", err), Hint: "fix the compose file's environment or .env settings"}
 	}
-
 	project, err := opts.LoadProject(context.Background())
 	if err != nil {
-		return fmt.Errorf("compose file invalid: %w", err)
+		return nil, &Problem{Kind: ProblemComposeInvalid, Message: fmt.Sprintf("compose file invalid: %v", err), Hint: "run `docker compose config` next to the file to see the full error"}
 	}
+	return project, nil
+}
 
+func checkLoadedService(composePath string, project *types.Project, service string) []Problem {
 	svc, err := project.GetService(service)
 	if err != nil {
-		return fmt.Errorf("service %q not found in %s", service, composePath)
+		return []Problem{{
+			Kind:    ProblemServiceNotFound,
+			Message: fmt.Sprintf("service %q not found in %s", service, composePath),
+			Hint:    "the services in the file are: " + strings.Join(project.ServiceNames(), ", "),
+		}}
 	}
 
+	var problems []Problem
 	if len(svc.Ports) > 0 {
-		return fmt.Errorf("service must not expose ports — port bindings prevent a second instance from starting")
+		problems = append(problems, Problem{
+			Kind:    ProblemPorts,
+			Message: "service must not expose ports — port bindings prevent a second instance from starting",
+			Hint:    "remove `ports:` and publish the service through a reverse proxy on the shared network, or use `expose:`",
+		})
 	}
-
 	if svc.ContainerName != "" {
-		return fmt.Errorf("service must not set container_name — a fixed name blocks rollout scale-up")
+		problems = append(problems, Problem{
+			Kind:    ProblemContainerName,
+			Message: "service must not set container_name — a fixed name blocks rollout scale-up",
+			Hint:    "remove `container_name:`; Compose names the replicas itself",
+		})
 	}
-
 	if svc.HealthCheck == nil || svc.HealthCheck.Disable {
-		return fmt.Errorf("service must define healthcheck — required for zero-downtime rolling deploys")
+		problems = append(problems, Problem{
+			Kind:    ProblemHealthcheck,
+			Message: "service must define healthcheck — required for zero-downtime rolling deploys",
+			Hint:    "add a `healthcheck:` with a test, interval, timeout and retries that answers once the app serves",
+		})
 	}
 
 	// Check raw YAML (before variable substitution) that the image field references IMAGE_TAG.
 	// compose-go resolves ${IMAGE_TAG:-default} at load time, so svc.Image cannot be used here.
 	if svc.Image != "" {
-		rawBytes, readErr := os.ReadFile(composePath)
-		if readErr == nil {
-			var raw rawComposeFile
-			if unmarshalErr := yaml.Unmarshal(rawBytes, &raw); unmarshalErr == nil {
-				if rawSvc, ok := raw.Services[service]; ok && rawSvc.Image != "" {
-					if !strings.Contains(rawSvc.Image, "IMAGE_TAG") {
-						return fmt.Errorf("service image must reference IMAGE_TAG (got: %s)", rawSvc.Image)
-					}
-				}
-			}
+		if image := rawImage(composePath, service); image != "" && !strings.Contains(image, "IMAGE_TAG") {
+			problems = append(problems, Problem{
+				Kind:    ProblemImageTag,
+				Message: fmt.Sprintf("service image must reference IMAGE_TAG (got: %s)", image),
+				Hint:    fmt.Sprintf("set `image: ${IMAGE_TAG:-%s}` so a deploy can replace the image", image),
+			})
 		}
 	}
+	return problems
+}
 
-	return nil
+// rawImage is the image field of service as written in the file, before variable substitution; "" when unreadable.
+func rawImage(composePath, service string) string {
+	rawBytes, err := os.ReadFile(composePath)
+	if err != nil {
+		return ""
+	}
+	var raw rawComposeFile
+	if err := yaml.Unmarshal(rawBytes, &raw); err != nil {
+		return ""
+	}
+	return raw.Services[service].Image
 }

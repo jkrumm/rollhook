@@ -1,6 +1,8 @@
 title: "rollhook rollback, a dry run, and validate"
 seat: {role: lead, moveUp: true}
 prio: 76
+issue: 8080
+outcome: done
 needs: ["lean-cutover", "lean-cli"]
 facts:
   why: |-

@@ -19,7 +19,7 @@ const (
 	labelProject     = "com.docker.compose.project"
 	labelService     = "com.docker.compose.service"
 	labelConfigFiles = "com.docker.compose.project.config_files"
-	labelAllowedRepo = "rollhook.allowed_repos"
+	labelAllowedRepo = steps.LabelAllowedRepos
 
 	// serviceJobHistory bounds the jobs read per service for last_job and rollback_to.
 	serviceJobHistory = 100

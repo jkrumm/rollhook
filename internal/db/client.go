@@ -60,6 +60,7 @@ func migrate(db *sql.DB) error {
 			app          TEXT NOT NULL,
 			status       TEXT NOT NULL DEFAULT 'queued',
 			image_tag    TEXT NOT NULL,
+			trigger      TEXT NOT NULL DEFAULT 'deploy',
 			compose_path TEXT,
 			service      TEXT,
 			error        TEXT,
@@ -105,6 +106,11 @@ func migrate(db *sql.DB) error {
 	if !cols["service"] {
 		if _, err := db.Exec("ALTER TABLE jobs ADD COLUMN service TEXT"); err != nil {
 			return fmt.Errorf("add service column: %w", err)
+		}
+	}
+	if !cols["trigger"] {
+		if _, err := db.Exec("ALTER TABLE jobs ADD COLUMN trigger TEXT NOT NULL DEFAULT 'deploy'"); err != nil {
+			return fmt.Errorf("add trigger column: %w", err)
 		}
 	}
 

@@ -23,7 +23,7 @@ import {
 // Measured seconds per file (a run on the dev host with the default drain delay), the weights of the split.
 // A file missing here counts as DEFAULT_SECONDS.
 const FILE_SECONDS: Record<string, number> = {
-  'tests/zero-downtime.test.ts': 26,
+  'tests/zero-downtime.test.ts': 40,
   'tests/queue.test.ts': 23,
   'tests/rollout-failure.test.ts': 21,
   'tests/push.test.ts': 40,

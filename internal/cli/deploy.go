@@ -5,15 +5,17 @@ import (
 	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"strings"
 )
 
 func runDeploy(ctx context.Context, env *Env, args []string) error {
-	var wait bool
+	var wait, dryRun bool
 	var project, service string
-	p, err := env.parse("deploy", "deploy <image> [--wait] [--project <project>] [--service <service>] [--format json|plain]",
+	p, err := env.parse("deploy", "deploy <image> [--wait | --dry-run] [--project <project>] [--service <service>] [--format json|plain]",
 		"rollhook deploy ghcr.io/acme/web:9f2c1ab --wait", args, func(fs *flag.FlagSet) {
 			fs.BoolVar(&wait, "wait", false, "follow the deploy's log and end with the job's result")
+			fs.BoolVar(&dryRun, "dry-run", false, "check the deploy without running it: print what stands in the way, exit 1 when something does")
 			fs.StringVar(&project, "project", "", "Compose project, when the image runs in more than one")
 			fs.StringVar(&service, "service", "", "Compose service, when the image runs in more than one")
 		})
@@ -23,11 +25,18 @@ func runDeploy(ctx context.Context, env *Env, args []string) error {
 	if len(p.args) != 1 {
 		return fail(ExitUsage, "rollhook deploy --help", "deploy takes one image reference, got %d arguments", len(p.args))
 	}
+	if dryRun && wait {
+		return fail(ExitUsage, "rollhook deploy --help", "--dry-run creates no job, so there is nothing for --wait to follow")
+	}
 	c, err := env.client()
 	if err != nil {
 		return err
 	}
-	res, err := c.deploy(ctx, deployRequest{ImageTag: p.args[0], Project: project, Service: service})
+	req := deployRequest{ImageTag: p.args[0], Project: project, Service: service}
+	if dryRun {
+		return env.dryRun(ctx, c, p.format, req)
+	}
+	res, err := c.deploy(ctx, req)
 	if err != nil {
 		return env.fromError(err, "rollhook status")
 	}
@@ -35,14 +44,20 @@ func runDeploy(ctx context.Context, env *Env, args []string) error {
 		return env.printQueued(p.format, res)
 	}
 
-	job, err := env.follow(ctx, c, res.JobID, func(line string) { fmt.Fprintf(env.Stderr, "%s\n", line) })
+	return env.waitJob(ctx, c, p.format, res.JobID, "deploy")
+}
+
+// waitJob follows a job's log on stderr until it ends, prints the job, and fails unless it succeeded.
+// what names the kind of job in the failure line: "deploy" or "rollback".
+func (e *Env) waitJob(ctx context.Context, c *Client, format, id, what string) error {
+	job, err := e.follow(ctx, c, id, func(line string) { fmt.Fprintf(e.Stderr, "%s\n", line) })
 	if err != nil {
 		return err
 	}
 	if !job.finished() {
 		return fail(ExitPending, "rollhook logs "+job.ID+" --follow", "job %s is still %s", job.ID, job.Status)
 	}
-	if err := env.printJob(p.format, job); err != nil {
+	if err := e.printJob(format, job); err != nil {
 		return err
 	}
 	if job.Status == "failed" {
@@ -50,9 +65,58 @@ func runDeploy(ctx context.Context, env *Env, args []string) error {
 		if job.Error != nil && *job.Error != "" {
 			reason = firstLine(*job.Error, 200)
 		}
-		return fail(ExitFailed, "rollhook logs "+job.ID, "deploy of %s failed: %s", job.App, reason)
+		return fail(ExitFailed, "rollhook logs "+job.ID, "%s of %s failed: %s", what, job.App, reason)
 	}
 	return nil
+}
+
+// dryRun asks the server what a deploy would run into, prints it, and fails when something stands in the way.
+func (e *Env) dryRun(ctx context.Context, c *Client, format string, req deployRequest) error {
+	res, err := c.deployDryRun(ctx, req)
+	if err != nil {
+		return e.fromError(err, "rollhook status")
+	}
+	if format == formatJSON {
+		if err := printJSON(e.Stdout, res); err != nil {
+			return err
+		}
+	} else {
+		verdict := "ok"
+		if !res.OK {
+			verdict = "problems"
+		}
+		fmt.Fprintf(e.Stdout, "%s  %s  %s\n", orDash(res.Service), versionStep(res.Current, res.Next), verdict)
+		printProblems(e.Stdout, res.Problems)
+	}
+	if !res.OK {
+		return fail(ExitFailed, "fix what the problems say, then rerun: rollhook deploy "+req.ImageTag+" --dry-run", "deploy of %s would fail: %s", req.ImageTag, plural(len(res.Problems), "problem"))
+	}
+	return nil
+}
+
+func orDash(s string) string {
+	if s == "" {
+		return "-"
+	}
+	return s
+}
+
+func versionStep(current, next string) string {
+	return orDash(current) + " -> " + orDash(next)
+}
+
+func plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
+}
+
+// printProblems writes each problem as its kind and message, with the fix indented under it.
+func printProblems(w io.Writer, problems []Problem) {
+	for _, p := range problems {
+		fmt.Fprintf(w, "  %s: %s\n    fix: %s\n", p.Kind, p.Message, p.Hint)
+	}
 }
 
 func (e *Env) printQueued(format string, res DeployResult) error {

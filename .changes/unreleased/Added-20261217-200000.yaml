@@ -1,0 +1,3 @@
+kind: Added
+body: "`POST /rollback` and `rollhook rollback <service>` deploy an earlier version that is still on the host as a normal, health-checked rollout; the jobs list now says whether a job was a deploy or a rollback."
+time: 2026-12-17T20:00:00.000000+01:00

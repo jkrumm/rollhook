@@ -41,6 +41,10 @@ type fake struct {
 	token, agent string
 	deployBody   deployRequest
 	deployAsync  string
+	dryRunQuery  string
+	dryRun       DryRunResult
+	rollbackBody rollbackRequest
+	rollbackCode int // POST /rollback answers this status when not 0
 	query        map[string]string
 }
 
@@ -110,6 +114,27 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, j)
+	case r.Method == http.MethodPost && r.URL.Path == "/rollback":
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		_ = json.NewDecoder(r.Body).Decode(&f.rollbackBody)
+		if f.rollbackCode != 0 {
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(f.rollbackCode)
+			_ = json.NewEncoder(w).Encode(map[string]any{"detail": "no earlier version is on the host"})
+			return
+		}
+		job := f.newJob
+		job.App = f.rollbackBody.Service
+		job.ImageTag = "ghcr.io/acme/" + f.rollbackBody.Service + ":3b1a9f0"
+		f.jobs[idNew] = &job
+		writeJSON(w, RollbackResult{JobID: idNew, App: job.App, ImageTag: job.ImageTag, Status: "queued"})
+	case r.Method == http.MethodPost && r.URL.Path == "/deploy" && r.URL.Query().Get("dry_run") == "true":
+		f.mu.Lock()
+		defer f.mu.Unlock()
+		_ = json.NewDecoder(r.Body).Decode(&f.deployBody)
+		f.dryRunQuery = r.URL.RawQuery
+		writeJSON(w, f.dryRun)
 	case r.Method == http.MethodPost && r.URL.Path == "/deploy":
 		f.mu.Lock()
 		defer f.mu.Unlock()
@@ -203,6 +228,8 @@ var verbRuns = map[string][]string{
 	"jobs":          {"jobs"},
 	"logs":          {"logs", idA},
 	"verify":        {"verify", "web", "--sha", "9f2c1ab"},
+	"rollback":      {"rollback", "web"},
+	"dry-run":       {"deploy", "ghcr.io/acme/web:9f2c1ab", "--dry-run"},
 }
 
 // An HTTP error maps to one exit code and one stderr line, whatever the verb and format.
@@ -281,7 +308,8 @@ func TestVerbs_EnvironmentAndUsage(t *testing.T) {
 	}
 	usage := [][]string{
 		{"status", "a", "b"}, {"status", "--nope"}, {"status", "--format", "xml"},
-		{"deploy"}, {"deploy", "a", "b"},
+		{"deploy"}, {"deploy", "a", "b"}, {"deploy", "a", "--dry-run", "--wait"},
+		{"rollback"}, {"rollback", "a", "b"}, {"validate"}, {"validate", "a", "b"},
 		{"jobs", "extra"}, {"jobs", "--status", "weird"}, {"jobs", "--limit", "-1"}, {"jobs", "--limit", "x"},
 		{"logs"}, {"logs", "ab"},
 		{"verify"}, {"verify", "web"}, {"verify", "web", "--sha", "abc"}, {"verify", "web", "--sha", "zzzzzzzz"}, {"verify", "a", "b", "--sha", "9f2c1ab"},
@@ -297,7 +325,7 @@ func TestVerbs_EnvironmentAndUsage(t *testing.T) {
 }
 
 func TestVerbs_HelpHasOneExample(t *testing.T) {
-	for _, name := range []string{"status", "deploy", "jobs", "logs", "verify", "version"} {
+	for _, name := range []string{"status", "deploy", "rollback", "validate", "jobs", "logs", "verify", "version"} {
 		for _, flagName := range []string{"--help", "-h"} {
 			res := callAs(t, Env{}, name, flagName)
 			if res.code != ExitOK || res.errOut != "" {

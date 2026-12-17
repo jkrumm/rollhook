@@ -5,16 +5,32 @@
  * Webhook-driven rolling deployment orchestrator for Docker Compose stacks
  * OpenAPI spec version: 0.1.0
  */
+import type { Problem } from './problem';
 
 export interface DeployOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** App name derived from image_tag (last path segment before the colon) */
-  app: string;
+  /** App name derived from image_tag (last path segment before the colon); absent on a dry run */
+  app?: string;
+  /** Dry run only: the compose file of that service */
+  compose_path?: string;
+  /** Dry run only: the tag the service runs now; empty when it runs a digest */
+  current?: string;
   /** Error message present only when status is failed */
   error?: string;
-  /** Unique job identifier (UUID) */
-  job_id: string;
-  /** Job status: queued, running, success, or failed */
-  status: string;
+  /** Unique job identifier (UUID); absent on a dry run */
+  job_id?: string;
+  /** Dry run only: the tag the deploy would roll out */
+  next?: string;
+  /** Dry run only: true when the deploy would start, false when problems stand in the way */
+  ok?: boolean;
+  /**
+     * Dry run only: what stands in the way, empty when ok
+     * @nullable
+     */
+  problems?: Problem[] | null;
+  /** Dry run only: the Compose service the deploy would roll out */
+  service?: string;
+  /** Job status: queued, running, success, or failed; absent on a dry run */
+  status?: string;
 }

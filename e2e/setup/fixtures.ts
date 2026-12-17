@@ -29,6 +29,7 @@ export interface JobResult {
   id: string
   app: string
   image_tag: string
+  trigger?: string
   status: JobStatus
   created_at: string
   updated_at: string

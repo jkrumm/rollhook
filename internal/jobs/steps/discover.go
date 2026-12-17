@@ -39,6 +39,7 @@ type DiscoveryResult struct {
 	Project     string
 	Labels      map[string]string // all labels from the discovered container
 	Image       string            // image repository (no tag) the discovered container runs
+	ImageRef    string            // image reference the discovered container was created from
 }
 
 // Discover finds the running Compose container whose image matches imageTag
@@ -71,6 +72,7 @@ func Discover(ctx context.Context, api dockerpkg.API, imageTag string, target Ta
 		return nil, err
 	}
 	result.Image = ExtractImageName(match.Image)
+	result.ImageRef = match.Image
 	return result, nil
 }
 
