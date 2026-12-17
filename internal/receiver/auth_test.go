@@ -1,0 +1,137 @@
+package receiver
+
+import (
+	"encoding/base64"
+	"net/http"
+	"strings"
+	"testing"
+	"time"
+)
+
+func TestPingNeedsCredentials(t *testing.T) {
+	env := newEnv(t)
+	c := env.client(t)
+
+	resp := c.with("", "").do("GET", "/v2/", nil)
+	if got := resp.Header.Get("WWW-Authenticate"); !strings.HasPrefix(got, "Basic ") {
+		t.Errorf("WWW-Authenticate = %q", got)
+	}
+	body := expect(t, resp, 401)
+	if !strings.Contains(body, "UNAUTHORIZED") {
+		t.Errorf("body = %s", body)
+	}
+	expect(t, c.do("GET", "/v2/", nil), 200)
+	expect(t, c.do("GET", "/v2", nil), 200)
+	expect(t, c.with("wrong", "").do("GET", "/v2/", nil), 401)
+}
+
+func TestBearerAndBasicAreAccepted(t *testing.T) {
+	env := newEnv(t)
+	c := env.client(t)
+	expect(t, c.with("", "").do("GET", "/v2/", nil, "Authorization", "Bearer "+testSecret), 200)
+	for _, user := range []string{"", "rollhook", "anyone"} {
+		basic := "Basic " + base64.StdEncoding.EncodeToString([]byte(user+":"+testSecret))
+		expect(t, c.with("", "").do("GET", "/v2/", nil, "Authorization", basic), 200)
+	}
+	for _, bad := range []string{"Bearer ", "Basic !!!", "Basic " + base64.StdEncoding.EncodeToString([]byte("nocolon")), "Basic " + base64.StdEncoding.EncodeToString([]byte("user:")), "Token x"} {
+		expect(t, c.with("", "").do("GET", "/v2/", nil, "Authorization", bad), 401)
+	}
+}
+
+func TestScopedTokenIsBoundToHostAndRepository(t *testing.T) {
+	env := newEnv(t)
+	c := env.client(t)
+	tok := MintRegistryToken(testSecret, "good.example/team/app")
+
+	// The request's Host is the token's host: allowed for its repository only.
+	scoped := c.with(tok, "good.example")
+	expect(t, scoped.do("POST", "/v2/team/app/blobs/uploads/", nil), 202)
+	expect(t, scoped.do("POST", "/v2/team/other/blobs/uploads/", nil), 403)
+	expect(t, scoped.do("GET", "/v2/", nil), 200) // ping: any valid token
+
+	// A forged Host header cannot reach a repository of the token's name.
+	forged := c.with(tok, "evil.example")
+	body := expect(t, forged.do("POST", "/v2/team/app/blobs/uploads/", nil), 403)
+	if !strings.Contains(body, "DENIED") {
+		t.Errorf("body = %s", body)
+	}
+}
+
+func TestPublicURLHostWinsOverTheHostHeader(t *testing.T) {
+	env := newEnv(t, func(cfg *Config) { cfg.PublicURL = "https://good.example:8443/" })
+	c := env.client(t)
+	tok := MintRegistryToken(testSecret, "good.example:8443/team/app")
+
+	// Whatever Host a client sends, the reference is named under the configured host.
+	for _, host := range []string{"good.example:8443", "evil.example", ""} {
+		expect(t, c.with(tok, host).do("POST", "/v2/team/app/blobs/uploads/", nil), 202)
+	}
+	expect(t, c.with(MintRegistryToken(testSecret, "evil.example/team/app"), "evil.example").
+		do("POST", "/v2/team/app/blobs/uploads/", nil), 403)
+}
+
+func TestScopedTokenRejections(t *testing.T) {
+	env := newEnv(t)
+	c := env.client(t)
+	repo := strings.TrimPrefix(env.srv.URL, "http://") + "/app"
+
+	expired := mintToken(testSecret, repo, env.clock.Now().Add(-time.Hour))
+	other := MintRegistryToken("another-secret", repo)
+	expect(t, c.with(expired, "").do("POST", "/v2/app/blobs/uploads/", nil), 401)
+	expect(t, c.with(other, "").do("POST", "/v2/app/blobs/uploads/", nil), 401)
+
+	// A token is checked against the receiver's clock, so it expires on it.
+	fresh := mintToken(testSecret, repo, env.clock.Now())
+	expect(t, c.with(fresh, "").do("POST", "/v2/app/blobs/uploads/", nil), 202)
+	env.clock.Advance(registryTokenTTL + time.Minute)
+	expect(t, c.with(fresh, "").do("POST", "/v2/app/blobs/uploads/", nil), 401)
+}
+
+func TestScopedTokenIsNotAcceptedOffRoute(t *testing.T) {
+	env := newEnv(t)
+	c := env.client(t)
+	tok := MintRegistryToken(testSecret, "good.example/app")
+	expect(t, c.with(tok, "good.example").do("GET", "/v2/_catalog", nil), 403)
+	expect(t, c.do("GET", "/v2/_catalog", nil), 404)
+}
+
+func TestNewRefusesAnEmptySecret(t *testing.T) {
+	// An empty secret would let the credential ":" in.
+	if _, err := New(Config{Dir: t.TempDir(), Loader: &fakeDaemon{}}); err == nil {
+		t.Fatal("New accepted an empty secret")
+	}
+	if _, err := New(Config{Dir: t.TempDir(), Secret: "s"}); err == nil {
+		t.Fatal("New accepted no loader")
+	}
+}
+
+func TestEverythingElseIs404WithAnOCIErrorBody(t *testing.T) {
+	env := newEnv(t)
+	c := env.client(t)
+	img := buildImage(mediaOCIManifest, "readable")
+	img.push(c, "app")
+	expect(t, c.putManifest("app", "v1", img.mediaType, img.manifest), 201)
+
+	for _, req := range []struct{ method, path string }{
+		{"GET", "/v2/app/manifests/v1"},
+		{"HEAD", "/v2/app/manifests/v1"},
+		{"GET", "/v2/app/blobs/" + sum(img.config)},
+		{"GET", "/v2/app/tags/list"},
+		{"GET", "/v2/_catalog"},
+		{"DELETE", "/v2/app/manifests/v1"},
+		{"GET", "/v2/app/blobs/uploads/" + strings.Repeat("0", 32)},
+		{"PUT", "/v2/app/blobs/" + sum(img.config)},
+	} {
+		resp := c.do(req.method, req.path, nil)
+		if resp.StatusCode != http.StatusNotFound {
+			t.Errorf("%s %s = %d, want 404", req.method, req.path, resp.StatusCode)
+		}
+		if req.method == "HEAD" {
+			resp.Body.Close()
+			continue
+		}
+		if body := expect(t, resp, 404); !strings.Contains(body, `"errors"`) {
+			t.Errorf("%s %s body = %s", req.method, req.path, body)
+		}
+	}
+}
