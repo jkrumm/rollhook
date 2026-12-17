@@ -79,7 +79,7 @@ go-lint:
 
 # Unreachable functions, tests counted as entry points (-test): the fakes in dockertest and telemetrytest are reached from tests.
 go-deadcode:
-	@out="$$(go run golang.org/x/tools/cmd/deadcode@$(DEADCODE_VERSION) -test ./... 2>&1)"; test -z "$$out" || { echo "$$out"; echo "deadcode: unreachable functions above: delete them"; exit 1; }
+	@out="$$(go run golang.org/x/tools/cmd/deadcode@$(DEADCODE_VERSION) -test ./...)" || exit 1; test -z "$$out" || { echo "$$out"; echo "deadcode: unreachable functions above: delete them"; exit 1; }
 
 go-openapi:
 	go run ./cmd/gendocs 2>/dev/null > $(OPENAPI_FRESH)
