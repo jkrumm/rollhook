@@ -1,7 +1,9 @@
 title: "A push receiver that loads images straight into Docker"
-seat: {role: lead, moveUp: true}
+seat: { role: lead, moveUp: true }
 prio: 88
-needs: ["lean-moby"]
+needs: [ "lean-moby" ]
+issue: 8027
+outcome: done
 facts:
   why: |-
     RollHook bundles a full registry (212 MB binary, a second copy of every image on disk) only to pull from itself. The owner, 2026-12-16: "overcomplicated and too heavy". A stdlib Go receiver took real pushes and loaded them in a proof on 2026-12-17.
