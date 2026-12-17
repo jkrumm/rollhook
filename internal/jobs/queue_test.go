@@ -41,6 +41,30 @@ func TestQueue_FIFO(t *testing.T) {
 	}
 }
 
+// A second Drain after a timeout waits for the same jobs instead of reporting success.
+func TestQueue_DrainAgainWaitsAfterTimeout(t *testing.T) {
+	q := jobs.NewQueue(context.Background())
+	release := make(chan struct{})
+	mustEnqueue(t, q, func(_ context.Context) { <-release })
+
+	if q.Drain(20 * time.Millisecond) {
+		t.Fatal("Drain returned true while a job was running")
+	}
+	if q.Drain(20 * time.Millisecond) {
+		t.Fatal("a second Drain returned true while a job was running")
+	}
+	if !q.Draining() {
+		t.Error("Draining() = false after Drain")
+	}
+	if err := q.Enqueue(func(context.Context) {}); !errors.Is(err, jobs.ErrQueueDrained) {
+		t.Errorf("Enqueue after Drain = %v, want ErrQueueDrained", err)
+	}
+	close(release)
+	if !q.Drain(5 * time.Second) {
+		t.Fatal("Drain did not see the job finish")
+	}
+}
+
 func TestQueue_Sequential(t *testing.T) {
 	q := jobs.NewQueue(context.Background())
 	var active atomic.Int32

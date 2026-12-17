@@ -124,7 +124,13 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 		}
 
 		if err := exec.Submit(job); err != nil {
-			if errors.Is(err, jobspkg.ErrQueueFull) || errors.Is(err, jobspkg.ErrQueueDrained) {
+			if errors.Is(err, jobspkg.ErrQueueDrained) {
+				return nil, huma.ErrorWithHeaders(
+					huma.NewError(http.StatusServiceUnavailable, "server is shutting down, try again shortly"),
+					http.Header{"Retry-After": {"10"}},
+				)
+			}
+			if errors.Is(err, jobspkg.ErrQueueFull) {
 				return nil, huma.NewError(http.StatusServiceUnavailable, "server busy, try again later")
 			}
 			return nil, huma.NewError(http.StatusInternalServerError, err.Error())

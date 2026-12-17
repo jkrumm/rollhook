@@ -1,0 +1,3 @@
+kind: Fixed
+body: A restart or docker stop no longer leaves a half-finished rollout behind - the server waits for the running deploy inside the 3 minute grace period, cleans up if it must cancel it, and answers 503 with Retry-After to new pushes and deploys meanwhile.
+time: 2026-12-17T20:30:00.000000+01:00

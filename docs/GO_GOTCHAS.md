@@ -160,6 +160,14 @@ Two knobs change the failure shape; neither makes a dependency-driven healthchec
 
 ---
 
+## Shutdown
+
+### The whole shutdown fits `stop_grace_period: 3m`
+
+Docker SIGKILLs the server when it runs past the grace period. A kill in the middle of a rollout leaves the old and the new containers running, and the next deploy doubles that number. The numbers are one const block in `cmd/rollhook/main.go`: 3 s for the proxy to see `/health` 503, a 140 s drain, 20 s for the rollout's cleanup after a cancel, 10 s for the HTTP server, 173 s in all (`TestShutdownFitsTheGracePeriod` keeps the sum under 180 s).
+
+During the drain `POST /deploy` and a new upload or load (`POST .../blobs/uploads/`, `PUT .../manifests/<tag>`) answer 503 with `Retry-After`; a request that continues an upload or reads is let in, and a load already running finishes. When the drain runs out the job context is cancelled: the running rollout rolls back its new containers (`cleanupNewContainers`, its own context), and jobs still queued are failed as `interrupted` without starting. `Executor.Shutdown` waits for that cleanup; `Queue.Drain` may be called twice and waits both times.
+
 ## Dockerfile
 
 ### Multi-stage: the runner is Alpine too

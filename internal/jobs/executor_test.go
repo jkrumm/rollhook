@@ -6,6 +6,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -61,6 +62,88 @@ func TestExecute_SkipPullNeverPulls(t *testing.T) {
 		if !skip && !pulled {
 			t.Errorf("without SkipPull the job must pull; err=%v log=%s", err, log)
 		}
+	}
+}
+
+func newShutdownExecutor(t *testing.T, ctx context.Context) *Executor {
+	t.Helper()
+	sqlDB, err := db.Open(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { sqlDB.Close() })
+	return &Executor{
+		docker:  dockertest.New(),
+		store:   db.NewStore(sqlDB),
+		queue:   NewQueue(ctx),
+		dataDir: t.TempDir(),
+		notify:  func(context.Context, notifier.Config, db.Job) {},
+	}
+}
+
+// After the drain ran out, Shutdown cancels the running job and waits for the
+// cleanup it does on its way out; a job still queued is failed as interrupted and
+// never starts; a job offered after the drain is refused without a row.
+func TestShutdown_CancelWaitsForCleanupAndInterruptsQueuedJobs(t *testing.T) {
+	jobCtx, cancelJobs := context.WithCancel(context.Background())
+	defer cancelJobs()
+	e := newShutdownExecutor(t, jobCtx)
+
+	running := make(chan struct{})
+	var cleanedUp atomic.Bool
+	if err := e.queue.Enqueue(func(ctx context.Context) {
+		close(running)
+		<-ctx.Done()
+		time.Sleep(150 * time.Millisecond) // the rollout's own cleanup
+		cleanedUp.Store(true)
+	}); err != nil {
+		t.Fatal(err)
+	}
+	<-running
+
+	queued := NewJob("registry.example.com/org/queued:v1")
+	if err := e.Submit(queued); err != nil {
+		t.Fatal(err)
+	}
+
+	if e.Shutdown(50*time.Millisecond, 5*time.Second, cancelJobs) {
+		t.Fatal("Shutdown reported a clean drain although the job was still running")
+	}
+	if !cleanedUp.Load() {
+		t.Error("Shutdown returned before the cancelled job finished its cleanup")
+	}
+
+	got, err := e.store.Get(queued.ID)
+	if err != nil || got == nil {
+		t.Fatalf("get queued job: %v", err)
+	}
+	if got.Status != db.StatusFailed || got.Error == nil || !strings.Contains(*got.Error, "interrupted") {
+		t.Errorf("queued job = %s / %v, want failed with an interrupted error", got.Status, got.Error)
+	}
+
+	late := NewJob("registry.example.com/org/late:v1")
+	if err := e.Submit(late); !errors.Is(err, ErrQueueDrained) {
+		t.Errorf("Submit after the drain = %v, want ErrQueueDrained", err)
+	}
+	if row, _ := e.store.Get(late.ID); row != nil {
+		t.Errorf("a refused job left a row behind: %+v", row)
+	}
+}
+
+// A drain that finishes in time cancels nothing.
+func TestShutdown_CleanDrainDoesNotCancel(t *testing.T) {
+	jobCtx, cancelJobs := context.WithCancel(context.Background())
+	defer cancelJobs()
+	e := newShutdownExecutor(t, jobCtx)
+	if err := e.queue.Enqueue(func(context.Context) { time.Sleep(20 * time.Millisecond) }); err != nil {
+		t.Fatal(err)
+	}
+	cancelled := false
+	if !e.Shutdown(5*time.Second, time.Second, func() { cancelled = true }) {
+		t.Fatal("Shutdown reported an unclean drain")
+	}
+	if cancelled {
+		t.Error("Shutdown cancelled the jobs although the drain finished")
 	}
 }
 

@@ -56,6 +56,9 @@ services:
       # Set COMPOSE_DIR in your .env to the directory where this compose.yml lives.
       - ${COMPOSE_DIR}:${COMPOSE_DIR}:ro
       - rollhook-data:/data
+    # Required: RollHook's shutdown is sized to it (cmd/rollhook/main.go: 3 s for the proxy, 140 s drain, 20 s
+    # cleanup after a cancel, 10 s HTTP = 173 s). A longer grace period is harmless; a shorter one SIGKILLs a
+    # rollout in the middle and leaves the old and the new containers running.
     stop_grace_period: 3m
     # Health probes are split, and the split is load-bearing:
     #   /health  liveness — the image's HEALTHCHECK and the Traefik label below.

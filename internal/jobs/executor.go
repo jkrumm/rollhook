@@ -66,6 +66,10 @@ func NewJob(imageTag string) db.Job {
 // Submit persists job in the database, writes the initial log entry, and
 // enqueues asynchronous execution. Returns immediately.
 func (e *Executor) Submit(job db.Job) error {
+	// Refused before anything is recorded: a job nobody will run must leave no row behind.
+	if e.queue.Draining() {
+		return fmt.Errorf("executor: %w", ErrQueueDrained)
+	}
 	if err := db.EnsureLogDir(e.dataDir); err != nil {
 		return fmt.Errorf("executor: ensure log dir: %w", err)
 	}
@@ -77,6 +81,11 @@ func (e *Executor) Submit(job db.Job) error {
 	_ = db.AppendLog(logPath, fmt.Sprintf("[queue] Deployment queued: %s @ %s", job.App, job.ImageTag))
 
 	if err := e.queue.Enqueue(func(ctx context.Context) { e.run(ctx, job) }); err != nil {
+		// Drain won the race between the check above and here: the row exists, so close it.
+		msg := "not run: " + err.Error()
+		if updErr := e.store.UpdateStatus(job.ID, db.StatusFailed, &msg); updErr != nil {
+			slog.Error("fail refused job", "job", job.ID, "err", updErr)
+		}
 		return fmt.Errorf("executor: %w", err)
 	}
 	return nil
@@ -84,6 +93,17 @@ func (e *Executor) Submit(job db.Job) error {
 
 func (e *Executor) run(ctx context.Context, job db.Job) {
 	logPath := db.LogPath(e.dataDir, job.ID)
+
+	// The jobs context is cancelled when the shutdown drain ran out. A job still waiting
+	// then never starts: it is failed as interrupted, like one a restart finds in the queue.
+	if ctx.Err() != nil {
+		msg := "interrupted: server shut down before the job started"
+		_ = db.AppendLog(logPath, "[executor] ERROR: "+msg)
+		if err := e.store.UpdateStatus(job.ID, db.StatusFailed, &msg); err != nil {
+			slog.Error("fail interrupted job", "job", job.ID, "err", err)
+		}
+		return
+	}
 
 	// Open log file once for the full job duration — avoids open/write/close per line.
 	// The SSE reader opens independently with O_RDONLY so there is no conflict.
@@ -112,6 +132,9 @@ func (e *Executor) run(ctx context.Context, job db.Job) {
 	if err := e.execute(ctx, job, log); err != nil {
 		finalStatus = db.StatusFailed
 		msg := err.Error()
+		if ctx.Err() != nil {
+			msg = "interrupted: server shut down while the job was running: " + msg
+		}
 		finalErr = &msg
 		log(fmt.Sprintf("[executor] ERROR: %s", msg))
 	} else {
@@ -180,6 +203,23 @@ func (e *Executor) Drain(timeout time.Duration) bool {
 	case <-time.After(time.Until(deadline)):
 		return false
 	}
+}
+
+// Shutdown ends the executor's work within drain + cancelWait. It stops accepting
+// jobs and gives the running and queued ones drain to finish. Past that it calls
+// cancel, which interrupts the running job and fails the queued ones as interrupted,
+// and waits up to cancelWait for the rollout's own cleanup to complete.
+// Returns true when everything finished before the cancel.
+func (e *Executor) Shutdown(drain, cancelWait time.Duration, cancel func()) bool {
+	if e.Drain(drain) {
+		return true
+	}
+	slog.Warn("shutdown: drain timed out, cancelling jobs", "drain", drain)
+	cancel()
+	if !e.Drain(cancelWait) {
+		slog.Error("shutdown: the running job did not finish its cleanup in time", "wait", cancelWait)
+	}
+	return false
 }
 
 func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) error {
