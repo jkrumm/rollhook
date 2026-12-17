@@ -64,7 +64,7 @@ The marketing site (`rollhook.com`) is separate: `.github/workflows/deploy-marke
 
 **huma response status:** always set `out.Status = http.StatusOK` immediately after `out := &FooOutput{}`. Zero value → `WriteHeader(0)` → panic.
 
-**RollHook compose `stop_grace_period: 3m`** — the 10 s default SIGKILLs a deploy; shutdown is sized to it (`docs/GO_GOTCHAS.md`).
+**RollHook compose `stop_grace_period: 3m`** — required: the 10 s default SIGKILLs a deploy. Sizing: `docs/GO_GOTCHAS.md`.
 
 **SQLite:** `SetMaxOpenConns(1)` is the fix for `SQLITE_BUSY`, not `busy_timeout`. `busy_timeout` is per-connection and new pool connections don't inherit it.
 

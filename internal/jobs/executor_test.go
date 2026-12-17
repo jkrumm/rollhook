@@ -83,11 +83,17 @@ func newShutdownExecutor(t *testing.T, ctx context.Context) *Executor {
 
 // After the drain ran out, Shutdown cancels the running job and waits for the
 // cleanup it does on its way out; a job still queued is failed as interrupted and
-// never starts; a job offered after the drain is refused without a row.
+// never starts and is notified as failed; a job offered after the drain is refused without a row.
 func TestShutdown_CancelWaitsForCleanupAndInterruptsQueuedJobs(t *testing.T) {
 	jobCtx, cancelJobs := context.WithCancel(context.Background())
 	defer cancelJobs()
 	e := newShutdownExecutor(t, jobCtx)
+	var notified atomic.Int32
+	e.notify = func(_ context.Context, _ notifier.Config, job db.Job) {
+		if job.Status == db.StatusFailed {
+			notified.Add(1)
+		}
+	}
 
 	running := make(chan struct{})
 	var cleanedUp atomic.Bool
@@ -117,8 +123,15 @@ func TestShutdown_CancelWaitsForCleanupAndInterruptsQueuedJobs(t *testing.T) {
 	if err != nil || got == nil {
 		t.Fatalf("get queued job: %v", err)
 	}
-	if got.Status != db.StatusFailed || got.Error == nil || !strings.Contains(*got.Error, "interrupted") {
-		t.Errorf("queued job = %s / %v, want failed with an interrupted error", got.Status, got.Error)
+	// "before the job started": the early return wrote it, not the error path of a job that ran.
+	if got.Status != db.StatusFailed || got.Error == nil || !strings.Contains(*got.Error, "interrupted: server shut down before the job started") {
+		t.Errorf("queued job = %s / %v, want failed, interrupted before it started", got.Status, got.Error)
+	}
+	if logs, _ := os.ReadFile(db.LogPath(e.dataDir, queued.ID)); strings.Contains(string(logs), "[discover]") {
+		t.Errorf("the queued job ran after the cancel: %s", logs)
+	}
+	if n := notified.Load(); n != 1 {
+		t.Errorf("failure notifications for the interrupted queued job = %d, want 1", n)
 	}
 
 	late := NewJob("registry.example.com/org/late:v1")
