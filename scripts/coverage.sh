@@ -32,8 +32,9 @@ awk -v module="$module" -v total_min="$total_min" -v pkg_min="$pkg_min" -v gener
     base = pkg
     sub(".*/", "", base)
     if (pkg == "cmd/gendocs" || base ~ /test$/) next
-    stmts[pkg] += $2
-    if ($3 > 0) covered[pkg] += $2
+    # A block can appear more than once (a test binary that runs another): it counts once, covered if any copy was hit.
+    if (!($1 in seen)) { seen[$1] = 1; stmts[pkg] += $2 }
+    if ($3 > 0 && !($1 in hit)) { hit[$1] = 1; covered[pkg] += $2 }
   }
   END {
     failed = 0
@@ -41,11 +42,11 @@ awk -v module="$module" -v total_min="$total_min" -v pkg_min="$pkg_min" -v gener
       pct = 100 * covered[pkg] / stmts[pkg]
       printf "%-28s %5.1f%%  (%d of %d statements)\n", pkg, pct, covered[pkg], stmts[pkg]
       if (pct < pkg_min) { printf "FAIL %s: %.1f%% is below the package floor of %s%%\n", pkg, pct, pkg_min; failed = 1 }
-      if (pkg ~ /^internal\//) { all += stmts[pkg]; hit += covered[pkg] }
+      if (pkg ~ /^internal\//) { all += stmts[pkg]; hits += covered[pkg] }
     }
     if (all == 0) { print "FAIL: no statements under internal/ in the profile"; exit 1 }
-    total = 100 * hit / all
-    printf "internal/ total              %5.1f%%  (%d of %d statements)\n", total, hit, all
+    total = 100 * hits / all
+    printf "internal/ total              %5.1f%%  (%d of %d statements)\n", total, hits, all
     if (total < total_min) { printf "FAIL internal/: %.1f%% is below the floor of %s%%\n", total, total_min; failed = 1 }
     exit failed
   }
