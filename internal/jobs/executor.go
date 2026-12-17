@@ -78,7 +78,11 @@ func (e *Executor) Submit(job db.Job) error {
 	}
 
 	logPath := db.LogPath(e.dataDir, job.ID)
-	_ = db.AppendLog(logPath, fmt.Sprintf("[queue] Deployment queued: %s @ %s", job.App, job.ImageTag))
+	what := "Deployment"
+	if job.Trigger == db.TriggerRollback {
+		what = "Rollback"
+	}
+	_ = db.AppendLog(logPath, fmt.Sprintf("[queue] %s queued: %s @ %s", what, job.App, job.ImageTag))
 
 	if err := e.queue.Enqueue(func(ctx context.Context) { e.run(ctx, job) }); err != nil {
 		// Drain won the race between the check above and here: the row exists, so close it.

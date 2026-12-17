@@ -36,6 +36,39 @@ func makeJob(id, app, imageTag string) Job {
 	}
 }
 
+func TestMigrate_AddsTriggerToAnOlderTable(t *testing.T) {
+	database, err := sql.Open("sqlite", ":memory:")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { database.Close() })
+	database.SetMaxOpenConns(1)
+	if _, err := database.Exec(`CREATE TABLE jobs (id TEXT PRIMARY KEY, app TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued',
+		image_tag TEXT NOT NULL, compose_path TEXT, service TEXT, error TEXT,
+		created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := database.Exec(`INSERT INTO jobs (id, app, image_tag) VALUES ('old', 'web', 'web:v1')`); err != nil {
+		t.Fatal(err)
+	}
+	if err := migrate(database); err != nil {
+		t.Fatalf("migrate: %v", err)
+	}
+	store := NewStore(database)
+	old, err := store.Get("old")
+	if err != nil || old == nil || old.Trigger != TriggerDeploy {
+		t.Errorf("old job = %+v (%v), want trigger deploy", old, err)
+	}
+	job := makeJob("new", "web", "web:v0")
+	job.Trigger = TriggerRollback
+	if err := store.Insert(job); err != nil {
+		t.Fatal(err)
+	}
+	if got, _ := store.Get("new"); got == nil || got.Trigger != TriggerRollback {
+		t.Errorf("rollback job = %+v", got)
+	}
+}
+
 // strPtr is a test helper to get a *string from a literal.
 func strPtr(s string) *string { return &s }
 

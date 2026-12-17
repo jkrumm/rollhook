@@ -8,6 +8,7 @@ import {
   TRAEFIK_URL,
   webhookHeaders,
   HELLO_IMAGE,
+  HELLO_PROJECT,
 } from '../setup/fixtures.ts'
 
 const IMAGE_V1 = `${REGISTRY_HOST}/${HELLO_IMAGE}:v1`
@@ -123,5 +124,79 @@ describe('zero-downtime rolling deployment', () => {
   it('exactly one container is running after deployment', () => {
     // Rolling update must not leave extra containers behind
     expect(getContainerCount()).toBe(1)
+  })
+})
+
+// A rollback is a normal deploy of the older image that sits on the host: the same rollout, so the same promise.
+describe('rollback', () => {
+  it('returns to v1 with no failed request, and records the job as a rollback', async () => {
+    const services = (await (
+      await fetch(`${BASE_URL}/services`, { headers: adminHeaders() })
+    ).json()) as {
+      project: string
+      service: string
+      version: string
+      rollback_to: string[]
+    }[]
+    const hello = services.find((s) => s.project === HELLO_PROJECT && s.service === 'hello-world')
+    expect(hello?.version).toBe('v2')
+    expect(hello?.rollback_to[0]).toBe('v1')
+
+    const errors: string[] = []
+    const versions: string[] = []
+    const poller = setInterval(async () => {
+      try {
+        const res = await fetch(`${TRAEFIK_URL}/version`)
+        if (!res.ok) {
+          errors.push(`HTTP ${res.status}`)
+          return
+        }
+        versions.push(((await res.json()) as { version: string }).version)
+      } catch (err) {
+        errors.push(err instanceof Error ? err.message : String(err))
+      }
+    }, 50)
+
+    const res = await fetch(`${BASE_URL}/rollback?async=true`, {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify({ service: 'hello-world', project: HELLO_PROJECT }),
+    })
+    expect(res.status).toBe(200)
+    const { job_id, image_tag } = (await res.json()) as { job_id: string; image_tag: string }
+    expect(image_tag).toBe(IMAGE_V1)
+
+    const job = await pollJobUntilDone(job_id, 90_000)
+    // Traefik needs a healthcheck interval to route to the new container.
+    await new Promise((resolve) => setTimeout(resolve, 3_000))
+    clearInterval(poller)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+
+    expect(job.status).toBe('success')
+    expect(job.trigger).toBe('rollback')
+    expect(errors).toHaveLength(0)
+    expect(versions).toContain('v2')
+    expect(versions).toContain('v1')
+
+    const after = await fetch(`${TRAEFIK_URL}/version`)
+    expect(((await after.json()) as { version: string }).version).toBe('v1')
+    expect(getContainerCount()).toBe(1)
+
+    const logText = await (
+      await fetch(`${BASE_URL}/jobs/${job_id}/logs`, { headers: adminHeaders() })
+    ).text()
+    expect(logText).toContain('[pull] ')
+    expect(logText).toContain('not pulling')
+    expect(logText).not.toContain('[executor] ERROR:')
+  }, 120_000)
+
+  it('refuses an image that is not on the host with the tags that are', async () => {
+    const res = await fetch(`${BASE_URL}/rollback?async=true`, {
+      method: 'POST',
+      headers: adminHeaders(),
+      body: JSON.stringify({ service: 'hello-world', project: HELLO_PROJECT, to: 'v-gone' }),
+    })
+    expect(res.status).toBe(409)
+    expect(await res.text()).toContain('available to roll back to')
   })
 })

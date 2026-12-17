@@ -177,21 +177,22 @@ The alternative is [docker-socket-proxy](https://github.com/Tecnativa/docker-soc
 
 Interactive docs at `/openapi` on your running instance. Key routes:
 
-| Method | Route             | Auth         | Description                                                        |
-| ------ | ----------------- | ------------ | ------------------------------------------------------------------ |
-| `POST` | `/auth/token`     | OIDC JWT     | Exchange OIDC token for registry credential + scoped deploy token  |
-| `POST` | `/deploy`         | bearer       | Trigger deploy (`?async=true` to not block)                        |
-| `GET`  | `/services`       | bearer       | Deployable services: what runs, last job, versions to roll back to |
-| `GET`  | `/jobs/{id}`      | bearer       | Job status + metadata                                              |
-| `GET`  | `/jobs/{id}/logs` | bearer       | SSE log stream                                                     |
-| `GET`  | `/jobs`           | bearer       | History (`?app=&status=&limit=`)                                   |
-| `GET`  | `/health`         | none         | Liveness — `{ status, version }`                                   |
-| `GET`  | `/ready`          | none         | Readiness — `{ status, docker }`                                   |
-| `*`    | `/v2/*`           | bearer/basic | OCI push target (push only; other requests answer 404)             |
+| Method | Route             | Auth         | Description                                                           |
+| ------ | ----------------- | ------------ | --------------------------------------------------------------------- |
+| `POST` | `/auth/token`     | OIDC JWT     | Exchange OIDC token for registry credential + scoped deploy token     |
+| `POST` | `/deploy`         | bearer       | Trigger deploy (`?async=true` to not block, `?dry_run=true` to check) |
+| `POST` | `/rollback`       | bearer       | Redeploy an earlier version still on the host (`?async=true`)         |
+| `GET`  | `/services`       | bearer       | Deployable services: what runs, last job, versions to roll back to    |
+| `GET`  | `/jobs/{id}`      | bearer       | Job status + metadata                                                 |
+| `GET`  | `/jobs/{id}/logs` | bearer       | SSE log stream                                                        |
+| `GET`  | `/jobs`           | bearer       | History (`?app=&status=&limit=`)                                      |
+| `GET`  | `/health`         | none         | Liveness — `{ status, version }`                                      |
+| `GET`  | `/ready`          | none         | Readiness — `{ status, docker }`                                      |
+| `*`    | `/v2/*`           | bearer/basic | OCI push target (push only; other requests answer 404)                |
 
 **Auth:** `POST /auth/token` accepts GitHub Actions OIDC JWTs and returns an image-scoped registry credential plus a short-lived deploy token (field `secret`, never `ROLLHOOK_SECRET`). The deploy token is bound to the full image repository (registry host + path) of the service it was issued for and to that Compose service. It is valid only for `POST /deploy` of that repository to that service and for `GET /jobs/{id}` / `GET /jobs/{id}/logs` of that repository's jobs. All other routes require `Bearer <ROLLHOOK_SECRET>` or, where the next paragraph allows it, an access token.
 
-**Access tokens** are for agents and the dashboard, so that `ROLLHOOK_SECRET` stays out of their hands. Mint one inside the server container, for example `docker exec rollhook rollhook token create --scope read --name my-agent` (with `ROLLHOOK_URL` set it also prints the dashboard link `<url>/#token=<token>` on stderr). The token (prefix `rha_`) is signed with `ROLLHOOK_SECRET`, carries its scope and name, has no expiry and is not stored: rotating `ROLLHOOK_SECRET` revokes every one, and a leaked one cannot be revoked alone. `read` may call `GET /services`, `GET /jobs`, `GET /jobs/{id}` and `GET /jobs/{id}/logs`. `operate` may also `POST /deploy` an image that is already on the host (`409` otherwise; the job never pulls). Neither scope can push to `/v2/*` or call `/auth/token`. The container's command is `rollhook serve`; `rollhook` alone prints its usage and exits 2.
+**Access tokens** are for agents and the dashboard, so that `ROLLHOOK_SECRET` stays out of their hands. Mint one inside the server container, for example `docker exec rollhook rollhook token create --scope read --name my-agent` (with `ROLLHOOK_URL` set it also prints the dashboard link `<url>/#token=<token>` on stderr). The token (prefix `rha_`) is signed with `ROLLHOOK_SECRET`, carries its scope and name, has no expiry and is not stored: rotating `ROLLHOOK_SECRET` revokes every one, and a leaked one cannot be revoked alone. `read` may call `GET /services`, `GET /jobs`, `GET /jobs/{id}` and `GET /jobs/{id}/logs`. `operate` may also `POST /deploy` an image that is already on the host (`409` otherwise; the job never pulls) and `POST /rollback`. Neither scope can push to `/v2/*` or call `/auth/token`. The container's command is `rollhook serve`; `rollhook` alone prints its usage and exits 2.
 
 **Treat `secret` as a credential.** It deploys your service for 30 minutes and can only be invalidated early by rotating `ROLLHOOK_SECRET`. Never echo or log it; in GitHub Actions mask it before any other step can print it (`echo "::add-mask::$SECRET"`). `jkrumm/rollhook-action` must do this for the `secret` (and registry `token`) it receives.
 
@@ -222,19 +223,25 @@ export ROLLHOOK_TOKEN=rha_...   # docker exec rollhook rollhook token create --s
 
 rollhook status                     # what runs: version, state, replicas, last deploy
 rollhook deploy ghcr.io/acme/web:9f2c1ab --wait
+rollhook deploy ghcr.io/acme/web:9f2c1ab --dry-run ; echo $?   # what would stop it, without a job
+rollhook rollback web --wait        # back to the newest earlier version still on the host
+rollhook validate compose.yml       # the same checks on a local file, no server
 rollhook jobs --app web --status failed --limit 5
 rollhook logs 7c1e0b2a --follow     # a job ID prefix of 4 or more characters works
 rollhook verify web --sha 9f2c1ab ; echo $?
 ```
 
-| Verb                                            | Needs   | Does                                                                                                                                                                                               |
-| ----------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `status [service]`                              | read    | `GET /services`: what runs, one row per service. `service` or `project/service` narrows it.                                                                                                        |
-| `deploy <image> [--wait] [--project --service]` | operate | `POST /deploy?async=true`, prints the job ID. `--wait` streams the log to stderr and ends with the job: exit 0 on success, 1 on failure, 10 when the stream broke while the job still runs.        |
-| `jobs [--app --status --limit]`                 | read    | Recent deploy jobs, newest first.                                                                                                                                                                  |
-| `logs <job-id> [--follow]`                      | read    | The job's log. Without `--follow`, a job that has not finished prints what exists and exits 10.                                                                                                    |
-| `verify <service> --sha <sha>`                  | read    | Exit 0 when every replica is healthy on a tag that starts with the sha or the other way round (7 characters at least); 10 when a deploy of it is queued or running; 1 otherwise, naming what runs. |
-| `version`                                       | none    | This binary's version.                                                                                                                                                                             |
+| Verb                                                   | Needs   | Does                                                                                                                                                                                                                      |
+| ------------------------------------------------------ | ------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status [service]`                                     | read    | `GET /services`: what runs, one row per service. `service` or `project/service` narrows it.                                                                                                                               |
+| `deploy <image> [--wait] [--project --service]`        | operate | `POST /deploy?async=true`, prints the job ID. `--wait` streams the log to stderr and ends with the job: exit 0 on success, 1 on failure, 10 when the stream broke while the job still runs.                               |
+| `deploy <image> --dry-run`                             | operate | `POST /deploy?dry_run=true`: discover, validate and the image check, no job. Prints `{ok, service, compose_path, current, next, problems: [{kind, message, hint}]}` and exits 1 when there are problems.                  |
+| `rollback <service> [--to <tag>] [--project] [--wait]` | operate | `POST /rollback?async=true`: a normal deploy job (trigger `rollback`, health check included) of an earlier version from the service's `rollback_to`, newest by default; 409 lists the tags on the host.                   |
+| `validate <compose.yml> [--service <s>]`               | none    | The checks of a deploy on a local file, every problem at once. Without `--service` it checks each service whose image references `IMAGE_TAG` or that has a rollhook label, and reports a file with none. Needs no server. |
+| `jobs [--app --status --limit]`                        | read    | Recent deploy jobs, newest first.                                                                                                                                                                                         |
+| `logs <job-id> [--follow]`                             | read    | The job's log. Without `--follow`, a job that has not finished prints what exists and exits 10.                                                                                                                           |
+| `verify <service> --sha <sha>`                         | read    | Exit 0 when every replica is healthy on a tag that starts with the sha or the other way round (7 characters at least); 10 when a deploy of it is queued or running; 1 otherwise, naming what runs.                        |
+| `version`                                              | none    | This binary's version.                                                                                                                                                                                                    |
 
 Every verb takes `--format json|plain` (plain on a terminal, json otherwise) and `--help`, which shows one example. Data goes to stdout; an error is one line on stderr that ends with the next command to run. The user agent is `rollhook-cli/<version>`.
 

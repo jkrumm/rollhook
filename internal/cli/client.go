@@ -49,6 +49,7 @@ type Job struct {
 	App         string    `json:"app"`
 	Status      string    `json:"status"`
 	ImageTag    string    `json:"image_tag"`
+	Trigger     string    `json:"trigger,omitempty"`
 	ComposePath *string   `json:"compose_path,omitempty"`
 	Service     *string   `json:"service,omitempty"`
 	Error       *string   `json:"error,omitempty"`
@@ -64,6 +65,32 @@ type DeployResult struct {
 	App    string  `json:"app"`
 	Status string  `json:"status"`
 	Error  *string `json:"error,omitempty"`
+}
+
+// Problem is one thing that stands in the way of a deploy, as the dry run and validate report it.
+type Problem struct {
+	Kind    string `json:"kind"`
+	Message string `json:"message"`
+	Hint    string `json:"hint"`
+}
+
+// DryRunResult is the body of POST /deploy?dry_run=true.
+type DryRunResult struct {
+	OK          bool      `json:"ok"`
+	Service     string    `json:"service"`
+	ComposePath string    `json:"compose_path"`
+	Current     string    `json:"current"`
+	Next        string    `json:"next"`
+	Problems    []Problem `json:"problems"`
+}
+
+// RollbackResult is the body of POST /rollback?async=true.
+type RollbackResult struct {
+	JobID    string  `json:"job_id"`
+	App      string  `json:"app"`
+	ImageTag string  `json:"image_tag"`
+	Status   string  `json:"status"`
+	Error    *string `json:"error,omitempty"`
 }
 
 // apiError is a non-2xx answer of the server.
@@ -231,6 +258,29 @@ type deployRequest struct {
 func (c *Client) deploy(ctx context.Context, req deployRequest) (DeployResult, error) {
 	var out DeployResult
 	err := c.do(ctx, http.MethodPost, "/deploy", url.Values{"async": {"true"}}, req, &out)
+	return out, err
+}
+
+// deployDryRun asks what the deploy would run into; no job is created.
+func (c *Client) deployDryRun(ctx context.Context, req deployRequest) (DryRunResult, error) {
+	var out DryRunResult
+	err := c.do(ctx, http.MethodPost, "/deploy", url.Values{"dry_run": {"true"}}, req, &out)
+	if out.Problems == nil {
+		out.Problems = []Problem{}
+	}
+	return out, err
+}
+
+type rollbackRequest struct {
+	Service string `json:"service"`
+	Project string `json:"project,omitempty"`
+	To      string `json:"to,omitempty"`
+}
+
+// rollback queues a rollback and returns at once with the job.
+func (c *Client) rollback(ctx context.Context, req rollbackRequest) (RollbackResult, error) {
+	var out RollbackResult
+	err := c.do(ctx, http.MethodPost, "/rollback", url.Values{"async": {"true"}}, req, &out)
 	return out, err
 }
 

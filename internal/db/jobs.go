@@ -20,12 +20,22 @@ const (
 	StatusFailed  JobStatus = "failed"
 )
 
+// Job triggers: what started a job.
+const (
+	TriggerDeploy   = "deploy"
+	TriggerRollback = "rollback"
+)
+
+// jobColumns is the column order scanJob reads.
+const jobColumns = "id, app, status, image_tag, trigger, compose_path, service, error, created_at, updated_at"
+
 // Job represents a deployment job record.
 type Job struct {
 	ID          string    `json:"id"`
 	App         string    `json:"app"`
 	Status      JobStatus `json:"status"`
 	ImageTag    string    `json:"image_tag"`
+	Trigger     string    `json:"trigger" doc:"What started the job: deploy or rollback"`
 	ComposePath *string   `json:"compose_path,omitempty"`
 	Service     *string   `json:"service,omitempty"`
 	Error       *string   `json:"error,omitempty"`
@@ -54,10 +64,14 @@ func NewStore(db *sql.DB) *Store {
 
 // Insert persists a new job record.
 func (s *Store) Insert(job Job) error {
+	trigger := job.Trigger
+	if trigger == "" {
+		trigger = TriggerDeploy
+	}
 	_, err := s.db.Exec(
-		`INSERT INTO jobs (id, app, status, image_tag, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?)`,
-		job.ID, job.App, job.Status, job.ImageTag,
+		`INSERT INTO jobs (id, app, status, image_tag, trigger, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?)`,
+		job.ID, job.App, job.Status, job.ImageTag, trigger,
 		job.CreatedAt.UTC().Format(time.RFC3339),
 		job.UpdatedAt.UTC().Format(time.RFC3339),
 	)
@@ -67,7 +81,7 @@ func (s *Store) Insert(job Job) error {
 // Get returns a job by ID, or nil if not found (not an error).
 func (s *Store) Get(id string) (*Job, error) {
 	row := s.db.QueryRow(
-		`SELECT id, app, status, image_tag, compose_path, service, error, created_at, updated_at
+		`SELECT `+jobColumns+`
 		 FROM jobs WHERE id = ?`, id,
 	)
 	return scanRow(row)
@@ -80,7 +94,7 @@ func (s *Store) List(app, status string, limit int) ([]Job, error) {
 		limit = 50
 	}
 
-	query := `SELECT id, app, status, image_tag, compose_path, service, error, created_at, updated_at FROM jobs`
+	query := `SELECT ` + jobColumns + ` FROM jobs`
 	var conditions []string
 	var args []any
 
@@ -123,7 +137,7 @@ func (s *Store) ListForService(composePath, service string, limit int) ([]Job, e
 		limit = 50
 	}
 	rows, err := s.db.Query(
-		`SELECT id, app, status, image_tag, compose_path, service, error, created_at, updated_at
+		`SELECT `+jobColumns+`
 		 FROM jobs WHERE compose_path = ? AND service = ?
 		 ORDER BY created_at DESC, rowid DESC LIMIT ?`, composePath, service, limit)
 	if err != nil {
@@ -171,7 +185,7 @@ func scanJob(s rowScanner) (*Job, error) {
 	var composePath, service, errMsg sql.NullString
 	var createdAt, updatedAt string
 
-	if err := s.Scan(&j.ID, &j.App, &j.Status, &j.ImageTag,
+	if err := s.Scan(&j.ID, &j.App, &j.Status, &j.ImageTag, &j.Trigger,
 		&composePath, &service, &errMsg, &createdAt, &updatedAt); err != nil {
 		return nil, err
 	}

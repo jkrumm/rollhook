@@ -1,5 +1,5 @@
-// Package cli is the client side of the rollhook binary: the verbs status, deploy, jobs, logs, verify
-// and version, which talk to a RollHook server over its HTTP API.
+// Package cli is the client side of the rollhook binary: the verbs status, deploy, rollback, validate,
+// jobs, logs, verify and version. All but validate talk to a RollHook server over its HTTP API.
 //
 // A verb reads ROLLHOOK_URL and ROLLHOOK_TOKEN from Env, never from a file. It writes its data to
 // Stdout (json, or plain text on a terminal), and on failure one line to Stderr that ends with the
@@ -34,6 +34,10 @@ type Env struct {
 const Usage = `  rollhook status [service]                           what runs: version, state, replicas, last deploy
   rollhook deploy <image> [--wait] [--project --service]
                                                       deploy an image; prints the job id, --wait follows it
+  rollhook deploy <image> --dry-run                   check the deploy without running it; exit 1 when something stands in the way
+  rollhook rollback <service> [--to <tag>] [--wait] [--project]
+                                                      go back to an earlier version still on the host
+  rollhook validate <compose.yml> [--service <s>]     check a local compose file for a deploy; needs no server
   rollhook jobs [--app --status --limit]              recent deploy jobs
   rollhook logs <job-id> [--follow]                   a job's log
   rollhook verify <service> --sha <sha>               exit 0 when that commit runs healthy
@@ -49,12 +53,14 @@ type verb struct {
 }
 
 var verbs = map[string]verb{
-	"status":  {runStatus},
-	"deploy":  {runDeploy},
-	"jobs":    {runJobs},
-	"logs":    {runLogs},
-	"verify":  {runVerify},
-	"version": {runVersion},
+	"status":   {runStatus},
+	"deploy":   {runDeploy},
+	"rollback": {runRollback},
+	"validate": {runValidate},
+	"jobs":     {runJobs},
+	"logs":     {runLogs},
+	"verify":   {runVerify},
+	"version":  {runVersion},
 }
 
 // IsVerb reports whether name is a client verb.

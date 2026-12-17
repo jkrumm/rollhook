@@ -225,6 +225,7 @@ func serve() {
 	api.RegisterHealth(humaAPI)
 	api.RegisterReady(humaAPI, cli, secret)
 	api.RegisterDeploy(humaAPI, exec, store, cli, cfg.SyncTimeout())
+	api.RegisterRollback(humaAPI, exec, store, cli, cfg.SyncTimeout())
 	api.RegisterAuthToken(humaAPI, secret, os.Getenv("ROLLHOOK_URL"), cli)
 	api.RegisterJobsAPI(humaAPI, store)
 	api.RegisterServices(humaAPI, cli, store)

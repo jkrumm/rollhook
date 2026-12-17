@@ -9,4 +9,6 @@
 export type PostDeployParams = {
   /** Return immediately with status=queued instead of blocking until completion */
   async?: boolean;
+  /** Check the deploy without running it: discover the service, validate its compose file and look for the image, and return the problems found. No job is created. */
+  dry_run?: boolean;
 };

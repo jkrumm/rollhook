@@ -63,7 +63,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return 0
 	case "token":
 		return runToken(args[1:], stdout, stderr)
-	case "status", "deploy", "jobs", "logs", "verify", "version":
+	case "status", "deploy", "rollback", "validate", "jobs", "logs", "verify", "version":
 		return runClient(args[0], args[1:], stdout, stderr)
 	case "help", "-h", "--help":
 		fmt.Fprintf(stdout, "%s", usage)

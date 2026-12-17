@@ -53,6 +53,7 @@ func fullServer(t *testing.T) (http.Handler, *db.Store, *dockertest.Fake) {
 	humaAPI := humachi.New(r, humaCfg)
 	humaAPI.UseMiddleware(middleware.HumaAuth(humaAPI, testSecret, nil))
 	api.RegisterDeploy(humaAPI, exec, store, cli, cfg.SyncTimeout())
+	api.RegisterRollback(humaAPI, exec, store, cli, cfg.SyncTimeout())
 	api.RegisterAuthToken(humaAPI, testSecret, "", cli)
 	api.RegisterJobsAPI(humaAPI, store)
 	api.RegisterServices(humaAPI, cli, store)
@@ -87,6 +88,7 @@ func TestAccessTokens_EveryRouteEveryScope(t *testing.T) {
 		{"GET /jobs/{id}", http.MethodGet, "/jobs/job-1", "", 0, 0},
 		{"GET /jobs/{id}/logs", http.MethodGet, "/jobs/job-1/logs", "", 0, 0},
 		{"POST /deploy", http.MethodPost, "/deploy?async=true", deployBody, http.StatusForbidden, 0},
+		{"POST /rollback", http.MethodPost, "/rollback?async=true", `{"service":"nope"}`, http.StatusForbidden, http.StatusNotFound},
 		{"POST /auth/token", http.MethodPost, "/auth/token", `{"image_name":"myapp"}`, http.StatusForbidden, http.StatusForbidden},
 		{"/v2/ ping", http.MethodGet, "/v2/", "", http.StatusUnauthorized, http.StatusUnauthorized},
 		{"/v2 manifest", http.MethodGet, "/v2/org/myapp/manifests/v1", "", http.StatusUnauthorized, http.StatusUnauthorized},

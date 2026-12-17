@@ -17,5 +17,7 @@ export interface Job {
   image_tag: string;
   service?: string;
   status: string;
+  /** What started the job: deploy or rollback */
+  trigger: string;
   updated_at: string;
 }
