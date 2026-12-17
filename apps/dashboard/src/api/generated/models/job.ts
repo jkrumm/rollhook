@@ -19,6 +19,8 @@ export interface Job {
   image_tag: string;
   service?: string;
   status: string;
+  /** OpenTelemetry trace id of the request that created the job; absent when telemetry is off */
+  trace_id?: string;
   /** What started the job: deploy or rollback */
   trigger: string;
   updated_at: string;

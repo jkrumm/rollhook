@@ -9,7 +9,7 @@ import (
 // and a kill in the middle of a rollout leaves two generations of containers running.
 func TestShutdownFitsTheGracePeriod(t *testing.T) {
 	const gracePeriod = 3 * time.Minute
-	total := shutdownProxyWait + shutdownDrain + shutdownCancelWait + shutdownHTTP
+	total := shutdownProxyWait + shutdownDrain + shutdownCancelWait + shutdownHTTP + shutdownTelemetry
 	if total >= gracePeriod {
 		t.Errorf("shutdown takes up to %s, the grace period is %s", total, gracePeriod)
 	}

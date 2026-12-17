@@ -51,6 +51,7 @@ export const INFRA_PROJECT = names.infraProject
 export const BASE_URL = `http://localhost:${stack.rollhookPort}`
 export const TRAEFIK_URL = `http://localhost:${stack.traefikPort}`
 export const MOCK_OIDC_URL = `http://localhost:${stack.oidcPort}`
+export const OTLP_SINK_URL = `http://localhost:${stack.sinkPort}`
 export const REGISTRY_HOST = names.registryHost
 // Image repository of the hello-world app, one per stack.
 export const HELLO_IMAGE = names.helloImage

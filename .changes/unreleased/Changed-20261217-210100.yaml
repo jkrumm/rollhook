@@ -1,0 +1,3 @@
+kind: Changed
+body: "Every deploy is one OpenTelemetry trace from the request to the last drained container, with metrics and logs beside it, when OTEL_EXPORTER_OTLP_ENDPOINT is set: the job is a span of the request that created it, GET /jobs/{id} returns its trace_id and the CLI passes TRACEPARENT on."
+time: 2026-12-17T21:00:00.000000+01:00

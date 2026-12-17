@@ -333,19 +333,3 @@ func TestNotifier_Ntfy_CarriesKindAndHint(t *testing.T) {
 		}
 	}
 }
-
-func TestNotifier_OTLP_CarriesKindAndHint(t *testing.T) {
-	var received []byte
-	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		received, _ = io.ReadAll(r.Body)
-	}))
-	defer ts.Close()
-
-	Notify(context.Background(), Config{OTLPEndpoint: ts.URL}, failedJob())
-
-	for _, want := range []string{"deploy.failure.kind", "unhealthy", "deploy.failure.hint", "Read the container output."} {
-		if !strings.Contains(string(received), want) {
-			t.Errorf("otlp payload lacks %q: %s", want, received)
-		}
-	}
-}

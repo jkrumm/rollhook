@@ -18,15 +18,10 @@ import (
 
 // Config holds optional notification settings loaded from environment variables.
 type Config struct {
-	WebhookURL        string // NOTIFICATION_WEBHOOK_URL
-	NtfyURL           string // NTFY_URL (topic URL, optional userinfo)
-	NtfyToken         string // NTFY_TOKEN (Bearer; wins over URL userinfo)
-	DashboardURL      string // ROLLHOOK_URL (base for links to a job in the dashboard)
-	OTLPEndpoint      string // OTEL_EXPORTER_OTLP_ENDPOINT
-	OTLPHeaders       string // OTEL_EXPORTER_OTLP_HEADERS (comma-separated key=value)
-	DeployEnvironment string // DEPLOY_ENVIRONMENT (value of deployment.environment.name)
-	ServiceVersion    string // GIT_SHA (short SHA baked at build; service.version)
-	ResourceAttrs     string // OTEL_RESOURCE_ATTRIBUTES
+	WebhookURL   string // NOTIFICATION_WEBHOOK_URL
+	NtfyURL      string // NTFY_URL (topic URL, optional userinfo)
+	NtfyToken    string // NTFY_TOKEN (Bearer; wins over URL userinfo)
+	DashboardURL string // ROLLHOOK_URL (base for links to a job in the dashboard)
 }
 
 // sendTimeout bounds every individual notification request. Override in tests.
@@ -42,7 +37,7 @@ var gitSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 // backstop; each send additionally runs under a sendTimeout context. Override in tests.
 var httpClient = &http.Client{Timeout: 10 * time.Second} //nolint:gochecknoglobals
 
-// Notify sends webhook, ntfy and OTLP notifications for a
+// Notify sends webhook and ntfy notifications for a
 // completed job. Sinks run sequentially, each bounded by sendTimeout, so Notify
 // returns within roughly (number of sinks x sendTimeout) even if every sink hangs.
 // Notification failures are logged but never cause the deploy to fail.
@@ -51,7 +46,7 @@ func Notify(ctx context.Context, cfg Config, job db.Job) {
 		sctx, cancel := context.WithTimeout(ctx, sendTimeout)
 		defer cancel()
 		if err := fn(sctx); err != nil {
-			slog.Warn(name+" notification failed", "job", job.ID, "err", err)
+			slog.Warn(name+" notification failed", "job", job.ID, "err", withoutURL(err))
 		}
 	}
 	if cfg.WebhookURL != "" {
@@ -60,15 +55,16 @@ func Notify(ctx context.Context, cfg Config, job db.Job) {
 	if cfg.NtfyURL != "" {
 		send("ntfy", func(c context.Context) error { return sendNtfy(c, cfg.NtfyURL, cfg.NtfyToken, cfg.DashboardURL, job) })
 	}
-	if cfg.OTLPEndpoint != "" {
-		send("otlp", func(c context.Context) error {
-			return sendOTLP(c, cfg.OTLPEndpoint, cfg.OTLPHeaders, otlpResourceConfig{
-				Environment:        cfg.DeployEnvironment,
-				Version:            cfg.ServiceVersion,
-				ResourceAttributes: cfg.ResourceAttrs,
-			}, job)
-		})
+}
+
+// withoutURL is err without the request URL a failed HTTP call names: a webhook
+// URL often carries its secret, and a warning reaches the log and the collector.
+func withoutURL(err error) error {
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		return fmt.Errorf("%s: %w", ue.Op, ue.Err)
 	}
+	return err
 }
 
 func sendNtfy(ctx context.Context, rawURL, token, dashboardURL string, job db.Job) error {

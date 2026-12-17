@@ -298,6 +298,10 @@
           "status": {
             "type": "string"
           },
+          "trace_id": {
+            "description": "OpenTelemetry trace id of the request that created the job; absent when telemetry is off",
+            "type": "string"
+          },
           "trigger": {
             "description": "What started the job: deploy or rollback",
             "type": "string"

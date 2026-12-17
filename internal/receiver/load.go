@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jkrumm/rollhook/internal/docker"
+	"github.com/jkrumm/rollhook/internal/telemetry"
 )
 
 // apiError is a failure that is answered to the client as an OCI error body.
@@ -68,12 +69,21 @@ func blobName(d digest) string { return "blobs/sha256/" + d.hex() }
 // run after it. The archive is an OCI layout (the containerd image store reads it)
 // with the docker-save manifest.json next to it (the classic overlay2 store reads
 // that). Layers are streamed from disk, never held in memory.
-func (rc *Receiver) load(ctx context.Context, repository, tag string, top digest, topMedia string, body []byte, doc *manifestDoc) error {
+func (rc *Receiver) load(ctx context.Context, repository, tag string, top digest, topMedia string, body []byte, doc *manifestDoc) (err error) {
 	rc.loadMu.Lock()
 	defer rc.loadMu.Unlock()
 	defer rc.store.gc()
 
 	start := time.Now()
+	ctx, span := telemetry.StartSpan(ctx, "load image")
+	defer func() {
+		telemetry.EndSpan(span, err)
+		result := "ok"
+		if err != nil {
+			result = "error"
+		}
+		telemetry.RecordImageLoad(ctx, result, time.Since(start))
+	}()
 	pl, err := rc.plan(repository, tag, top, topMedia, body, doc)
 	if err != nil {
 		return err

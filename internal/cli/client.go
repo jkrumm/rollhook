@@ -11,6 +11,8 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"os"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -69,6 +71,7 @@ type Job struct {
 	Service     *string   `json:"service,omitempty"`
 	Error       *string   `json:"error,omitempty"`
 	Failure     *Failure  `json:"failure,omitempty"`
+	TraceID     string    `json:"trace_id,omitempty"`
 	CreatedAt   time.Time `json:"created_at"`
 	UpdatedAt   time.Time `json:"updated_at"`
 }
@@ -183,8 +186,19 @@ func (c *Client) newRequest(ctx context.Context, method, path string, query url.
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	// A caller that is itself in a trace (a CI step, a wrapper) passes it on in TRACEPARENT:
+	// the server's spans for this request then join it.
+	if tp := os.Getenv("TRACEPARENT"); traceparentPattern.MatchString(tp) {
+		req.Header.Set("traceparent", tp)
+		if ts := os.Getenv("TRACESTATE"); ts != "" {
+			req.Header.Set("tracestate", ts)
+		}
+	}
 	return req, nil
 }
+
+// traceparentPattern is the W3C Trace Context traceparent header; anything else is not sent.
+var traceparentPattern = regexp.MustCompile(`^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$`)
 
 // do sends one request and decodes a 2xx JSON body into out (nil: ignore the body).
 func (c *Client) do(ctx context.Context, method, path string, query url.Values, body, out any) error {
