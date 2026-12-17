@@ -25,8 +25,8 @@ const (
 	FailureInternal          FailureKind = "internal"
 )
 
-// InterruptedHint is the hint of a job the server's restart cut off.
-const InterruptedHint = "The server restarted and dropped this job: deploy again."
+// InterruptedHint is the hint of a job a shutdown or restart cut off.
+const InterruptedHint = "The job was cut off by a shutdown or restart: deploy again."
 
 // ContainerFailure is the new container a rollout gave up on, as it stood when it did.
 type ContainerFailure struct {
