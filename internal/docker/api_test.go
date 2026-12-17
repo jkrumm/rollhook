@@ -31,20 +31,26 @@ func TestIsLocalhost(t *testing.T) {
 }
 
 func TestIsOwnRegistry(t *testing.T) {
-	t.Run("localhost is always own", func(t *testing.T) {
+	t.Run("localhost is own while ROLLHOOK_URL is unset", func(t *testing.T) {
 		t.Setenv("ROLLHOOK_URL", "")
 		if !IsOwnRegistry("localhost:7700/app:v1") {
-			t.Error("localhost should be own registry even without ROLLHOOK_URL")
+			t.Error("localhost should be own without ROLLHOOK_URL")
+		}
+		if IsOwnRegistry("rollhook.example.com/app:v1") {
+			t.Error("without ROLLHOOK_URL, external hosts must not match")
 		}
 	})
 
-	t.Run("matches ROLLHOOK_URL host", func(t *testing.T) {
+	t.Run("with ROLLHOOK_URL only its host is own", func(t *testing.T) {
 		t.Setenv("ROLLHOOK_URL", "https://rollhook.example.com")
 		if !IsOwnRegistry("rollhook.example.com/app:v1") {
 			t.Error("expected rollhook.example.com to match its own ROLLHOOK_URL")
 		}
 		if IsOwnRegistry("ghcr.io/user/app:v1") {
 			t.Error("ghcr.io must not match a different ROLLHOOK_URL")
+		}
+		if IsOwnRegistry("localhost:7700/app:v1") {
+			t.Error("the receiver names pushes with the ROLLHOOK_URL host, so a localhost reference is never loaded")
 		}
 	})
 
@@ -63,12 +69,8 @@ func TestIsOwnRegistry(t *testing.T) {
 		if IsOwnRegistry("rollhook.example.com/app:v1") {
 			t.Error("malformed URL should not match anything")
 		}
-	})
-
-	t.Run("empty ROLLHOOK_URL leaves only localhost matching", func(t *testing.T) {
-		t.Setenv("ROLLHOOK_URL", "")
-		if IsOwnRegistry("rollhook.example.com/app:v1") {
-			t.Error("without ROLLHOOK_URL, external hosts must not match")
+		if !IsOwnRegistry("localhost:7700/app:v1") {
+			t.Error("a malformed URL leaves localhost as the receiver's host")
 		}
 	})
 }

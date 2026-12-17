@@ -104,24 +104,17 @@ func isLocalhost(imageTag string) bool {
 	return strings.HasPrefix(host, "localhost:") || strings.HasPrefix(host, "127.0.0.1:")
 }
 
-// IsOwnRegistry reports whether imageTag names RollHook itself as its registry:
-// a localhost reference, or the host in ROLLHOOK_URL (the name compose files use
-// for the host's own images, e.g. rollhook.example.com/myapp:latest). RollHook
-// serves pushes only, so such an image is never pulled: it is on the Docker host
-// because a push loaded it there.
+// IsOwnRegistry reports whether imageTag names RollHook itself as its registry.
+// The push receiver names every image it loads with the host of ROLLHOOK_URL, or,
+// when that is unset or unusable, with the host the push was addressed to (a
+// localhost reference); IsOwnRegistry follows that rule. RollHook serves pushes
+// only, so such an image is never pulled: a push put it on the Docker host, or it
+// must be pushed first.
 func IsOwnRegistry(imageTag string) bool {
-	if isLocalhost(imageTag) {
-		return true
+	if u, err := url.Parse(os.Getenv("ROLLHOOK_URL")); err == nil && u.Host != "" {
+		return extractHost(imageTag) == u.Host
 	}
-	rollhookURL := os.Getenv("ROLLHOOK_URL")
-	if rollhookURL == "" {
-		return false
-	}
-	u, err := url.Parse(rollhookURL)
-	if err != nil || u.Host == "" {
-		return false
-	}
-	return extractHost(imageTag) == u.Host
+	return isLocalhost(imageTag)
 }
 
 // extractHost returns the registry host portion of an image tag (e.g. "localhost:7700").
