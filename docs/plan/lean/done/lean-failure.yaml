@@ -1,7 +1,9 @@
 title: "A failed deploy says why; Pushover and Slack go"
-seat: {role: lead, moveUp: true}
+seat: { role: lead, moveUp: true }
 prio: 78
-needs: ["lean-cli"]
+needs: [ "lean-cli" ]
+issue: 8079
+outcome: done
 facts:
   why: |-
     When a new container is unhealthy RollHook removes it, and its logs are gone with it. What stays is one free-text line, so the next step is always ssh. And the notifier carries two channels nobody here uses.
