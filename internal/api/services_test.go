@@ -205,6 +205,35 @@ func TestServices_ContainerCreatedFromAnImageIDIsNamedByItsTag(t *testing.T) {
 	}
 }
 
+func TestServices_ContainerWhoseTagMovedIsNamedByItsCreationReference(t *testing.T) {
+	srv, _, cli := fullServer(t)
+	compose := writeCompose(t, "web", "${IMAGE_TAG}")
+	id := "sha256:" + strings.Repeat("b", 64)
+	cli.AddImage(dockerpkg.Image{ID: id}) // the tag moved on: this image carries none
+	cli.AddContainer(composeContainer("eeeeeeeeeeee", "shop", "web", compose, id, id, "running", 10, nil))
+	cli.SetHealth("eeeeeeeeeeee", "healthy")
+	cli.SetConfigImage("eeeeeeeeeeee", appRepo+":v4")
+
+	got := getServices(t, srv, authHeader())
+	if len(got) != 1 || got[0].Image != appRepo || got[0].Version != "v4" {
+		t.Errorf("service wrong: %+v", got)
+	}
+}
+
+func TestServices_StoppedContainerWhoseTagMovedIsNamedByItsCreationReference(t *testing.T) {
+	srv, _, cli := fullServer(t)
+	compose := writeCompose(t, "web", "${IMAGE_TAG}")
+	id := "sha256:" + strings.Repeat("c", 64)
+	cli.AddImage(dockerpkg.Image{ID: id})
+	cli.AddContainer(composeContainer("ffffffffffff", "shop", "web", compose, id, id, "exited", 10, nil))
+	cli.SetConfigImage("ffffffffffff", appRepo+":v3")
+
+	got := getServices(t, srv, authHeader())
+	if len(got) != 1 || got[0].Image != appRepo || got[0].Version != "v3" {
+		t.Errorf("service wrong: %+v", got)
+	}
+}
+
 func TestServices_DaemonUnreachableIs503(t *testing.T) {
 	srv, _, cli := fullServer(t)
 	cli.ListErr = dockerpkg.ErrDaemonUnreachable

@@ -63,6 +63,10 @@ type Container struct {
 type ContainerDetail struct {
 	ID     string
 	Labels map[string]string
+	// Image is the reference the container was created from (Config.Image). It
+	// keeps the repository and tag when the container list shows a bare image ID
+	// because the tag has since moved to another image.
+	Image string
 	// Health is the HEALTHCHECK status (starting, healthy, unhealthy); empty when
 	// the container defines no healthcheck.
 	Health string

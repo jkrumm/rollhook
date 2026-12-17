@@ -100,7 +100,7 @@ func TestEngine_InspectContainerHealth(t *testing.T) {
 	e := stubEngine(t, func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/containers/withcheck/json"):
-			_, _ = w.Write([]byte(`{"Id":"withcheck","Config":{"Labels":{"k":"v"}},"State":{"Health":{"Status":"healthy"}}}`))
+			_, _ = w.Write([]byte(`{"Id":"withcheck","Config":{"Image":"ghcr.io/org/app:v1","Labels":{"k":"v"}},"State":{"Health":{"Status":"healthy"}}}`))
 		case strings.HasSuffix(r.URL.Path, "/containers/nocheck/json"):
 			_, _ = w.Write([]byte(`{"Id":"nocheck","Config":{},"State":{}}`))
 		default:
@@ -111,7 +111,7 @@ func TestEngine_InspectContainerHealth(t *testing.T) {
 	ctx := context.Background()
 
 	d, err := e.InspectContainer(ctx, "withcheck")
-	if err != nil || d.Health != "healthy" || d.Labels["k"] != "v" {
+	if err != nil || d.Health != "healthy" || d.Labels["k"] != "v" || d.Image != "ghcr.io/org/app:v1" {
 		t.Errorf("withcheck: %+v, %v", d, err)
 	}
 	d, err = e.InspectContainer(ctx, "nocheck")

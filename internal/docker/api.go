@@ -307,3 +307,20 @@ func shortID(id string) string {
 	}
 	return id
 }
+
+// IsImageID reports whether ref is an image ID, which the daemon lists as a
+// container's image once the tag it was created from moved to another image.
+func IsImageID(ref string) bool {
+	if strings.HasPrefix(ref, "sha256:") {
+		return true
+	}
+	if len(ref) < 12 || len(ref) > 64 {
+		return false
+	}
+	for _, r := range ref {
+		if !strings.ContainsRune("0123456789abcdef", r) {
+			return false
+		}
+	}
+	return true
+}

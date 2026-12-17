@@ -96,6 +96,7 @@ func (e *Engine) InspectContainer(ctx context.Context, id string) (ContainerDeta
 	detail := ContainerDetail{ID: res.Container.ID}
 	if res.Container.Config != nil {
 		detail.Labels = res.Container.Config.Labels
+		detail.Image = res.Container.Config.Image
 	}
 	if res.Container.State != nil {
 		detail.State = string(res.Container.State.Status)
