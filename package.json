@@ -12,7 +12,7 @@
     "dev": "bun run --parallel dev:marketing dev:dashboard dev:server",
     "dev:marketing": "cd apps/marketing && bun run dev",
     "dev:dashboard": "cd apps/dashboard && bun run dev",
-    "dev:server": "docker build -q -t rollhook-e2e-server:latest . && ROLLHOOK_SECRET=${ROLLHOOK_SECRET:-dev-secret} PROJECT_ROOT=$(pwd) docker compose -f e2e/compose.e2e.yml --project-name rollhook-e2e up",
+    "dev:server": "docker build -q -t rollhook-e2e-server:dev . && ROLLHOOK_SECRET=${ROLLHOOK_SECRET:-dev-secret} PROJECT_ROOT=$(pwd) docker compose -f e2e/compose.e2e.yml --env-file e2e/dev.env --project-name rollhook-e2e-dev up",
     "build:dashboard": "cd apps/dashboard && bun run build",
     "typecheck": "bun run --filter '*' typecheck",
     "lint": "oxlint --type-aware .",
@@ -22,9 +22,6 @@
     "check:basalt": "bun run --filter '*' tokens:check && bun run --filter '*' check:theme && bun run --filter '*' check:sync",
     "test:unit": "make test-unit",
     "test:e2e": "bun --filter @rollhook/e2e test",
-    "e2e:up": "docker compose -f e2e/compose.e2e.yml up -d",
-    "e2e:down": "docker compose -f e2e/compose.e2e.yml down -v",
-    "e2e:build": "docker build -t rollhook-e2e-hello:v1 --build-arg BUILD_VERSION=v1 e2e/hello-world && docker build -t rollhook-e2e-hello:v2 --build-arg BUILD_VERSION=v2 e2e/hello-world",
     "demo:export": "ROLLHOOK_SECRET=${ROLLHOOK_SECRET:-dev-secret} bun e2e/export-demo.ts",
     "generate:api": "bun run --filter @rollhook/dashboard generate:api"
   },

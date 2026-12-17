@@ -7,8 +7,9 @@ services:
   hello-world:
     depends_on:
       - sibling
-    # IMAGE_TAG is the full image URI — written by RollHook before each deploy
-    image: ${IMAGE_TAG:-localhost:7700/rollhook-e2e-hello:v1}
+    # IMAGE_TAG is the full image URI — written by RollHook before each deploy.
+    # global.ts copies this file into a directory of its own with a .env: E2E_STACK, E2E_NETWORK, E2E_REGISTRY.
+    image: ${IMAGE_TAG:-${E2E_REGISTRY}/rollhook-e2e-hello-${E2E_STACK}:v1}
     environment:
       PORT: '3000'
     healthcheck:
@@ -29,6 +30,7 @@ services:
       start_interval: 1s
       retries: 3
     labels:
+      - rollhook.e2e.stack=${E2E_STACK}
       - rollhook.allowed_repos=rollhook-e2e/hello
       - traefik.enable=true
       - traefik.http.routers.hello.rule=PathPrefix(`/`)
@@ -43,4 +45,4 @@ services:
 networks:
   traefik:
     external: true
-    name: e2e_traefik
+    name: ${E2E_NETWORK}

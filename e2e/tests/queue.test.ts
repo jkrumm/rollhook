@@ -7,9 +7,10 @@ import {
   pollJobUntilDone,
   REGISTRY_HOST,
   webhookHeaders,
+  HELLO_IMAGE,
 } from '../setup/fixtures.ts'
 
-const IMAGE_V1 = `${REGISTRY_HOST}/rollhook-e2e-hello:v1`
+const IMAGE_V1 = `${REGISTRY_HOST}/${HELLO_IMAGE}:v1`
 
 describe('job queue', () => {
   it('processes two concurrent async deploys sequentially and both succeed', async () => {

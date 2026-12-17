@@ -8,9 +8,6 @@ deploy:
   mode: none
 ship:
   - { via: pr } # rollhook is PR-required (dotfiles config/pr-required-repos.json)
-# One lead at a time: e2e/compose.e2e.yml fixes the compose project name, the network, host port 18080 and the
-# rollhook-e2e-* image tags, so two E2E runs on the one Docker host collide.
-leads: 1
 # fast is what a lead runs before landing, full adds the image smoke test and the container suite, ci says the pull
 # request's run is the proof (.github/workflows/ci.yml, job ci).
 checks: { fast: make check, full: make check-full, ci: true }

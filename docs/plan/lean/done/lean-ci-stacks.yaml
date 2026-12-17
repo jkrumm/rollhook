@@ -1,6 +1,8 @@
 title: "E2E stacks that run side by side, so leads can too"
 seat: {role: lead, moveUp: true}
 prio: 96
+issue: 7995
+outcome: done
 needs: ["lean-ci-waits","lean-ci-gate"]
 facts:
   why: |-

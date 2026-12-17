@@ -27,7 +27,6 @@ ROLLHOOK_SSH_HOST ?= vps
 
 # JUnit for one test step, only when the factory asks for it (factory slot run sets FACTORY_JUNIT_DIR).
 JUNIT_BUN   = $(if $(FACTORY_JUNIT_DIR),--reporter=junit --reporter-outfile=$(FACTORY_JUNIT_DIR)/$(1).xml)
-JUNIT_VITEST = $(if $(FACTORY_JUNIT_DIR),--reporter=default --reporter=junit --outputFile.junit=$(FACTORY_JUNIT_DIR)/$(1).xml)
 GOTESTSUM_VERSION := v1.13.0
 OPENAPI_FRESH := /tmp/rollhook-openapi.json
 # gotestsum writes the Go JUnit file; the docker path has no FACTORY_JUNIT_DIR mount, so it runs plain go test.
@@ -86,7 +85,7 @@ lanes: ## Which CI lanes this branch touches against origin/master (.github/lane
 
 e2e: ## The container suite (Docker); builds the server image from the checkout unless CI already built it
 	bun install --frozen-lockfile
-	cd e2e && bun run test $(call JUNIT_VITEST,e2e)
+	cd e2e && bun run test
 
 image: ## Build the server image (rollhook:local) from the Dockerfile
 	docker build -t rollhook:local .

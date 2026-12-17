@@ -1,9 +1,20 @@
+import type { StackConfig } from './stack.ts'
 import { execFileSync } from 'node:child_process'
-import { join } from 'node:path'
-import { fileURLToPath } from 'node:url'
+import { inject } from 'vitest'
+import { E2E_DIR, ROLLHOOK_SECRET, stackNames } from './stack.ts'
 
-const _DIR = fileURLToPath(new URL('.', import.meta.url))
-export const E2E_DIR = join(_DIR, '..')
+// The stack of this vitest process: global.ts started it and provides its config. Every host, port and name below
+// derives from it, so the tests do not know which of the run's stacks they run in.
+declare module 'vitest' {
+  export interface ProvidedContext {
+    stack: StackConfig
+  }
+}
+const stack = inject('stack')
+const names = stackNames(stack)
+
+export { E2E_DIR, ROLLHOOK_SECRET }
+export const STACK_ID = stack.id
 
 export type JobStatus = 'queued' | 'running' | 'success' | 'failed'
 
@@ -19,13 +30,16 @@ export interface JobResult {
   service?: string
 }
 
-export const BASE_URL = 'http://localhost:7700'
-export const TRAEFIK_URL = 'http://localhost:9080'
-export const REGISTRY_HOST = 'localhost:7700'
+export const BASE_URL = `http://localhost:${stack.rollhookPort}`
+export const TRAEFIK_URL = `http://localhost:${stack.traefikPort}`
+export const MOCK_OIDC_URL = `http://localhost:${stack.oidcPort}`
+export const REGISTRY_HOST = names.registryHost
+// Image repository of the hello-world app, one per stack.
+export const HELLO_IMAGE = names.helloImage
 // App name as derived by the server from image tag: image.split('/').pop().split(':')[0]
-export const APP_NAME = 'rollhook-e2e-hello'
-// Docker Compose names containers as <project>-<service>-<index>, e.g. hello-world-hello-world-1.
-const CONTAINER_NAME_FILTER = 'hello-world-hello-world'
+export const APP_NAME = names.helloImage
+// Docker Compose names containers as <project>-<service>-<index>, e.g. hello-<id>-hello-world-1.
+const CONTAINER_NAME_FILTER = `${names.helloProject}-hello-world`
 
 // Count running containers whose name starts with the given prefix.
 export function getContainerCount(nameFilter: string = CONTAINER_NAME_FILTER): number {
@@ -40,8 +54,6 @@ export function getContainerCount(nameFilter: string = CONTAINER_NAME_FILTER): n
     return 0
   }
 }
-
-export const ROLLHOOK_SECRET = 'e2e-secret-token'
 
 export function adminHeaders(): HeadersInit {
   return { Authorization: `Bearer ${ROLLHOOK_SECRET}`, 'Content-Type': 'application/json' }

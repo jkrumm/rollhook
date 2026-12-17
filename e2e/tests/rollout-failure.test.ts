@@ -12,10 +12,16 @@
  */
 import type { JobResult } from '../setup/fixtures.ts'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { adminHeaders, BASE_URL, getContainerCount, REGISTRY_HOST } from '../setup/fixtures.ts'
+import {
+  adminHeaders,
+  BASE_URL,
+  getContainerCount,
+  REGISTRY_HOST,
+  HELLO_IMAGE,
+} from '../setup/fixtures.ts'
 
 // Unhealthy image built in global.ts setup: starts on port 3000 but /health → 503
-const UNHEALTHY_IMAGE = `${REGISTRY_HOST}/rollhook-e2e-hello:v-unhealthy`
+const UNHEALTHY_IMAGE = `${REGISTRY_HOST}/${HELLO_IMAGE}:v-unhealthy`
 
 let failedJob: JobResult
 

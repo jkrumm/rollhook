@@ -5,11 +5,12 @@ import {
   REGISTRY_HOST,
   ROLLHOOK_SECRET,
   webhookHeaders,
+  HELLO_IMAGE,
 } from '../setup/fixtures.ts'
 
 // Use a non-existent tag so the deploy job fails at the pull step — no rollout runs,
 // no new container is created, and the queue clears in seconds instead of ~16s per rollout.
-const NONEXISTENT_IMAGE = `${REGISTRY_HOST}/rollhook-e2e-hello:nonexistent`
+const NONEXISTENT_IMAGE = `${REGISTRY_HOST}/${HELLO_IMAGE}:nonexistent`
 
 describe('authentication', () => {
   it('no Authorization header → 401', async () => {

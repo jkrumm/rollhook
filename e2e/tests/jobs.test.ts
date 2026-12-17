@@ -6,10 +6,11 @@ import {
   REGISTRY_HOST,
   pollJobUntilDone,
   webhookHeaders,
+  HELLO_IMAGE,
 } from '../setup/fixtures.ts'
 
-const IMAGE_V1 = `${REGISTRY_HOST}/rollhook-e2e-hello:v1`
-const NONEXISTENT_IMAGE = `${REGISTRY_HOST}/rollhook-e2e-hello:no-such-tag`
+const IMAGE_V1 = `${REGISTRY_HOST}/${HELLO_IMAGE}:v1`
+const NONEXISTENT_IMAGE = `${REGISTRY_HOST}/${HELLO_IMAGE}:no-such-tag`
 
 // One successful deploy (full pipeline → all log prefixes) and one failing deploy
 // (pull fails fast → no rollout log) — gives us fixtures for all jobs API assertions.

@@ -7,10 +7,11 @@ import {
   REGISTRY_HOST,
   TRAEFIK_URL,
   webhookHeaders,
+  HELLO_IMAGE,
 } from '../setup/fixtures.ts'
 
-const IMAGE_V1 = `${REGISTRY_HOST}/rollhook-e2e-hello:v1`
-const IMAGE_V2 = `${REGISTRY_HOST}/rollhook-e2e-hello:v2`
+const IMAGE_V1 = `${REGISTRY_HOST}/${HELLO_IMAGE}:v1`
+const IMAGE_V2 = `${REGISTRY_HOST}/${HELLO_IMAGE}:v2`
 
 beforeAll(async () => {
   // Ensure we're starting from a clean v1 state before the zero-downtime tests run.
