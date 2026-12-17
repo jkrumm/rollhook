@@ -1,6 +1,8 @@
 title: "E2E pushes from a second Docker daemon, so a broken image load fails the suite"
 prio: 90
-needs: ["lean-ci-stacks"]
+needs: [ "lean-ci-stacks" ]
+issue: 8023
+outcome: done
 facts:
   why: |-
     The suite builds, pushes and deploys on one daemon. Every image is already there, so a deploy passes even when nothing arrived through RollHook. The registry is about to be replaced by a loader; this must be able to fail first.
