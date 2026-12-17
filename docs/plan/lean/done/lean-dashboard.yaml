@@ -1,6 +1,8 @@
 title: "One screen: what runs, what was deployed, why it failed"
 prio: 70
-needs: ["lean-services", "lean-failure"]
+needs: [ "lean-services", "lean-failure" ]
+issue: 8095
+outcome: done
 facts:
   why: |-
     The dashboard lists jobs and cannot say what runs. The owner, 2026-12-16: "it is actually a simpler dashboard requiring much less". About 1,000 hand-built lines copy what basalt-ui ships.
