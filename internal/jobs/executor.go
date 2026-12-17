@@ -200,8 +200,11 @@ func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) er
 	}
 	log("[validate] OK")
 
-	// Step 3: Pull
-	if err := steps.Pull(ctx, e.docker, job.ImageTag, e.secret, log); err != nil {
+	// Step 3: Pull — never for a job that deploys what is already on the host: a
+	// pull would fetch whatever the registry serves under that tag today.
+	if job.SkipPull {
+		log(fmt.Sprintf("[pull] %s is already on the host, not pulling", job.ImageTag))
+	} else if err := steps.Pull(ctx, e.docker, job.ImageTag, e.secret, log); err != nil {
 		return err
 	}
 

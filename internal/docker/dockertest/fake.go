@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/jkrumm/rollhook/internal/docker"
 )
@@ -131,6 +132,7 @@ func (f *Fake) InspectContainer(_ context.Context, id string) (docker.ContainerD
 	for _, c := range f.containers {
 		if c.ID == id {
 			detail.Labels = c.Labels
+			detail.StartedAt = time.Unix(c.Created, 0)
 		}
 	}
 	return detail, nil
@@ -156,7 +158,7 @@ func (f *Fake) InspectImage(_ context.Context, ref string) (docker.ImageDetail, 
 	defer f.mu.Unlock()
 	for _, img := range f.images {
 		if img.ID == ref || slices.Contains(img.RepoTags, ref) {
-			return docker.ImageDetail{ID: img.ID, RepoTags: img.RepoTags}, nil
+			return docker.ImageDetail{ID: img.ID, RepoTags: img.RepoTags, RepoDigests: img.RepoDigests}, nil
 		}
 	}
 	return docker.ImageDetail{}, docker.ErrNotFound

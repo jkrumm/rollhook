@@ -1,0 +1,88 @@
+package main
+
+import (
+	"bytes"
+	"strings"
+	"testing"
+
+	"github.com/jkrumm/rollhook/internal/accesstoken"
+)
+
+func runCLI(t *testing.T, args ...string) (code int, stdout, stderr string) {
+	t.Helper()
+	var out, errOut bytes.Buffer
+	code = run(args, &out, &errOut)
+	return code, out.String(), errOut.String()
+}
+
+func TestRun_NoArgumentsPrintsHelpAndExits2(t *testing.T) {
+	code, stdout, stderr := runCLI(t)
+	if code != 2 {
+		t.Errorf("exit code = %d, want 2", code)
+	}
+	if stdout != "" || !strings.Contains(stderr, "rollhook serve") {
+		t.Errorf("want usage on stderr only, got stdout=%q stderr=%q", stdout, stderr)
+	}
+}
+
+func TestRun_UnknownCommandExits2(t *testing.T) {
+	for _, args := range [][]string{{"bogus"}, {"serve", "extra"}, {"token"}, {"token", "list"}} {
+		if code, _, _ := runCLI(t, args...); code != 2 {
+			t.Errorf("run(%v) exit code = %d, want 2", args, code)
+		}
+	}
+}
+
+func TestTokenCreate_PrintsAVerifiableToken(t *testing.T) {
+	t.Setenv("ROLLHOOK_SECRET", "cli-test-secret")
+	t.Setenv("ROLLHOOK_URL", "")
+	for _, scope := range []accesstoken.Scope{accesstoken.Read, accesstoken.Operate} {
+		code, stdout, stderr := runCLI(t, "token", "create", "--scope", string(scope), "--name", "ci agent")
+		if code != 0 {
+			t.Fatalf("%s: exit code = %d, stderr = %q", scope, code, stderr)
+		}
+		claims, ok := accesstoken.Parse("cli-test-secret", strings.TrimSpace(stdout))
+		if !ok || claims.Scope != scope || claims.Name != "ci agent" {
+			t.Errorf("%s: printed token parses to %+v, %v", scope, claims, ok)
+		}
+		if stderr != "" {
+			t.Errorf("%s: no ROLLHOOK_URL, yet stderr = %q", scope, stderr)
+		}
+	}
+}
+
+func TestTokenCreate_PrintsTheDashboardLinkWhenURLIsSet(t *testing.T) {
+	t.Setenv("ROLLHOOK_SECRET", "cli-test-secret")
+	t.Setenv("ROLLHOOK_URL", "https://rollhook.example.com/")
+	code, stdout, stderr := runCLI(t, "token", "create", "--scope", "read")
+	if code != 0 {
+		t.Fatalf("exit code = %d, stderr = %q", code, stderr)
+	}
+	token := strings.TrimSpace(stdout)
+	if want := "https://rollhook.example.com/#token=" + token; strings.TrimSpace(stderr) != want {
+		t.Errorf("stderr = %q, want %q", stderr, want)
+	}
+}
+
+func TestTokenCreate_Refusals(t *testing.T) {
+	t.Setenv("ROLLHOOK_SECRET", "cli-test-secret")
+	cases := map[string][]string{
+		"no scope":      {"token", "create"},
+		"unknown scope": {"token", "create", "--scope", "admin"},
+		"long name":     {"token", "create", "--scope", "read", "--name", strings.Repeat("x", maxNameLen+1)},
+		"control name":  {"token", "create", "--scope", "read", "--name", "a\nb"},
+		"stray arg":     {"token", "create", "--scope", "read", "extra"},
+		"unknown flag":  {"token", "create", "--scope", "read", "--ttl", "1h"},
+	}
+	for name, args := range cases {
+		code, stdout, _ := runCLI(t, args...)
+		if code != 2 || stdout != "" {
+			t.Errorf("%s: exit code = %d, stdout = %q; want 2 and nothing on stdout", name, code, stdout)
+		}
+	}
+
+	t.Setenv("ROLLHOOK_SECRET", "short")
+	if code, stdout, _ := runCLI(t, "token", "create", "--scope", "read"); code != 1 || stdout != "" {
+		t.Errorf("short secret: exit code = %d, stdout = %q; want 1 and nothing on stdout", code, stdout)
+	}
+}

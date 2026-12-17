@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"time"
 )
 
 // API is every call RollHook makes against the Docker daemon, in plain types.
@@ -62,13 +63,16 @@ type ContainerDetail struct {
 	// Health is the HEALTHCHECK status (starting, healthy, unhealthy); empty when
 	// the container defines no healthcheck.
 	Health string
+	// StartedAt is when the container last started; zero when it never did.
+	StartedAt time.Time
 }
 
 // Image is one entry of the daemon's image list.
 type Image struct {
-	ID       string
-	RepoTags []string
-	Created  int64 // unix seconds
+	ID          string
+	RepoTags    []string
+	RepoDigests []string // "repo@sha256:..." of every registry manifest this image is known by
+	Created     int64    // unix seconds
 }
 
 // ImageDetail is the result of inspecting one image.
