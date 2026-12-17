@@ -4,8 +4,8 @@ import {
   APP_NAME,
   BASE_URL,
   REGISTRY_HOST,
+  pollJobUntilDone,
   webhookHeaders,
-  webhookPollJobUntilDone,
 } from '../setup/fixtures.ts'
 
 const IMAGE_V1 = `${REGISTRY_HOST}/rollhook-e2e-hello:v1`
@@ -161,17 +161,10 @@ describe('jobs API', () => {
   })
 
   it('webhook token can poll a job to completion (single-token CI journey)', async () => {
-    // Deploy with webhook token and poll with the same token — mirrors rollhook-action behavior
-    const deployRes = await fetch(`${BASE_URL}/deploy`, {
-      method: 'POST',
-      headers: webhookHeaders(),
-      body: JSON.stringify({ image_tag: IMAGE_V1 }),
-    })
-    expect(deployRes.status).toBe(200)
-    const { job_id } = (await deployRes.json()) as { job_id: string }
-
-    const job = await webhookPollJobUntilDone(job_id)
+    // The job deployed in beforeAll with the webhook token, polled with the same token —
+    // mirrors rollhook-action behavior without a second rollout.
+    const job = await pollJobUntilDone(completedJobId, 10_000, webhookHeaders())
     expect(job.status).toBe('success')
-    expect(job.id).toBe(job_id)
-  }, 90_000)
+    expect(job.id).toBe(completedJobId)
+  })
 })

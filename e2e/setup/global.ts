@@ -1,4 +1,4 @@
-import { execSync } from 'node:child_process'
+import { exec, execSync } from 'node:child_process'
 import { join } from 'node:path'
 import process from 'node:process'
 import { fileURLToPath } from 'node:url'
@@ -118,38 +118,33 @@ export async function setup(): Promise<void> {
     stdio: 'inherit',
   })
 
-  // Build images
-  execSync(
-    `docker build -t rollhook-e2e-hello:v1 --build-arg BUILD_VERSION=v1 ${HELLO_WORLD_DIR}`,
-    { stdio: 'inherit' },
-  )
-  execSync(
-    `docker build -t rollhook-e2e-hello:v2 --build-arg BUILD_VERSION=v2 ${HELLO_WORLD_DIR}`,
-    { stdio: 'inherit' },
-  )
-
-  // Build unhealthy variant: starts on port 3000 but /health always returns 503.
-  // Used by rollout-failure.test.ts to exercise health-check failure + rollback.
-  execSync(
-    `docker build -t rollhook-e2e-hello:v-unhealthy -f ${HELLO_WORLD_DIR}/Dockerfile.unhealthy ${HELLO_WORLD_DIR}`,
-    { stdio: 'inherit' },
+  // Build the three hello-world images in parallel: v1 and v2 differ by BUILD_VERSION, and
+  // v-unhealthy starts on port 3000 but answers /health with 503 (rollout-failure.test.ts uses it
+  // to exercise health-check failure + rollback).
+  const variants = [
+    { tag: 'v1', build: `--build-arg BUILD_VERSION=v1` },
+    { tag: 'v2', build: `--build-arg BUILD_VERSION=v2` },
+    { tag: 'v-unhealthy', build: `-f ${HELLO_WORLD_DIR}/Dockerfile.unhealthy` },
+  ]
+  await Promise.all(
+    variants.map(({ tag, build }) =>
+      run(`docker build -t rollhook-e2e-hello:${tag} ${build} ${HELLO_WORLD_DIR}`),
+    ),
   )
 
   // Remove stale registry-tagged images so Docker daemon re-checks layer existence
   // instead of skipping uploads based on a previous (now-gone) registry session.
-  execSync(`docker rmi ${REGISTRY_HOST}/rollhook-e2e-hello:v1 2>/dev/null || true`)
-  execSync(`docker rmi ${REGISTRY_HOST}/rollhook-e2e-hello:v2 2>/dev/null || true`)
-  execSync(`docker rmi ${REGISTRY_HOST}/rollhook-e2e-hello:v-unhealthy 2>/dev/null || true`)
+  for (const { tag } of variants) {
+    execSync(`docker rmi ${REGISTRY_HOST}/rollhook-e2e-hello:${tag} 2>/dev/null || true`)
+  }
 
   // Push images to RollHook's embedded registry so executor's docker pull step succeeds
-  execSync(`docker tag rollhook-e2e-hello:v1 ${REGISTRY_HOST}/rollhook-e2e-hello:v1`)
-  execSync(`docker push ${REGISTRY_HOST}/rollhook-e2e-hello:v1`, { stdio: 'inherit' })
-  execSync(`docker tag rollhook-e2e-hello:v2 ${REGISTRY_HOST}/rollhook-e2e-hello:v2`)
-  execSync(`docker push ${REGISTRY_HOST}/rollhook-e2e-hello:v2`, { stdio: 'inherit' })
-  execSync(
-    `docker tag rollhook-e2e-hello:v-unhealthy ${REGISTRY_HOST}/rollhook-e2e-hello:v-unhealthy`,
+  for (const { tag } of variants) {
+    execSync(`docker tag rollhook-e2e-hello:${tag} ${REGISTRY_HOST}/rollhook-e2e-hello:${tag}`)
+  }
+  await Promise.all(
+    variants.map(({ tag }) => run(`docker push ${REGISTRY_HOST}/rollhook-e2e-hello:${tag}`)),
   )
-  execSync(`docker push ${REGISTRY_HOST}/rollhook-e2e-hello:v-unhealthy`, { stdio: 'inherit' })
 
   // Start hello-world app at v1
   // Pass IMAGE_TAG explicitly — a stale .env file in the project dir could override the compose default
@@ -181,6 +176,16 @@ export async function teardown(): Promise<void> {
     stdio: 'inherit',
   })
   composeE2E('down -v')
+}
+
+// Async execSync: runs a shell command, rejects with its output on a non-zero exit.
+function run(command: string): Promise<void> {
+  return new Promise((resolve, reject) => {
+    exec(command, (err, stdout, stderr) => {
+      if (err) reject(new Error(`${command} failed:\n${stdout}${stderr}`, { cause: err }))
+      else resolve()
+    })
+  })
 }
 
 async function waitForUrl(url: string, timeoutMs: number): Promise<void> {
