@@ -14,6 +14,8 @@ RUN bun run --filter @rollhook/dashboard build
 
 FROM golang:1.27.5-alpine AS go-builder
 WORKDIR /app
+# The version the client side of the binary reports (rollhook version, the rollhook-cli/<version> user agent).
+ARG VERSION=dev
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod \
     go mod download
@@ -21,7 +23,7 @@ COPY cmd/ ./cmd/
 COPY internal/ ./internal/
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s" -o /rollhook ./cmd/rollhook
+    CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s -X main.version=${VERSION#v}" -o /rollhook ./cmd/rollhook
 
 # Download the Docker CLI and Compose static binaries in a throw-away stage.
 # Static binaries work on any Linux regardless of libc version.
