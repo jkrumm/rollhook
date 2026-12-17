@@ -52,6 +52,28 @@ describe('rollout health-check failure + rollback', () => {
     expect(failedJob.error).toContain('unhealthy')
   })
 
+  it('failure says why: kind unhealthy, a hint, and the container', () => {
+    expect(failedJob.failure?.kind).toBe('unhealthy')
+    expect(failedJob.failure?.message).toBe(failedJob.error)
+    expect(failedJob.failure?.hint).toBeTruthy()
+    expect(failedJob.failure?.container?.id).toBeTruthy()
+  })
+
+  it("container log holds the app's own output, saved before the rollback removed it", async () => {
+    const res = await fetch(`${BASE_URL}/jobs/${failedJob.id}/container-logs`, {
+      headers: adminHeaders(),
+    })
+    expect(res.status).toBe(200)
+    const text = await res.text()
+    expect(text).toContain('unhealthy-fixture: listening on :3000')
+    expect(text).toContain('unhealthy-fixture: /health answers 503')
+  })
+
+  it("the app's output never reaches the job log stream", async () => {
+    const res = await fetch(`${BASE_URL}/jobs/${failedJob.id}/logs`, { headers: adminHeaders() })
+    expect(await res.text()).not.toContain('unhealthy-fixture')
+  })
+
   it('job logs contain rollout step (scale-up happened)', async () => {
     const res = await fetch(`${BASE_URL}/jobs/${failedJob.id}/logs`, { headers: adminHeaders() })
     expect(res.status).toBe(200)

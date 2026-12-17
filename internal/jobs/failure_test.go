@@ -1,0 +1,185 @@
+package jobs
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/jkrumm/rollhook/internal/config"
+	"github.com/jkrumm/rollhook/internal/db"
+	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
+	"github.com/jkrumm/rollhook/internal/docker/dockertest"
+	"github.com/jkrumm/rollhook/internal/jobs/steps"
+	"github.com/jkrumm/rollhook/internal/notifier"
+)
+
+// stepError is what a step returns for kind, built the way the step builds it
+// where that is cheap to run, else the typed error the step wraps.
+func stepError(t *testing.T, kind db.FailureKind) error {
+	t.Helper()
+	ctx := context.Background()
+	switch kind {
+	case db.FailureServiceNotFound:
+		_, err := steps.Discover(ctx, dockertest.New(), "ghcr.io/org/myapp:v1", steps.Target{})
+		return err
+	case db.FailureServiceAmbiguous:
+		return fmt.Errorf("%w: web matches two services", steps.ErrAmbiguousImage)
+	case db.FailureComposeInvalid:
+		return steps.Validate("relative/compose.yml", "web", "ghcr.io/org/myapp:v1", func(string) {})
+	case db.FailureImageMissing:
+		t.Setenv("ROLLHOOK_URL", "https://deploy.example.com")
+		return steps.Pull(ctx, dockertest.New(), "deploy.example.com/myapp:v1", func(string) {})
+	case db.FailurePullFailed:
+		t.Setenv("ROLLHOOK_URL", "")
+		cli := dockertest.New()
+		cli.PullErr = errors.New("manifest unknown")
+		return steps.Pull(ctx, cli, "ghcr.io/org/myapp:v1", func(string) {})
+	case db.FailureComposeUpFailed, db.FailureUnhealthy, db.FailureHealthTimeout, db.FailureExited:
+		return &steps.FailError{Kind: kind, Err: errors.New("rollout failed")}
+	case db.FailureDockerUnreachable:
+		return fmt.Errorf("discover: listing running containers: %w", dockerpkg.ErrDaemonUnreachable)
+	case db.FailureInterrupted:
+		return fmt.Errorf("rolling deploy failed: %w", context.Canceled)
+	case db.FailureInternal:
+		return errors.New("something nobody classified")
+	}
+	t.Fatalf("no step error for kind %q", kind)
+	return nil
+}
+
+var allFailureKinds = []db.FailureKind{
+	db.FailureServiceNotFound, db.FailureServiceAmbiguous, db.FailureComposeInvalid, db.FailureImageMissing,
+	db.FailurePullFailed, db.FailureComposeUpFailed, db.FailureUnhealthy, db.FailureHealthTimeout,
+	db.FailureExited, db.FailureDockerUnreachable, db.FailureInterrupted, db.FailureInternal,
+}
+
+func TestClassify_OneCasePerKind(t *testing.T) {
+	for _, kind := range allFailureKinds {
+		t.Run(string(kind), func(t *testing.T) {
+			err := stepError(t, kind)
+			if err == nil {
+				t.Fatal("the step did not fail")
+			}
+			f := classify(context.Background(), "job-1", err)
+			if f.Kind != kind {
+				t.Errorf("kind = %q, want %q (error: %v)", f.Kind, kind, err)
+			}
+			if f.Message != err.Error() {
+				t.Errorf("message = %q, want the error text %q unchanged", f.Message, err.Error())
+			}
+			if !strings.HasSuffix(f.Hint, ".") {
+				t.Errorf("hint = %q, want one sentence", f.Hint)
+			}
+		})
+	}
+}
+
+func TestClassify_ContainerKindsPointAtTheContainerLog(t *testing.T) {
+	for _, kind := range []db.FailureKind{db.FailureUnhealthy, db.FailureHealthTimeout, db.FailureExited} {
+		if hint := hintFor(kind, "job-42"); !strings.Contains(hint, "rollhook logs job-42 --container") {
+			t.Errorf("%s hint = %q, want it to name rollhook logs job-42 --container", kind, hint)
+		}
+	}
+}
+
+func TestClassify_CarriesTheContainer(t *testing.T) {
+	code := 3
+	err := fmt.Errorf("rolling deploy failed: %w", &steps.FailError{
+		Kind:      db.FailureExited,
+		Container: &db.ContainerFailure{ID: "abc", ExitCode: &code},
+		Err:       errors.New("container abc exited with code 3"),
+	})
+	f := classify(context.Background(), "j", err)
+	if f.Container == nil || f.Container.ID != "abc" || *f.Container.ExitCode != 3 {
+		t.Errorf("container = %+v", f.Container)
+	}
+}
+
+func TestClassify_AContextThatEndedIsInterrupted(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if f := classify(ctx, "j", errors.New("docker pull failed: use of closed connection")); f.Kind != db.FailureInterrupted {
+		t.Errorf("kind = %q, want interrupted", f.Kind)
+	}
+}
+
+func TestEveryKindHasAHint(t *testing.T) {
+	for _, kind := range allFailureKinds {
+		if hintFor(kind, "j") == "" {
+			t.Errorf("%s has no hint", kind)
+		}
+	}
+}
+
+// A job that fails stores its failure with its status, and the notification carries it.
+func TestRun_StoresFailureAndNotifiesWithIt(t *testing.T) {
+	dataDir := t.TempDir()
+	sqlDB, err := db.Open(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { sqlDB.Close() })
+	store := db.NewStore(sqlDB)
+	notified := make(chan db.Job, 1)
+	e := &Executor{
+		docker:  dockertest.New(), // empty daemon: discovery finds no service
+		store:   store,
+		dataDir: dataDir,
+		cfg:     config.Config{DataDir: dataDir, HealthTimeoutMS: 1000},
+		queue:   NewQueue(context.Background()),
+		notify:  func(_ context.Context, _ notifier.Config, j db.Job) { notified <- j },
+	}
+	job := NewJob("ghcr.io/org/myapp:v1")
+	if err := e.Submit(job); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case got := <-notified:
+		if got.Failure == nil || got.Failure.Kind != db.FailureServiceNotFound {
+			t.Errorf("notified failure = %+v, want service_not_found", got.Failure)
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("no notification")
+	}
+	e.Drain(2 * time.Second)
+
+	stored, err := store.Get(job.ID)
+	if err != nil || stored == nil {
+		t.Fatalf("get job: %v %v", stored, err)
+	}
+	if stored.Status != db.StatusFailed || stored.Error == nil {
+		t.Errorf("job = %+v, want failed with its error text kept", stored)
+	}
+	if stored.Failure == nil || stored.Failure.Kind != db.FailureServiceNotFound || stored.Failure.Hint == "" || stored.Failure.Message != *stored.Error {
+		t.Errorf("failure = %+v, want kind, hint and the error text as message", stored.Failure)
+	}
+}
+
+func TestWriteContainerLog(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "logs", "j.container.log")
+	err := writeContainerLog(path, []steps.ContainerReport{
+		{ID: "c1", State: "exited", ExitCode: 2, HealthOutput: "probe failed", Logs: []byte("line one\nline two")},
+		{ID: "c2", State: "running", Err: "reading logs: gone"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"=== container c1", "exit code: 2", "probe failed", "line two\n", "=== container c2", "incomplete: reading logs: gone"} {
+		if !strings.Contains(string(raw), want) {
+			t.Errorf("container log lacks %q:\n%s", want, raw)
+		}
+	}
+	info, _ := os.Stat(path)
+	if info.Mode().Perm() != 0o600 {
+		t.Errorf("mode = %v, want 0600: an app's output can hold secrets", info.Mode().Perm())
+	}
+}

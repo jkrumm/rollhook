@@ -123,6 +123,7 @@ func serve() {
 	defer stop()
 
 	cfg := config.Load()
+	config.WarnRemovedNotifiers()
 	dataDir := cfg.DataDir
 
 	// Database
@@ -227,7 +228,7 @@ func serve() {
 	api.RegisterDeploy(humaAPI, exec, store, cli, cfg.SyncTimeout())
 	api.RegisterRollback(humaAPI, exec, store, cli, cfg.SyncTimeout())
 	api.RegisterAuthToken(humaAPI, secret, os.Getenv("ROLLHOOK_URL"), cli)
-	api.RegisterJobsAPI(humaAPI, store)
+	api.RegisterJobsAPI(humaAPI, store, dataDir)
 	api.RegisterServices(humaAPI, cli, store)
 
 	// SSE log stream — registered directly on Chi to bypass huma's response wrapping.

@@ -135,6 +135,7 @@ func (e *Executor) run(ctx context.Context, job db.Job) {
 
 	finalStatus := db.StatusSuccess
 	var finalErr *string
+	var failure *db.Failure
 	if err := e.execute(ctx, job, log); err != nil {
 		finalStatus = db.StatusFailed
 		msg := err.Error()
@@ -142,28 +143,28 @@ func (e *Executor) run(ctx context.Context, job db.Job) {
 			msg = "interrupted: server shut down while the job was running: " + msg
 		}
 		finalErr = &msg
+		failure = classify(ctx, job.ID, err)
 		log(fmt.Sprintf("[executor] ERROR: %s", msg))
+		log(fmt.Sprintf("[executor] FAILED (%s): %s", failure.Kind, failure.Hint))
 	} else {
 		log(fmt.Sprintf("[executor] Deployment successful: %s", job.App))
 	}
 
-	if err := e.store.UpdateStatus(job.ID, finalStatus, finalErr); err != nil {
+	if err := e.store.UpdateOutcome(job.ID, finalStatus, finalErr, failure); err != nil {
 		slog.Error("update job status failed", "job", job.ID, "err", err)
 	}
 
 	notifyJob := job
 	notifyJob.Status = finalStatus
 	notifyJob.Error = finalErr
+	notifyJob.Failure = failure
 	e.notifyAsync(notifyConfigFromEnv(), notifyJob)
 }
 
 // notifyConfigFromEnv reads notification settings from the environment.
 func notifyConfigFromEnv() notifier.Config {
 	return notifier.Config{
-		PushoverUserKey:   os.Getenv("PUSHOVER_USER_KEY"),
-		PushoverAppToken:  os.Getenv("PUSHOVER_APP_TOKEN"),
 		WebhookURL:        os.Getenv("NOTIFICATION_WEBHOOK_URL"),
-		SlackWebhookURL:   os.Getenv("SLACK_WEBHOOK_URL"),
 		NtfyURL:           os.Getenv("NTFY_URL"),
 		NtfyToken:         os.Getenv("NTFY_TOKEN"),
 		DashboardURL:      os.Getenv("ROLLHOOK_URL"),
@@ -255,7 +256,12 @@ func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) er
 	}
 
 	// Step 4: Rollout
-	if err := steps.Rollout(ctx, e.docker, result.ComposePath, result.Service, result.Project, job.ImageTag, e.cfg.HealthTimeoutMS, e.cfg.DrainDelayMS, log); err != nil {
+	report := func(reports []steps.ContainerReport) {
+		if err := writeContainerLog(db.ContainerLogPath(e.dataDir, job.ID), reports); err != nil {
+			log(fmt.Sprintf("[rollout] Warning: could not save the new containers' logs: %s", err))
+		}
+	}
+	if err := steps.Rollout(ctx, e.docker, result.ComposePath, result.Service, result.Project, job.ImageTag, e.cfg.HealthTimeoutMS, e.cfg.DrainDelayMS, log, report); err != nil {
 		return err
 	}
 

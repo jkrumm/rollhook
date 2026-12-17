@@ -21,10 +21,14 @@ type Fake struct {
 	ListErr  error // returned by ListContainers
 	PullBody string
 	PullErr  error // returned by PullImage
+	LogsErr  error // returned by ContainerLogs
+	LogsHang bool  // ContainerLogs blocks until its context ends
 
 	mu            sync.Mutex
 	containers    []docker.Container
 	health        map[string]string
+	details       map[string]docker.ContainerDetail
+	logs          map[string]string
 	images        []docker.Image
 	stopped       []string
 	removed       []string
@@ -35,7 +39,7 @@ var _ docker.API = (*Fake)(nil)
 
 // New returns an empty Fake.
 func New() *Fake {
-	return &Fake{Host: "fake://daemon", health: map[string]string{}}
+	return &Fake{Host: "fake://daemon", health: map[string]string{}, details: map[string]docker.ContainerDetail{}, logs: map[string]string{}}
 }
 
 // AddContainer puts c on the daemon.
@@ -58,6 +62,21 @@ func (f *Fake) SetHealth(id, status string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.health[id] = status
+}
+
+// SetDetail sets the state, exit code and last health output an inspect of id
+// reports, on top of its health status and labels.
+func (f *Fake) SetDetail(id string, state string, exitCode int, healthOutput string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.details[id] = docker.ContainerDetail{State: state, ExitCode: exitCode, HealthOutput: healthOutput}
+}
+
+// SetLogs sets the output ContainerLogs returns for id.
+func (f *Fake) SetLogs(id, output string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.logs[id] = output
 }
 
 // Containers returns the containers still on the daemon.
@@ -129,6 +148,9 @@ func (f *Fake) InspectContainer(_ context.Context, id string) (docker.ContainerD
 		status = "starting"
 	}
 	detail := docker.ContainerDetail{ID: id, Health: status}
+	if set, ok := f.details[id]; ok {
+		detail.State, detail.ExitCode, detail.HealthOutput = set.State, set.ExitCode, set.HealthOutput
+	}
 	for _, c := range f.containers {
 		if c.ID == id {
 			detail.Labels = c.Labels
@@ -136,6 +158,27 @@ func (f *Fake) InspectContainer(_ context.Context, id string) (docker.ContainerD
 		}
 	}
 	return detail, nil
+}
+
+// ContainerLogs returns the last tail lines of the output set with SetLogs.
+func (f *Fake) ContainerLogs(ctx context.Context, id string, tail int) ([]byte, error) {
+	if f.LogsHang {
+		<-ctx.Done()
+		return nil, ctx.Err()
+	}
+	if f.LogsErr != nil {
+		return nil, f.LogsErr
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	lines := strings.SplitAfter(f.logs[id], "\n")
+	if lines[len(lines)-1] == "" {
+		lines = lines[:len(lines)-1]
+	}
+	if tail > 0 && len(lines) > tail {
+		lines = lines[len(lines)-tail:]
+	}
+	return []byte(strings.Join(lines, "")), nil
 }
 
 func (f *Fake) StopContainer(_ context.Context, id string) error {

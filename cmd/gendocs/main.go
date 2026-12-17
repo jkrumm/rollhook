@@ -40,7 +40,7 @@ func main() {
 	api.RegisterDeploy(humaAPI, nil, nil, nil, 0)
 	api.RegisterRollback(humaAPI, nil, nil, nil, 0)
 	api.RegisterAuthToken(humaAPI, "", "", nil)
-	api.RegisterJobsAPI(humaAPI, nil)
+	api.RegisterJobsAPI(humaAPI, nil, "")
 	api.RegisterServices(humaAPI, nil, nil)
 
 	// Fetch the spec via the huma-registered /openapi.json route.

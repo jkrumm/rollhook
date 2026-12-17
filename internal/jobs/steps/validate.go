@@ -12,6 +12,8 @@ import (
 	"github.com/compose-spec/compose-go/v2/loader"
 	"github.com/compose-spec/compose-go/v2/types"
 	"go.yaml.in/yaml/v4"
+
+	"github.com/jkrumm/rollhook/internal/db"
 )
 
 // rawComposeService holds only the image field, parsed without variable substitution.
@@ -73,7 +75,7 @@ func Validate(composePath, service, imageTag string, logFn func(string)) error {
 			logFn(fmt.Sprintf("[validate] %s: %s (%s)", p.Kind, p.Message, p.Hint))
 		}
 	}
-	return ProblemsError(problems)
+	return fail(db.FailureComposeInvalid, ProblemsError(problems))
 }
 
 // ProblemsError joins problems into one error; nil for none.

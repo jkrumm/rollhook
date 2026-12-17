@@ -38,7 +38,7 @@ func fastTiming(t *testing.T) {
 func runRollout(t *testing.T, ctx context.Context, f *dockertest.Fake, compose composeRunner) ([]string, error) {
 	t.Helper()
 	var logs []string
-	err := rollout(ctx, f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 2000, 0, func(l string) { logs = append(logs, l) })
+	err := rollout(ctx, f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 2000, 0, func(l string) { logs = append(logs, l) }, nil)
 	return logs, err
 }
 
@@ -175,7 +175,7 @@ func TestRollout_ReplicasWaitInParallel(t *testing.T) {
 			add(f, id, "running")
 		}
 		return nil, nil
-	}, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 700, 0, func(string) {})
+	}, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 700, 0, func(string) {}, nil)
 	if err != nil {
 		t.Fatalf("rollout: %v", err)
 	}
@@ -204,7 +204,7 @@ func TestRollout_DrainDelay(t *testing.T) {
 			add(f, "new1", "running")
 			return nil, nil
 		}
-		return rollout(ctx, f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 2000, int(delay/time.Millisecond), func(string) {})
+		return rollout(ctx, f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 2000, int(delay/time.Millisecond), func(string) {}, nil)
 	}
 
 	t.Run("old container is drained only after the delay", func(t *testing.T) {

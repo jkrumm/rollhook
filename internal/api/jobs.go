@@ -25,6 +25,22 @@ func jobVisible(ctx context.Context, job *db.Job) bool {
 	return !scoped || steps.ExtractImageName(job.ImageTag) == scope.Repo
 }
 
+// redactForCaller drops what only an operator may read from job. A deploy token belongs to a
+// CI run, whose log is public for a public repository, and the health check output of a failed
+// container is the app's own output, which can hold secrets: the token sees the kind, message,
+// hint, container ID and exit code, never the output (see GET /jobs/{id}/container-logs).
+func redactForCaller(ctx context.Context, job db.Job) db.Job {
+	if _, scoped := deploytoken.ScopeFromContext(ctx); !scoped || job.Failure == nil || job.Failure.Container == nil {
+		return job
+	}
+	failure := *job.Failure
+	container := *failure.Container
+	container.HealthOutput = ""
+	failure.Container = &container
+	job.Failure = &failure
+	return job
+}
+
 type listJobsInput struct {
 	App    string `query:"app" doc:"Filter by app name"`
 	Status string `query:"status" doc:"Filter by status: queued, running, success, or failed"`
@@ -43,9 +59,18 @@ type getJobOutput struct {
 	Body db.Job
 }
 
-// RegisterJobsAPI registers the GET /jobs and GET /jobs/{id} handlers via huma.
+type getContainerLogsInput struct {
+	ID string `path:"id" doc:"Job UUID returned by POST /deploy"`
+}
+
+type getContainerLogsOutput struct {
+	ContentType string `header:"Content-Type"`
+	Body        []byte
+}
+
+// RegisterJobsAPI registers the GET /jobs, GET /jobs/{id} and GET /jobs/{id}/container-logs handlers via huma.
 // The SSE stream endpoint /jobs/{id}/logs is registered separately via StreamLogsHandler.
-func RegisterJobsAPI(humaAPI huma.API, store *db.Store) {
+func RegisterJobsAPI(humaAPI huma.API, store *db.Store, dataDir string) {
 	validStatuses := map[string]bool{
 		string(db.StatusQueued):  true,
 		string(db.StatusRunning): true,
@@ -79,11 +104,47 @@ func RegisterJobsAPI(humaAPI huma.API, store *db.Store) {
 	})
 
 	huma.Register(humaAPI, huma.Operation{
+		OperationID: "get-job-container-logs",
+		Method:      http.MethodGet,
+		Path:        "/jobs/{id}/container-logs",
+		Summary:     "Get the output of the containers a failed rollout rolled back",
+		Description: "Returns plain text: for each new container the rollout removed, its state, exit code, last healthcheck output and last log lines (at most 200 lines, 64 KB), saved before the rollback removed it. 404 when the job has none: it succeeded, it failed before a container started, or log retention removed the file. Requires ROLLHOOK_SECRET or a read or operate access token; deploy tokens get 403, because an app's crash output can hold secrets. The output is never part of GET /jobs/{id}/logs.",
+		Tags:        []string{"Jobs"},
+		Security:    []map[string][]string{{"bearer": {}}},
+		Responses: map[string]*huma.Response{
+			"200": {
+				Description: "Container output as plain text",
+				Headers:     map[string]*huma.Param{"Content-Type": {Schema: &huma.Schema{Type: "string"}}},
+				Content:     map[string]*huma.MediaType{"text/plain": {Schema: &huma.Schema{Type: "string"}}},
+			},
+		},
+	}, func(_ context.Context, input *getContainerLogsInput) (*getContainerLogsOutput, error) {
+		job, err := store.Get(input.ID)
+		if err != nil {
+			return nil, huma.NewError(http.StatusInternalServerError, err.Error())
+		}
+		if job == nil {
+			return nil, huma.NewError(http.StatusNotFound, fmt.Sprintf("job %q not found", input.ID))
+		}
+		raw, err := os.ReadFile(db.ContainerLogPath(dataDir, job.ID))
+		if err != nil {
+			if os.IsNotExist(err) {
+				return nil, huma.NewError(http.StatusNotFound, fmt.Sprintf("job %q has no container log: it did not fail in a rollout, or log retention removed it", input.ID))
+			}
+			return nil, huma.NewError(http.StatusInternalServerError, err.Error())
+		}
+		out := &getContainerLogsOutput{}
+		out.ContentType = "text/plain; charset=utf-8"
+		out.Body = raw
+		return out, nil
+	})
+
+	huma.Register(humaAPI, huma.Operation{
 		OperationID: "get-job",
 		Method:      http.MethodGet,
 		Path:        "/jobs/{id}",
 		Summary:     "Get job by ID",
-		Description: "Returns a single deployment job by ID. Returns 404 if not found. compose_path and service are populated after discovery completes; error is set only when status is failed.",
+		Description: "Returns a single deployment job by ID. Returns 404 if not found. compose_path and service are populated after discovery completes; error and failure are set only when status is failed; a deploy token does not receive failure.container.health_output.",
 		Tags:        []string{"Jobs"},
 		Security:    []map[string][]string{{"bearer": {}}},
 	}, func(ctx context.Context, input *getJobInput) (*getJobOutput, error) {
@@ -96,7 +157,7 @@ func RegisterJobsAPI(humaAPI huma.API, store *db.Store) {
 			return nil, huma.NewError(http.StatusNotFound, fmt.Sprintf("job %q not found", input.ID))
 		}
 		out := &getJobOutput{}
-		out.Body = *job
+		out.Body = redactForCaller(ctx, *job)
 		return out, nil
 	})
 }

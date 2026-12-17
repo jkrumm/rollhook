@@ -61,11 +61,7 @@ func (e *Env) waitJob(ctx context.Context, c *Client, format, id, what string) e
 		return err
 	}
 	if job.Status == "failed" {
-		reason := "no reason recorded"
-		if job.Error != nil && *job.Error != "" {
-			reason = firstLine(*job.Error, 200)
-		}
-		return fail(ExitFailed, "rollhook logs "+job.ID, "%s of %s failed: %s", what, job.App, reason)
+		return failedJob(what, job)
 	}
 	return nil
 }
@@ -119,6 +115,28 @@ func printProblems(w io.Writer, problems []Problem) {
 	}
 }
 
+// failedJob is the error a failed job ends deploy or rollback --wait with: the kind, the message, the hint
+// that names the fix, and the command that shows more: the new container's own output when the
+// rollout kept one, else the job log.
+func failedJob(what string, job Job) error {
+	next := "rollhook logs " + job.ID
+	if f := job.Failure; f != nil {
+		msg := fmt.Sprintf("%s of %s failed (%s): %s", what, job.App, f.Kind, firstLine(f.Message, 200))
+		if f.Hint != "" {
+			msg += " — " + f.Hint
+		}
+		if f.Container != nil {
+			next += " --container"
+		}
+		return &cliError{code: ExitFailed, msg: msg, next: next}
+	}
+	reason := "no reason recorded"
+	if job.Error != nil && *job.Error != "" {
+		reason = firstLine(*job.Error, 200)
+	}
+	return fail(ExitFailed, next, "%s of %s failed: %s", what, job.App, reason)
+}
+
 func (e *Env) printQueued(format string, res DeployResult) error {
 	if format == formatJSON {
 		return printJSON(e.Stdout, res)
@@ -130,6 +148,10 @@ func (e *Env) printQueued(format string, res DeployResult) error {
 func (e *Env) printJob(format string, job Job) error {
 	if format == formatJSON {
 		return printJSON(e.Stdout, job)
+	}
+	if job.Failure != nil {
+		fmt.Fprintf(e.Stdout, "%s  %s  %s  %s\n", job.ID, job.App, job.Status, job.Failure.Kind)
+		return nil
 	}
 	fmt.Fprintf(e.Stdout, "%s  %s  %s\n", job.ID, job.App, job.Status)
 	return nil

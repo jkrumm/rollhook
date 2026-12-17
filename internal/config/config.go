@@ -34,6 +34,26 @@ type Config struct {
 	LogRetentionDays int // ROLLHOOK_LOG_RETENTION_DAYS
 }
 
+// RemovedNotifierEnv are the notification variables an earlier RollHook read
+// and this one ignores: Pushover and Slack are gone, the generic webhook
+// (NOTIFICATION_WEBHOOK_URL) replaces them.
+var RemovedNotifierEnv = []string{"PUSHOVER_USER_KEY", "PUSHOVER_APP_TOKEN", "SLACK_WEBHOOK_URL"}
+
+// WarnRemovedNotifiers logs one line when a variable of RemovedNotifierEnv is set.
+// It returns the names it found, for the caller's test.
+func WarnRemovedNotifiers() []string {
+	var set []string
+	for _, name := range RemovedNotifierEnv {
+		if os.Getenv(name) != "" {
+			set = append(set, name)
+		}
+	}
+	if len(set) > 0 {
+		slog.Warn("ignoring removed notification variables: send to NOTIFICATION_WEBHOOK_URL instead", "vars", set)
+	}
+	return set
+}
+
 // Load reads the environment. Unset, unparseable or out-of-range values fall
 // back to their defaults (with a warning for non-empty bad values).
 func Load() Config {

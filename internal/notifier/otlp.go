@@ -131,6 +131,14 @@ func sendOTLP(ctx context.Context, endpoint, headers string, res otlpResourceCon
 		{Key: "deploy.job_id", Value: otlpAnyValue{StringValue: job.ID}},
 	}
 
+	if f := job.Failure; f != nil && job.Status != db.StatusSuccess {
+		logAttrs = append(logAttrs,
+			otlpKeyValue{Key: "deploy.failure.kind", Value: otlpAnyValue{StringValue: string(f.Kind)}},
+			otlpKeyValue{Key: "deploy.failure.message", Value: otlpAnyValue{StringValue: f.Message}},
+			otlpKeyValue{Key: "deploy.failure.hint", Value: otlpAnyValue{StringValue: f.Hint}},
+		)
+	}
+
 	payload := otlpPayload{
 		ResourceLogs: []otlpResourceLogs{{
 			Resource: otlpResource{Attributes: resourceAttrs},

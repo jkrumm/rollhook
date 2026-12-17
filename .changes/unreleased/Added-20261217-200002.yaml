@@ -1,0 +1,3 @@
+kind: Added
+body: 'A failed deploy now says why: the job carries a failure with a kind, a hint that names the fix and the container that failed, and the new container''s last output, exit code and health check output are saved before the rollback removes it (rollhook logs <job-id> --container, GET /jobs/{id}/container-logs for the secret and read or operate tokens).'
+time: 2026-12-17T20:00:00.000000+01:00

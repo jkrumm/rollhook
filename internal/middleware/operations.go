@@ -11,12 +11,13 @@ import "github.com/jkrumm/rollhook/internal/accesstoken"
 // Neither scope appears on POST /auth/token or on /v2: those are not operations
 // of this table, so they are refused, and a push credential never comes from here.
 var accessOperations = map[string]accesstoken.Scope{
-	"get-services":    accesstoken.Read,
-	"get-jobs":        accesstoken.Read,
-	"get-job":         accesstoken.Read,
-	"stream-job-logs": accesstoken.Read,
-	"post-deploy":     accesstoken.Operate,
-	"post-rollback":   accesstoken.Operate,
+	"get-services":           accesstoken.Read,
+	"get-jobs":               accesstoken.Read,
+	"get-job":                accesstoken.Read,
+	"stream-job-logs":        accesstoken.Read,
+	"get-job-container-logs": accesstoken.Read,
+	"post-deploy":            accesstoken.Operate,
+	"post-rollback":          accesstoken.Operate,
 }
 
 // accessAllowed reports whether a token with claims may call operationID.

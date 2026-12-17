@@ -34,6 +34,12 @@ export interface JobResult {
   created_at: string
   updated_at: string
   error?: string
+  failure?: {
+    kind: string
+    message: string
+    hint: string
+    container?: { id: string; exit_code?: number; health_output?: string }
+  }
   compose_path?: string
   service?: string
 }
