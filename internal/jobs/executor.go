@@ -237,7 +237,7 @@ func (e *Executor) Shutdown(drain, cancelWait time.Duration, cancel func()) bool
 
 func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) error {
 	// Step 1: Discover
-	result, err := steps.Discover(ctx, e.docker, job.ImageTag, steps.Target{Project: job.TargetProject, Service: job.TargetService})
+	result, err := steps.Discover(ctx, e.docker, job.ImageTag, steps.Target{Project: job.TargetProject, Service: job.TargetService}, e.cfg.AppsDir)
 	if err != nil {
 		return err
 	}

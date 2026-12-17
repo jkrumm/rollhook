@@ -39,14 +39,20 @@ type DiscoveryResult struct {
 	Project     string
 	Labels      map[string]string // all labels from the discovered container
 	Image       string            // image repository (no tag) the discovered container runs
-	ImageRef    string            // image reference the discovered container was created from
+	ImageRef    string            // image reference the discovered container was created from; the compose file's default for a FromFile result
+	FromFile    bool              // found in a compose file under the apps directory: no container of it exists
 }
 
 // Discover finds the running Compose container whose image matches imageTag
 // (narrowed to target, if set) and extracts its Docker Compose metadata
 // (compose file path, service, project). See FindMatchingContainer for the
 // matching rules.
-func Discover(ctx context.Context, api dockerpkg.API, imageTag string, target Target) (*DiscoveryResult, error) {
+//
+// When no running container matches and appsDir is set, the compose files under
+// appsDir (see ListFileServices) are searched the same way, so the first deploy
+// of an app needs no container started by hand. A running container always wins
+// over a file.
+func Discover(ctx context.Context, api dockerpkg.API, imageTag string, target Target, appsDir string) (*DiscoveryResult, error) {
 	imageName := ExtractImageName(imageTag)
 
 	containers, err := dockerpkg.ListRunningContainers(ctx, api)
@@ -59,7 +65,22 @@ func Discover(ctx context.Context, api dockerpkg.API, imageTag string, target Ta
 		return nil, err
 	}
 	if match == nil {
-		return nil, fmt.Errorf("%w: no running Compose container found matching image: %s", ErrServiceNotFound, imageName)
+		fileService, err := FindFileService(appsDir, imageName, target)
+		if err != nil {
+			return nil, err
+		}
+		if fileService == nil {
+			return nil, fmt.Errorf("%w: no running Compose container found matching image: %s", ErrServiceNotFound, imageName)
+		}
+		return &DiscoveryResult{
+			ComposePath: fileService.ComposePath,
+			Service:     fileService.Service,
+			Project:     fileService.Project,
+			Labels:      fileService.Labels,
+			Image:       fileService.Image,
+			ImageRef:    fileService.ImageRef,
+			FromFile:    true,
+		}, nil
 	}
 
 	detail, err := dockerpkg.InspectContainer(ctx, api, match.ID)
@@ -102,51 +123,83 @@ func ExtractImageName(imageTag string) string {
 // container wins (ties broken by ID), so the result does not depend on the
 // daemon's listing order. Returns (nil, nil) when nothing matches.
 func FindMatchingContainer(containers []dockerpkg.Container, imageName string, target Target) (*dockerpkg.Container, error) {
-	var exact, suffix []*dockerpkg.Container
+	var candidates []candidate
 	for i := range containers {
 		c := &containers[i]
 		project, service := c.Labels[labelProject], c.Labels[labelService]
 		if project == "" || service == "" {
 			continue // not a Compose service — RollHook cannot roll it out
 		}
-		if (target.Project != "" && project != target.Project) || (target.Service != "" && service != target.Service) {
+		candidates = append(candidates, candidate{
+			index: i, repo: ExtractImageName(c.Image), project: project, service: service,
+			unit: project + "/" + service, created: c.Created, id: c.ID,
+		})
+	}
+	chosen, err := selectCandidate(candidates, imageName, target, "containers running")
+	if err != nil || chosen == nil {
+		return nil, err
+	}
+	return &containers[chosen.index], nil
+}
+
+// candidate is one place an image could be deployed: a running container or a
+// service declared in a compose file. unit names what is deployed (replicas of
+// one service share it); created and id order replicas, newest first.
+type candidate struct {
+	index   int
+	repo    string
+	project string
+	service string
+	unit    string
+	created int64
+	id      string
+}
+
+// selectCandidate applies the matching rules of FindMatchingContainer to
+// candidates: target narrows them, an exact repository match beats a path-segment
+// suffix match, and what remains must be one repository and one unit or
+// ErrAmbiguousImage is returned. sources words the repository ambiguity error.
+// Returns (nil, nil) when nothing matches.
+func selectCandidate(candidates []candidate, imageName string, target Target, sources string) (*candidate, error) {
+	var exact, suffix []candidate
+	for _, c := range candidates {
+		if (target.Project != "" && c.project != target.Project) || (target.Service != "" && c.service != target.Service) {
 			continue
 		}
-		repo := ExtractImageName(c.Image)
 		switch {
-		case repo == imageName:
+		case c.repo == imageName:
 			exact = append(exact, c)
-		case strings.HasSuffix(repo, "/"+imageName):
+		case strings.HasSuffix(c.repo, "/"+imageName):
 			suffix = append(suffix, c)
 		}
 	}
-	candidates := exact
-	if len(candidates) == 0 {
-		candidates = suffix
+	matches := exact
+	if len(matches) == 0 {
+		matches = suffix
 	}
-	if len(candidates) == 0 {
+	if len(matches) == 0 {
 		return nil, nil
 	}
 
-	slices.SortFunc(candidates, func(a, b *dockerpkg.Container) int {
-		return cmp.Or(cmp.Compare(b.Created, a.Created), strings.Compare(a.ID, b.ID)) // newest first
+	slices.SortFunc(matches, func(a, b candidate) int {
+		return cmp.Or(cmp.Compare(b.created, a.created), strings.Compare(a.id, b.id)) // newest first
 	})
 
 	repos := map[string]bool{}
-	services := map[string]bool{}
-	for _, c := range candidates {
-		repos[ExtractImageName(c.Image)] = true
-		services[c.Labels[labelProject]+"/"+c.Labels[labelService]] = true
+	units := map[string]bool{}
+	for _, c := range matches {
+		repos[c.repo] = true
+		units[c.unit] = true
 	}
 	if len(repos) > 1 {
-		return nil, fmt.Errorf("%w: %q matches containers running %s — use the full image name",
-			ErrAmbiguousImage, imageName, strings.Join(sortedKeys(repos), ", "))
+		return nil, fmt.Errorf("%w: %q matches %s %s — use the full image name",
+			ErrAmbiguousImage, imageName, sources, strings.Join(sortedKeys(repos), ", "))
 	}
-	if len(services) > 1 {
+	if len(units) > 1 {
 		return nil, fmt.Errorf("%w: %q is run by Compose services %s — pass project and service to select one",
-			ErrAmbiguousImage, imageName, strings.Join(sortedKeys(services), ", "))
+			ErrAmbiguousImage, imageName, strings.Join(sortedKeys(units), ", "))
 	}
-	return candidates[0], nil
+	return &matches[0], nil
 }
 
 func sortedKeys(m map[string]bool) []string {

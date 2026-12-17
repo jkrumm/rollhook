@@ -82,13 +82,14 @@ func checkOIDCLabels(claims oidcpkg.Claims, labels map[string]string) error {
 	return fmt.Errorf("ref %q is not in rollhook.allowed_refs", claims.Ref)
 }
 
-func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, cli dockerpkg.API, syncTimeout time.Duration) {
+// RegisterDeploy serves POST /deploy. appsDir is ROLLHOOK_APPS_DIR: where an app with no running container is found.
+func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, cli dockerpkg.API, syncTimeout time.Duration, appsDir string) {
 	huma.Register(humaAPI, huma.Operation{
 		OperationID: "post-deploy",
 		Method:      http.MethodPost,
 		Path:        "/deploy",
 		Summary:     "Trigger a rolling deployment",
-		Description: "With ?dry_run=true it runs discover, validate and the image check without creating a job and returns {ok, service, compose_path, current, next, problems}. Otherwise enqueues a zero-downtime rolling deploy for the service matching image_tag. If the image matches more than one repository or Compose service and project and service do not select one, the job fails and its error names the candidates; it never picks one. By default blocks until the job reaches a terminal state and returns the result. Pass ?async=true to return immediately with status=queued. The app name is derived from the last path segment of image_tag before the colon (e.g. ghcr.io/org/my-api:sha → my-api). Returns 500 with an error field if the deploy fails. Accepts the static ROLLHOOK_SECRET, an operate access token or a deploy token from POST /auth/token; an operate token deploys only an image that is already on the host (409 otherwise) and never pulls it; a deploy token is only valid when the image_tag repository (registry host + path, tag/digest stripped) equals the repository the token was issued for, and only for that service.",
+		Description: "With ?dry_run=true it runs discover, validate and the image check without creating a job and returns {ok, service, compose_path, current, next, problems}. Otherwise enqueues a zero-downtime rolling deploy for the service matching image_tag: the running one, or with none running the one declared in a compose file under ROLLHOOK_APPS_DIR, which the first rollout starts as a single replica (removed again when it does not become healthy). If the image matches more than one repository or Compose service and project and service do not select one, the job fails and its error names the candidates; it never picks one. By default blocks until the job reaches a terminal state and returns the result. Pass ?async=true to return immediately with status=queued. The app name is derived from the last path segment of image_tag before the colon (e.g. ghcr.io/org/my-api:sha → my-api). Returns 500 with an error field if the deploy fails. Accepts the static ROLLHOOK_SECRET, an operate access token or a deploy token from POST /auth/token; an operate token deploys only an image that is already on the host (409 otherwise) and never pulls it; a deploy token is only valid when the image_tag repository (registry host + path, tag/digest stripped) equals the repository the token was issued for, and only for that service.",
 		Tags:        []string{"Deploy"},
 		Security:    []map[string][]string{{"bearer": {}}},
 	}, func(ctx context.Context, input *DeployInput) (*DeployOutput, error) {
@@ -129,7 +130,7 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 			}
 			// The executor re-discovers at run time; pin it to the token's service.
 			job.TargetProject, job.TargetService = scope.Project, scope.Service
-			disc, err := steps.Discover(ctx, cli, input.Body.ImageTag, steps.Target{Project: scope.Project, Service: scope.Service})
+			disc, err := steps.Discover(ctx, cli, input.Body.ImageTag, steps.Target{Project: scope.Project, Service: scope.Service}, appsDir)
 			if err != nil {
 				return nil, discoverError(cli, err)
 			}
@@ -139,7 +140,7 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 		}
 
 		if input.DryRun {
-			return dryRunDeploy(ctx, cli, job, imageProblem)
+			return dryRunDeploy(ctx, cli, appsDir, job, imageProblem)
 		}
 
 		if err := exec.Submit(job); err != nil {
@@ -213,23 +214,25 @@ const (
 // dryRunDeploy runs what a deploy would run before it touches anything —
 // discover, validate, the image check — and reports every problem it finds. It
 // creates no job. imageProblem is the image check an operate token already failed.
-func dryRunDeploy(ctx context.Context, cli dockerpkg.API, job db.Job, imageProblem *steps.Problem) (*DeployOutput, error) {
+func dryRunDeploy(ctx context.Context, cli dockerpkg.API, appsDir string, job db.Job, imageProblem *steps.Problem) (*DeployOutput, error) {
 	out := &DeployOutput{}
 	out.Status = http.StatusOK
 	problems := []steps.Problem{}
 	out.Body.Next = tagOf(job.ImageTag)
 
-	disc, err := steps.Discover(ctx, cli, job.ImageTag, steps.Target{Project: job.TargetProject, Service: job.TargetService})
+	disc, err := steps.Discover(ctx, cli, job.ImageTag, steps.Target{Project: job.TargetProject, Service: job.TargetService}, appsDir)
 	switch {
 	case errors.Is(err, steps.ErrServiceNotFound):
-		problems = append(problems, steps.Problem{Kind: problemDiscover, Message: err.Error(), Hint: "start the stack once with docker compose up, so RollHook can find the service"})
+		problems = append(problems, steps.Problem{Kind: problemDiscover, Message: err.Error(), Hint: "declare the service in a compose file under ROLLHOOK_APPS_DIR, or start the stack once with docker compose up, so RollHook can find the service"})
 	case errors.Is(err, steps.ErrAmbiguousImage):
 		problems = append(problems, steps.Problem{Kind: problemDiscover, Message: err.Error(), Hint: "pass project and service to select one"})
 	case err != nil:
 		return nil, discoverError(cli, err)
 	default:
 		out.Body.Service, out.Body.ComposePath = disc.Service, disc.ComposePath
-		out.Body.Current = runningTag(ctx, cli, disc.ImageRef)
+		if !disc.FromFile { // a service found only in its compose file runs nothing, so it has no current tag
+			out.Body.Current = runningTag(ctx, cli, disc.ImageRef)
+		}
 		problems = append(problems, steps.CheckService(disc.ComposePath, disc.Service)...)
 	}
 	if imageProblem != nil {

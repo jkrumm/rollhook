@@ -40,6 +40,9 @@ services:
       ROLLHOOK_URL: ${ROLLHOOK_URL:-}
       # Database, job logs and the push receiver's blob cache live here; the volume below persists them.
       DATA_DIR: /data
+      # Where RollHook finds an app that has no running container yet, so the first deploy needs no manual
+      # `docker compose up`: the compose files in this directory and one level below. Mounted below at the same path.
+      ROLLHOOK_APPS_DIR: ${COMPOSE_DIR}
     # RollHook runs as a non-root user. Add the group that owns the Docker socket, or the
     # socket is unreadable and /ready returns 503. Set DOCKER_GID in your .env:
     #   echo "DOCKER_GID=$(stat -c %g /var/run/docker.sock)" >> .env

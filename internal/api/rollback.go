@@ -53,7 +53,8 @@ func RegisterRollback(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store,
 		}
 		project := strings.TrimSpace(input.Body.Project)
 
-		services, err := listServices(ctx, cli, store)
+		// No apps dir: a service with no container has nothing to roll back to.
+		services, err := listServices(ctx, cli, store, "")
 		if err != nil {
 			if errors.Is(err, dockerpkg.ErrDaemonUnreachable) {
 				slog.Error("docker daemon unreachable during rollback", "docker_host", cli.DaemonHost(), "error", err)

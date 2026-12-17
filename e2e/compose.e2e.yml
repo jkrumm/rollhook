@@ -71,6 +71,9 @@ services:
       ROLLHOOK_URL: http://localhost:${E2E_ROLLHOOK_PORT}
       # Empty keeps RollHook's default (5 s); the stack that runs zero-downtime.test.ts needs it.
       ROLLHOOK_DRAIN_DELAY_MS: ${E2E_DRAIN_DELAY_MS:-}
+      # The stack's directory under e2e/.stacks: the hello-world app's own directory is one level below it, and
+      # first-deploy.test.ts writes the compose files of apps that have no container yet.
+      ROLLHOOK_APPS_DIR: ${PROJECT_ROOT}/e2e/.stacks/${E2E_STACK}
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock
       - type: bind

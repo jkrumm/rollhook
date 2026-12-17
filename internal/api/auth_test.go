@@ -41,7 +41,7 @@ func newMiddlewareGateTestServer(t *testing.T, claims oidcpkg.Claims) http.Handl
 	humaAPI := humachi.New(r, config)
 
 	humaAPI.UseMiddleware(middleware.HumaAuth(humaAPI, testSecret, &mockVerifier{claims: claims}))
-	api.RegisterAuthToken(humaAPI, testSecret, "", cli)
+	api.RegisterAuthToken(humaAPI, testSecret, "", cli, "")
 	return r
 }
 
@@ -51,6 +51,12 @@ func newMiddlewareGateTestServer(t *testing.T, claims oidcpkg.Claims) http.Handl
 // If claims is nil, the standard static-secret middleware is used.
 // cli may be nil for tests that return before steps.Discover (auth-only paths).
 func newAuthTestServer(t *testing.T, claims *oidcpkg.Claims, cli docker.API) http.Handler {
+	t.Helper()
+	return newAuthTestServerApps(t, claims, cli, "")
+}
+
+// newAuthTestServerApps is newAuthTestServer with ROLLHOOK_APPS_DIR set to appsDir.
+func newAuthTestServerApps(t *testing.T, claims *oidcpkg.Claims, cli docker.API, appsDir string) http.Handler {
 	t.Helper()
 
 	r := chi.NewRouter()
@@ -76,7 +82,7 @@ func newAuthTestServer(t *testing.T, claims *oidcpkg.Claims, cli docker.API) htt
 		humaAPI.UseMiddleware(middleware.HumaAuth(humaAPI, testSecret, nil))
 	}
 
-	api.RegisterAuthToken(humaAPI, testSecret, "", cli)
+	api.RegisterAuthToken(humaAPI, testSecret, "", cli, appsDir)
 	return r
 }
 
@@ -267,7 +273,7 @@ func TestAuthToken_RegistryTokenUsesPublicHost(t *testing.T) {
 	humaAPI.UseMiddleware(func(ctx huma.Context, next func(huma.Context)) {
 		next(huma.WithValue(ctx, oidcpkg.ClaimsContextKey, oidcpkg.Claims{Repository: "myorg/myapp", Ref: "refs/heads/main"}))
 	})
-	api.RegisterAuthToken(humaAPI, testSecret, "https://rollhook.example.com", cli)
+	api.RegisterAuthToken(humaAPI, testSecret, "https://rollhook.example.com", cli, "")
 
 	w := doRequest(t, r, http.MethodPost, "/auth/token", `{"image_name":"myapp"}`, "Bearer test-token")
 	if w.Code != http.StatusOK {

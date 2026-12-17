@@ -47,7 +47,7 @@ export const getGetServicesUrl = () => {
 }
 
 /**
- * Lists every Compose service on the Docker host that RollHook can deploy: one whose image references IMAGE_TAG or whose containers carry a rollhook.allowed_repos label. One entry per project and service, ordered by project then service, with what runs now (image, version, digest, state, replicas), the newest deploy job and the versions a rollback can return to. Environment variables and the labels of a container are never returned. Accepts the static ROLLHOOK_SECRET or an access token of either scope.
+ * Lists every Compose service on the Docker host that RollHook can deploy: one whose image references IMAGE_TAG or whose containers carry a rollhook.allowed_repos label, or one declared in a compose file under ROLLHOOK_APPS_DIR that has no container yet (state not_deployed). One entry per project and service, ordered by project then service, with what runs now (image, version, digest, state, replicas), the newest deploy job and the versions a rollback can return to. Environment variables and the labels of a container are never returned. Accepts the static ROLLHOOK_SECRET or an access token of either scope.
  * @summary List the services RollHook can deploy
  */
 export const getServices = async ( options?: Parameters<typeof customInstance>[1]): Promise<getServicesResponse> => {

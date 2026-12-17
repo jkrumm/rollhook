@@ -27,6 +27,12 @@ import (
 // does, around a fake daemon the test fills.
 func fullServer(t *testing.T) (http.Handler, *db.Store, *dockertest.Fake) {
 	t.Helper()
+	return fullServerApps(t, "")
+}
+
+// fullServerApps is fullServer with ROLLHOOK_APPS_DIR set to appsDir.
+func fullServerApps(t *testing.T, appsDir string) (http.Handler, *db.Store, *dockertest.Fake) {
+	t.Helper()
 	dataDir := t.TempDir()
 	sqlDB, err := db.Open(dataDir)
 	if err != nil {
@@ -52,11 +58,11 @@ func fullServer(t *testing.T) (http.Handler, *db.Store, *dockertest.Fake) {
 	humaCfg.DocsPath = ""
 	humaAPI := humachi.New(r, humaCfg)
 	humaAPI.UseMiddleware(middleware.HumaAuth(humaAPI, testSecret, nil))
-	api.RegisterDeploy(humaAPI, exec, store, cli, cfg.SyncTimeout())
+	api.RegisterDeploy(humaAPI, exec, store, cli, cfg.SyncTimeout(), appsDir)
 	api.RegisterRollback(humaAPI, exec, store, cli, cfg.SyncTimeout())
-	api.RegisterAuthToken(humaAPI, testSecret, "", cli)
+	api.RegisterAuthToken(humaAPI, testSecret, "", cli, appsDir)
 	api.RegisterJobsAPI(humaAPI, store, dataDir)
-	api.RegisterServices(humaAPI, cli, store)
+	api.RegisterServices(humaAPI, cli, store, appsDir)
 	r.With(middleware.RequireAuthAllowScoped(testSecret, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir))
 	rc, err := receiver.New(receiver.Config{Dir: t.TempDir(), Secret: testSecret, Loader: cli})
 	if err != nil {

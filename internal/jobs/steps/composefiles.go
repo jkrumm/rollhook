@@ -1,0 +1,145 @@
+package steps
+
+import (
+	"fmt"
+	"log/slog"
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+// composeFileNames are the file names Compose looks for in a directory, in its order of preference.
+var composeFileNames = []string{"compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml"}
+
+// imageTagDefault matches the raw image of a service RollHook can start for the first time:
+// ${IMAGE_TAG:-<image>} (or ${IMAGE_TAG-<image>}), which names the image to start before any deploy.
+var imageTagDefault = regexp.MustCompile(`\$\{IMAGE_TAG:?-`)
+
+// FileService is a service RollHook can deploy that is declared in a compose
+// file under the apps directory, whether or not any container of it exists.
+type FileService struct {
+	ComposePath string            // path of the compose file under the apps directory, as configured (not symlink-resolved)
+	Project     string            // the file's name:, or its directory's name, as Compose names it
+	Service     string            // Compose service name
+	Image       string            // image repository of the image default, registry host included
+	ImageRef    string            // the image the file names when IMAGE_TAG is unset
+	Labels      map[string]string // labels of the service, rollhook.allowed_repos among them
+}
+
+// ListFileServices reads the compose files in appsDir and in each directory one
+// level below it and returns the services whose image references IMAGE_TAG and
+// has a default repository. In a directory Compose's own file name order picks
+// the one file. A file that does not load, or whose real path leaves appsDir
+// through a symlink, is skipped with a warning. An empty appsDir returns nothing.
+func ListFileServices(appsDir string) []FileService {
+	if appsDir == "" {
+		return nil
+	}
+	// Paths stay under appsDir as configured: the container sees the directory at that path, which may
+	// itself be a symlink on the host. The resolved root only decides what lies outside it.
+	root, err := filepath.EvalSymlinks(appsDir)
+	if err != nil {
+		slog.Warn("apps dir unreadable", "dir", appsDir, "error", err)
+		return nil
+	}
+	dirs := []string{appsDir}
+	entries, err := os.ReadDir(appsDir)
+	if err != nil {
+		slog.Warn("apps dir unreadable", "dir", appsDir, "error", err)
+		return nil
+	}
+	for _, entry := range entries {
+		dir := filepath.Join(appsDir, entry.Name())
+		if info, err := os.Stat(dir); err == nil && info.IsDir() {
+			dirs = append(dirs, dir)
+		}
+	}
+
+	var services []FileService
+	for _, dir := range dirs {
+		path, ok := composeFileIn(root, dir)
+		if !ok {
+			continue
+		}
+		services = append(services, servicesOf(path)...)
+	}
+	return services
+}
+
+// composeFileIn returns the path of the compose file of dir. The first file
+// name that exists decides; one that resolves outside root (the resolved apps
+// directory) is refused, and the directory has no compose file then.
+func composeFileIn(root, dir string) (string, bool) {
+	for _, name := range composeFileNames {
+		candidate := filepath.Join(dir, name)
+		if _, err := os.Lstat(candidate); err != nil {
+			continue
+		}
+		real, err := filepath.EvalSymlinks(candidate)
+		if err != nil {
+			slog.Warn("apps dir: compose file unreadable", "path", candidate, "error", err)
+			return "", false
+		}
+		if !within(root, real) {
+			slog.Warn("apps dir: compose file resolves outside the directory, skipped", "path", candidate)
+			return "", false
+		}
+		if info, err := os.Stat(real); err != nil || !info.Mode().IsRegular() {
+			return "", false
+		}
+		return candidate, true
+	}
+	return "", false
+}
+
+// within reports whether path is root or lies below it.
+func within(root, path string) bool {
+	rel, err := filepath.Rel(root, path)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+func servicesOf(path string) []FileService {
+	project, problem := loadComposeProject(path)
+	if problem != nil {
+		slog.Warn("apps dir: compose file skipped", "path", path, "problem", problem.Message)
+		return nil
+	}
+	var services []FileService
+	for _, name := range project.ServiceNames() {
+		svc, err := project.GetService(name)
+		if err != nil || svc.Image == "" || !imageTagDefault.MatchString(rawImage(path, name)) {
+			continue
+		}
+		services = append(services, FileService{
+			ComposePath: path,
+			Project:     project.Name,
+			Service:     name,
+			Image:       ExtractImageName(svc.Image),
+			ImageRef:    svc.Image,
+			Labels:      map[string]string(svc.Labels),
+		})
+	}
+	return services
+}
+
+// FindFileService returns the service declared under appsDir whose image
+// repository matches imageName, by the rules of FindMatchingContainer: target
+// narrows, an exact repository beats a suffix match, and more than one
+// repository or service is ErrAmbiguousImage. Returns (nil, nil) when none
+// matches or appsDir is empty.
+func FindFileService(appsDir, imageName string, target Target) (*FileService, error) {
+	services := ListFileServices(appsDir)
+	candidates := make([]candidate, len(services))
+	for i, s := range services {
+		candidates[i] = candidate{
+			index: i, repo: s.Image, project: s.Project, service: s.Service,
+			unit: fmt.Sprintf("%s/%s (%s)", s.Project, s.Service, s.ComposePath), id: s.ComposePath,
+		}
+	}
+	chosen, err := selectCandidate(candidates, imageName, target, "services declared in compose files")
+	if err != nil || chosen == nil {
+		return nil, err
+	}
+	return &services[chosen.index], nil
+}
