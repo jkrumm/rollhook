@@ -1,7 +1,9 @@
 title: "GET /services, and read and operate tokens for agents"
 seat: {role: lead, moveUp: true}
 prio: 84
-needs: ["lean-moby"]
+needs: [ "lean-moby" ]
+issue: 8028
+outcome: done
 facts:
   why: |-
     An agent cannot ask RollHook what runs. It uses ssh and docker inspect, with far more rights than the question needs. The only credential besides the CI exchange is the master secret.
