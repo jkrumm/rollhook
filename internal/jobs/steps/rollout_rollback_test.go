@@ -38,7 +38,7 @@ func fastTiming(t *testing.T) {
 func runRollout(t *testing.T, ctx context.Context, f *dockertest.Fake, compose composeRunner) ([]string, error) {
 	t.Helper()
 	var logs []string
-	err := rollout(ctx, f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 2000, 0, func(l string) { logs = append(logs, l) })
+	err := rollout(ctx, f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", false, 2000, 0, func(l string) { logs = append(logs, l) })
 	return logs, err
 }
 
@@ -152,6 +152,28 @@ func TestRollout_SuccessDoesNotRollBack(t *testing.T) {
 	}
 }
 
+func TestRollout_SkipPullPassesPullNever(t *testing.T) {
+	fastTiming(t)
+
+	f := newFake("new1")
+	add(f, "old1", "running")
+
+	var composeArgs []string
+	err := rollout(context.Background(), f, func(_ context.Context, _ string, args ...string) ([]byte, error) {
+		composeArgs = args
+		add(f, "new1", "running")
+		return nil, nil
+	}, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", true, 2000, 0, func(string) {})
+	if err != nil {
+		t.Fatalf("rollout: %v", err)
+	}
+
+	i := slices.Index(composeArgs, "--pull")
+	if i < 0 || i+1 >= len(composeArgs) || composeArgs[i+1] != "never" {
+		t.Errorf("compose args = %v, want --pull never so compose does not pull an operate job's image", composeArgs)
+	}
+}
+
 func TestRollout_ReplicasWaitInParallel(t *testing.T) {
 	fastTiming(t)
 	healthPollInterval = 50 * time.Millisecond
@@ -175,7 +197,7 @@ func TestRollout_ReplicasWaitInParallel(t *testing.T) {
 			add(f, id, "running")
 		}
 		return nil, nil
-	}, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 700, 0, func(string) {})
+	}, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", false, 700, 0, func(string) {})
 	if err != nil {
 		t.Fatalf("rollout: %v", err)
 	}
@@ -204,7 +226,7 @@ func TestRollout_DrainDelay(t *testing.T) {
 			add(f, "new1", "running")
 			return nil, nil
 		}
-		return rollout(ctx, f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 2000, int(delay/time.Millisecond), func(string) {})
+		return rollout(ctx, f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", false, 2000, int(delay/time.Millisecond), func(string) {})
 	}
 
 	t.Run("old container is drained only after the delay", func(t *testing.T) {
