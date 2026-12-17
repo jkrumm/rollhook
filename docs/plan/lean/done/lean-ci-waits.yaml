@@ -1,5 +1,7 @@
 title: "E2E: stop waiting for containers that ignore SIGTERM"
 prio: 100
+issue: 7978
+outcome: done
 facts:
   why: |-
     The E2E suite takes 232 s of a 336 s job (run 49998977711, 2026-12-17). failure.test.ts alone takes 74 s, about 70 of them in afterAll: it stops seven containers one by one whose PID 1 is sleep, which ignores SIGTERM, so each docker stop waits its full 10 s. The owner, 2026-12-17: "definitely start with highly optimizing the CI scripts for efficiency and throughput".
