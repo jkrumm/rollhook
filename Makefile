@@ -25,33 +25,68 @@ endif
 ROLLHOOK_URL      ?= https://rollhook.jkrumm.com
 ROLLHOOK_SSH_HOST ?= vps
 
-.PHONY: help check check-js check-go check-fragment image image-smoke deploy verify logs
+# JUnit for one test step, only when the factory asks for it (factory slot run sets FACTORY_JUNIT_DIR).
+JUNIT_BUN   = $(if $(FACTORY_JUNIT_DIR),--reporter=junit --reporter-outfile=$(FACTORY_JUNIT_DIR)/$(1).xml)
+JUNIT_VITEST = $(if $(FACTORY_JUNIT_DIR),--reporter=default --reporter=junit --outputFile.junit=$(FACTORY_JUNIT_DIR)/$(1).xml)
+GOTESTSUM_VERSION := v1.13.0
+OPENAPI_FRESH := /tmp/rollhook-openapi.json
+# gotestsum writes the Go JUnit file; the docker path has no FACTORY_JUNIT_DIR mount, so it runs plain go test.
+GO_TEST = $(if $(and $(FACTORY_JUNIT_DIR),$(filter native,$(GO_VIA))),go run gotest.tools/gotestsum@$(GOTESTSUM_VERSION) --junitfile $(FACTORY_JUNIT_DIR)/go.xml --format pkgname -- ./...,$(GO_RUN) go test ./...)
+
+.PHONY: help check check-full check-js check-go check-fragment test-unit go-test go-vet go-lint go-openapi vuln lanes e2e image image-smoke deploy verify logs
 
 help: ## List available targets
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-8s\033[0m %s\n", $$1, $$2}'
 
-check: check-js check-go check-fragment ## Run the local validation CI runs (lint, format, typecheck, basalt, dashboard tests, Go; no Docker with GO_VIA=native, the default) plus the release-notes gate
+check: check-js check-go check-fragment ## Run the local validation CI runs (lint, format, typecheck, basalt, unit tests, Go, release-note fragments; no Docker with GO_VIA=native, the default) plus the missing-fragment gate
 
-check-js:
+check-full: check image-smoke e2e ## check, then the image smoke test and the container suite (Docker)
+
+check-js: ## CI's job js: install, lint, format, typecheck, basalt, unit tests, release-notes fragments parse
 	bun install --frozen-lockfile
 	bun run lint
 	bun run format:check
 	bun run typecheck
 	bun run check:basalt
-	bun run test:unit
-
-check-go: ## Go build/vet/test, golangci-lint and OpenAPI drift (GO_VIA=docker runs them in the pinned images)
-	$(GO_RUN) go build ./...
-	$(GO_RUN) go vet ./...
-	$(GO_RUN) go test ./...
-	$(LINT_RUN)
-	$(GO_RUN) go run ./cmd/gendocs 2>/dev/null > /tmp/rollhook-openapi.json
-	diff -u apps/dashboard/openapi.json /tmp/rollhook-openapi.json
-
-check-fragment: ## Release-notes gate: a feat/fix commit under the product paths needs a changie fragment (local only; CI has no base branch to compare)
+	$(MAKE) test-unit
 	bash scripts/check-fragment.test.sh
-	bash scripts/check-fragment.sh origin/master
 	node_modules/.bin/changie batch 999.0.0 --dry-run >/dev/null # every pending fragment parses, or the release fails
+
+test-unit: ## Dashboard tests and the scripts' tests (the gate, the lanes, the release notes)
+	cd apps/dashboard && bun test $(call JUNIT_BUN,dashboard)
+	bun test scripts $(call JUNIT_BUN,scripts)
+
+# CI's job go: build first, so the four steps after it share a warm build cache, then they run side by side.
+check-go: ## CI's job go: build, then test, vet, golangci-lint and OpenAPI drift side by side (GO_VIA=docker runs them in the pinned images)
+	$(GO_RUN) go build ./...
+	$(MAKE) -j4 go-test go-vet go-lint go-openapi
+
+go-test:
+	$(GO_TEST)
+
+go-vet:
+	$(GO_RUN) go vet ./...
+
+go-lint:
+	$(LINT_RUN)
+
+go-openapi:
+	$(GO_RUN) go run ./cmd/gendocs 2>/dev/null > $(OPENAPI_FRESH)
+	diff -u apps/dashboard/openapi.json $(OPENAPI_FRESH)
+
+# Advisory until github.com/docker/docker moves to moby/moby (lean-moby): its two advisories have no fixed release.
+vuln: ## govulncheck over the module (advisory, see lean-moby)
+	$(GO_RUN) go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
+
+check-fragment: ## Missing-fragment gate: a feat/fix commit under the product paths needs a changie fragment (local only; CI has no base branch to compare)
+	bash scripts/check-fragment.sh origin/master
+
+lanes: ## Which CI lanes this branch touches against origin/master (.github/lanes)
+	@EVENT=local .github/lanes.sh
+
+e2e: ## The container suite (Docker); builds the server image from the checkout unless CI already built it
+	bun install --frozen-lockfile
+	cd e2e && bun run test $(call JUNIT_VITEST,e2e)
 
 image: ## Build the server image (rollhook:local) from the Dockerfile
 	docker build -t rollhook:local .
