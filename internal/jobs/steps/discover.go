@@ -60,11 +60,16 @@ func Discover(ctx context.Context, api dockerpkg.API, imageTag string, target Ta
 		return nil, fmt.Errorf("discover: %w", err)
 	}
 
+	resolveErr := resolveImageRefs(ctx, api, containers, target)
+
 	match, err := FindMatchingContainer(containers, imageName, target)
 	if err != nil {
 		return nil, err
 	}
 	if match == nil {
+		if resolveErr != nil {
+			return nil, resolveErr // a container that could not be read may be the one that runs it
+		}
 		fileService, err := FindFileService(appsDir, imageName, target)
 		if err != nil {
 			return nil, err
@@ -95,6 +100,43 @@ func Discover(ctx context.Context, api dockerpkg.API, imageTag string, target Ta
 	result.Image = ExtractImageName(match.Image)
 	result.ImageRef = match.Image
 	return result, nil
+}
+
+// resolveImageRefs replaces the image of each Compose container that the daemon
+// lists as a bare image ID with the reference it was created from. The list
+// shows an ID once the tag the container runs moved to another image (a re-push
+// or a reload of the same tag), which would hide the running service from
+// FindMatchingContainer. A container that is gone or whose inspect names no
+// reference keeps its listed image. Only containers inside target are read. An
+// inspect that fails keeps the listed image and the first such error is
+// returned: the caller raises it only when nothing matched, since the failed
+// container may be the one that runs the service.
+func resolveImageRefs(ctx context.Context, api dockerpkg.API, containers []dockerpkg.Container, target Target) error {
+	var firstErr error
+	for i := range containers {
+		c := &containers[i]
+		project, service := c.Labels[labelProject], c.Labels[labelService]
+		if !dockerpkg.IsImageID(c.Image) || project == "" || service == "" {
+			continue
+		}
+		if (target.Project != "" && project != target.Project) || (target.Service != "" && service != target.Service) {
+			continue
+		}
+		detail, err := dockerpkg.InspectContainer(ctx, api, c.ID)
+		if errors.Is(err, dockerpkg.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			if firstErr == nil {
+				firstErr = fmt.Errorf("discover: %w", err)
+			}
+			continue
+		}
+		if detail.Image != "" && !dockerpkg.IsImageID(detail.Image) {
+			c.Image = detail.Image
+		}
+	}
+	return firstErr
 }
 
 // ExtractImageName strips the tag (and any digest) from an image reference,

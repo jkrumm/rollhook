@@ -1,10 +1,12 @@
 package steps_test
 
 import (
+	"context"
 	"errors"
 	"testing"
 
 	"github.com/jkrumm/rollhook/internal/docker"
+	"github.com/jkrumm/rollhook/internal/docker/dockertest"
 	"github.com/jkrumm/rollhook/internal/jobs/steps"
 )
 
@@ -259,5 +261,82 @@ func TestExtractComposeInfo_MissingService(t *testing.T) {
 	_, err := steps.ExtractComposeInfo(labels, "mycontainer")
 	if err == nil {
 		t.Error("expected error for missing service label")
+	}
+}
+
+// A tag that moved to a newly loaded image leaves the running container listed
+// by its bare image ID; discovery must still find it through its inspect.
+func TestDiscover_ContainerListedByImageID(t *testing.T) {
+	const id = "8d14c3455f94"
+	cli := dockertest.New()
+	cli.AddContainer(docker.Container{ID: "run1", Names: []string{"/run1"}, State: "running", Image: id, Labels: map[string]string{
+		"com.docker.compose.project":              "mail",
+		"com.docker.compose.service":              "gateway",
+		"com.docker.compose.project.config_files": "/apps/mail/compose.yml",
+	}})
+	cli.SetConfigImage("run1", "ghcr.io/org/gateway:sha-old")
+
+	got, err := steps.Discover(context.Background(), cli, "ghcr.io/org/gateway:sha-old", steps.Target{}, "")
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+	if got.Project != "mail" || got.Service != "gateway" || got.Image != "ghcr.io/org/gateway" || got.ImageRef != "ghcr.io/org/gateway:sha-old" || got.FromFile {
+		t.Fatalf("Discover = %+v", got)
+	}
+}
+
+func TestDiscover_ImageIDWithoutReferenceStaysHidden(t *testing.T) {
+	cli := dockertest.New()
+	cli.AddContainer(docker.Container{ID: "run1", State: "running", Image: "8d14c3455f94", Labels: map[string]string{
+		"com.docker.compose.project": "mail",
+		"com.docker.compose.service": "gateway",
+	}})
+
+	_, err := steps.Discover(context.Background(), cli, "ghcr.io/org/gateway:sha-new", steps.Target{}, "")
+	if !errors.Is(err, steps.ErrServiceNotFound) {
+		t.Fatalf("err = %v, want ErrServiceNotFound", err)
+	}
+}
+
+func idListed(id string) docker.Container {
+	c := svc(id, "8d14c3455f94", "mail", "gateway")
+	c.State = "running"
+	return c
+}
+
+func TestDiscover_FailedInspectOfAnotherContainerDoesNotHideTheMatch(t *testing.T) {
+	cli := dockertest.New()
+	cli.AddContainer(idListed("broken"))
+	cli.AddContainer(docker.Container{ID: "other", State: "running", Image: "ghcr.io/org/other:v1", Labels: map[string]string{
+		"com.docker.compose.project": "o", "com.docker.compose.service": "web",
+		"com.docker.compose.project.config_files": "/apps/o/compose.yml",
+	}})
+	cli.InspectErrs = map[string]error{"broken": errors.New("daemon hiccup")}
+
+	got, err := steps.Discover(context.Background(), cli, "ghcr.io/org/other:v2", steps.Target{}, "")
+	if err != nil || got.Service != "web" {
+		t.Fatalf("Discover = %+v, %v", got, err)
+	}
+}
+
+func TestDiscover_FailedInspectIsRaisedWhenNothingMatched(t *testing.T) {
+	cli := dockertest.New()
+	cli.AddContainer(idListed("broken"))
+	cli.InspectErrs = map[string]error{"broken": errors.New("daemon hiccup")}
+
+	_, err := steps.Discover(context.Background(), cli, "ghcr.io/org/gateway:v2", steps.Target{}, "")
+	if err == nil || errors.Is(err, steps.ErrServiceNotFound) {
+		t.Fatalf("err = %v, want the inspect error", err)
+	}
+}
+
+func TestDiscover_ContainersOutsideTargetAreNotInspected(t *testing.T) {
+	cli := dockertest.New()
+	cli.AddContainer(idListed("broken"))
+	cli.InspectErrs = map[string]error{"broken": errors.New("daemon hiccup")}
+
+	_, err := steps.Discover(context.Background(), cli, "ghcr.io/org/gateway:v2", steps.Target{Project: "elsewhere"}, "")
+	if !errors.Is(err, steps.ErrServiceNotFound) {
+		t.Fatalf("err = %v, want ErrServiceNotFound", err)
 	}
 }

@@ -194,6 +194,7 @@ func describeService(ctx context.Context, cli dockerpkg.API, store *db.Store, pr
 	svc := Service{Project: project, Service: service, State: stateStopped, Replicas: []Replica{}, RollbackTo: []string{}}
 	var starting, unhealthy bool
 	var current *dockerpkg.Container
+	var createdFrom string // the reference the current replica was created from, by its inspect
 	for i := range group {
 		c := group[i]
 		if !isReplica(c) {
@@ -223,11 +224,17 @@ func describeService(ctx context.Context, cli dockerpkg.API, store *db.Store, pr
 		}
 		if current == nil {
 			current = &group[i]
+			createdFrom = detail.Image
 		}
 	}
 	switch {
 	case len(svc.Replicas) == 0:
 		current = &group[0] // stopped: still say what it last ran
+		detail, err := cli.InspectContainer(ctx, current.ID)
+		if err != nil && !errors.Is(err, dockerpkg.ErrNotFound) {
+			return Service{}, err
+		}
+		createdFrom = detail.Image
 	case unhealthy:
 		svc.State = stateUnhealthy
 	case starting:
@@ -241,7 +248,10 @@ func describeService(ctx context.Context, cli dockerpkg.API, store *db.Store, pr
 		return Service{}, err
 	}
 	ref := current.Image
-	if isImageID(ref) && len(image.RepoTags) > 0 {
+	switch {
+	case dockerpkg.IsImageID(ref) && createdFrom != "" && !dockerpkg.IsImageID(createdFrom):
+		ref = createdFrom // the tag moved to another image: the container still names what it was created from
+	case dockerpkg.IsImageID(ref) && len(image.RepoTags) > 0:
 		ref = image.RepoTags[0] // the container was created from an ID: name it by a tag it carries
 	}
 	svc.Image = dockerpkg.RepoFromRef(ref)
@@ -301,23 +311,6 @@ func tagOf(ref string) string {
 	ref, _, _ = strings.Cut(ref, "@")
 	repo := dockerpkg.RepoFromRef(ref)
 	return strings.TrimPrefix(strings.TrimPrefix(ref, repo), ":")
-}
-
-// isImageID reports whether ref is an image ID, which the daemon reports as a
-// container's image once the tag it was created from moved to another image.
-func isImageID(ref string) bool {
-	if strings.HasPrefix(ref, "sha256:") {
-		return true
-	}
-	if len(ref) < 12 || len(ref) > 64 {
-		return false
-	}
-	for _, r := range ref {
-		if !strings.ContainsRune("0123456789abcdef", r) {
-			return false
-		}
-	}
-	return true
 }
 
 // digestOf returns the registry digest image carries for repo, or any registry

@@ -248,7 +248,7 @@ func dryRunDeploy(ctx context.Context, cli dockerpkg.API, appsDir string, job db
 // runningTag is the tag of the image a container was created from, found through
 // the tags of the image itself when the container was created from an ID.
 func runningTag(ctx context.Context, cli dockerpkg.API, ref string) string {
-	if isImageID(ref) {
+	if dockerpkg.IsImageID(ref) {
 		image, err := cli.InspectImage(ctx, ref)
 		if err != nil || len(image.RepoTags) == 0 {
 			return ""

@@ -24,10 +24,14 @@ type Fake struct {
 	LogsErr  error // returned by ContainerLogs
 	LogsHang bool  // ContainerLogs blocks until its context ends
 
+	// InspectErrs maps a container ID to the error InspectContainer returns for it.
+	InspectErrs map[string]error
+
 	mu            sync.Mutex
 	containers    []docker.Container
 	health        map[string]string
 	details       map[string]docker.ContainerDetail
+	configImages  map[string]string
 	logs          map[string]string
 	images        []docker.Image
 	stopped       []string
@@ -39,7 +43,7 @@ var _ docker.API = (*Fake)(nil)
 
 // New returns an empty Fake.
 func New() *Fake {
-	return &Fake{Host: "fake://daemon", health: map[string]string{}, details: map[string]docker.ContainerDetail{}, logs: map[string]string{}}
+	return &Fake{Host: "fake://daemon", health: map[string]string{}, details: map[string]docker.ContainerDetail{}, configImages: map[string]string{}, logs: map[string]string{}}
 }
 
 // AddContainer puts c on the daemon.
@@ -70,6 +74,14 @@ func (f *Fake) SetDetail(id string, state string, exitCode int, healthOutput str
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.details[id] = docker.ContainerDetail{State: state, ExitCode: exitCode, HealthOutput: healthOutput}
+}
+
+// SetConfigImage sets the image reference an inspect of id reports as the one
+// the container was created from, whatever its list entry shows.
+func (f *Fake) SetConfigImage(id, ref string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.configImages[id] = ref
 }
 
 // SetLogs sets the output ContainerLogs returns for id.
@@ -143,11 +155,14 @@ func hasLabels(c docker.Container, want []string) bool {
 func (f *Fake) InspectContainer(_ context.Context, id string) (docker.ContainerDetail, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if err := f.InspectErrs[id]; err != nil {
+		return docker.ContainerDetail{}, err
+	}
 	status, ok := f.health[id]
 	if !ok {
 		status = "starting"
 	}
-	detail := docker.ContainerDetail{ID: id, Health: status}
+	detail := docker.ContainerDetail{ID: id, Health: status, Image: f.configImages[id]}
 	if set, ok := f.details[id]; ok {
 		detail.State, detail.ExitCode, detail.HealthOutput = set.State, set.ExitCode, set.HealthOutput
 	}
