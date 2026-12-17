@@ -1,6 +1,8 @@
 title: "The same gate on the mini, a MacBook and the Linux step host"
 prio: 92
-needs: ["lean-ci-gate"]
+needs: [ "lean-ci-gate" ]
+issue: 7994
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-17: "everything can run also on the MacBook and the VPS machine". Today the gate needs tools the host happens to have, and no step may leave the dev host.
