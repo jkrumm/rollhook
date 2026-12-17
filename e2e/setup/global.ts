@@ -1,24 +1,66 @@
+// Per-stack setup, run once by each vitest process of e2e/run.ts: starts the stack's infrastructure (Traefik, mock OIDC
+// server, RollHook with its embedded registry), pushes the hello-world images run.ts built and starts the app at v1.
+// The stack's id, ports and image come from E2E_STACK_CONFIG; everything else derives from them (setup/stack.ts).
+import type { TestProject } from 'vitest/node'
 import { exec, execSync } from 'node:child_process'
+import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import process from 'node:process'
-import { fileURLToPath } from 'node:url'
-import { REGISTRY_HOST, ROLLHOOK_SECRET } from './fixtures.ts'
+import {
+  composeEnv,
+  E2E_DIR,
+  readStackEnv,
+  removeStack,
+  ROLLHOOK_SECRET,
+  stackNames,
+  withDockerConfigLock,
+} from './stack.ts'
 
-const DIR = fileURLToPath(new URL('.', import.meta.url))
-const ROOT = join(DIR, '../..')
-const E2E_DIR = join(ROOT, 'e2e')
 const HELLO_WORLD_DIR = join(E2E_DIR, 'hello-world')
+const TAGS = ['v1', 'v2', 'v-unhealthy']
 
-const SERVER_IMAGE = 'rollhook-e2e-server:latest'
+const stack = readStackEnv()
+const names = stackNames(stack)
 
-// Set in setup() once the server image exists; passed to every compose call.
-let socketEnv: Record<string, string> = {}
+function composeE2E(args: string): void {
+  execSync(
+    `docker compose -f ${E2E_DIR}/compose.e2e.yml --project-name ${names.infraProject} ${args}`,
+    {
+      stdio: 'inherit',
+      env: { ...process.env, ...composeEnv(stack) },
+    },
+  )
+}
 
-function composeE2E(args: string, extraEnv?: Record<string, string>): void {
-  execSync(`docker compose -f ${E2E_DIR}/compose.e2e.yml --project-name rollhook-e2e ${args}`, {
-    stdio: 'inherit',
-    env: { ...process.env, PROJECT_ROOT: ROOT, ROLLHOOK_SECRET, ...socketEnv, ...extraEnv },
-  })
+// The hello-world app runs from a copy of its compose file in the stack's own directory: RollHook writes nothing there,
+// but compose reads the .env beside the file, which carries the stack's id, network and registry. The directory sits
+// in the checkout because RollHook's container sees the checkout at the same path.
+function composeHello(args: string): void {
+  execSync(
+    `docker compose --project-directory ${names.dir} --project-name ${names.helloProject} ${args}`,
+    {
+      stdio: 'inherit',
+      env: {
+        ...process.env,
+        // Pass IMAGE_TAG explicitly: a stale .env must not override the stack's default.
+        IMAGE_TAG: `${names.registryHost}/${names.helloImage}:v1`,
+      },
+    },
+  )
+}
+
+function writeHelloProject(): void {
+  mkdirSync(names.dir, { recursive: true })
+  copyFileSync(join(HELLO_WORLD_DIR, 'compose.yml'), join(names.dir, 'compose.yml'))
+  writeFileSync(
+    join(names.dir, '.env'),
+    [
+      `E2E_STACK=${stack.id}`,
+      `E2E_NETWORK=${names.network}`,
+      `E2E_REGISTRY=${names.registryHost}`,
+      '',
+    ].join('\n'),
+  )
 }
 
 function printStackLogs(): void {
@@ -32,80 +74,18 @@ function printStackLogs(): void {
   }
 }
 
-function imageExists(image: string): boolean {
-  try {
-    execSync(`docker image inspect ${image}`, { stdio: 'ignore' })
-    return true
-  } catch {
-    return false
-  }
-}
-
-// Group that owns the Docker socket as seen from inside a container. Asking a container
-// (instead of stat-ing the host path) gives the right answer on Linux and on Docker Desktop.
-// Returns an env that runs RollHook as its non-root user with that group, or root when the
-// gid cannot be resolved.
-function resolveSocketEnv(): Record<string, string> {
-  try {
-    const gid = execSync(
-      `docker run --rm --entrypoint stat -v /var/run/docker.sock:/var/run/docker.sock ${SERVER_IMAGE} -c %g /var/run/docker.sock`,
-      { encoding: 'utf8' },
-    ).trim()
-    if (/^\d+$/.test(gid)) return { DOCKER_GID: gid }
-  } catch {}
-  console.warn('Could not resolve the Docker socket gid; running RollHook as root in E2E')
-  return { E2E_USER: 'root' }
-}
-
-// A daemon in a VM (Colima, Docker Desktop) mounts a path it does not share as an empty
-// directory instead of failing, so the stack's containers start without their files.
-function assertCheckoutVisibleToDocker(): void {
-  try {
-    execSync(
-      `docker run --rm -v "${E2E_DIR}:/probe:ro" --entrypoint test ${SERVER_IMAGE} -f /probe/compose.e2e.yml`,
-      {
-        stdio: ['ignore', 'ignore', 'pipe'],
-      },
-    )
-  } catch (err) {
-    // `test` exits 1 for a missing file; anything else is docker itself failing.
-    if ((err as { status?: number }).status !== 1) throw err
-    throw new Error(
-      `The Docker daemon cannot see this checkout: a bind mount of ${E2E_DIR} is empty in the container. Share ${ROOT} (or a parent) with the Docker VM (Colima: \`mounts\` in colima.yaml, then restart Colima; Docker Desktop: file sharing) and re-run.`,
-      { cause: err },
-    )
-  }
-}
-
-export async function setup(): Promise<void> {
-  // Tear down any stale state from a previous crashed run before starting fresh
-  execSync(`docker compose --project-directory ${HELLO_WORLD_DIR} down -v 2>/dev/null || true`)
-  composeE2E('down -v 2>/dev/null || true')
-  // A foreign listener on :7700 would answer the health probe and hide a broken stack.
-  const listener = execSync(`lsof -ti :7700 || true`, { encoding: 'utf8' }).trim()
-  if (listener) {
-    throw new Error(
-      `Port 7700 is already in use (pid ${listener.split('\n').join(', ')}). Stop that process and re-run the E2E suite.`,
-    )
-  }
-
-  // CI builds the server image (docker/build-push-action, load: true) before the suite. Anywhere
-  // else an existing tag may come from an older checkout, so always build; the layer cache keeps it
-  // cheap. GITHUB_ACTIONS rather than CI, which local tools and agent shells set too.
-  if (process.env.GITHUB_ACTIONS !== 'true' || !imageExists(SERVER_IMAGE)) {
-    execSync(`docker build -t ${SERVER_IMAGE} -f ${ROOT}/Dockerfile ${ROOT}`, {
-      stdio: 'inherit',
-    })
-  }
-  assertCheckoutVisibleToDocker()
-  socketEnv = resolveSocketEnv()
+export async function setup(project: TestProject): Promise<void> {
+  const started = Date.now()
+  const lap = (what: string): void =>
+    console.log(`stack ${stack.id}: ${what} after ${((Date.now() - started) / 1000).toFixed(1)} s`)
+  writeHelloProject()
 
   // Start infrastructure (Traefik) and RollHook container (with embedded Zot registry)
   try {
     composeE2E('up -d')
 
     // Wait for RollHook to be ready (Zot starts inside before app.listen(), so registry is also ready)
-    await waitForUrl('http://localhost:7700/health', 30_000)
+    await waitForUrl(`http://localhost:${stack.rollhookPort}/health`, 30_000)
   } catch (err) {
     // Compose only reports "container exited (1)"; the cause is in the container's log, which
     // teardown removes together with the container, so print it here.
@@ -113,69 +93,73 @@ export async function setup(): Promise<void> {
     throw err
   }
 
-  // Authenticate with the embedded registry via the OCI proxy
-  execSync(`docker login ${REGISTRY_HOST} --username rollhook --password ${ROLLHOOK_SECRET}`, {
-    stdio: 'inherit',
-  })
+  lap('RollHook up')
 
-  // Build the three hello-world images in parallel: v1 and v2 differ by BUILD_VERSION, and
-  // v-unhealthy starts on port 3000 but answers /health with 503 (rollout-failure.test.ts uses it
-  // to exercise health-check failure + rollback).
-  const variants = [
-    { tag: 'v1', build: `--build-arg BUILD_VERSION=v1` },
-    { tag: 'v2', build: `--build-arg BUILD_VERSION=v2` },
-    { tag: 'v-unhealthy', build: `-f ${HELLO_WORLD_DIR}/Dockerfile.unhealthy` },
-  ]
-  await Promise.all(
-    variants.map(({ tag, build }) =>
-      run(`docker build -t rollhook-e2e-hello:${tag} ${build} ${HELLO_WORLD_DIR}`),
+  // Authenticate with the embedded registry via the OCI proxy
+  await withDockerConfigLock(() =>
+    execSync(
+      `docker login ${names.registryHost} --username rollhook --password ${ROLLHOOK_SECRET}`,
+      {
+        stdio: 'inherit',
+      },
     ),
   )
 
-  // Remove stale registry-tagged images so Docker daemon re-checks layer existence
-  // instead of skipping uploads based on a previous (now-gone) registry session.
-  for (const { tag } of variants) {
-    execSync(`docker rmi ${REGISTRY_HOST}/rollhook-e2e-hello:${tag} 2>/dev/null || true`)
+  // Push the images to RollHook's embedded registry so the executor's docker pull step succeeds
+  for (const tag of TAGS) {
+    execSync(
+      `docker tag ${names.helloImage}:${tag} ${names.registryHost}/${names.helloImage}:${tag}`,
+    )
   }
-
-  // Push images to RollHook's embedded registry so executor's docker pull step succeeds
-  for (const { tag } of variants) {
-    execSync(`docker tag rollhook-e2e-hello:${tag} ${REGISTRY_HOST}/rollhook-e2e-hello:${tag}`)
-  }
-  await Promise.all(
-    variants.map(({ tag }) => run(`docker push ${REGISTRY_HOST}/rollhook-e2e-hello:${tag}`)),
-  )
+  // v1 first: the others share its layers, so pushed together they upload the same blobs again. The app starts at v1
+  // while v2 and v-unhealthy go up.
+  const push = (tag: string): Promise<void> =>
+    run(`docker push ${names.registryHost}/${names.helloImage}:${tag}`)
+  await push('v1')
+  const rest = Promise.all(TAGS.slice(1).map(push))
+  lap('v1 pushed')
 
   // Start hello-world app at v1
-  // Pass IMAGE_TAG explicitly — a stale .env file in the project dir could override the compose default
-  execSync(`docker compose --project-directory ${HELLO_WORLD_DIR} up -d --no-deps hello-world`, {
-    stdio: 'inherit',
-    env: { ...process.env, IMAGE_TAG: `${REGISTRY_HOST}/rollhook-e2e-hello:v1` },
-  })
+  composeHello('up -d --no-deps hello-world')
 
   // Wait for hello-world to be routable through Traefik before starting any tests.
   // Traefik discovers container labels within ~100ms but needs its healthcheck to pass
   // before routing. Without this wait, zero-downtime "v1 is running" assertion can fail.
-  await waitForUrl('http://localhost:9080/version', 30_000)
+  await waitForUrl(`http://localhost:${stack.traefikPort}/version`, 30_000)
+
+  await rest
+  lap('ready')
+  project.provide('stack', stack)
 }
 
 export async function teardown(): Promise<void> {
+  const started = Date.now()
   // Rewrites the committed apps/dashboard/src/demo/data.json, so it is opt-in.
   if (process.env.EXPORT_DEMO === '1') {
     try {
       execSync(`bun ${E2E_DIR}/export-demo.ts`, {
         stdio: 'inherit',
-        cwd: ROOT,
-        env: { ...process.env, ROLLHOOK_SECRET },
+        cwd: join(E2E_DIR, '..'),
+        env: {
+          ...process.env,
+          ROLLHOOK_SECRET,
+          E2E_BASE_URL: `http://localhost:${stack.rollhookPort}`,
+        },
       })
     } catch (err) {
       console.warn('demo export failed (non-fatal):', err)
     }
   }
-  execSync(`docker compose --project-directory ${HELLO_WORLD_DIR} down -v`, {
-    stdio: 'inherit',
-  })
-  composeE2E('down -v')
+  try {
+    composeHello('down -v -t 1')
+  } finally {
+    composeE2E('down -v -t 1')
+    removeStack(stack.id)
+    await withDockerConfigLock(() =>
+      execSync(`docker logout ${names.registryHost}`, { stdio: 'ignore' }),
+    ).catch(() => {})
+    console.log(`stack ${stack.id}: torn down in ${((Date.now() - started) / 1000).toFixed(1)} s`)
+  }
 }
 
 // Async execSync: runs a shell command, rejects with its output on a non-zero exit.

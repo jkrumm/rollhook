@@ -10,10 +10,12 @@ import {
   REGISTRY_HOST,
   startContainerWithLabels,
   stopContainer,
+  HELLO_IMAGE,
+  STACK_ID,
 } from '../setup/fixtures.ts'
 
 // Image tag that does not exist in the local registry → docker pull fails fast (no rollout)
-const NONEXISTENT_IMAGE = `${REGISTRY_HOST}/rollhook-e2e-hello:does-not-exist`
+const NONEXISTENT_IMAGE = `${REGISTRY_HOST}/${HELLO_IMAGE}:does-not-exist`
 
 let failedJob: JobResult
 
@@ -90,8 +92,8 @@ describe('validate failure', () => {
   let containerId: string
 
   beforeAll(() => {
-    const tag = 'rollhook-validate-nohc:v1'
-    execFileSync('docker', ['tag', 'rollhook-e2e-hello:v1', tag])
+    const tag = `rollhook-validate-nohc-${STACK_ID}:v1`
+    execFileSync('docker', ['tag', `${HELLO_IMAGE}:v1`, tag])
     containerId = startContainerWithLabels(tag, {
       'com.docker.compose.project.config_files': join(
         E2E_DIR,
@@ -100,7 +102,7 @@ describe('validate failure', () => {
         'no-healthcheck.yml',
       ),
       'com.docker.compose.service': 'web',
-      'com.docker.compose.project': 'validate-nohc',
+      'com.docker.compose.project': `validate-nohc-${STACK_ID}`,
     })
   })
 
@@ -112,7 +114,7 @@ describe('validate failure', () => {
     const res = await fetch(`${BASE_URL}/deploy`, {
       method: 'POST',
       headers: adminHeaders(),
-      body: JSON.stringify({ image_tag: 'rollhook-validate-nohc:v1' }),
+      body: JSON.stringify({ image_tag: `rollhook-validate-nohc-${STACK_ID}:v1` }),
     })
     expect(res.status).toBe(500)
     const { job_id } = (await res.json()) as { job_id: string }

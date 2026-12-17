@@ -6,6 +6,7 @@ import {
   pollJobUntilDone,
   REGISTRY_HOST,
   ROLLHOOK_SECRET,
+  HELLO_IMAGE,
 } from '../setup/fixtures.ts'
 
 const MANIFEST_ACCEPT =
@@ -50,16 +51,16 @@ describe('registry proxy — catalog and tags', () => {
     expect(res.status).toBe(200)
     const body = (await res.json()) as { repositories: string[] }
     expect(Array.isArray(body.repositories)).toBe(true)
-    expect(body.repositories).toContain('rollhook-e2e-hello')
+    expect(body.repositories).toContain(HELLO_IMAGE)
   })
 
-  it('/v2/rollhook-e2e-hello/tags/list returns all pushed tags', async () => {
-    const res = await fetch(`${BASE_URL}/v2/rollhook-e2e-hello/tags/list`, {
+  it('/v2/${HELLO_IMAGE}/tags/list returns all pushed tags', async () => {
+    const res = await fetch(`${BASE_URL}/v2/${HELLO_IMAGE}/tags/list`, {
       headers: registryHeaders(),
     })
     expect(res.status).toBe(200)
     const body = (await res.json()) as { name: string; tags: string[] }
-    expect(body.name).toBe('rollhook-e2e-hello')
+    expect(body.name).toBe(HELLO_IMAGE)
     expect(body.tags).toContain('v1')
     expect(body.tags).toContain('v2')
     expect(body.tags).toContain('v-unhealthy')
@@ -75,7 +76,7 @@ describe('registry proxy — catalog and tags', () => {
 
 describe('registry proxy — manifests', () => {
   it('manifest for existing tag returns 200 with manifest content', async () => {
-    const res = await fetch(`${BASE_URL}/v2/rollhook-e2e-hello/manifests/v1`, {
+    const res = await fetch(`${BASE_URL}/v2/${HELLO_IMAGE}/manifests/v1`, {
       headers: { ...registryHeaders(), Accept: MANIFEST_ACCEPT },
     })
     expect(res.status).toBe(200)
@@ -85,7 +86,7 @@ describe('registry proxy — manifests', () => {
   })
 
   it('manifest for nonexistent tag returns 404', async () => {
-    const res = await fetch(`${BASE_URL}/v2/rollhook-e2e-hello/manifests/v99`, {
+    const res = await fetch(`${BASE_URL}/v2/${HELLO_IMAGE}/manifests/v99`, {
       headers: { ...registryHeaders(), Accept: MANIFEST_ACCEPT },
     })
     expect(res.status).toBe(404)
@@ -94,14 +95,14 @@ describe('registry proxy — manifests', () => {
 
 describe('registry proxy — push and deploy round-trip', () => {
   it('push new tag via proxy then deploy succeeds', async () => {
-    const TAG = `${REGISTRY_HOST}/rollhook-e2e-hello:v3`
+    const TAG = `${REGISTRY_HOST}/${HELLO_IMAGE}:v3`
 
     // Tag from the already-built v1 image and push via RollHook's registry proxy
-    execFileSync('docker', ['tag', 'rollhook-e2e-hello:v1', TAG])
+    execFileSync('docker', ['tag', `${HELLO_IMAGE}:v1`, TAG])
     execFileSync('docker', ['push', TAG], { stdio: 'inherit' })
 
     // Verify the tag now appears in the registry
-    const tagsRes = await fetch(`${BASE_URL}/v2/rollhook-e2e-hello/tags/list`, {
+    const tagsRes = await fetch(`${BASE_URL}/v2/${HELLO_IMAGE}/tags/list`, {
       headers: registryHeaders(),
     })
     const { tags } = (await tagsRes.json()) as { tags: string[] }

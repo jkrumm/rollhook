@@ -26,7 +26,7 @@ CI runs Go natively through `make check-go` and `make vuln`. Go 1.27.3 is pinned
 
 The dashboard builds into `apps/dashboard/dist` (gitignored); the Dockerfile copies it to `/app/public`, which the server serves. `make image` builds the server image and `make image-smoke` checks its user, `DATA_DIR` and volume persistence.
 
-**Not covered by `make check` (these need the Docker VM):** `make image` / `make image-smoke`, and the E2E suite (`make e2e`, CI job `e2e`) — it builds and starts Docker containers and runs about 3 min in CI (3 min 12 s measured); run it separately. Outside GitHub Actions the setup rebuilds the server image from the checkout on every run. The suite bind-mounts the checkout, so the Docker VM must share it: setup fails naming this when it does not. The dev host's Colima shares only an allow-list (`colima/mounts.mini.txt` in `dotfiles`).
+**Not covered by `make check` (these need the Docker VM):** `make image` / `make image-smoke`, and the E2E suite (`make e2e`, CI job `e2e`) — it builds and starts Docker containers; run it separately. `make e2e` (`e2e/run.ts`) runs two stacks side by side, each derived from its id (`e2e/setup/stack.ts`), so runs from two worktrees share one Docker host; files are split by `FILE_SECONDS` in `run.ts` (update it when a file's time changes). Tests take hosts and image names from `e2e/setup/fixtures.ts`, never a literal. The suite bind-mounts the checkout, so the Docker VM must share it: setup fails naming this when it does not. The dev host's Colima shares only an allow-list (`colima/mounts.mini.txt` in `dotfiles`).
 
 **OpenAPI generation chain:** huma operations → `cmd/gendocs` → `openapi.json` → orval → `src/api/generated/`. Commit `openapi.json` + `src/api/generated/` together.
 

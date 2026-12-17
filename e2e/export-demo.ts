@@ -8,7 +8,7 @@ const DIR = fileURLToPath(new URL('.', import.meta.url))
 const ROOT = join(DIR, '..')
 const OUTPUT = join(ROOT, 'apps/dashboard/src/demo/data.json')
 
-const BASE_URL = 'http://localhost:7700'
+const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:7700'
 const TOKEN = process.env.ROLLHOOK_SECRET ?? 'e2e-secret-token'
 
 async function fetchLogs(jobId: string): Promise<string[]> {

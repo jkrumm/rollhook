@@ -20,6 +20,9 @@ data/
 # Dashboard build output (vite outDir; copied into the image by the Dockerfile)
 
 
+# E2E stacks (e2e/run.ts): one directory per stack, removed with it
+e2e/.stacks/
+
 # OS
 .DS_Store
 *.pem

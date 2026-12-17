@@ -10,10 +10,11 @@ import {
   REGISTRY_HOST,
   TRAEFIK_URL,
   webhookHeaders,
+  HELLO_IMAGE,
 } from '../setup/fixtures.ts'
 
-const IMAGE_V1 = `${REGISTRY_HOST}/rollhook-e2e-hello:v1`
-const NONEXISTENT_IMAGE = `${REGISTRY_HOST}/rollhook-e2e-hello:no-such-tag`
+const IMAGE_V1 = `${REGISTRY_HOST}/${HELLO_IMAGE}:v1`
+const NONEXISTENT_IMAGE = `${REGISTRY_HOST}/${HELLO_IMAGE}:no-such-tag`
 
 // Single deploy shared across tests that validate the success lifecycle.
 // Additional per-test deploys use NONEXISTENT_IMAGE to fail fast at pull.

@@ -5,13 +5,14 @@ import {
   pollJobUntilDone,
   REGISTRY_HOST,
   ROLLHOOK_SECRET,
+  HELLO_IMAGE,
+  MOCK_OIDC_URL,
 } from '../setup/fixtures.ts'
 
-const MOCK_OIDC_URL = 'http://localhost:18080'
-const IMAGE_V2 = `${REGISTRY_HOST}/rollhook-e2e-hello:v2`
+const IMAGE_V2 = `${REGISTRY_HOST}/${HELLO_IMAGE}:v2`
 // Accepted async deploys use a tag that does not exist, so they fail fast instead of
 // rolling out v2 while later suites assert on container counts.
-const IMAGE_NONEXISTENT = `${REGISTRY_HOST}/rollhook-e2e-hello:nonexistent`
+const IMAGE_NONEXISTENT = `${REGISTRY_HOST}/${HELLO_IMAGE}:nonexistent`
 
 // Async deploys accepted by tests below; drained in afterAll so they cannot overlap other suites.
 const acceptedJobIds: string[] = []
@@ -156,7 +157,7 @@ describe('oidc authentication', () => {
     const authRes = await fetch(`${BASE_URL}/auth/token`, {
       method: 'POST',
       headers: oidcHeaders(oidcToken),
-      body: JSON.stringify({ image_name: 'rollhook-e2e-hello' }),
+      body: JSON.stringify({ image_name: HELLO_IMAGE }),
     })
     expect(authRes.status).toBe(200)
     const { token, secret } = (await authRes.json()) as { token: string; secret: string }
@@ -188,9 +189,9 @@ describe('oidc authentication', () => {
     // ...nor an image from another registry that only shares the base name.
     // The token binds the full repository (registry host + path).
     for (const image_tag of [
-      'attacker.io/evil/rollhook-e2e-hello:v1',
-      'attacker.io/rollhook-e2e-hello:v1',
-      'rollhook-e2e-hello:v1',
+      `attacker.io/evil/${HELLO_IMAGE}:v1`,
+      `attacker.io/${HELLO_IMAGE}:v1`,
+      `${HELLO_IMAGE}:v1`,
     ]) {
       const foreignRes = await fetch(`${BASE_URL}/deploy?async=true`, {
         method: 'POST',
@@ -210,7 +211,7 @@ describe('oidc authentication', () => {
     const authRes = await fetch(`${BASE_URL}/auth/token`, {
       method: 'POST',
       headers: oidcHeaders(oidcToken),
-      body: JSON.stringify({ image_name: 'attacker.io/evil/rollhook-e2e-hello' }),
+      body: JSON.stringify({ image_name: `attacker.io/evil/${HELLO_IMAGE}` }),
     })
     expect(authRes.status).toBe(403)
   })
