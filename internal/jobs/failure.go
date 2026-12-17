@@ -66,7 +66,7 @@ func hintFor(kind db.FailureKind, jobID string) string {
 	case db.FailureDockerUnreachable:
 		return "RollHook cannot reach the Docker daemon: check DOCKER_HOST and the Docker socket (or socket proxy) of the RollHook container."
 	case db.FailureInterrupted:
-		return "The job was cut off by a shutdown or restart: deploy again."
+		return db.InterruptedHint
 	}
 	return fmt.Sprintf("This is a fault of RollHook, not of the app: report the error with the job log (rollhook logs %s).", jobID)
 }
