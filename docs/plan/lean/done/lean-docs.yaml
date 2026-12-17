@@ -1,8 +1,10 @@
 title: "README and rollhook.com say what RollHook is now"
 kind: docs
-seat: {role: lead, moveUp: true}
+seat: { role: lead, moveUp: true }
 prio: 60
-needs: ["lean-cutover","lean-rollback","lean-dashboard","lean-first","lean-otel","lean-clean"]
+needs: [ "lean-cutover", "lean-rollback", "lean-dashboard", "lean-first", "lean-otel", "lean-clean" ]
+issue: 8113
+outcome: done
 facts:
   why: |-
     The public text still sells a built-in registry. The owner's words for the product, 2026-12-17: "Simple, lightweight, rolling Docker Compose deployments", "no logins, no gateways, no accounts".
