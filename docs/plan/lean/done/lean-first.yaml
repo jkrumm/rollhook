@@ -1,7 +1,9 @@
 title: "The first deploy needs no container started by hand"
-seat: {role: lead, moveUp: true}
+seat: { role: lead, moveUp: true }
 prio: 66
-needs: ["lean-rollback"]
+needs: [ "lean-rollback" ]
+issue: 8087
+outcome: done
 facts:
   why: |-
     RollHook finds a service by its running container. A new app has none, so its first image is built and started by hand. That is the hardest step of the setup.
