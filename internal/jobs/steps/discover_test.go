@@ -4,8 +4,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/docker/docker/api/types/container"
-
+	"github.com/jkrumm/rollhook/internal/docker"
 	"github.com/jkrumm/rollhook/internal/jobs/steps"
 )
 
@@ -31,15 +30,15 @@ func TestExtractImageName(t *testing.T) {
 }
 
 // svc returns a running container started by Compose as project/service.
-func svc(id, image, project, service string) container.Summary {
-	return container.Summary{ID: id, Image: image, Names: []string{"/" + id}, Labels: map[string]string{
+func svc(id, image, project, service string) docker.Container {
+	return docker.Container{ID: id, Image: image, Names: []string{"/" + id}, Labels: map[string]string{
 		"com.docker.compose.project": project,
 		"com.docker.compose.service": service,
 	}}
 }
 
 func TestFindMatchingContainer(t *testing.T) {
-	containers := []container.Summary{
+	containers := []docker.Container{
 		svc("aaa", "nginx:latest", "proxy", "nginx"),
 		svc("bbb", "localhost:5000/app", "app", "web"),
 		svc("ccc", "localhost:5000/myapp:v2", "myapp", "web"),
@@ -82,7 +81,7 @@ func TestFindMatchingContainer(t *testing.T) {
 }
 
 func TestFindMatchingContainer_ExactMatchWins(t *testing.T) {
-	containers := []container.Summary{
+	containers := []docker.Container{
 		svc("aaa", "registry.example.com/myapp:v1", "a", "web"),
 		svc("bbb", "registry.example.com/team/myapp:v1", "b", "web"),
 	}
@@ -96,7 +95,7 @@ func TestFindMatchingContainer_ExactMatchWins(t *testing.T) {
 }
 
 func TestFindMatchingContainer_AmbiguousBaseName(t *testing.T) {
-	containers := []container.Summary{
+	containers := []docker.Container{
 		svc("aaa", "registry.example.com/myapp:v1", "a", "web"),
 		svc("bbb", "registry.example.com/team/myapp:v1", "b", "web"),
 	}
@@ -109,7 +108,7 @@ func TestFindMatchingContainer_AmbiguousBaseName(t *testing.T) {
 // A qualified name is matched on path segments, so a repository that only
 // shares the base name is neither a match nor a reason to report ambiguity.
 func TestFindMatchingContainer_QualifiedNameNarrowsBySuffix(t *testing.T) {
-	containers := []container.Summary{
+	containers := []docker.Container{
 		svc("aaa", "ghcr.io/other/myapp:v1", "other", "web"),
 		svc("bbb", "ghcr.io/org/myapp:v1", "org", "web"),
 	}
@@ -138,7 +137,7 @@ func TestFindMatchingContainer_QualifiedNameNarrowsBySuffix(t *testing.T) {
 // A registry-qualified name never matches a container from another registry,
 // even when the rest of the path is identical.
 func TestFindMatchingContainer_ForeignRegistryDoesNotMatch(t *testing.T) {
-	containers := []container.Summary{svc("aaa", "ghcr.io/org/myapp:v1", "org", "web")}
+	containers := []docker.Container{svc("aaa", "ghcr.io/org/myapp:v1", "org", "web")}
 	for _, name := range []string{"attacker.io/evil/myapp", "attacker.io/org/myapp", "evil/myapp"} {
 		got, err := steps.FindMatchingContainer(containers, name, steps.Target{})
 		if err != nil || got != nil {
@@ -154,7 +153,7 @@ func TestFindMatchingContainer_ReplicasAreNotAmbiguous(t *testing.T) {
 	older.Created = 100
 	newer := svc("aaa", "registry.example.com/myapp:v2", "proj", "web")
 	newer.Created = 200
-	for _, containers := range [][]container.Summary{{older, newer}, {newer, older}} {
+	for _, containers := range [][]docker.Container{{older, newer}, {newer, older}} {
 		got, err := steps.FindMatchingContainer(containers, "myapp", steps.Target{})
 		if err != nil || got == nil || got.ID != "aaa" {
 			t.Fatalf("got %+v, %v; want aaa, nil", got, err)
@@ -168,10 +167,10 @@ func TestFindMatchingContainer_SameRepoDifferentServices(t *testing.T) {
 	web := svc("aaa", "ghcr.io/org/myapp:v1", "shop", "web")
 	worker := svc("bbb", "ghcr.io/org/myapp:v1", "shop", "worker")
 	staging := svc("ccc", "ghcr.io/org/myapp:v1", "shop-staging", "web")
-	all := []container.Summary{web, worker, staging}
+	all := []docker.Container{web, worker, staging}
 
 	for _, name := range []string{"myapp", "ghcr.io/org/myapp"} {
-		for _, containers := range [][]container.Summary{all, {staging, worker, web}} {
+		for _, containers := range [][]docker.Container{all, {staging, worker, web}} {
 			got, err := steps.FindMatchingContainer(containers, name, steps.Target{})
 			if !errors.Is(err, steps.ErrAmbiguousImage) {
 				t.Errorf("FindMatchingContainer(%q) = %+v, %v; want ErrAmbiguousImage", name, got, err)

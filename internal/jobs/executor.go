@@ -8,7 +8,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/docker/docker/client"
 	"github.com/google/uuid"
 
 	"github.com/jkrumm/rollhook/internal/config"
@@ -21,7 +20,7 @@ import (
 // Executor orchestrates sequential job execution via the internal queue.
 type Executor struct {
 	store   *db.Store
-	docker  *client.Client
+	docker  dockerpkg.API
 	queue   *Queue
 	secret  string
 	dataDir string
@@ -34,7 +33,7 @@ type Executor struct {
 
 // NewExecutor creates an Executor with a started internal queue.
 // ctx is forwarded to the queue so SIGTERM can interrupt in-flight deploys.
-func NewExecutor(ctx context.Context, store *db.Store, cli *client.Client, secret string, cfg config.Config) *Executor {
+func NewExecutor(ctx context.Context, store *db.Store, cli dockerpkg.API, secret string, cfg config.Config) *Executor {
 	return &Executor{
 		store:   store,
 		docker:  cli,

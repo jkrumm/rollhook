@@ -1,0 +1,221 @@
+// Package dockertest is the in-memory docker.API every test of the code above
+// internal/docker uses, so no test needs a daemon.
+package dockertest
+
+import (
+	"context"
+	"io"
+	"slices"
+	"strings"
+	"sync"
+
+	"github.com/jkrumm/rollhook/internal/docker"
+)
+
+// Fake is a goroutine-safe in-memory docker.API. Set Host, PingErr, ListErr or
+// PullBody before handing it to the code under test.
+type Fake struct {
+	Host     string
+	PingErr  error // returned by Ping
+	ListErr  error // returned by ListContainers
+	PullBody string
+	PullErr  error // returned by PullImage
+
+	mu            sync.Mutex
+	containers    []docker.Container
+	health        map[string]string
+	images        []docker.Image
+	stopped       []string
+	removed       []string
+	removedImages []string
+}
+
+var _ docker.API = (*Fake)(nil)
+
+// New returns an empty Fake.
+func New() *Fake {
+	return &Fake{Host: "fake://daemon", health: map[string]string{}}
+}
+
+// AddContainer puts c on the daemon.
+func (f *Fake) AddContainer(c docker.Container) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.containers = append(f.containers, c)
+}
+
+// AddImage puts img on the daemon.
+func (f *Fake) AddImage(img docker.Image) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.images = append(f.images, img)
+}
+
+// SetHealth sets the healthcheck status an inspect of id reports; a container
+// never set reports "starting".
+func (f *Fake) SetHealth(id, status string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.health[id] = status
+}
+
+// Containers returns the containers still on the daemon.
+func (f *Fake) Containers() []docker.Container {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.containers)
+}
+
+// Stopped returns the IDs passed to StopContainer, in call order.
+func (f *Fake) Stopped() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.stopped)
+}
+
+// Removed returns the IDs passed to RemoveContainer, in call order.
+func (f *Fake) Removed() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.removed)
+}
+
+// RemovedImages returns the IDs passed to RemoveImage, in call order.
+func (f *Fake) RemovedImages() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return slices.Clone(f.removedImages)
+}
+
+func (f *Fake) DaemonHost() string { return f.Host }
+
+func (f *Fake) Ping(context.Context) error { return f.PingErr }
+
+func (f *Fake) ListContainers(_ context.Context, opts docker.ListContainersOptions) ([]docker.Container, error) {
+	if f.ListErr != nil {
+		return nil, f.ListErr
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []docker.Container
+	for _, c := range f.containers {
+		if !opts.All && c.State != "running" {
+			continue
+		}
+		if hasLabels(c, opts.Labels) {
+			out = append(out, c)
+		}
+	}
+	return out, nil
+}
+
+func hasLabels(c docker.Container, want []string) bool {
+	for _, l := range want {
+		key, value, withValue := strings.Cut(l, "=")
+		got, ok := c.Labels[key]
+		if !ok || (withValue && got != value) {
+			return false
+		}
+	}
+	return true
+}
+
+func (f *Fake) InspectContainer(_ context.Context, id string) (docker.ContainerDetail, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	status, ok := f.health[id]
+	if !ok {
+		status = "starting"
+	}
+	detail := docker.ContainerDetail{ID: id, Health: status}
+	for _, c := range f.containers {
+		if c.ID == id {
+			detail.Labels = c.Labels
+		}
+	}
+	return detail, nil
+}
+
+func (f *Fake) StopContainer(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.stopped = append(f.stopped, id)
+	return nil
+}
+
+func (f *Fake) RemoveContainer(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.removed = append(f.removed, id)
+	f.containers = slices.DeleteFunc(f.containers, func(c docker.Container) bool { return c.ID == id })
+	return nil
+}
+
+func (f *Fake) InspectImage(_ context.Context, ref string) (docker.ImageDetail, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, img := range f.images {
+		if img.ID == ref || slices.Contains(img.RepoTags, ref) {
+			return docker.ImageDetail{ID: img.ID, RepoTags: img.RepoTags}, nil
+		}
+	}
+	return docker.ImageDetail{}, docker.ErrNotFound
+}
+
+func (f *Fake) ListImages(_ context.Context, repo string) ([]docker.Image, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []docker.Image
+	for _, img := range f.images {
+		for _, tag := range img.RepoTags {
+			if docker.RepoFromRef(tag) == repo {
+				out = append(out, img)
+				break
+			}
+		}
+	}
+	return out, nil
+}
+
+// RemoveImage returns ErrConflict for an image a container still uses.
+func (f *Fake) RemoveImage(_ context.Context, id string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, c := range f.containers {
+		if c.ImageID == id {
+			return docker.ErrConflict
+		}
+	}
+	if !slices.ContainsFunc(f.images, func(img docker.Image) bool { return img.ID == id }) {
+		return docker.ErrNotFound
+	}
+	f.removedImages = append(f.removedImages, id)
+	f.images = slices.DeleteFunc(f.images, func(img docker.Image) bool { return img.ID == id })
+	return nil
+}
+
+func (f *Fake) PullImage(context.Context, string, string) (io.ReadCloser, error) {
+	if f.PullErr != nil {
+		return nil, f.PullErr
+	}
+	return io.NopCloser(strings.NewReader(f.PullBody)), nil
+}
+
+func (f *Fake) LoadImage(_ context.Context, archive io.Reader) (io.ReadCloser, error) {
+	if _, err := io.Copy(io.Discard, archive); err != nil {
+		return nil, err
+	}
+	return io.NopCloser(strings.NewReader("")), nil
+}
+
+func (f *Fake) TagImage(_ context.Context, source, target string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i, img := range f.images {
+		if img.ID == source || slices.Contains(img.RepoTags, source) {
+			f.images[i].RepoTags = append(f.images[i].RepoTags, target)
+			return nil
+		}
+	}
+	return docker.ErrNotFound
+}

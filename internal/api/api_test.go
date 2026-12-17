@@ -18,7 +18,7 @@ import (
 	"github.com/jkrumm/rollhook/internal/api"
 	"github.com/jkrumm/rollhook/internal/config"
 	"github.com/jkrumm/rollhook/internal/db"
-	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
+	"github.com/jkrumm/rollhook/internal/docker/dockertest"
 	"github.com/jkrumm/rollhook/internal/jobs"
 	"github.com/jkrumm/rollhook/internal/middleware"
 )
@@ -26,7 +26,7 @@ import (
 const testSecret = "test-secret-8"
 
 // newTestServer creates a test server with real in-memory store and executor.
-// The executor's docker client will fail on actual deploys, but Submit (enqueue)
+// The executor's docker daemon is an empty fake, so actual deploys fail, but Submit (enqueue)
 // works fine — the async worker errors silently without affecting test responses.
 func newTestServer(t *testing.T) (http.Handler, *db.Store, string) {
 	t.Helper()
@@ -40,11 +40,8 @@ func newTestServer(t *testing.T) (http.Handler, *db.Store, string) {
 
 	store := db.NewStore(sqlDB)
 
-	// Docker client from env — may not be available; executor still enqueues fine.
-	cli, _ := dockerpkg.NewClient()
-	if cli != nil {
-		t.Cleanup(func() { cli.Close() })
-	}
+	// An empty daemon: deploys fail at discovery, but Submit (enqueue) works fine.
+	cli := dockertest.New()
 
 	cfg := config.Load()
 	cfg.DataDir = dataDir

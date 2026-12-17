@@ -48,26 +48,20 @@ Scanning a nullable TEXT column into a plain `string` panics on NULL. Use `sql.N
 
 ---
 
-## Docker SDK v28
+## Docker client (moby)
 
-### Type names changed — `[]container.Summary`, not `[]types.Container`
-- `ContainerList` → `[]container.Summary` (not `[]types.Container`)
-- `ContainerInspect` → `container.InspectResponse` (not `types.ContainerJSON`)
-- Options types moved to `github.com/docker/docker/api/types/container` and `.../image` sub-packages
+### Only `internal/docker` imports it
+`github.com/moby/moby/client` (the successor of `github.com/docker/docker`, whose last release is v28.5.2) is imported by `internal/docker` alone. Everything else takes `docker.API` and plain structs (`docker.Container`, `docker.ContainerDetail`, `docker.Image`); tests use `dockertest.Fake`. Version negotiation is the client's default; `DOCKER_HOST` and `DOCKER_API_VERSION` come from `client.FromEnv`.
 
-### `go get github.com/docker/docker/client` is wrong
-Treats `github.com/docker/docker/client` as a module path → error: "module declares its path as: github.com/moby/moby/client".
-**Fix:** `go get github.com/docker/docker` — then import `github.com/docker/docker/client` as a sub-package path.
+### Calls take an options struct and return a result struct
+`cli.ContainerList(ctx, client.ContainerListOptions{All: true})` returns `ContainerListResult{Items: ...}`; stop, remove, tag and the rest return an empty result next to the error. Filters are `client.Filters{}.Add("label", "k=v")`, not `filters.Args`.
 
-### `container.Summary.ID` is uppercase `ID`
-Not `Id`. Consistent with Docker SDK v28 field naming throughout.
-
-### `errdefs` package for graceful 304/404 handling
-`github.com/docker/docker/errdefs` provides `IsNotModified(err)` and `IsNotFound(err)` predicates — use instead of string-matching error messages for already-stopped/already-removed containers.
+### `Engine` classifies errors, callers branch on sentinels
+`docker.ErrDaemonUnreachable`, `ErrNotFound` and `ErrConflict` come from `client.IsErrConnectionFailed` and `cerrdefs` predicates (`github.com/containerd/errdefs`) inside `Engine`, never by matching strings. `StopContainer` treats 304 and `RemoveContainer` treats 404 as success.
 
 ### X-Registry-Auth for localhost pulls
 macOS/OrbStack: Docker daemon keychain credentials not accessible when pulls are initiated via Docker API (vs Docker CLI).
-**Fix:** for `isLocalhost(imageTag)`, build base64-encoded JSON credentials: `{"username": "rollhook", "password": ROLLHOOK_SECRET, "serveraddress": "localhost:PORT"}` and pass as `X-Registry-Auth` header to `ImagePull`.
+**Fix:** for `isLocalhost(imageTag)`, build base64-encoded JSON credentials: `{"username": "rollhook", "password": ROLLHOOK_SECRET, "serveraddress": "localhost:PORT"}` and pass as the `X-Registry-Auth` header through `PullImage`.
 `base64.StdEncoding` — not URL-safe — matches Docker daemon expectation.
 
 ---

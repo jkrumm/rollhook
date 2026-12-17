@@ -128,9 +128,7 @@ jobs:
           install-only: true
       - run: make check-go
 
-  # Advisory until github.com/docker/docker moves to moby/moby (lean-moby): GO-2026-4887 and GO-2026-4883 have no fixed
-  # release there (Fixed in: N/A), so a blocking step would fail every run. The step, not the job, has continue-on-error:
-  # a job-level one still reports the job red to the merge guard, which reads the checks. Drop it after the migration.
+  # make vuln: govulncheck over the module, blocking: a reachable advisory fails the job and with it the gate.
   vuln:
     needs: lanes
     if: ${{ !cancelled() && needs.lanes.result == 'success' && needs.lanes.outputs.go == 'true' }}
@@ -145,7 +143,6 @@ jobs:
           go-version-file: go.mod
           cache: true
       - run: make vuln
-        continue-on-error: true
 
   # Measured on pull request 117 (one stack): 3 min 12 s (the image 22 s, make e2e 2 min 33 s), so the limit is about twice that.
   # make e2e: two stacks side by side, the container suite against the server image built here with BuildKit's GitHub cache. Pull requests

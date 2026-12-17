@@ -7,7 +7,7 @@
 .DEFAULT_GOAL := help
 
 GO_VIA       ?= native
-GO_IMAGE     := golang:1.27.3-alpine
+GO_IMAGE     := golang:1.27.5-alpine
 LINT_VERSION := v2.16.0
 LINT_IMAGE   := golangci/golangci-lint:$(LINT_VERSION)
 
@@ -73,8 +73,9 @@ go-openapi:
 	$(GO_RUN) go run ./cmd/gendocs 2>/dev/null > $(OPENAPI_FRESH)
 	diff -u apps/dashboard/openapi.json $(OPENAPI_FRESH)
 
-# Advisory until github.com/docker/docker moves to moby/moby (lean-moby): its two advisories have no fixed release.
-vuln: ## govulncheck over the module (advisory, see lean-moby)
+# Blocking: a reachable advisory fails the run (CI's job vuln). An advisory that has no fix and is not reachable is
+# printed by govulncheck as informational, never filtered out here.
+vuln: ## govulncheck over the module (blocking)
 	$(GO_RUN) go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
 
 check-fragment: ## Missing-fragment gate: a feat/fix commit under the product paths needs a changie fragment (local only; CI has no base branch to compare)

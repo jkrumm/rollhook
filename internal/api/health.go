@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/docker/docker/client"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 	"github.com/jkrumm/rollhook/internal/middleware"
 	"github.com/jkrumm/rollhook/internal/state"
@@ -91,7 +90,7 @@ var dockerUnreachable atomic.Bool
 //
 // zotState optionally reports the bundled registry's state (registry.Manager.State)
 // in the additive "zot" field; omit it and the field is left out.
-func RegisterReady(api huma.API, cli *client.Client, secret string, zotState ...func() string) {
+func RegisterReady(api huma.API, cli dockerpkg.API, secret string, zotState ...func() string) {
 	huma.Register(api, huma.Operation{
 		OperationID: "get-ready",
 		Method:      http.MethodGet,
@@ -117,7 +116,7 @@ func RegisterReady(api huma.API, cli *client.Client, secret string, zotState ...
 		pingCtx, cancel := context.WithTimeout(ctx, 3*time.Second)
 		defer cancel()
 
-		if err := dockerpkg.Ping(pingCtx, cli); err != nil {
+		if err := cli.Ping(pingCtx); err != nil {
 			// Logged on the transition only — the probe polls every 10s, and an
 			// operator reading `docker logs` needs one line per outage, not one
 			// per poll. Without this, a daemon outage leaves no trace on stderr

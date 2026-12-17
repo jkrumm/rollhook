@@ -10,9 +10,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/client"
-
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 )
 
@@ -41,11 +38,11 @@ func runCompose(ctx context.Context, dir string, args ...string) ([]byte, error)
 // Rollout performs a zero-downtime rolling deploy:
 // scale up new containers, wait for health, drain old containers.
 // On any failure after scale-up it rolls back new containers before returning the error.
-func Rollout(ctx context.Context, cli *client.Client, composePath, service, project, imageTag string, healthTimeoutMS, drainDelayMS int, logFn func(string)) error {
-	return rollout(ctx, cli, runCompose, composePath, service, project, imageTag, healthTimeoutMS, drainDelayMS, logFn)
+func Rollout(ctx context.Context, api dockerpkg.API, composePath, service, project, imageTag string, healthTimeoutMS, drainDelayMS int, logFn func(string)) error {
+	return rollout(ctx, api, runCompose, composePath, service, project, imageTag, healthTimeoutMS, drainDelayMS, logFn)
 }
 
-func rollout(ctx context.Context, api dockerpkg.ContainerAPI, compose composeRunner, composePath, service, project, imageTag string, healthTimeoutMS, drainDelayMS int, rawLog func(string)) (err error) {
+func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, composePath, service, project, imageTag string, healthTimeoutMS, drainDelayMS int, rawLog func(string)) (err error) {
 	cwd := filepath.Dir(composePath)
 
 	// Replicas are awaited in parallel, so the log callback must be goroutine-safe.
@@ -160,7 +157,7 @@ func rollout(ctx context.Context, api dockerpkg.ContainerAPI, compose composeRun
 }
 
 // removeStale best-effort removes a leftover non-running container.
-func removeStale(ctx context.Context, api dockerpkg.ContainerAPI, id string, logFn func(string)) {
+func removeStale(ctx context.Context, api dockerpkg.API, id string, logFn func(string)) {
 	short := id[:min(12, len(id))]
 	logFn(fmt.Sprintf("[rollout] Removing stale container %s", short))
 	if err := dockerpkg.RemoveContainer(ctx, api, id); err != nil {
@@ -170,7 +167,7 @@ func removeStale(ctx context.Context, api dockerpkg.ContainerAPI, id string, log
 
 // waitAllHealthy waits for every container concurrently; the first failure
 // cancels the rest. All replicas share one deadline (healthTimeoutMS from now).
-func waitAllHealthy(ctx context.Context, api dockerpkg.ContainerAPI, containers []container.Summary, timeoutMS int, logFn func(string)) error {
+func waitAllHealthy(ctx context.Context, api dockerpkg.API, containers []dockerpkg.Container, timeoutMS int, logFn func(string)) error {
 	wctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 
@@ -201,7 +198,7 @@ func waitAllHealthy(ctx context.Context, api dockerpkg.ContainerAPI, containers 
 
 // cleanupNewContainers rolls back every container that is not in oldIDs. It uses
 // a fresh context so a cancelled deploy context does not skip the cleanup.
-func cleanupNewContainers(api dockerpkg.ContainerAPI, project, service string, oldIDs map[string]struct{}, reason string, logFn func(string)) {
+func cleanupNewContainers(api dockerpkg.API, project, service string, oldIDs map[string]struct{}, reason string, logFn func(string)) {
 	lctx, cancel := context.WithTimeout(context.Background(), rollbackTimeout)
 	defer cancel()
 	created, err := findNewContainers(lctx, api, project, service, oldIDs)
@@ -229,7 +226,7 @@ func scaleTarget(currentCount int) int {
 }
 
 // waitHealthy polls container health until healthy, unhealthy, or timeout.
-func waitHealthy(ctx context.Context, cli dockerpkg.ContainerAPI, id string, timeoutMS int, logFn func(string)) error {
+func waitHealthy(ctx context.Context, cli dockerpkg.API, id string, timeoutMS int, logFn func(string)) error {
 	short := id[:min(12, len(id))]
 	deadline := time.Now().Add(time.Duration(timeoutMS) * time.Millisecond)
 	start := time.Now()
@@ -250,11 +247,11 @@ func waitHealthy(ctx context.Context, cli dockerpkg.ContainerAPI, id string, tim
 			return fmt.Errorf("container inspection failed: %w", err)
 		}
 
-		if detail.State.Health == nil {
+		if detail.Health == "" {
 			return fmt.Errorf("container %s has no healthcheck — add a HEALTHCHECK to your service for zero-downtime deploys", short)
 		}
 
-		switch detail.State.Health.Status {
+		switch detail.Health {
 		case "healthy":
 			elapsed := time.Since(start).Seconds()
 			logFn(fmt.Sprintf("[rollout] %s healthy after %.1fs", short, elapsed))
@@ -274,7 +271,7 @@ func waitHealthy(ctx context.Context, cli dockerpkg.ContainerAPI, id string, tim
 // rollbackContainers stops and removes the given container IDs.
 // Uses a background context with 30s timeout per container so cleanup completes even if
 // the parent context is cancelled, but doesn't hang indefinitely.
-func rollbackContainers(cli dockerpkg.ContainerAPI, ids []string, reason string, logFn func(string)) {
+func rollbackContainers(cli dockerpkg.API, ids []string, reason string, logFn func(string)) {
 	logFn(fmt.Sprintf("[rollout] Rollback triggered: %s", reason))
 	for _, id := range ids {
 		short := id[:min(12, len(id))]
@@ -295,7 +292,7 @@ func rollbackContainers(cli dockerpkg.ContainerAPI, ids []string, reason string,
 // pollNewContainers retries findNewContainers up to 10 times with 500ms delays
 // to handle Docker API propagation delay after compose scale-up.
 // Respects context cancellation to avoid blocking after SIGTERM.
-func pollNewContainers(ctx context.Context, cli dockerpkg.ContainerAPI, project, service string, oldIDs map[string]struct{}, expectedNew int) ([]container.Summary, error) {
+func pollNewContainers(ctx context.Context, cli dockerpkg.API, project, service string, oldIDs map[string]struct{}, expectedNew int) ([]dockerpkg.Container, error) {
 	found, err := findNewContainers(ctx, cli, project, service, oldIDs)
 	if err != nil {
 		return nil, err
@@ -325,12 +322,12 @@ func pollNewContainers(ctx context.Context, cli dockerpkg.ContainerAPI, project,
 	return nil, fmt.Errorf("scale-up produced only %d/%d new containers for service %s after %s", len(found), expectedNew, service, time.Duration(newContainerPollAttempts)*newContainerPollInterval)
 }
 
-func findNewContainers(ctx context.Context, cli dockerpkg.ContainerAPI, project, service string, oldIDs map[string]struct{}) ([]container.Summary, error) {
+func findNewContainers(ctx context.Context, cli dockerpkg.API, project, service string, oldIDs map[string]struct{}) ([]dockerpkg.Container, error) {
 	all, err := dockerpkg.ListServiceContainers(ctx, cli, project, service)
 	if err != nil {
 		return nil, err
 	}
-	var result []container.Summary
+	var result []dockerpkg.Container
 	for _, c := range all {
 		if _, isOld := oldIDs[c.ID]; !isOld {
 			result = append(result, c)

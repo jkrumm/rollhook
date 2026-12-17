@@ -8,9 +8,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/docker/docker/api/types/container"
-	"github.com/docker/docker/client"
-
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 )
 
@@ -48,10 +45,10 @@ type DiscoveryResult struct {
 // (narrowed to target, if set) and extracts its Docker Compose metadata
 // (compose file path, service, project). See FindMatchingContainer for the
 // matching rules.
-func Discover(ctx context.Context, cli *client.Client, imageTag string, target Target) (*DiscoveryResult, error) {
+func Discover(ctx context.Context, api dockerpkg.API, imageTag string, target Target) (*DiscoveryResult, error) {
 	imageName := ExtractImageName(imageTag)
 
-	containers, err := dockerpkg.ListRunningContainers(ctx, cli)
+	containers, err := dockerpkg.ListRunningContainers(ctx, api)
 	if err != nil {
 		return nil, fmt.Errorf("discover: %w", err)
 	}
@@ -64,12 +61,12 @@ func Discover(ctx context.Context, cli *client.Client, imageTag string, target T
 		return nil, fmt.Errorf("%w: no running Compose container found matching image: %s", ErrServiceNotFound, imageName)
 	}
 
-	detail, err := dockerpkg.InspectContainer(ctx, cli, match.ID)
+	detail, err := dockerpkg.InspectContainer(ctx, api, match.ID)
 	if err != nil {
 		return nil, fmt.Errorf("discover: %w", err)
 	}
 
-	result, err := ExtractComposeInfo(detail.Config.Labels, containerName(match))
+	result, err := ExtractComposeInfo(detail.Labels, containerName(match))
 	if err != nil {
 		return nil, err
 	}
@@ -102,8 +99,8 @@ func ExtractImageName(imageTag string) string {
 // ErrAmbiguousImage is returned instead of guessing. Among replicas the newest
 // container wins (ties broken by ID), so the result does not depend on the
 // daemon's listing order. Returns (nil, nil) when nothing matches.
-func FindMatchingContainer(containers []container.Summary, imageName string, target Target) (*container.Summary, error) {
-	var exact, suffix []*container.Summary
+func FindMatchingContainer(containers []dockerpkg.Container, imageName string, target Target) (*dockerpkg.Container, error) {
+	var exact, suffix []*dockerpkg.Container
 	for i := range containers {
 		c := &containers[i]
 		project, service := c.Labels[labelProject], c.Labels[labelService]
@@ -129,7 +126,7 @@ func FindMatchingContainer(containers []container.Summary, imageName string, tar
 		return nil, nil
 	}
 
-	slices.SortFunc(candidates, func(a, b *container.Summary) int {
+	slices.SortFunc(candidates, func(a, b *dockerpkg.Container) int {
 		return cmp.Or(cmp.Compare(b.Created, a.Created), strings.Compare(a.ID, b.ID)) // newest first
 	})
 
@@ -185,7 +182,7 @@ func ExtractComposeInfo(labels map[string]string, name string) (*DiscoveryResult
 	return &DiscoveryResult{ComposePath: composePath, Service: service, Project: project, Labels: labels}, nil
 }
 
-func containerName(c *container.Summary) string {
+func containerName(c *dockerpkg.Container) string {
 	if len(c.Names) == 0 {
 		return c.ID[:min(12, len(c.ID))]
 	}

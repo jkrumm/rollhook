@@ -10,23 +10,14 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
-	"github.com/docker/docker/client"
 	"github.com/go-chi/chi/v5"
 	"github.com/jkrumm/rollhook/internal/api"
-	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
+	"github.com/jkrumm/rollhook/internal/docker"
+	"github.com/jkrumm/rollhook/internal/docker/dockertest"
 	"github.com/jkrumm/rollhook/internal/middleware"
 	oidcpkg "github.com/jkrumm/rollhook/internal/oidc"
 	"github.com/jkrumm/rollhook/internal/registry"
 )
-
-// requireDockerAvailable skips the test if Docker daemon is unreachable.
-// NewClient succeeds even without a socket; Ping is the first real connection attempt.
-func requireDockerAvailable(t *testing.T, cli *client.Client) {
-	t.Helper()
-	if _, err := cli.Ping(context.Background()); err != nil {
-		t.Skipf("skipping test: docker daemon unreachable: %v", err)
-	}
-}
 
 // mockVerifier satisfies oidcpkg.Verifiable and returns preset claims for any token.
 type mockVerifier struct {
@@ -42,12 +33,7 @@ func (m *mockVerifier) Verify(_ context.Context, _ string) (oidcpkg.Claims, erro
 // that the post-auth-token operationID is in the allowlist.
 func newMiddlewareGateTestServer(t *testing.T, claims oidcpkg.Claims) http.Handler {
 	t.Helper()
-	cli, err := dockerpkg.NewClient()
-	if err != nil {
-		t.Skipf("skipping test: docker client init failed: %v", err)
-	}
-	requireDockerAvailable(t, cli)
-	t.Cleanup(func() { cli.Close() })
+	cli := dockertest.New()
 
 	r := chi.NewRouter()
 	config := huma.DefaultConfig("RollHook", "test")
@@ -64,7 +50,7 @@ func newMiddlewareGateTestServer(t *testing.T, claims oidcpkg.Claims) http.Handl
 // injected, bypassing real OIDC JWT verification.
 // If claims is nil, the standard static-secret middleware is used.
 // cli may be nil for tests that return before steps.Discover (auth-only paths).
-func newAuthTestServer(t *testing.T, claims *oidcpkg.Claims, cli *client.Client) http.Handler {
+func newAuthTestServer(t *testing.T, claims *oidcpkg.Claims, cli docker.API) http.Handler {
 	t.Helper()
 
 	r := chi.NewRouter()
@@ -145,12 +131,7 @@ func TestAuthToken_PRRefDenied(t *testing.T) {
 }
 
 func TestAuthToken_DiscoverFailsDenied(t *testing.T) {
-	cli, err := dockerpkg.NewClient()
-	if err != nil {
-		t.Skipf("skipping test: docker client init failed: %v", err)
-	}
-	requireDockerAvailable(t, cli)
-	t.Cleanup(func() { cli.Close() })
+	cli := dockertest.New()
 
 	claims := &oidcpkg.Claims{
 		Repository: "myorg/myapp",
@@ -204,20 +185,13 @@ func TestAuthToken_OIDCMiddlewareGate(t *testing.T) {
 // An image name matching running containers from different repositories is a
 // client-fixable ambiguity (409), not a server fault (500).
 func TestAuthToken_AmbiguousImageIsConflict(t *testing.T) {
-	daemon := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !strings.HasSuffix(r.URL.Path, "/containers/json") {
-			http.NotFound(w, r)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_, _ = w.Write([]byte(`[{"Id":"a","Image":"ghcr.io/org-a/myapp:1","Labels":{"com.docker.compose.project":"a","com.docker.compose.service":"web"}},{"Id":"b","Image":"ghcr.io/org-b/myapp:1","Labels":{"com.docker.compose.project":"b","com.docker.compose.service":"web"}}]`))
-	}))
-	t.Cleanup(daemon.Close)
-	cli, err := client.NewClientWithOpts(client.WithHost(daemon.URL))
-	if err != nil {
-		t.Fatalf("NewClientWithOpts: %v", err)
+	cli := dockertest.New()
+	for _, c := range []docker.Container{
+		{ID: "a", State: "running", Image: "ghcr.io/org-a/myapp:1", Labels: map[string]string{"com.docker.compose.project": "a", "com.docker.compose.service": "web"}},
+		{ID: "b", State: "running", Image: "ghcr.io/org-b/myapp:1", Labels: map[string]string{"com.docker.compose.project": "b", "com.docker.compose.service": "web"}},
+	} {
+		cli.AddContainer(c)
 	}
-	t.Cleanup(func() { cli.Close() })
 
 	claims := &oidcpkg.Claims{Repository: "myorg/myapp", Ref: "refs/heads/main", Actor: "testuser"}
 	srv := newAuthTestServer(t, claims, cli)
@@ -238,25 +212,13 @@ func TestAuthToken_AmbiguousImageIsConflict(t *testing.T) {
 // service runs, not to the caller's image_name: a bare name must not grant push
 // rights on a same-named repository, and a qualified name must stay usable.
 func TestAuthToken_RegistryTokenBoundToDiscoveredRepo(t *testing.T) {
-	const labels = `{"com.docker.compose.project":"a","com.docker.compose.service":"web",` +
-		`"com.docker.compose.project.config_files":"/srv/a/compose.yml","rollhook.allowed_repos":"myorg/myapp"}`
-	daemon := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
-		switch {
-		case strings.HasSuffix(r.URL.Path, "/containers/json"):
-			_, _ = w.Write([]byte(`[{"Id":"a","Image":"registry.example.com/org/myapp:1","Labels":` + labels + `}]`))
-		case strings.HasSuffix(r.URL.Path, "/containers/a/json"):
-			_, _ = w.Write([]byte(`{"Id":"a","Config":{"Labels":` + labels + `}}`))
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	t.Cleanup(daemon.Close)
-	cli, err := client.NewClientWithOpts(client.WithHost(daemon.URL))
-	if err != nil {
-		t.Fatalf("NewClientWithOpts: %v", err)
-	}
-	t.Cleanup(func() { cli.Close() })
+	cli := dockertest.New()
+	cli.AddContainer(docker.Container{ID: "a", State: "running", Image: "registry.example.com/org/myapp:1", Labels: map[string]string{
+		"com.docker.compose.project":              "a",
+		"com.docker.compose.service":              "web",
+		"com.docker.compose.project.config_files": "/srv/a/compose.yml",
+		"rollhook.allowed_repos":                  "myorg/myapp",
+	}})
 	claims := &oidcpkg.Claims{Repository: "myorg/myapp", Ref: "refs/heads/main", Actor: "testuser"}
 	srv := newAuthTestServer(t, claims, cli)
 

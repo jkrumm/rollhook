@@ -1,7 +1,7 @@
 package api_test
 
 import (
-	"context"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -9,13 +9,14 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
-	"github.com/docker/docker/client"
 	"github.com/go-chi/chi/v5"
 	"github.com/jkrumm/rollhook/internal/api"
+	"github.com/jkrumm/rollhook/internal/docker"
+	"github.com/jkrumm/rollhook/internal/docker/dockertest"
 )
 
 // newReadyTestServer registers only RegisterReady against cli.
-func newReadyTestServer(cli *client.Client, zotState ...func() string) http.Handler {
+func newReadyTestServer(cli docker.API, zotState ...func() string) http.Handler {
 	r := chi.NewRouter()
 	config := huma.DefaultConfig("RollHook", "test")
 	config.DocsPath = ""
@@ -38,38 +39,20 @@ func getReady(h http.Handler, authenticated bool) *httptest.ResponseRecorder {
 	return w
 }
 
-// unreachableDockerClient points at a port nothing listens on — hermetic, no
-// real daemon required.
-func unreachableDockerClient(t *testing.T) *client.Client {
+// unreachableDockerClient is a daemon whose every ping fails the way a dead
+// socket does — hermetic, no real daemon required.
+func unreachableDockerClient(t *testing.T) docker.API {
 	t.Helper()
-	cli, err := client.NewClientWithOpts(client.WithHost("tcp://127.0.0.1:1"))
-	if err != nil {
-		t.Fatalf("NewClientWithOpts error: %v", err)
-	}
-	t.Cleanup(func() { cli.Close() })
-	return cli
+	f := dockertest.New()
+	f.Host = "tcp://127.0.0.1:1"
+	f.PingErr = fmt.Errorf("%w at %s: connection refused", docker.ErrDaemonUnreachable, f.Host)
+	return f
 }
 
-// fakeDockerClient points at a stub daemon that answers any ping.
-func fakeDockerClient(t *testing.T) *client.Client {
+// fakeDockerClient is a daemon that answers every ping.
+func fakeDockerClient(t *testing.T) docker.API {
 	t.Helper()
-	pingSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		w.Header().Set("API-Version", "1.51")
-		w.Header().Set("OSType", "linux")
-		w.WriteHeader(http.StatusOK)
-	}))
-	t.Cleanup(pingSrv.Close)
-
-	cli, err := client.NewClientWithOpts(client.WithHost(pingSrv.URL))
-	if err != nil {
-		t.Fatalf("NewClientWithOpts error: %v", err)
-	}
-	t.Cleanup(func() { cli.Close() })
-
-	if _, err := cli.Ping(context.Background()); err != nil {
-		t.Skipf("fake docker daemon ping failed, skipping: %v", err)
-	}
-	return cli
+	return dockertest.New()
 }
 
 func TestReady_DaemonUnreachable(t *testing.T) {
