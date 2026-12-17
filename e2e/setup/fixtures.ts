@@ -1,5 +1,5 @@
 import type { StackConfig } from './stack.ts'
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import { inject } from 'vitest'
 import {
   E2E_DIR,
@@ -72,8 +72,8 @@ export function pushImage(localTag: string, remoteTag: string): Promise<void> {
   return pushFromPusher(stack, localTag, remoteTag)
 }
 
-// An access token minted the way an operator does: by the rollhook binary inside the server container.
-export function createAccessToken(scope: 'read' | 'operate', name: string): string {
+// The stack's server container: the rollhook binary inside it is the CLI the tests run.
+function rollhookContainer(): string {
   const container = execFileSync(
     'docker',
     [
@@ -87,11 +87,42 @@ export function createAccessToken(scope: 'read' | 'operate', name: string): stri
     { encoding: 'utf-8' },
   ).trim()
   if (!container) throw new Error(`No rollhook container in project ${INFRA_PROJECT}`)
+  return container
+}
+
+// An access token minted the way an operator does: by the rollhook binary inside the server container.
+export function createAccessToken(scope: 'read' | 'operate', name: string): string {
   return execFileSync(
     'docker',
-    ['exec', container, 'rollhook', 'token', 'create', '--scope', scope, '--name', name],
+    ['exec', rollhookContainer(), 'rollhook', 'token', 'create', '--scope', scope, '--name', name],
     { encoding: 'utf-8' },
   ).trim()
+}
+
+export interface CliResult {
+  code: number
+  stdout: string
+  stderr: string
+}
+
+// Runs a rollhook client verb the way an agent does: the binary in the server container, which reaches the server on
+// its own port, with the token in the environment.
+export function rollhookCli(token: string, args: string[]): CliResult {
+  const run = spawnSync(
+    'docker',
+    [
+      'exec',
+      '--env',
+      'ROLLHOOK_URL=http://localhost:7700',
+      '--env',
+      `ROLLHOOK_TOKEN=${token}`,
+      rollhookContainer(),
+      'rollhook',
+      ...args,
+    ],
+    { encoding: 'utf-8' },
+  )
+  return { code: run.status ?? -1, stdout: run.stdout, stderr: run.stderr }
 }
 
 export function bearer(token: string): HeadersInit {

@@ -33,6 +33,19 @@ func TestRun_UnknownCommandExits2(t *testing.T) {
 	}
 }
 
+func TestRun_ClientVerbsAreRouted(t *testing.T) {
+	t.Setenv("ROLLHOOK_URL", "")
+	t.Setenv("ROLLHOOK_TOKEN", "")
+	code, stdout, stderr := runCLI(t, "version", "--format", "plain")
+	if code != 0 || stdout != "rollhook dev\n" || stderr != "" {
+		t.Errorf("version: code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
+	}
+	code, stdout, stderr = runCLI(t, "status")
+	if code != 2 || stdout != "" || !strings.Contains(stderr, "ROLLHOOK_URL is not set") {
+		t.Errorf("status without ROLLHOOK_URL: code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
+	}
+}
+
 func TestTokenCreate_PrintsAVerifiableToken(t *testing.T) {
 	t.Setenv("ROLLHOOK_SECRET", "cli-test-secret")
 	t.Setenv("ROLLHOOK_URL", "")

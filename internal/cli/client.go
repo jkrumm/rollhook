@@ -1,0 +1,276 @@
+package cli
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"net/url"
+	"strings"
+	"time"
+)
+
+// Replica is one container of a service, as GET /services reports it.
+type Replica struct {
+	ID        string     `json:"id"`
+	Health    string     `json:"health"`
+	StartedAt *time.Time `json:"started_at,omitempty"`
+}
+
+// ServiceJob is the newest deploy job of a service.
+type ServiceJob struct {
+	ID         string     `json:"id"`
+	Status     string     `json:"status"`
+	ImageTag   string     `json:"image_tag"`
+	FinishedAt *time.Time `json:"finished_at,omitempty"`
+}
+
+// Service is one entry of GET /services.
+type Service struct {
+	Project    string      `json:"project"`
+	Service    string      `json:"service"`
+	Image      string      `json:"image"`
+	Version    string      `json:"version"`
+	Digest     string      `json:"digest"`
+	State      string      `json:"state"`
+	Replicas   []Replica   `json:"replicas"`
+	LastJob    *ServiceJob `json:"last_job,omitempty"`
+	RollbackTo []string    `json:"rollback_to"`
+}
+
+// Job is one entry of GET /jobs and the body of GET /jobs/{id}.
+type Job struct {
+	ID          string    `json:"id"`
+	App         string    `json:"app"`
+	Status      string    `json:"status"`
+	ImageTag    string    `json:"image_tag"`
+	ComposePath *string   `json:"compose_path,omitempty"`
+	Service     *string   `json:"service,omitempty"`
+	Error       *string   `json:"error,omitempty"`
+	CreatedAt   time.Time `json:"created_at"`
+	UpdatedAt   time.Time `json:"updated_at"`
+}
+
+func (j Job) finished() bool { return j.Status == "success" || j.Status == "failed" }
+
+// DeployResult is the body of POST /deploy?async=true.
+type DeployResult struct {
+	JobID  string  `json:"job_id"`
+	App    string  `json:"app"`
+	Status string  `json:"status"`
+	Error  *string `json:"error,omitempty"`
+}
+
+// apiError is a non-2xx answer of the server.
+type apiError struct {
+	status int
+	path   string
+	detail string
+}
+
+func (e *apiError) Error() string {
+	return fmt.Sprintf("%s answered %d: %s", e.path, e.status, e.detail)
+}
+
+// networkError is a request that got no answer.
+type networkError struct{ err error }
+
+func (e *networkError) Error() string { return e.err.Error() }
+func (e *networkError) Unwrap() error { return e.err }
+
+// decodeError is a 2xx answer this CLI cannot read: the server speaks another version of the API.
+type decodeError struct {
+	path string
+	err  error
+}
+
+func (e *decodeError) Error() string {
+	return fmt.Sprintf("%s returned a body this CLI cannot read: %v", e.path, e.err)
+}
+
+// requestTimeout bounds every request that is not a log stream.
+const requestTimeout = 30 * time.Second
+
+// Client talks to one RollHook server with one bearer token.
+type Client struct {
+	base    string
+	token   string
+	agent   string
+	httpc   *http.Client
+	timeout time.Duration
+}
+
+func newClient(base, token, version string, httpc *http.Client) *Client {
+	if httpc == nil {
+		httpc = &http.Client{Transport: &http.Transport{
+			Proxy:                 http.ProxyFromEnvironment,
+			DialContext:           (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
+			TLSHandshakeTimeout:   10 * time.Second,
+			ResponseHeaderTimeout: requestTimeout,
+		}}
+	}
+	return &Client{base: strings.TrimRight(base, "/"), token: token, agent: "rollhook-cli/" + version, httpc: httpc, timeout: requestTimeout}
+}
+
+func (c *Client) newRequest(ctx context.Context, method, path string, query url.Values, body any) (*http.Request, error) {
+	var rd io.Reader
+	if body != nil {
+		raw, err := json.Marshal(body)
+		if err != nil {
+			return nil, err
+		}
+		rd = bytes.NewReader(raw)
+	}
+	u := c.base + path
+	if len(query) > 0 {
+		u += "?" + query.Encode()
+	}
+	req, err := http.NewRequestWithContext(ctx, method, u, rd)
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Authorization", "Bearer "+c.token)
+	req.Header.Set("User-Agent", c.agent)
+	req.Header.Set("Accept", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	return req, nil
+}
+
+// do sends one request and decodes a 2xx JSON body into out (nil: ignore the body).
+func (c *Client) do(ctx context.Context, method, path string, query url.Values, body, out any) error {
+	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	defer cancel()
+	req, err := c.newRequest(ctx, method, path, query, body)
+	if err != nil {
+		return err
+	}
+	res, err := c.httpc.Do(req)
+	if err != nil {
+		return &networkError{err}
+	}
+	defer res.Body.Close()
+	raw, err := io.ReadAll(io.LimitReader(res.Body, 16<<20))
+	if err != nil {
+		return &networkError{err}
+	}
+	if res.StatusCode < 200 || res.StatusCode > 299 {
+		return &apiError{status: res.StatusCode, path: path, detail: errorDetail(res.StatusCode, raw)}
+	}
+	if out == nil {
+		return nil
+	}
+	if err := json.Unmarshal(raw, out); err != nil {
+		return &decodeError{path: path, err: err}
+	}
+	return nil
+}
+
+// errorDetail reads the problem document huma answers with, else the status text.
+func errorDetail(status int, raw []byte) string {
+	var problem struct {
+		Detail string `json:"detail"`
+		Title  string `json:"title"`
+	}
+	if json.Unmarshal(raw, &problem) == nil {
+		if problem.Detail != "" {
+			return problem.Detail
+		}
+		if problem.Title != "" {
+			return problem.Title
+		}
+	}
+	return strings.ToLower(http.StatusText(status))
+}
+
+func (c *Client) services(ctx context.Context) ([]Service, error) {
+	var out []Service
+	if err := c.do(ctx, http.MethodGet, "/services", nil, nil, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *Client) jobs(ctx context.Context, app, status string, limit int) ([]Job, error) {
+	q := url.Values{}
+	if app != "" {
+		q.Set("app", app)
+	}
+	if status != "" {
+		q.Set("status", status)
+	}
+	if limit > 0 {
+		q.Set("limit", fmt.Sprint(limit))
+	}
+	var out []Job
+	if err := c.do(ctx, http.MethodGet, "/jobs", q, nil, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *Client) job(ctx context.Context, id string) (Job, error) {
+	var out Job
+	err := c.do(ctx, http.MethodGet, "/jobs/"+url.PathEscape(id), nil, nil, &out)
+	return out, err
+}
+
+type deployRequest struct {
+	ImageTag string `json:"image_tag"`
+	Project  string `json:"project,omitempty"`
+	Service  string `json:"service,omitempty"`
+}
+
+// deploy queues a deploy and returns at once with the job.
+func (c *Client) deploy(ctx context.Context, req deployRequest) (DeployResult, error) {
+	var out DeployResult
+	err := c.do(ctx, http.MethodPost, "/deploy", url.Values{"async": {"true"}}, req, &out)
+	return out, err
+}
+
+// logDone is what streamLogs reports once the server ended the stream with [DONE].
+const sseDone = "[DONE]"
+
+// streamLogs reads the job's log as server-sent events and calls onLine for each line. It returns
+// done=true when the server ended the stream with [DONE]; a stream that stops any other way
+// (the connection broke, ctx ended) returns done=false and the error, if there was one.
+func (c *Client) streamLogs(ctx context.Context, id string, onLine func(string)) (done bool, err error) {
+	path := "/jobs/" + url.PathEscape(id) + "/logs"
+	req, err := c.newRequest(ctx, http.MethodGet, path, nil, nil)
+	if err != nil {
+		return false, err
+	}
+	req.Header.Set("Accept", "text/event-stream")
+	res, err := c.httpc.Do(req)
+	if err != nil {
+		return false, &networkError{err}
+	}
+	defer res.Body.Close()
+	if res.StatusCode < 200 || res.StatusCode > 299 {
+		raw, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
+		return false, &apiError{status: res.StatusCode, path: path, detail: errorDetail(res.StatusCode, raw)}
+	}
+	sc := bufio.NewScanner(res.Body)
+	sc.Buffer(make([]byte, 64<<10), 4<<20)
+	for sc.Scan() {
+		data, ok := strings.CutPrefix(sc.Text(), "data:")
+		if !ok {
+			continue
+		}
+		data = strings.TrimPrefix(data, " ")
+		if data == sseDone {
+			return true, nil
+		}
+		onLine(data)
+	}
+	if err := sc.Err(); err != nil && !errors.Is(err, context.Canceled) {
+		return false, &networkError{err}
+	}
+	return false, nil
+}

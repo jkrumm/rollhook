@@ -212,6 +212,48 @@ Keep **container and reverse-proxy healthchecks on `/health`**. Failing a contai
 
 ---
 
+## Command line
+
+The `rollhook` binary is also the client: the same file runs the server (`rollhook serve`) and asks one (`rollhook status`). It reads the server from `ROLLHOOK_URL` and a token from `ROLLHOOK_TOKEN` (an access token, see above; `ROLLHOOK_SECRET` works too). There is no config file and no login. Releases attach `rollhook_<os>_<arch>.tar.gz` for `darwin_arm64`, `linux_amd64` and `linux_arm64` and a `checksums.txt` to the GitHub Release; the binary is static.
+
+```bash
+export ROLLHOOK_URL=https://rollhook.example.com
+export ROLLHOOK_TOKEN=rha_...   # docker exec rollhook rollhook token create --scope operate
+
+rollhook status                     # what runs: version, state, replicas, last deploy
+rollhook deploy ghcr.io/acme/web:9f2c1ab --wait
+rollhook jobs --app web --status failed --limit 5
+rollhook logs 7c1e0b2a --follow     # a job ID prefix of 4 or more characters works
+rollhook verify web --sha 9f2c1ab ; echo $?
+```
+
+| Verb                                            | Needs   | Does                                                                                                                                                                                               |
+| ----------------------------------------------- | ------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `status [service]`                              | read    | `GET /services`: what runs, one row per service. `service` or `project/service` narrows it.                                                                                                        |
+| `deploy <image> [--wait] [--project --service]` | operate | `POST /deploy?async=true`, prints the job ID. `--wait` streams the log to stderr and ends with the job: exit 0 on success, 1 on failure, 10 when the stream broke while the job still runs.        |
+| `jobs [--app --status --limit]`                 | read    | Recent deploy jobs, newest first.                                                                                                                                                                  |
+| `logs <job-id> [--follow]`                      | read    | The job's log. Without `--follow`, a job that has not finished prints what exists and exits 10.                                                                                                    |
+| `verify <service> --sha <sha>`                  | read    | Exit 0 when every replica is healthy on a tag that starts with the sha or the other way round (7 characters at least); 10 when a deploy of it is queued or running; 1 otherwise, naming what runs. |
+| `version`                                       | none    | This binary's version.                                                                                                                                                                             |
+
+Every verb takes `--format json|plain` (plain on a terminal, json otherwise) and `--help`, which shows one example. Data goes to stdout; an error is one line on stderr that ends with the next command to run. The user agent is `rollhook-cli/<version>`.
+
+| Exit | Meaning                                                                                        |
+| ---- | ---------------------------------------------------------------------------------------------- |
+| 0    | ok                                                                                             |
+| 1    | failed (a deploy that failed, a sha that does not run, a 5xx)                                  |
+| 2    | usage (a bad flag, no `ROLLHOOK_URL`)                                                          |
+| 3    | not authorised (no token, `401`, `403`)                                                        |
+| 4    | not found                                                                                      |
+| 5    | conflict (`409`, for example an operate deploy of an image not on the host)                    |
+| 6    | confirmation needed (reserved for verbs that ask first)                                        |
+| 7    | network: the server cannot be reached                                                          |
+| 8    | rate limited                                                                                   |
+| 9    | server too old or new: it has no `GET /services` or answers in a shape this binary cannot read |
+| 10   | pending: a job is still queued or running                                                      |
+
+---
+
 ## Notifications
 
 Set `PUSHOVER_USER_KEY` + `PUSHOVER_APP_TOKEN` for mobile push on deploy completion.
