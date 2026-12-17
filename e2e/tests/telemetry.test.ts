@@ -64,7 +64,9 @@ beforeAll(async () => {
   spans = await until(
     async () => (await sink<SinkSpan[]>('/spans')).filter((s) => s.traceId === traceId),
     (all) =>
-      all.some((s) => s.name === `deploy ${APP_NAME}`) && all.some((s) => s.name === 'prune'),
+      all.some((s) => s.name === 'POST /deploy') &&
+      all.some((s) => s.name === `deploy ${APP_NAME}`) &&
+      all.some((s) => s.name === 'prune'),
     'the deploy trace',
   )
 })
