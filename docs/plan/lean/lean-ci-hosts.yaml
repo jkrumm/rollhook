@@ -1,0 +1,21 @@
+title: "The same gate on the mini, a MacBook and the Linux step host"
+prio: 92
+needs: ["lean-ci-gate"]
+facts:
+  why: |-
+    The owner, 2026-12-17: "everything can run also on the MacBook and the VPS machine". Today the gate needs tools the host happens to have, and no step may leave the dev host.
+  what: |-
+    Makefile (doctor, check, check-js, check-go), tools/step-image/Dockerfile (new), project.yaml (steps, doctor), AGENTS.md (Validate).
+  change: |-
+    make doctor: read-only, under 3 s; names each missing or wrong tool (Go, Bun, golangci-lint, gotestsum) with its install command, exits 1 when make check cannot run. Docker missing is a note, since only the image and E2E targets need it.
+    tools/step-image/Dockerfile: Ubuntu 24.04 with git, jq, make, the bun passed in as BUN, Go and golangci-lint at the versions of go.mod and the Makefile, each download checked by sha256. Model: agent-workflows tools/step-image/Dockerfile. Go's caches go to a directory any user can write.
+    project.yaml steps: js and go, remote: true with that dockerfile, needs git and network. The Makefile runs both through factory slot run when factory is on PATH, plainly otherwise.
+    GO_VIA=docker goes: the step image replaces it.
+  acceptance: |-
+    `make doctor` and `make check` pass on the dev host, in a fresh clone on the MacBook over ssh (with `make e2e` there too), and as steps on the Linux host. State the seconds for each; the clone is removed afterwards.
+    `make doctor` with golangci-lint off PATH exits 1 and prints the install command. `factory project check` passes.
+  decided: |-
+    The container suite runs on the dev host, the MacBook and GitHub, never on the production server: RollHook and Traefik act on every container of the daemon they talk to, and that daemon runs live apps. Lint, types, unit tests and builds do run there. This plan, 2026-12-17.
+  not: |-
+    The workflow: lean-ci-gate.
+    Do not cut a release: lean-live cuts the first one with the new push path, lean-cli-live, lean-otel-live and lean-docs the later ones. A release reaches production by itself at 04:00.

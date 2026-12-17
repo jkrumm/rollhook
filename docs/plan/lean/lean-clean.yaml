@@ -1,0 +1,26 @@
+title: "Thin entry point, stricter lint, a coverage floor"
+seat: {role: lead, moveUp: true}
+prio: 64
+needs: ["lean-first","lean-otel"]
+facts:
+  why: |-
+    After the features, main.go holds all wiring and three packages sit below half covered (jobs 40 %, middleware 37 %, docker 46 %, measured 2026-12-17). The linter runs three rules. The owner, 2026-12-17: "clean architecture, very good maintainability, good test coverage while being an efficient test coverage".
+  what: |-
+    cmd/rollhook/main.go, internal/server/ (new: wiring, routes, shutdown, with tests), internal/api/jobs.go (the log stream), internal/jobs/queue.go, .golangci.yml, scripts/coverage.sh and its test (new), Makefile, docs/GO_GOTCHAS.md, IMPROVEMENTS.md.
+  change: |-
+    main.go only picks the verb and is below 60 lines; internal/server builds the app from config and interfaces and is started by a test on a free port with a fake Docker.
+    The log stream waits for new lines from the running job instead of polling SQLite and the file every 100 ms (IMPROVEMENTS 13); a finished job is read once.
+    golangci-lint: add unused, ineffassign, bodyclose, errorlint, noctx, nilerr and unparam, and fix what they find; no nolint without a reason. Add deadcode (golang.org/x/tools) to make check-go.
+    scripts/coverage.sh runs inside the one go test of make check-go: fails below 80 % over internal/ and below 60 % for any package; generated code and gendocs do not count.
+    Cover what is missing through the packages' interfaces: queue and executor with the fake Docker, the scope table of the middleware, the error mapping. No test that repeats the implementation, no sleep: use a fake clock.
+    Delete the IMPROVEMENTS.md entries that are done, and gotchas about code that is gone.
+  acceptance: |-
+    `make check` passes with the floor and the new linters on; `deadcode ./...` prints nothing.
+    All Go tests together stay below 15 s on the dev host with -race and an empty test cache. State coverage per package before and after, and lines of Go without tests before and after this plan.
+    `make e2e` passes.
+  decided: |-
+    80 and 60 percent are a floor to hold, not a target to raise: this plan, 2026-12-17.
+    E2E does not count towards coverage: this plan.
+  not: |-
+    New features. README and website: lean-docs.
+    Do not cut a release: lean-live cuts the first one with the new push path, lean-cli-live, lean-otel-live and lean-docs the later ones. A release reaches production by itself at 04:00.

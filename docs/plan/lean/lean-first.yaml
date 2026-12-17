@@ -1,0 +1,23 @@
+title: "The first deploy needs no container started by hand"
+seat: {role: lead, moveUp: true}
+prio: 66
+needs: ["lean-rollback"]
+facts:
+  why: |-
+    RollHook finds a service by its running container. A new app has none, so its first image is built and started by hand. That is the hardest step of the setup.
+  what: |-
+    internal/jobs/steps/discover.go and test, internal/jobs/steps/composefiles.go and test (new), internal/api/auth.go, internal/api/services.go, internal/config/config.go, compose.yml, .env.example, e2e/tests/first-deploy.test.ts (new).
+  change: |-
+    New optional setting ROLLHOOK_APPS_DIR. When no running container matches, read compose.yml, compose.yaml, docker-compose.yml and docker-compose.yaml in that directory and one level below, and match a service by the repository in its image default (${IMAGE_TAG:-host/app:latest}) with the rules of FindMatchingContainer, ambiguity error included. Project name: the file's name: or the directory name, as Compose does it.
+    POST /auth/token checks rollhook.allowed_repos and allowed_refs from the file the same way as from a container. A running container always wins over the file. Never follow a symlink out of the directory.
+    GET /services lists such a service as state not_deployed. The first rollout starts one replica with the same health check; when it fails the container is removed and nothing runs.
+    The reference compose.yml sets ROLLHOOK_APPS_DIR to COMPOSE_DIR.
+  acceptance: |-
+    `go test ./...` covers each file name, name: and directory projects, two matches (409), a repository not in allowed_repos (403), a file without labels (403), a symlink out of the directory, and an unset variable behaving as today.
+    E2E: with no container of the app, token, push and deploy through the OIDC mock end with a healthy app. `bun run test:e2e` passes.
+  decided: |-
+    In, and last of the features: the owner's yes, 2026-12-17.
+    The file on the host is as trusted as the container's labels, because both come from the host's owner: this plan.
+  not: |-
+    Creating compose files, domains or databases. Removing our own bootstrap scripts: lean-bootstrap.
+    Do not cut a release: lean-live cuts the first one with the new push path, lean-cli-live, lean-otel-live and lean-docs the later ones. A release reaches production by itself at 04:00.

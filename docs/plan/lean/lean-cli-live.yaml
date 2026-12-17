@@ -1,0 +1,23 @@
+title: "The rollhook CLI on our machines, with a skill"
+repo: dotfiles
+seat: {role: lead, moveUp: true}
+prio: 74
+needs: ["lean-live", "lean-failure", "lean-rollback"]
+facts:
+  why: |-
+    Agents find a CLI through rules/clis.md and its skill. Without both they keep using ssh.
+  what: |-
+    scripts/rollhook-install.sh and its test (new), scripts/rollhook.sh (launcher, new), rules/clis.md, skills/rollhook/SKILL.md (new), Makefile (setup), docs/architecture.md if it lists CLIs.
+  change: |-
+    Cut a rollhook release when lean-failure or lean-rollback is not in one yet, and run make rollhook-update in vps.
+    Install: download the pinned release binary for this platform, check it against checksums.txt, put it under ~/.local/libexec/rollhook. The launcher rollhook on PATH sets ROLLHOOK_URL and ROLLHOOK_TOKEN through secrets-run and passes the arguments on: the read token for every verb, the operate token for deploy and rollback only. validate, version and --help need no secret.
+    Mint both tokens in the running container (docker exec rollhook rollhook token create --scope ...) and pipe them straight into secrets-run put, as two new fields beside the master secret. Never print them.
+    Skill, at most 80 lines: which verb for which question, the failure kinds and what to do, when rollback is right, and that a deploy still goes through a push to master.
+  acceptance: |-
+    `rollhook status --format json` on this host lists the production services; `rollhook verify email-gateway --sha <its running sha>` exits 0 and with a wrong sha exits 1.
+    A read token used for a rollback gets exit 3. `make check` passes, the new test and the CLI reference check included. No token value is in the session, a log or git.
+  decided: |-
+    Every agent here may read; deploy and rollback use the operate token through the launcher: the owner's yes, 2026-12-17.
+    If secrets-run refuses the new fields, run make secrets-reseal-request and wait for it; no token in a file.
+  not: |-
+    Repos that use it: lean-mail and the plan for the remaining consumers.

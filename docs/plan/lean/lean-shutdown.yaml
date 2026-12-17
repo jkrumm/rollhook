@@ -1,0 +1,20 @@
+title: "A restart never leaves a half-finished rollout"
+prio: 80
+needs: ["lean-cutover"]
+facts:
+  why: |-
+    The server waits up to 5 minutes for a running deploy, but the reference stack kills it after 3. A kill in the middle leaves the old and the new containers running, and the next deploy doubles that number.
+  what: |-
+    cmd/rollhook/main.go (shutdown goroutine), internal/jobs/executor.go and queue.go with their tests, internal/receiver (stop accepting), compose.yml comment, AGENTS.md Gotchas.
+  change: |-
+    Fit the shutdown into 3 minutes: 3 s for the proxy to notice, drain 140 s, then cancel and wait up to 20 s for the rollout's own cleanup to finish (today cancelJobs is not waited for), 10 s for the HTTP server.
+    During the drain new uploads and new jobs get 503 with Retry-After; an upload or load already running finishes. Jobs still queued when the drain ends are marked failed as interrupted.
+    Put the numbers in one const block next to the comment that names stop_grace_period 3m.
+  acceptance: |-
+    `go test -race ./...` covers: cancel after the drain waits for the cleanup; a queued job is marked interrupted; an upload started before the signal completes; a new one gets 503.
+    An E2E test sends docker stop during a rollout whose container never gets healthy, starts RollHook again and finds exactly one replica of the app. `bun run test:e2e` passes.
+  decided: |-
+    The 3 minute grace period stays, the server adapts: this plan, 2026-12-16.
+  not: |-
+    Resuming a deploy after a crash: later, not planned.
+    Do not cut a release: lean-live cuts the first one with the new push path, lean-cli-live, lean-otel-live and lean-docs the later ones. A release reaches production by itself at 04:00.

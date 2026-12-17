@@ -1,0 +1,22 @@
+title: "rollhook rollback, a dry run, and validate"
+seat: {role: lead, moveUp: true}
+prio: 76
+needs: ["lean-cutover", "lean-cli"]
+facts:
+  why: |-
+    Going back means a revert, a build and a push while the last good image sits on the host. And the most common failure in the runbook, a compose file without IMAGE_TAG, shows only once a deploy has failed.
+  what: |-
+    internal/api/rollback.go and test (new), internal/api/deploy.go, internal/jobs/executor.go, internal/jobs/steps/validate.go, internal/db/jobs.go, internal/middleware/huma_auth.go, internal/cli (rollback, validate, deploy), the regenerated client.
+  change: |-
+    POST /rollback {service, project?, to?}: to is a tag from rollback_to, without it the newest one. It creates a normal job for that image with trigger rollback and runs the normal rollout, health check included. 404 for an unknown service, 409 with the available tags when the image is not on the host. Master secret and operate token. CLI: rollback <service> [--to <tag>] [--wait].
+    POST /deploy?dry_run=true runs discover, validate and the image check and returns {ok, service, compose_path, current, next, problems: [{kind, message, hint}]} without creating a job. CLI: deploy <image> --dry-run, exit 1 when there are problems.
+    Validate collects all problems instead of stopping at the first. CLI: validate <compose.yml> [--service <s>] runs the same checks on a local file with no server; without --service it checks every service whose image references IMAGE_TAG or that has a rollhook label, and it reports a file with none.
+  acceptance: |-
+    `go test ./...` covers rollback to the default, to a tag, to an image that is gone (409) and with a read token (403); a dry run leaves no job row; validate on each file in e2e/fixtures/validate reports its problem, and reports two when a file has two.
+    E2E: deploy v1, v2, roll back, the app answers v1 with no failed request during it. `make check` passes.
+  decided: |-
+    Rollback is a normal deploy of an older image, not a second mechanism: this plan, 2026-12-16.
+    validate and the dry run are in: the owner's yes, 2026-12-17.
+  not: |-
+    Automatic rollback after a healthy start, deploy locks, cancel: later.
+    Do not cut a release: lean-live cuts the first one with the new push path, lean-cli-live, lean-otel-live and lean-docs the later ones. A release reaches production by itself at 04:00.

@@ -1,0 +1,24 @@
+title: "One screen: what runs, what was deployed, why it failed"
+prio: 70
+needs: ["lean-services", "lean-failure"]
+facts:
+  why: |-
+    The dashboard lists jobs and cannot say what runs. The owner, 2026-12-16: "it is actually a simpler dashboard requiring much less". About 1,000 hand-built lines copy what basalt-ui ships.
+  what: |-
+    apps/dashboard/src/ (App.tsx, components/, lib/, styles/global.css, package.json), packages/ui/ (deleted), .basalt/manifest.json, Dockerfile (the packages/ui copy lines), tsconfig.json, root package.json. More than ten files, nearly all deletions.
+  change: |-
+    Build exhibit A of the plan page (factory artifact_01a28128-d8a6-728e-8c36-2c01f6f2f765): header with the wordmark, host and API link; Services on top, one row each with name, state, version, last deploy and its time; Recent deploys below, 20 rows with result, service, version, duration and time, a failed one with its reason in a second line. A click on a deploy opens a sheet with the log, live while it runs, and the container output of a failed one. A failed last deploy shows on its service row.
+    Move the dashboard to basalt-ui's parts profile: ./node_modules/.bin/basalt-ui init with that profile, parts Status, RowList, Sheet, CodeBlock and EmptyState. No AppShell. The generated orval client with one query cache, polling every 5 s.
+    Delete packages/ui, the day chart, the filter bar and the URL state except ?job=<id>.
+    Entry: the token comes from the #token= fragment, is stored, and the fragment is removed from the address bar; without one, a single field with the command that makes a read token. No rollback or deploy buttons.
+  acceptance: |-
+    `make check` passes with check:basalt on the parts profile. `wc -l` over apps/dashboard/src without generated code, tokens and demo data is below 500 (about 1,000 today with packages/ui).
+    Unit tests: the fragment is taken and removed; a 401 returns to the field; states map to the right Status.
+    Screenshots of both themes at 1800x1200 and 390x844 with a failed deploy, in the pull request.
+  decided: |-
+    Services on top, deploys below, log on click, no chart: the owner's yes, 2026-12-17. No app shell: the owner, 2026-12-16.
+    Read only: agents and people operate through the CLI, so the browser never needs the operate token. This plan, 2026-12-17.
+    A missing part is filed on basalt-ui, never copied into this repo.
+  not: |-
+    The marketing site: lean-docs.
+    Do not cut a release: lean-live cuts the first one with the new push path, lean-cli-live, lean-otel-live and lean-docs the later ones. A release reaches production by itself at 04:00.

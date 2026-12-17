@@ -1,0 +1,22 @@
+title: "E2E: stop waiting for containers that ignore SIGTERM"
+prio: 100
+facts:
+  why: |-
+    The E2E suite takes 232 s of a 336 s job (run 49998977711, 2026-12-17). failure.test.ts alone takes 74 s, about 70 of them in afterAll: it stops seven containers one by one whose PID 1 is sleep, which ignores SIGTERM, so each docker stop waits its full 10 s. The owner, 2026-12-17: "definitely start with highly optimizing the CI scripts for efficiency and throughput".
+  what: |-
+    e2e/setup/fixtures.ts (stopContainer, startContainerWithLabels, the two poll helpers), e2e/tests/failure.test.ts, e2e/tests/jobs.test.ts, e2e/tests/queue.test.ts, e2e/setup/global.ts.
+  change: |-
+    stopContainer removes with docker rm -f. Merge pollJobUntilDone and webhookPollJobUntilDone into one helper with a headers argument that polls every 200 ms.
+    Remove rollouts that prove nothing new: jobs.test.ts polls the job it already deployed in beforeAll through the async endpoint instead of a second rollout; queue.test.ts asserts the list inside its first test instead of starting a third rollout.
+    In failure.test.ts keep one validate failure end to end (no healthcheck) and drop the other six, after checking that internal/jobs/steps/validate_test.go covers each; add the missing case there.
+    global.ts builds the three hello-world images in parallel and pushes them in parallel.
+  acceptance: |-
+    `bun run test:e2e` passes. State the suite's duration and each file's seconds before and after in the ship note; the suite is below 150 s in CI (232 s today) and failure.test.ts below 10 s.
+    `go test ./internal/jobs/steps/...` covers: file not found, service not found, invalid YAML, ports, container_name, no healthcheck, image without IMAGE_TAG.
+    `make check` passes.
+  decided: |-
+    A check the Go tests make in milliseconds is not repeated through containers; the E2E suite proves what only a real daemon can: this plan, 2026-12-17.
+    Vitest stays: the suite's time is rollouts and waits, not the runner: this plan.
+  not: |-
+    Parallel stacks: lean-ci-stacks. The workflow: lean-ci-gate.
+    Do not cut a release: lean-live cuts the first one with the new push path, lean-cli-live, lean-otel-live and lean-docs the later ones. A release reaches production by itself at 04:00.

@@ -1,0 +1,20 @@
+title: "The image cleanup keeps what RollHook can roll back to"
+repo: vps
+prio: 80
+facts:
+  why: |-
+    The nightly job removes unused images older than 48 hours, the disk-pressure job after 12. RollHook will hold its last five images per app only in Docker, so a rollback two days later would find nothing.
+  what: |-
+    scripts/prune-images.sh and scripts/test_prune_images.sh (new), cron/docker-prune, scripts/disk-pressure.sh, scripts/test_disk_pressure.sh, docs/disk.md, Makefile (prune).
+  change: |-
+    prune-images.sh --older-than <hours>: remove images no container uses and older than that, except images tagged under RollHook's host. Build the list from docker image ls and inspect, remove without force, print one total line.
+    Use it in the 04:30 job (48) and in disk-pressure.sh (12) instead of docker image prune -af --filter. docker image prune cannot exclude by name. Untagged images stay covered.
+    Fix the comment in disk-pressure.sh that says a rollback pulls again from the registry. make prune keeps them too.
+  acceptance: |-
+    `bash scripts/test_prune_images.sh` and `bash scripts/test_disk_pressure.sh` pass with a stub docker: a RollHook image of any age stays, another unused old one goes, a used one and a young one stay, a failed removal does not stop the rest.
+    `make check` passes. After the deploy and make prune-cron-install, one manual run on the host removes no RollHook image; print the list before and after.
+  decided: |-
+    RollHook itself bounds its images at five per app, so the host cleanup leaves them alone: this plan, 2026-12-16.
+    The space comes from the registry copy that lean-live deletes (4.1 GB).
+  not: |-
+    The runners' own daemon: unchanged.

@@ -1,0 +1,24 @@
+title: "GET /services, and read and operate tokens for agents"
+seat: {role: lead, moveUp: true}
+prio: 84
+needs: ["lean-moby"]
+facts:
+  why: |-
+    An agent cannot ask RollHook what runs. It uses ssh and docker inspect, with far more rights than the question needs. The only credential besides the CI exchange is the master secret.
+  what: |-
+    internal/api/services.go and test (new), internal/accesstoken/token.go and test (new, shape of internal/deploytoken/token.go), internal/middleware/auth.go and huma_auth.go, cmd/rollhook/main.go, internal/docker/api.go, internal/db/jobs.go, apps/dashboard/openapi.json and the generated client.
+  change: |-
+    Tokens: rollhook token create --scope read|operate [--name <n>] prints a token signed with ROLLHOOK_SECRET (prefix rha_, own HMAC domain, scope and name inside, no expiry). Rotating ROLLHOOK_SECRET revokes all. When ROLLHOOK_URL is set it prints the dashboard link <url>/#token=<token> on stderr.
+    read may call GET /services, GET /jobs, GET /jobs/{id} and GET /jobs/{id}/logs. operate may do that and POST /deploy of an image already on the host. Neither may push or call /auth/token. Keep one table of operation to scopes in the middleware, default deny, used by the huma and the chi routes.
+    Split the binary: rollhook serve runs the server, rollhook alone prints help and exits 2; the Dockerfile CMD and the E2E stack say serve.
+    GET /services lists every Compose service RollHook can deploy (image references IMAGE_TAG or carries a rollhook.allowed_repos label), one entry per project and service: project, service, image, version (the tag), digest, state (running, starting, unhealthy, stopped), replicas with id, health and started time, last_job (id, status, image_tag, finished time), rollback_to (tags of earlier successful jobs whose image is still on the host, newest first, without the running one).
+  acceptance: |-
+    `go test ./...` proves each scope on every route, refusals included: a read token on POST /deploy gets 403; an operate token deploying an image that is not on the host gets 409; neither passes on /v2 or /auth/token.
+    `make check` passes with openapi.json and the generated client regenerated. An E2E test deploys v2 and reads version v2, healthy, rollback_to [v1].
+  decided: |-
+    Two scopes, neither may push, the master secret stays out of agents' hands: the owner's yes, 2026-12-17.
+    Signed and stateless instead of a token table ("no logins, no gateways, no accounts", the owner, 2026-12-17): this plan. Cost: one leaked token means rotating the secret.
+    Never return environment variables or all labels of a container: this plan.
+  not: |-
+    The CLI verbs: lean-cli. Rollback: lean-rollback.
+    Do not cut a release: lean-live cuts the first one with the new push path, lean-cli-live, lean-otel-live and lean-docs the later ones. A release reaches production by itself at 04:00.

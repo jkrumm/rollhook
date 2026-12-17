@@ -1,0 +1,26 @@
+title: "Every deploy is one trace, from the request to the last drained container"
+seat: {role: lead}
+prio: 74
+needs: ["lean-cutover","lean-failure"]
+facts:
+  why: |-
+    RollHook sends one hand-built log record per deploy, 195 lines of OTLP JSON, and no trace or metric. Why a deploy took 40 s, or which step is slow across a month, cannot be asked. The owner, 2026-12-17: "great deep open telemetry wiring".
+  what: |-
+    internal/telemetry/ (new), internal/notifier/otlp.go and its test (deleted), internal/notifier/notifier.go, cmd/rollhook/main.go, internal/jobs/executor.go, internal/jobs/steps/rollout.go, internal/receiver/ (upload.go, load.go), internal/cli/client.go, go.mod, .env.example, AGENTS.md (Verify and Monitor).
+  change: |-
+    internal/telemetry sets up the OpenTelemetry Go SDK with the OTLP HTTP exporters for traces, metrics and logs; without OTEL_EXPORTER_OTLP_ENDPOINT it sets up nothing and costs nothing. The standard OTEL_* variables work; the resource keeps today's rules (service.name fixed to rollhook, namespace, version from GIT_SHA, deployment.environment.name, host facts never invented).
+    Traces: otelhttp on the router with the route pattern as name, /health and /ready left out, incoming traceparent honoured. A job is a span "deploy <app>" in the trace of the request that created it, with child spans discover, validate, image, rollout (inside it: scale up, wait healthy per container, drain) and prune. The receiver: one span per tagged manifest PUT with a child for the load; no span per blob chunk. A failed job sets the span status and failure.kind.
+    Logs: slog through the otelslog bridge and still to stdout, with trace and span id; the one "Deploy: <app> <image>" record per finished job keeps its body, severity and deploy.* attributes.
+    Metrics, every 60 s: rollhook.deploy.duration (by service, result, failure.kind), rollhook.image.load.duration, rollhook.push.bytes, rollhook.queue.depth.
+    The CLI sends a traceparent when TRACEPARENT is set. The job stores its trace id and GET /jobs/{id} returns it.
+    Shutdown flushes for at most 5 s inside the 3 minute budget. An unreachable collector never slows or fails a deploy.
+    Never record tokens, Authorization headers, environment values or container output.
+  acceptance: |-
+    `go test -race ./internal/telemetry/... ./internal/jobs/...` with an in-memory exporter: the span tree of a successful and of a failed deploy, the kept log record, a request's traceparent carried into the job, an endpoint that never answers leaves a deploy's duration unchanged, and no secret from a test request in any exported attribute.
+    An E2E test points RollHook at a small OTLP sink in the stack and finds one trace holding the request, deploy and rollout spans. `make check` passes. State the binary's size before and after.
+  decided: |-
+    The SDK replaces the hand-built exporter, since the module is already in go.sum through the Docker client: this plan, 2026-12-17.
+    Off without an endpoint, no new setting of our own: this plan.
+  not: |-
+    The registry entry, dashboard and alert on our server: lean-otel-live.
+    Do not cut a release: lean-live cuts the first one with the new push path, lean-cli-live, lean-otel-live and lean-docs the later ones. A release reaches production by itself at 04:00.

@@ -1,0 +1,24 @@
+title: "Move to the maintained Docker client, and make the vulnerability check count"
+seat: {role: lead, moveUp: true}
+prio: 90
+needs: ["lean-ci-gate"]
+facts:
+  why: |-
+    github.com/docker/docker ends at v28.5.2; Docker publishes its client as github.com/moby/moby/client now. The old module has two advisories without a fix (GO-2026-4887, GO-2026-4883), so govulncheck runs as advice only. The receiver and the services endpoint build on this client next.
+  what: |-
+    go.mod, go.sum, internal/docker/ (api.go, client.go, health.go and tests), internal/jobs/executor.go, internal/jobs/steps/ (pull.go, prune.go, discover.go, rollout.go and tests), internal/api/ (auth.go, deploy.go, health.go and tests), .github/workflows/ci.yml, Makefile. More than ten files because the type names change in one commit.
+  change: |-
+    Replace github.com/docker/docker by github.com/moby/moby/client and github.com/moby/moby/api, pinned to the newest release older than three days.
+    Let only internal/docker import them: it exports one interface with the calls RollHook makes (ping, list, inspect, stop, remove, image inspect, list, remove, pull, load, tag) and plain structs; jobs, steps and api take that interface instead of *client.Client. Tests use one fake in internal/docker/dockertest.
+    Keep API version negotiation and DOCKER_HOST as they are.
+    Bump the other direct Go modules (compose-go, go-oidc, huma, yaml, x/crypto, sqlite) and the Go toolchain to the newest patch in go.mod, Dockerfile, Makefile and the fixtures, regenerate openapi.json and the client.
+    govulncheck: make vuln, blocking in the go job, with no continue-on-error.
+  acceptance: |-
+    `rg -n 'docker/docker' --type go` and `rg -n 'moby/moby' --type go internal cmd --glob '!internal/docker/**'` print nothing.
+    `make vuln`, `make check` and `make e2e` pass; the E2E run covers pull, rollout, rollback and prune against a real daemon.
+  decided: |-
+    One package knows the Docker API: this plan, 2026-12-17; it is what lets the steps be tested without a daemon.
+    An advisory that remains without a fix and is not reachable is listed with its reason in make vuln, never skipped silently: this plan.
+  not: |-
+    Loading images: lean-receiver. npm packages: the weekly hygiene pass bumps them.
+    Do not cut a release: lean-live cuts the first one with the new push path, lean-cli-live, lean-otel-live and lean-docs the later ones. A release reaches production by itself at 04:00.

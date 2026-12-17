@@ -1,0 +1,18 @@
+title: "Delete the bootstrap image scripts"
+repo: vps
+prio: 50
+needs: ["lean-docs", "lean-live"]
+facts:
+  why: |-
+    Each app has a script that builds and pushes a first image by hand so RollHook finds a running container. RollHook now reads the compose files.
+  what: |-
+    compose.networking.yml, apps/*/scripts/bootstrap-image.sh and apps/fpp/scripts/bootstrap-images.sh (deleted), Makefile (their targets), AGENTS.md, README.md (Adding an App).
+  change: |-
+    Set ROLLHOOK_APPS_DIR to the mounted apps directory and run make rollhook-update. Delete the scripts and their make targets. Rewrite "Adding an App": write compose.yml, materialise .env, push to master. Keep any script whose service RollHook does not roll.
+  acceptance: |-
+    `rg -n 'bootstrap-image' .` prints nothing. `make check` passes.
+    rollhook status lists every RollHook app with the version it had before. A throwaway compose app with no container is deployed once through rollhook deploy and removed again; state the job id.
+  decided: |-
+    Deleted, not kept as a fallback: the first-deploy test in rollhook covers it. This plan, 2026-12-17.
+  not: |-
+    A move of any app to another host.

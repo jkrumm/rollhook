@@ -1,0 +1,33 @@
+title: "A push receiver that loads images straight into Docker"
+seat: {role: lead, moveUp: true}
+prio: 88
+needs: ["lean-moby"]
+facts:
+  why: |-
+    RollHook bundles a full registry (212 MB binary, a second copy of every image on disk) only to pull from itself. The owner, 2026-12-16: "overcomplicated and too heavy". A stdlib Go receiver took real pushes and loaded them in a proof on 2026-12-17.
+  what: |-
+    New package internal/receiver: store.go (blobs), upload.go and manifest.go (the /v2 routes), load.go (tar stream to the daemon), auth.go and token.go (moved from internal/registry/proxy.go and token.go), with a test file each. Nothing is wired in this row.
+  change: |-
+    Serve the push half of the OCI distribution API:
+    - GET /v2/ 200 or 401 with WWW-Authenticate Basic, as internal/registry/proxy.go does now.
+    - POST blobs/uploads/ answers 202 with Location and Range; ?mount= and ?from= are ignored and answer 202 too. A POST with ?digest= and a body completes at once.
+    - PATCH appends, answers 202 with Range 0-<last byte>. PUT ?digest= appends the rest, checks sha256, renames atomically, answers 201 with Docker-Content-Digest.
+    - HEAD blobs: 200 with Content-Length only when this repository pushed the blob (a marker per repository and digest), else 404.
+    - PUT manifests by digest: check the digest, store, 201. PUT by tag: store, load into Docker, then 201.
+    - Everything else, every blob or manifest GET included: 404 with the OCI error body. docker push does not need them.
+    Load: stream a tar to ImageLoad (quiet) and read the answer to the end, because Docker reports a failed load inside a 200. Tar content: oci-layout; index.json with the pushed manifest or index as its one descriptor, annotated io.containerd.image.name = full reference and org.opencontainers.image.ref.name = tag; manifest.json (Config, RepoTags, Layers as blobs/sha256/<hex>) for the host's platform, which the classic overlay2 store reads; then each referenced blob once. Children of an index that were never pushed (other platforms) are skipped; a missing config or layer of the host's platform answers 400 MANIFEST_BLOB_UNKNOWN.
+    A failed load answers an OCI error body with Docker's message, so docker push prints it and exits 1.
+    Concurrency: unique upload ids, a lock per digest, one load at a time.
+    Cache: after each load delete blobs not touched for 7 days, then the least recently used above 2 GB, never one touched in the last hour; delete upload files older than 24 h, also at start. HEAD and PUT touch.
+    The registry token binds the full repository, host included. The loaded reference is <host>/<path>:<tag>: host is the one in ROLLHOOK_URL when set, else the request's Host header. A scoped token whose repository differs from it gets 403.
+  acceptance: |-
+    `go test -race ./internal/receiver/...` passes and covers: upload by PATCH and by single POST; a digest mismatch; an OCI image, a Docker schema 2 image, an index with attestations and an index with a missing platform, each compared with the tar entries written to a fake daemon; a load error inside a 200 answer; a missing layer; two parallel pushes sharing a layer; a digest or name with .. in it refused; HEAD of another repository's blob 404; a forged Host header with a scoped token 403; the cache rules on a fake clock.
+    `make check` passes.
+  decided: |-
+    The load runs inside the tagged manifest PUT, so a finished push means the image is in Docker: this plan, 2026-12-16.
+    Push only, no blob or manifest reads: the owner's yes to dropping the registry, 2026-12-17.
+    7 days and 2 GB are constants, not settings ("super easy configurable", the owner, 2026-12-17): this plan.
+    Measured in the proof: 492 MB of layers load in 5.5 s (containerd store) and 9.4 s (overlay2); four parallel pushes of 983 MB through a Docker socket proxy finished in 20 s; the receiver stayed below 20 MB of memory. Layers are streamed, never read into memory. The proof's source is exhibit C of the plan page (factory artifact_01a28128-d8a6-728e-8c36-2c01f6f2f765): read it for the wire order, do not copy it.
+  not: |-
+    Wiring, deleting Zot, Dockerfile and docs: lean-cutover.
+    Do not cut a release: lean-live cuts the first one with the new push path, lean-cli-live, lean-otel-live and lean-docs the later ones. A release reaches production by itself at 04:00.

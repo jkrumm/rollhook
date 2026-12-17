@@ -1,0 +1,28 @@
+title: "Replace the bundled registry with the push receiver"
+seat: {role: lead, moveUp: true}
+prio: 86
+needs: ["lean-pusher", "lean-receiver"]
+facts:
+  why: |-
+    With the receiver in place Zot only costs: 212 MB of image, a child process to supervise, a second copy of every image, and the pull from itself that caused two of the five failed production deploys of the last 30 days.
+  what: |-
+    cmd/rollhook/main.go, internal/registry/ (deleted), internal/jobs/executor.go, internal/jobs/steps/pull.go, internal/jobs/steps/rollout.go, internal/docker/api.go, internal/api/health.go and auth.go, internal/config/config.go, Dockerfile, e2e/tests/registry-proxy.test.ts and failure.test.ts. More than ten files because one commit must switch them; also the facts about Zot in AGENTS.md, README.md, compose.yml, .env.example, docs/GO_GOTCHAS.md and IMPROVEMENTS.md.
+  change: |-
+    Mount the receiver on /v2, /v2/ and /v2/*. Delete internal/registry, the Zot stage and binary from the Dockerfile, ROLLHOOK_REGISTRY_KEEP_TAGS, the zot field of /ready and registry credentials for our own pulls.
+    Base the final image on alpine (debian was only there for Zot's glibc); keep curl, ca-certificates, uid and gid 999, /data ownership and the HEALTHCHECK.
+    Pull step: an image whose host is our own is never pulled. Present: log "[image] <ref> is on this host". Missing: fail with "image <ref> is not on this host; push it first". Any other image is pulled as today.
+    Rollout: pass --pull never to docker compose up, since the step before has ensured the image; otherwise pull_policy: always in a compose file would pull from a host that no longer serves images.
+    At start, when DATA_DIR/registry exists, log one line with its path and size and that it can be deleted. Never delete it.
+    Rename registry-proxy.test.ts to push.test.ts: drop the catalog, tags and manifest reads; add GET of a manifest answers 404, a multi-platform push, pull_policy: always deploys, and a push with a wrong token fails.
+  acceptance: |-
+    `make check`, `make image-smoke` and `bun run test:e2e` pass.
+    `rg -i zot --glob '!CHANGELOG.md' --glob '!.changes/**' --glob '!docs/plan/**'` prints nothing except the start-up line about the old directory.
+    The server image is below 220 MB (603 MB today); state the size.
+    A Removed and a Changed release fragment say that images can no longer be pulled from RollHook and that a push now puts the image into Docker.
+  decided: |-
+    Nobody can docker pull from RollHook any more, shipped as a normal minor with a clear note and no breaking marker: the owner's yes, 2026-12-17.
+    uid and gid stay 999, because hosts give that gid read access to their .env files: this plan.
+    rollhook-action needs no change: docker login, build, push, deploy stay as they are.
+  not: |-
+    README and website rewrite: lean-docs. The production switch: lean-live. Drain times: lean-shutdown.
+    Do not cut a release: lean-live cuts the first one with the new push path, lean-cli-live, lean-otel-live and lean-docs the later ones. A release reaches production by itself at 04:00.

@@ -1,0 +1,23 @@
+title: "E2E pushes from a second Docker daemon, so a broken image load fails the suite"
+prio: 90
+needs: ["lean-ci-stacks"]
+facts:
+  why: |-
+    The suite builds, pushes and deploys on one daemon. Every image is already there, so a deploy passes even when nothing arrived through RollHook. The registry is about to be replaced by a loader; this must be able to fail first.
+  what: |-
+    e2e/setup/global.ts (build and push at the end of setup), e2e/setup/fixtures.ts, e2e/tests/registry-proxy.test.ts (the push round-trip), e2e/tests/queue.test.ts and e2e/tests/zero-downtime.test.ts if they push.
+  change: |-
+    Start a pusher container in setup: docker:29-dind, --privileged, --network host, DOCKER_TLS_CERTDIR empty, command dockerd -H unix:///var/run/docker.sock --bridge=none --iptables=false --ip6tables=false. Host network makes localhost and the stack's RollHook port the same address as on the host, and it leaves the host's iptables alone.
+    Build images on the host as today, stream each into the pusher (docker save <image> | docker exec -i <pusher> docker load), tag and push from inside the pusher after a docker login there. Then remove the registry-tagged and the build-tagged copies from the host daemon.
+    Add one helper in fixtures.ts, pushImage(localTag, remoteTag), and use it for every push. Remove the pusher in teardown and at the start of setup.
+    Add one test: before the first deploy of a tag, docker image inspect <tag> fails on the host; after the deploy it succeeds.
+  acceptance: |-
+    `bun run test:e2e` passes against the registry as it is today, and the new test is in the run.
+    `make check` passes.
+    Run once with the pusher's push skipped: the suite fails. State that run in the ship note.
+  decided: |-
+    Host-network dind as the pusher: this plan, 2026-12-17; a push from exactly this setup into a receiver on a published localhost port was run and worked on Docker 29.
+    Images are built on the host, not in the pusher (bridge=none has no build network): this plan.
+  not: |-
+    The registry and the loader: lean-receiver and lean-cutover.
+    Do not cut a release: lean-live cuts the first one with the new push path, lean-cli-live, lean-otel-live and lean-docs the later ones. A release reaches production by itself at 04:00.

@@ -1,0 +1,30 @@
+title: "rollhook on the command line: status, deploy, jobs, logs, verify"
+prio: 82
+needs: ["lean-services"]
+facts:
+  why: |-
+    The owner, 2026-12-16: "api or CLI etc. for agents is probably way more important". Today every repo hand-writes ssh and docker calls to learn which commit is live.
+  what: |-
+    internal/cli/ (new: client.go, output.go, one file per verb, tests), cmd/rollhook/main.go, .github/workflows/release.yml, README.md (a CLI section).
+  change: |-
+    Verbs of the same binary, reading ROLLHOOK_URL and ROLLHOOK_TOKEN:
+    - status [service]: what runs, from GET /services.
+    - deploy <image> [--wait] [--project --service]: async by default, prints the job id; --wait streams the log and ends with the job's result.
+    - jobs [--app --status --limit] and logs <job-id> [--follow].
+    - verify <service> --sha <sha>: 0 when every replica is healthy on a tag that starts with the sha or the other way round (7 characters at least); 10 when a job for it is queued or running; 1 otherwise, naming what runs.
+    - version.
+    Output: --format json|plain, plain on a terminal and json otherwise. Data on stdout, errors as one line on stderr that ends with the next command to run. Every verb has --help with one example.
+    Exit codes: 0 ok, 1 failed, 2 usage, 3 not authorised, 4 not found, 5 conflict, 6 confirmation needed, 7 network, 8 rate limited, 9 server too old or new, 10 pending. User agent rollhook-cli/<version>.
+    release.yml: after the release, build rollhook_<os>_<arch>.tar.gz for darwin/arm64, linux/amd64 and linux/arm64 with CGO_ENABLED=0 and the version linked in, and upload them with a checksums.txt to the GitHub Release.
+  acceptance: |-
+    `go test ./internal/cli/...` runs each verb against a fake server and checks stdout, stderr and exit code for success, 401, 403, 404, 409, a refused connection and a pending job, in both formats.
+    An E2E test runs status, deploy --wait and verify against the stack.
+    `GOOS=darwin GOARCH=arm64 CGO_ENABLED=0 go build ./cmd/rollhook` succeeds. `make check` passes.
+  decided: |-
+    One binary for server and CLI: this plan, 2026-12-16.
+    Environment variables only, no config file and no login verb ("no logins", the owner, 2026-12-17).
+    No MCP server: declined in the sitting, the CLI covers it.
+    The output looks like exhibit B of the plan page (factory artifact_01a28128-d8a6-728e-8c36-2c01f6f2f765): this plan.
+  not: |-
+    rollback, validate and dry run: lean-rollback. Installing it on our hosts: lean-cli-live.
+    Do not cut a release: lean-live cuts the first one with the new push path, lean-cli-live, lean-otel-live and lean-docs the later ones. A release reaches production by itself at 04:00.

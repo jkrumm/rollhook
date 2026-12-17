@@ -1,0 +1,17 @@
+title: "make version and make verify ask RollHook"
+repo: email-gateway
+prio: 60
+needs: ["lean-cli-live"]
+facts:
+  why: |-
+    make version, verify and logs read the production container over ssh. RollHook answers the first two with a read token.
+  what: |-
+    Makefile (version-vps, verify-vps), AGENTS.md (the two lines on them).
+  change: |-
+    version-vps prints .version from rollhook status email-gateway --format json. verify-vps runs rollhook verify email-gateway --sha on that version and then probes the public /health for status ok and the same version. The HEALTH_URL override stays. make logs stays on ssh: RollHook does not serve logs of a healthy container.
+  acceptance: |-
+    `make version` prints the same sha as before the change; `make verify` exits 0; with ROLLHOOK_URL pointing nowhere it exits non-zero and says so. `make check` passes.
+  decided: |-
+    The target names stay, since project.yaml and the factory call them: this plan.
+  not: |-
+    The deploy workflow: unchanged.

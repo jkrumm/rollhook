@@ -1,0 +1,24 @@
+title: "Production runs without the registry"
+repo: vps
+seat: {role: lead, moveUp: true}
+prio: 78
+needs: ["lean-cutover", "lean-shutdown", "lean-keep"]
+facts:
+  why: |-
+    The change counts once real apps deploy through it. Cloudflare in front is the one part the proof could not cover.
+  what: |-
+    compose.networking.yml (rollhook and socket-proxy-rollhook), Makefile (fpp-api-up, which falls back to a pull from RollHook), AGENTS.md, README.md, config/disk-budget.json if it names the registry. The release itself: the Make Release workflow of jkrumm/rollhook.
+  change: |-
+    Cut the rollhook minor with a title and a lead from its fragments. Run make rollhook-update.
+    Prove it: re-run the deploy workflow of email-gateway, then of two other RollHook apps, one after the other. Record for each the push time, the load time from the job log, the total and the app's health.
+    Then delete the old registry directory in the rollhook-data volume, and only that directory.
+    Replace the docker pull fallback in fpp-api-up with a check that the image is on the host. Update the docs' registry sentences.
+    If a push or load fails: point the image at the previous version tag, run make rollhook-update, keep the registry directory, and file the cause on rollhook with the log.
+  acceptance: |-
+    Three app deploys through the new version are green, each app healthy on the pushed sha.
+    `make verify` passes; https://<rollhook-domain>/ready answers "docker":"ok"; a docker pull of one app image from RollHook fails with not found.
+    The volume is below 500 MB (4.1 GB today). RollHook's memory during a push stays below 100 MB. State both.
+  decided: |-
+    The old registry data goes after three good deploys, with no waiting period: the images in use are in Docker, older ones can be rebuilt from git. This plan, 2026-12-17; the owner reads it in the read-back.
+  not: |-
+    ROLLHOOK_APPS_DIR and the bootstrap scripts: lean-bootstrap. Tokens: lean-cli-live.

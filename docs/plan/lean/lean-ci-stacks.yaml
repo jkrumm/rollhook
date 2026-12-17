@@ -1,0 +1,25 @@
+title: "E2E stacks that run side by side, so leads can too"
+seat: {role: lead, moveUp: true}
+prio: 96
+needs: ["lean-ci-waits","lean-ci-gate"]
+facts:
+  why: |-
+    The stack has fixed names, ports and image tags, so one Docker host runs one suite. That is why project.yaml allows one lead in this repository, which makes every later row of this plan wait in line.
+  what: |-
+    e2e/setup/global.ts, e2e/setup/fixtures.ts, e2e/compose.e2e.yml, e2e/hello-world/compose.yml, e2e/vitest.config.ts, e2e/mock-oidc/server.ts, the e2e/tests files that name a host or port, project.yaml (leads).
+  change: |-
+    A stack gets an id and derives everything from it: compose project names, network name, image names (rollhook-e2e-hello-<id>; RollHook finds and prunes by image name on the shared daemon, so a tag is not enough), the server image tag, and free host ports taken from the system and passed in. Traefik gets a docker provider constraint on a label with the id, so it never routes another stack's containers.
+    Run two stacks in one suite, one per vitest worker, with files assigned by measured seconds: the rollout files split between them, files inside a stack stay serial. The images are built once.
+    Set ROLLHOOK_DRAIN_DELAY_MS to 1000 in the stack that does not run zero-downtime.test.ts; that one keeps the default.
+    Teardown and a start-up sweep remove only stacks of the same id, and any stack older than two hours.
+    Remove leads: 1 from project.yaml and its comment.
+  acceptance: |-
+    Two `make e2e` started at the same time from two worktrees on one Docker host both pass; docker ps and docker network ls show nothing of them afterwards. State both durations.
+    `make e2e` passes ten times in a row on the dev host with no flake, and the E2E job in CI is below 3 minutes in total (336 s today).
+    `factory project check` passes.
+  decided: |-
+    The owner asks for throughput, 2026-12-17, so the cap of one lead goes with its reason: this plan.
+    Two stacks, not more: a hosted runner has four cores and the zero-downtime test measures dropped requests, which a starved host would fake: this plan.
+  not: |-
+    The second daemon as pusher: lean-pusher.
+    Do not cut a release: lean-live cuts the first one with the new push path, lean-cli-live, lean-otel-live and lean-docs the later ones. A release reaches production by itself at 04:00.

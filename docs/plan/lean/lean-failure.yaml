@@ -1,0 +1,25 @@
+title: "A failed deploy says why; Pushover and Slack go"
+seat: {role: lead, moveUp: true}
+prio: 78
+needs: ["lean-cli"]
+facts:
+  why: |-
+    When a new container is unhealthy RollHook removes it, and its logs are gone with it. What stays is one free-text line, so the next step is always ssh. And the notifier carries two channels nobody here uses.
+  what: |-
+    internal/jobs/steps/rollout.go, internal/jobs/executor.go, internal/jobs/failure.go (new), internal/db/client.go and jobs.go, internal/api/jobs.go, internal/notifier/notifier.go and otlp.go, internal/cli (jobs, logs), .env.example, with their tests and the regenerated client. At the ten-file line on purpose: the notifier message is rewritten here anyway.
+  change: |-
+    Give a failed job failure: {kind, message, hint, container: {id, exit_code, health_output}}. Kinds: service_not_found, service_ambiguous, compose_invalid, image_missing, pull_failed, compose_up_failed, unhealthy, health_timeout, exited, docker_unreachable, interrupted, internal. Typed errors in the steps, one mapping in failure.go, hint is one sentence naming the fix. Keep the error string for existing readers. New column added the idempotent way migrate() does it.
+    Before the rollback removes a new container, save its last 200 log lines (64 KB at most), its exit code and its last health check output to <job id>.container.log beside the job log; retention deletes both. Saving must never stop or delay the rollback by more than 5 s. An exited container fails the rollout at once as exited instead of waiting for the timeout.
+    Serve it at GET /jobs/{id}/container-logs to the master secret and to read and operate tokens. CLI: logs <job-id> --container, and jobs and deploy --wait print kind and hint.
+    Notifier: remove Pushover and Slack with their variables and tests; ntfy, the generic webhook and OTLP stay and carry kind and hint. When a removed variable is set, log one line at start that names the webhook as the replacement.
+  acceptance: |-
+    `go test ./...` has one case per kind, and one where reading the logs fails and the rollback still completes.
+    A deploy token gets 403 on container-logs, and the container's output is not in GET /jobs/{id}/logs: a test for each.
+    E2E: the unhealthy fixture's job has kind unhealthy and its container log holds the app's own output. `bun run test:e2e` and `make check` pass.
+    `rg -i 'pushover|slack' internal cmd .env.example` prints only the start-up hint.
+  decided: |-
+    Cut Pushover and Slack: the owner's yes, 2026-12-17.
+    Container output never reaches the CI log stream: those logs are public for a public repository, and an app's crash output can hold secrets. This plan, 2026-12-17.
+  not: |-
+    README and website mentions: lean-docs.
+    Do not cut a release: lean-live cuts the first one with the new push path, lean-cli-live, lean-otel-live and lean-docs the later ones. A release reaches production by itself at 04:00.

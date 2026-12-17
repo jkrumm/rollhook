@@ -1,0 +1,30 @@
+title: "CI: one gate, no repeated proofs, every job at once"
+seat: {role: lead, moveUp: true}
+prio: 98
+facts:
+  why: |-
+    A change pays about 7 minutes on the pull request and the same again on master for the same tree. The E2E job waits for the two others, spends 34 s writing a build cache on every run, and bun's cache costs about 19 s to restore and save for an install of under a second. A dependency bump of the website runs the whole container suite.
+  what: |-
+    .github/workflows/ci.yml, .github/workflows/release.yml, .github/workflows/deploy-marketing.yml, .github/gate.sh, .github/lanes.sh and .github/lanes (new), scripts/ci-proven.ts and its test (new), Makefile, project.yaml, AGENTS.md (Validate).
+  change: |-
+    Take the shape of free-planning-poker's .github/workflows/ci.yml, gate.sh, lanes.sh and scripts/ci-proven.ts:
+    - proven: a master push whose tree equals the green pull request head skips the matrix. Any doubt runs everything.
+    - lanes: js, go, e2e. e2e runs when cmd, internal, e2e, Dockerfile, go.mod, go.sum, packages, apps/dashboard or the workflow changed; a change of apps/marketing or documentation alone skips it. package.json and bun.lock count as js only, unless the diff touches the e2e or dashboard workspace's package.json.
+    - js, go and e2e start together; nothing waits for lint.
+    - ci: the last job, needs all others, red when a lane was due and did not pass.
+    Each job runs a make target, so a lead can repeat it: make check-js, make check-go, make e2e (new). The release-notes fragment check moves into make check-js for CI.
+    Image build: cache-from everywhere, cache-to only on master. Drop the bun cache step, keep setup-go's only when it saves time over two runs; write the figures beside it.
+    Pin every action to a commit sha with the version in a comment, permissions contents: read, timeout-minutes at about twice the measured time, concurrency cancel on pull requests only. Versions come from package.json (bun-version-file) and go.mod (go-version-file), not from the workflow.
+    Unit and E2E tests write JUnit files into FACTORY_JUNIT_DIR when it is set (gotestsum for Go, the reporters of bun test and vitest).
+    project.yaml: checks: { fast: make check, full: make check-full, ci: true }; check-full is check, image-smoke and e2e. In make check-go, run the tests, go vet and golangci-lint side by side.
+  acceptance: |-
+    Three runs, linked in the ship note with their job times: this pull request (all lanes), its master push (proven, below 60 s in total), and a throwaway pull request that changes only apps/marketing (no e2e job, gate green), closed afterwards.
+    The js and go jobs end below 60 s. `bun test scripts/ci-proven.test.ts` covers a different tree, a red master, a direct push and a failed lookup: each runs everything.
+    A test of gate.sh: a due lane that was skipped is red. `make check` and `factory project check` pass without a warning.
+  decided: |-
+    The linters stay: oxlint with tsgolint, oxfmt and Vite's Rolldown are already the Rust and Go tools, and each step ends in about 1 to 4 s locally (measured 2026-12-17). The time is in repeated proofs and container waits: this plan.
+    Public repository, so hosted runners only; never the self-hosted one, because a fork's pull request would run on it: the CI standard.
+    master's ruleset names no required check today; the merge guard reads the run. Do not add one.
+  not: |-
+    Parallel E2E stacks and the leads cap: lean-ci-stacks. Running on other machines: lean-ci-hosts. A blocking govulncheck: lean-moby.
+    Do not cut a release: lean-live cuts the first one with the new push path, lean-cli-live, lean-otel-live and lean-docs the later ones. A release reaches production by itself at 04:00.

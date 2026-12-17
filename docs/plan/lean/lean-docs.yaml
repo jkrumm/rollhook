@@ -1,0 +1,23 @@
+title: "README and rollhook.com say what RollHook is now"
+kind: docs
+seat: {role: lead, moveUp: true}
+prio: 60
+needs: ["lean-cutover","lean-rollback","lean-dashboard","lean-first","lean-otel","lean-clean"]
+facts:
+  why: |-
+    The public text still sells a built-in registry. The owner's words for the product, 2026-12-17: "Simple, lightweight, rolling Docker Compose deployments", "no logins, no gateways, no accounts".
+  what: |-
+    README.md, compose.yml (comments), .env.example, apps/marketing/src/pages/index.astro, AGENTS.md, IMPROVEMENTS.md, .changes/unreleased/lead.md.
+  change: |-
+    README: what it is in two sentences, a quickstart of at most five steps ending in a live first deploy, the GitHub Actions step, the CLI with the agent section (tokens, exit codes, JSON), the settings table, and how a push works. At most 180 lines (251 today). One short upgrade note: images can no longer be pulled from RollHook, DATA_DIR/registry can be deleted, Pushover and Slack move to the webhook.
+    Website: the same message and the CLI in the hero; remove the registry and Pushover claims.
+    Drop IMPROVEMENTS.md entries this plan solved. Then cut the release with the Make Release workflow: a minor with a title and a lead written from the fragments.
+  acceptance: |-
+    A fresh reader test: follow the README's steps literally on a throwaway Docker daemon with a local address; each works. State what you ran.
+    `rg -i 'registry|pushover|slack' README.md apps/marketing/src` prints only the upgrade note and links to external registries. Every variable in the settings table exists in the code and the other way round.
+    `make check` passes; the marketing workflow is green and https://rollhook.com shows the new text; the release exists with its binaries.
+  decided: |-
+    No marketing push beyond the two pages: this plan, 2026-12-16.
+    Claims are ones a test or a measurement in this plan backs; no comparison with named products.
+  not: |-
+    New features.

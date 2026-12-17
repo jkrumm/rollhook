@@ -1,0 +1,21 @@
+title: "RollHook traces in production, on a dashboard"
+repo: vps
+prio: 68
+needs: ["lean-live","lean-otel","lean-cli-live"]
+facts:
+  why: |-
+    The telemetry registry knows RollHook as one log record per deploy. Traces and metrics that are not registered raise a finding, and nobody sees them.
+  what: |-
+    observability/services.yaml (the rollhook entry), observability/dashboards/rollhook.json (new), observability/alerts/ (one new file, rollhook-error-logs-1-15m.json checked), docs/observability.md.
+  change: |-
+    Cut a rollhook release when lean-otel is not in one yet, and run make rollhook-update.
+    Registry: signals traces, logs, metrics, expected metrics; budgets at 3x what two days of the new version would send, counted from the spans of real deploys and written into notes.
+    Dashboard: deploys by result, duration p50 and p95 by service, time per step, image load time, failures by kind, the last 20 failed deploys with their trace. One alert: rollhook silent, no metric for 15 minutes.
+    Check that the error-log alert still fires once for a failed deploy and not for other lines that are now exported; narrow its query to what needs a person.
+  acceptance: |-
+    One real deploy after the update shows one trace with request, image and rollout spans; state the trace id and the time per step.
+    `make telemetry-lint` has no finding for rollhook, `make check` passes, and the dashboard and the alert exist in production as the repository describes them.
+  decided: |-
+    One dashboard and one new alert, no more: this plan, 2026-12-17.
+  not: |-
+    Spans in the apps RollHook deploys: their own repositories.
