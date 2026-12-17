@@ -1,7 +1,9 @@
 title: "Every deploy is one trace, from the request to the last drained container"
-seat: {role: lead}
+seat: { role: lead }
 prio: 74
 needs: ["lean-cutover","lean-failure"]
+issue: 8096
+outcome: done
 facts:
   why: |-
     RollHook sends one hand-built log record per deploy, 195 lines of OTLP JSON, and no trace or metric. Why a deploy took 40 s, or which step is slow across a month, cannot be asked. The owner, 2026-12-17: "great deep open telemetry wiring".
