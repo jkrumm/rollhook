@@ -1,6 +1,8 @@
 title: "CI: one gate, no repeated proofs, every job at once"
-seat: {role: lead, moveUp: true}
+seat: { role: lead, moveUp: true }
 prio: 98
+issue: 7977
+outcome: done
 facts:
   why: |-
     A change pays about 7 minutes on the pull request and the same again on master for the same tree. The E2E job waits for the two others, spends 34 s writing a build cache on every run, and bun's cache costs about 19 s to restore and save for an install of under a second. A dependency bump of the website runs the whole container suite.
