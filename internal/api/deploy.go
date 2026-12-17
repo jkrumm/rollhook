@@ -16,6 +16,7 @@ import (
 	jobspkg "github.com/jkrumm/rollhook/internal/jobs"
 	"github.com/jkrumm/rollhook/internal/jobs/steps"
 	oidcpkg "github.com/jkrumm/rollhook/internal/oidc"
+	"github.com/jkrumm/rollhook/internal/state"
 )
 
 type DeployInput struct {
@@ -127,7 +128,7 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 			if errors.Is(err, jobspkg.ErrQueueDrained) {
 				return nil, huma.ErrorWithHeaders(
 					huma.NewError(http.StatusServiceUnavailable, "server is shutting down, try again shortly"),
-					http.Header{"Retry-After": {"10"}},
+					http.Header{"Retry-After": {state.RetryAfterSeconds}},
 				)
 			}
 			if errors.Is(err, jobspkg.ErrQueueFull) {

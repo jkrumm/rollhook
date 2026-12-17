@@ -278,17 +278,27 @@ func rollbackContainers(cli dockerpkg.API, ids []string, reason string, logFn fu
 	for _, id := range ids {
 		short := id[:min(12, len(id))]
 		logFn(fmt.Sprintf("[rollout] Rollback: stopping new container %s", short))
-
-		// Give each container operation 30s to complete, independent of parent context.
-		bctx, cancel := context.WithTimeout(context.Background(), rollbackTimeout)
-		if err := dockerpkg.StopContainer(bctx, cli, id); err != nil {
-			logFn(fmt.Sprintf("[rollout] Rollback cleanup error: %s", err))
-		}
-		if err := dockerpkg.RemoveContainer(bctx, cli, id); err != nil {
-			logFn(fmt.Sprintf("[rollout] Rollback cleanup error: %s", err))
-		}
-		cancel()
 	}
+
+	// Containers go in parallel, so the cleanup takes as long as the slowest one (Docker's
+	// 10 s stop grace) and not that times the replica count: the shutdown waits a fixed time for it.
+	// Each gets 30s, independent of the parent context.
+	var wg sync.WaitGroup
+	for _, id := range ids {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			bctx, cancel := context.WithTimeout(context.Background(), rollbackTimeout)
+			defer cancel()
+			if err := dockerpkg.StopContainer(bctx, cli, id); err != nil {
+				logFn(fmt.Sprintf("[rollout] Rollback cleanup error: %s", err))
+			}
+			if err := dockerpkg.RemoveContainer(bctx, cli, id); err != nil {
+				logFn(fmt.Sprintf("[rollout] Rollback cleanup error: %s", err))
+			}
+		}()
+	}
+	wg.Wait()
 }
 
 // pollNewContainers retries findNewContainers up to 10 times with 500ms delays
