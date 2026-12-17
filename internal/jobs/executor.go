@@ -87,12 +87,17 @@ func (e *Executor) Submit(job db.Job) error {
 	if err := e.queue.Enqueue(func(ctx context.Context) { e.run(ctx, job) }); err != nil {
 		// Drain won the race between the check above and here: the row exists, so close it.
 		msg := "not run: " + err.Error()
-		if updErr := e.store.UpdateStatus(job.ID, db.StatusFailed, &msg); updErr != nil {
+		if updErr := e.store.UpdateOutcome(job.ID, db.StatusFailed, &msg, interrupted(job.ID, msg)); updErr != nil {
 			slog.Error("fail refused job", "job", job.ID, "err", updErr)
 		}
 		return fmt.Errorf("executor: %w", err)
 	}
 	return nil
+}
+
+// interrupted is the failure of a job that never started because the server was shutting down.
+func interrupted(jobID, msg string) *db.Failure {
+	return &db.Failure{Kind: db.FailureInterrupted, Message: msg, Hint: hintFor(db.FailureInterrupted, jobID)}
 }
 
 func (e *Executor) run(ctx context.Context, job db.Job) {
@@ -103,10 +108,11 @@ func (e *Executor) run(ctx context.Context, job db.Job) {
 	if ctx.Err() != nil {
 		msg := "interrupted: server shut down before the job started"
 		_ = db.AppendLog(logPath, "[executor] ERROR: "+msg)
-		if err := e.store.UpdateStatus(job.ID, db.StatusFailed, &msg); err != nil {
+		failure := interrupted(job.ID, msg)
+		if err := e.store.UpdateOutcome(job.ID, db.StatusFailed, &msg, failure); err != nil {
 			slog.Error("fail interrupted job", "job", job.ID, "err", err)
 		}
-		job.Status, job.Error = db.StatusFailed, &msg
+		job.Status, job.Error, job.Failure = db.StatusFailed, &msg, failure
 		e.notifyAsync(notifyConfigFromEnv(), job)
 		return
 	}

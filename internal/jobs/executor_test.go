@@ -127,6 +127,9 @@ func TestShutdown_CancelWaitsForCleanupAndInterruptsQueuedJobs(t *testing.T) {
 	if got.Status != db.StatusFailed || got.Error == nil || !strings.Contains(*got.Error, "interrupted: server shut down before the job started") {
 		t.Errorf("queued job = %s / %v, want failed, interrupted before it started", got.Status, got.Error)
 	}
+	if got.Failure == nil || got.Failure.Kind != db.FailureInterrupted || got.Failure.Hint == "" {
+		t.Errorf("queued job failure = %+v, want kind interrupted with a hint", got.Failure)
+	}
 	if logs, _ := os.ReadFile(db.LogPath(e.dataDir, queued.ID)); strings.Contains(string(logs), "[discover]") {
 		t.Errorf("the queued job ran after the cancel: %s", logs)
 	}
