@@ -1,0 +1,12 @@
+# The inputs of each CI lane, one lane per line: `<lane>: <git pathspecs>`.
+# Read by .github/lanes.sh: CI's `lanes` job and `make lanes`. A job of a lane runs only when one of its inputs changed.
+# `every` is not a lane: a change to one of its paths runs every lane, because the pipeline moved.
+every: .github/workflows/ci.yml .github/gate.sh .github/lanes.sh .github/lanes Makefile
+# js: everything the Go sources alone do not decide. package.json and bun.lock are here and in no other lane: a bump of a
+# dependency of the website does not start the container suite (the e2e and dashboard workspaces' package.json are under
+# the e2e lane's paths).
+js: . :!cmd :!internal :!go.mod :!go.sum :!.golangci.yml
+# go: the server, its module files and its linter configuration, and the spec the drift check compares it with.
+go: cmd internal go.mod go.sum .golangci.yml apps/dashboard/openapi.json
+# e2e: what the server image and the container suite are built from (the dashboard and its UI package ship in the image).
+e2e: cmd internal e2e Dockerfile .dockerignore tsconfig.json go.mod go.sum packages apps/dashboard
