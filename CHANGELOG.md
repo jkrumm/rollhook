@@ -2,6 +2,11 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.27.1 - 2026-12-17
+
+### Fixed
+
+* A deploy of a tag that is already running no longer fails with "service not found": discovery reads the image a container was created from when the daemon lists it by image ID.
 ## 1.27.0 - 2026-12-17
 
 ### Added
