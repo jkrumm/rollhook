@@ -12,6 +12,7 @@ const SERVICE_VERDICTS: Record<ServiceState, Verdict> = {
   starting: { tone: 'info', label: 'Starting' },
   unhealthy: { tone: 'bad', label: 'Unhealthy' },
   stopped: { tone: 'neutral', label: 'Stopped' },
+  not_deployed: { tone: 'neutral', label: 'Not deployed' },
 }
 
 // The tag of an image reference: 'ghcr.io/acme/api:b7710fe' is 'b7710fe'; a reference without a tag has none.
@@ -57,7 +58,7 @@ export function serviceRow(service: Service, f: Format, now: number): RowListIte
     key: `${service.project}/${service.service}`,
     label: service.service,
     status: serviceVerdict(service),
-    value: service.version || 'unknown',
+    value: service.version || undefined,
     valueDetail: job ? lastDeploy : undefined,
   }
 }
