@@ -9,7 +9,6 @@
     "**/.output/**",
     "**/.astro/**",
     "apps/dashboard/dist/**",
-    "apps/dashboard/src/api/generated/**",
     "docs/**",
     "e2e/fixtures/**"
   ],
@@ -29,6 +28,12 @@
     "promise/no-callback-in-promise": "off",
     "typescript/no-redundant-type-constituents": "off"
   },
+  "overrides": [
+    {
+      "files": ["apps/dashboard/src/api/generated/**"],
+      "rules": { "typescript/no-explicit-any": "off" }
+    }
+  ],
   "extends": ["./.oxlintrc.basalt.json"],
   "settings": {
     "shadcn": {

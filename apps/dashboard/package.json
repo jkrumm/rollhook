@@ -27,7 +27,7 @@
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.2",
     "basalt-config": "1.1.2",
-    "basalt-ui": "3.34.0",
+    "basalt-ui": "3.35.0",
     "orval": "8.51.0",
     "oxfmt": "0.81.0",
     "oxlint": "1.96.0",
