@@ -25,7 +25,7 @@ export const STACK_ID = stack.id
 
 export type JobStatus = 'queued' | 'running' | 'success' | 'failed'
 
-export interface JobResult {
+interface JobResult {
   id: string
   app: string
   image_tag: string
@@ -46,7 +46,7 @@ export interface JobResult {
 
 // Compose project of the hello-world app (what GET /services reports) and of the stack's infrastructure (RollHook, Traefik).
 export const HELLO_PROJECT = names.helloProject
-export const INFRA_PROJECT = names.infraProject
+const INFRA_PROJECT = names.infraProject
 
 export const BASE_URL = `http://localhost:${stack.rollhookPort}`
 export const TRAEFIK_URL = `http://localhost:${stack.traefikPort}`
