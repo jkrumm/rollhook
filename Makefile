@@ -90,7 +90,7 @@ go-openapi:
 vuln: ## govulncheck over the module (blocking)
 	go run golang.org/x/vuln/cmd/govulncheck@v1.9.0 ./...
 
-check-fragment: ## Missing-fragment gate: a feat/fix commit under the product paths needs a changie fragment (local only; CI has no base branch to compare)
+check-fragment: ## Missing-fragment gate: a feat/fix commit under the product paths needs a changie fragment (compares with origin/master; CI job js runs it on a full clone)
 	bash scripts/check-fragment.sh origin/master
 
 lanes: ## Which CI lanes this branch touches against origin/master (.github/lanes)
