@@ -45,5 +45,5 @@
     "source-map-js": "1.2.2",
     "zod": "4.6.7"
   },
-  "packageManager": "bun@1.4.4"
+  "packageManager": "bun@1.4.5"
 }
