@@ -14,9 +14,9 @@ export const ROLLHOOK_SECRET = 'e2e-secret-token'
 
 // Every container of a stack (infrastructure and hello-world) carries this label: Traefik's provider
 // constraint, the sweep and the teardown all key on it.
-export const STACK_LABEL = 'rollhook.e2e.stack'
+const STACK_LABEL = 'rollhook.e2e.stack'
 // A stack older than this is a crashed run's leftover, whoever started it.
-export const STALE_MS = 2 * 60 * 60 * 1000
+const STALE_MS = 2 * 60 * 60 * 1000
 // The id of e2e/dev.env: never swept.
 const DEV_STACK = 'dev'
 
