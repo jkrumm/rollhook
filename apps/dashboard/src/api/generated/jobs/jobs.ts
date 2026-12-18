@@ -156,17 +156,17 @@ export const getJobContainerLogs = async (id: string, options?: Parameters<typeo
 );}
 
 
-export type streamJobLogsResponse200 = {
-  data: string
-  status: 200
+export type streamJobLogsResponseDefault = {
+  data: unknown
+  status: number
 }
 
-export type streamJobLogsResponseSuccess = (streamJobLogsResponse200) & {
+;
+export type streamJobLogsResponseError = (streamJobLogsResponseDefault) & {
   headers: Headers;
 };
-;
 
-export type streamJobLogsResponse = (streamJobLogsResponseSuccess)
+export type streamJobLogsResponse = (streamJobLogsResponseError)
 
 export const getStreamJobLogsUrl = (id: string,) => {
 

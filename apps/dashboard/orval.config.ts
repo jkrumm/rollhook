@@ -13,6 +13,9 @@ export default defineConfig({
       schemas: 'src/api/generated/models',
       client: 'fetch',
       override: {
+        // The job logs are an SSE stream the dashboard reads through createChannel (src/lib/job-log.ts);
+        // orval's own SSE client reads the body by hand, which the basalt data rules refuse.
+        contentType: { exclude: ['text/event-stream'] },
         mutator: {
           path: 'src/api/client.ts',
           name: 'customInstance',
