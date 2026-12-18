@@ -1,7 +1,10 @@
 title: "Delete the bootstrap image scripts"
 repo: vps
 prio: 50
-needs: ["lean-docs", "lean-live"]
+needs: [ "lean-docs", "lean-live" ]
+issue: 8122
+outcome: done
+closed: 2026-12-17T23:41:56.696Z
 facts:
   why: |-
     Each app has a script that builds and pushes a first image by hand so RollHook finds a running container. RollHook now reads the compose files.
