@@ -3,7 +3,7 @@
 **Simple, lightweight, rolling Docker Compose deployments.**
 
 [![Docker](https://img.shields.io/badge/ghcr.io-jkrumm%2Frollhook-blue)](https://github.com/jkrumm/rollhook/pkgs/container/rollhook)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
+[![License: GPL-3.0](https://img.shields.io/badge/License-GPL--3.0-yellow.svg)](LICENSE)
 
 RollHook runs next to your Docker Compose apps and rolls a new image out one container at a time, each gated on its healthcheck, while the log streams to your CI. A `docker push` puts the image straight into the host's Docker, GitHub Actions or the `rollhook` CLI deploys it, and one secret signs every token: there is no config file, login or account.
 
