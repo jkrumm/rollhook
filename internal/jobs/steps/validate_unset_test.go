@@ -31,6 +31,7 @@ func TestReadingUnsetVariablesWritesNoLog(t *testing.T) {
 	apps := t.TempDir()
 	path := filepath.Join(apps, "app", "compose.yml")
 	writeFile(t, path, unsetVariablesCompose)
+	writeFile(t, filepath.Join(filepath.Dir(path), ".env"), "NO_SUCH_BASE=https://${NO_SUCH_DOMAIN}\n")
 
 	checks := steps.CheckFile(path, "")
 	if len(checks) != 1 || len(checks[0].Problems) != 1 || checks[0].Problems[0].Kind != steps.ProblemImageUnset {

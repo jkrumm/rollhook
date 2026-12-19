@@ -9,11 +9,12 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/compose-spec/compose-go/v2/cli"
 	"github.com/compose-spec/compose-go/v2/loader"
-	"github.com/compose-spec/compose-go/v2/template"
 	"github.com/compose-spec/compose-go/v2/types"
+	"github.com/sirupsen/logrus"
 	"go.yaml.in/yaml/v4"
 
 	"github.com/jkrumm/rollhook/internal/db"
@@ -144,6 +145,11 @@ func CheckFile(composePath, service string) []ServiceCheck {
 	return checks
 }
 
+// composeLog serialises the loads that hold compose-go quiet. compose-go writes its warnings, one per unset variable among
+// them, to the process-wide logrus logger, and it substitutes the .env files it reads with no option that turns that
+// off. RollHook uses no other logrus output, so one load at a time holds the logger at error level.
+var composeLog sync.Mutex
+
 func loadComposeProject(composePath string) (*types.Project, *Problem) {
 	if !filepath.IsAbs(composePath) {
 		return nil, &Problem{Kind: ProblemComposePath, Message: fmt.Sprintf("compose_path must be absolute, got: %s", composePath), Hint: "give the compose file by its absolute path"}
@@ -151,6 +157,12 @@ func loadComposeProject(composePath string) (*types.Project, *Problem) {
 	if _, err := os.Stat(composePath); err != nil {
 		return nil, &Problem{Kind: ProblemComposeNotFound, Message: fmt.Sprintf("compose file not found: %s", composePath), Hint: "check the path, and that the compose file still exists where the stack was started from"}
 	}
+
+	composeLog.Lock()
+	defer composeLog.Unlock()
+	level := logrus.GetLevel()
+	logrus.SetLevel(logrus.ErrorLevel)
+	defer logrus.SetLevel(level)
 
 	opts, err := cli.NewProjectOptions(
 		[]string{composePath},
@@ -162,10 +174,6 @@ func loadComposeProject(composePath string) (*types.Project, *Problem) {
 		cli.WithDotEnv,
 		cli.WithLoadOptions(func(o *loader.Options) {
 			o.SkipValidation = true // skip strict JSON schema checks
-			// compose-go sets Interpolate when it loads the project; it is nil while the config files are read.
-			if o.Interpolate != nil {
-				o.Interpolate.Substitute = quietSubstitute
-			}
 		}),
 	)
 	if err != nil {
@@ -176,13 +184,6 @@ func loadComposeProject(composePath string) (*types.Project, *Problem) {
 		return nil, &Problem{Kind: ProblemComposeInvalid, Message: fmt.Sprintf("compose file invalid: %v", err), Hint: "run `docker compose config` next to the file to see the full error"}
 	}
 	return project, nil
-}
-
-// quietSubstitute is compose-go's substitution without its warning for each unset variable. The warning reached the
-// server log on every read of a file; an unset variable that leaves an image incomplete is reported once instead, by
-// unsetImageProblem.
-func quietSubstitute(s string, m template.Mapping) (string, error) {
-	return template.SubstituteWithOptions(s, m, template.WithoutLogging)
 }
 
 // bareVariable matches a variable an image field names with no default, or with an empty one: $NAME, ${NAME},
