@@ -1,3 +1,0 @@
-kind: Fixed
-body: Reading a compose file no longer writes warnings for unset variables to the server log, including variables its .env file references.
-time: 2026-12-20T00:01:20.190733+01:00
