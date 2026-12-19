@@ -31,7 +31,9 @@
   "overrides": [
     {
       "files": ["apps/dashboard/src/api/generated/**"],
-      "rules": { "typescript/no-explicit-any": "off" }
+      "rules": {
+        "typescript/no-explicit-any": "off"
+      }
     }
   ],
   "extends": ["./.oxlintrc.basalt.json"],
@@ -180,7 +182,10 @@
         "ToolbarSeparator": "div",
         "Tooltip": "div",
         "Tree": "div",
-        "VirtualList": "div"
+        "VirtualList": "div",
+        "DocumentTabs": "div",
+        "RecentList": "div",
+        "RevisionList": "div"
       }
     }
   }

@@ -99,7 +99,7 @@ The marketing site (`rollhook.com`) is separate: `.github/workflows/deploy-marke
 
 If you encounter confusing code, contradictory patterns, or something that doesn't match expectations — flag it explicitly rather than silently working around it. Suggest a codebase fix over a docs fix. Check `docs/GO_GOTCHAS.md` before researching library quirks externally.
 
-<!-- basalt:begin 3.35.0 -->
+<!-- basalt:begin 3.36.0 -->
 
 ## basalt-ui (managed — do not hand-edit)
 
