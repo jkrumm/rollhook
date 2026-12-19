@@ -27,7 +27,7 @@ SQLite's `CURRENT_TIMESTAMP` default writes `"YYYY-MM-DD HH:MM:SS"` (no T, no Z)
 ## modernc.org/sqlite
 
 ### Driver name is `"sqlite"`, not `"sqlite3"`
-`sql.Open("sqlite3", ...)` panics: `sql: unknown driver "sqlite3"`. That name belongs to `mattn/go-sqlite3` (CGO).
+`sql.Open("sqlite3", ...)` panics: `sql: unknown driver "sqlite3"`. That name belongs to the CGO-based driver, which this repo does not use.
 `modernc.org/sqlite` registers as `"sqlite"`.
 
 ### WAL mode cannot be set on `:memory:` databases
@@ -50,7 +50,7 @@ Scanning a nullable TEXT column into a plain `string` panics on NULL. Use `sql.N
 ## Docker client (moby)
 
 ### Only `internal/docker` imports it
-`github.com/moby/moby/client` (the successor of `github.com/docker/docker`, whose last release is v28.5.2) is imported by `internal/docker` alone. Everything else takes `docker.API` and plain structs (`docker.Container`, `docker.ContainerDetail`, `docker.Image`); tests use `dockertest.Fake`. Version negotiation is the client's default; `DOCKER_HOST` and `DOCKER_API_VERSION` come from `client.FromEnv`.
+`github.com/moby/moby/client` (the successor of the old Docker SDK module, no longer used) is imported by `internal/docker` alone. Everything else takes `docker.API` and plain structs (`docker.Container`, `docker.ContainerDetail`, `docker.Image`); tests use `dockertest.Fake`. Version negotiation is the client's default; `DOCKER_HOST` and `DOCKER_API_VERSION` come from `client.FromEnv`.
 
 ### Calls take an options struct and return a result struct
 `cli.ContainerList(ctx, client.ContainerListOptions{All: true})` returns `ContainerListResult{Items: ...}`; stop, remove, tag and the rest return an empty result next to the error. Filters are `client.Filters{}.Add("label", "k=v")`, not `filters.Args`.
@@ -123,13 +123,12 @@ orval splits by OpenAPI tag (`deploy.ts`, `jobs.ts`, `health.ts`) + `models/` di
 ## Go Module / Dependency Gotchas
 
 ### `GOTOOLCHAIN=local` with version mismatch fails hard
-If `go.mod` specifies `go 1.24` but the local toolchain is older, `GOTOOLCHAIN=local` hard-errors.
+If `go.mod` names a `go` line newer than the local toolchain, `GOTOOLCHAIN=local` hard-errors.
 **Fix:** use `GOTOOLCHAIN=auto` or ensure go.mod matches the installed version.
 
 ### Library minimum Go versions can jump within a minor series
-`google/go-containerregistry` went from requiring Go 1.24.0 (v0.20.6) to Go 1.25.6 (v0.20.8) — within the same minor.
-Check release notes before minor bumps. Pinned: `go-containerregistry@v0.20.6` for Go 1.24 compatibility.
-Similarly: `huma/v2@v2.36.0` is the last version compatible with Go 1.24 (v2.37+ requires 1.25).
+A library's minimum Go version can rise between releases of the same minor series.
+Read the release notes before bumping a library or the `go` line in go.mod.
 
 ### `go mod tidy` required after adding compose-go
 `go get github.com/compose-spec/compose-go/v2` adds direct dep but doesn't update transitive deps in `go.sum`. `go build` fails until `go mod tidy` is run.
