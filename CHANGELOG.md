@@ -2,6 +2,11 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.28.1 - 2026-12-19
+
+### Fixed
+
+* Reading a compose file no longer writes a warning to the server log for each unset variable; an image that an unset variable leaves without a repository is reported as a problem of its service.
 ## 1.28.0 - 2026-12-17 — README and rollhook.com say what RollHook is now
 The README and rollhook.com describe RollHook as it works today: an image pushed into the host's Docker, deployed from GitHub Actions or the command line, with notifications through a webhook or ntfy.
 
