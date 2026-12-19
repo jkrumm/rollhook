@@ -1,0 +1,3 @@
+kind: Fixed
+body: Reading a compose file no longer writes a warning to the server log for each unset variable; an image that an unset variable leaves without a repository is reported as a problem of its service.
+time: 2026-12-19T23:24:34.121963+01:00

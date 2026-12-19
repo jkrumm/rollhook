@@ -26,6 +26,7 @@ func TestCheckService_Fixtures(t *testing.T) {
 		{"invalid.yml", "web", []string{steps.ProblemComposeInvalid}},
 		{"no-service.yml", "other", []string{steps.ProblemServiceNotFound}},
 		{"two-problems.yml", "web", []string{steps.ProblemPorts, steps.ProblemHealthcheck}},
+		{"unset-image.yml", "web", []string{steps.ProblemImageUnset}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.file, func(t *testing.T) {
