@@ -1,0 +1,27 @@
+# CI, the Go build and the check gates
+
+Summary and the rules that bind every change: root `AGENTS.md` §Validate. Split ledger: `docs/agents-md-split.md`.
+
+**CI shape:** `.github/lanes` maps paths to the lanes `js`, `go` and `e2e` (`.github/lanes.sh` reads the diff); the three jobs start together and the last job `ci` (`.github/gate.sh`) is red when a due lane did not pass. A change of `apps/marketing` or documentation alone skips `e2e`; `package.json` and `bun.lock` start `js` only. A master push whose tree equals the merged pull request's green head skips everything (`scripts/ci-proven.ts`, job `proven`); any doubt runs the whole gate. Hosted runners only (public repository). With `FACTORY_JUNIT_DIR` set, the test targets write JUnit there (Go through gotestsum).
+
+**Go:** `make check-go` runs the native `go` (go.mod's `toolchain go1.27.5` line makes `go` fetch that exact toolchain if the installed one is older) and requires `golangci-lint` v2.16.0 (the Makefile's `LINT_VERSION`). Direct commands:
+
+```bash
+# Build / test
+go build ./...
+go test ./...
+
+# Regenerate openapi.json (redirect stderr first or go module logs corrupt the JSON):
+go run ./cmd/gendocs 2>/dev/null > apps/dashboard/openapi.json
+
+# Then regenerate TypeScript types:
+bun run --filter @rollhook/dashboard generate:api
+```
+
+The dashboard builds into `apps/dashboard/dist` (gitignored); the Dockerfile copies it to `/app/public`, which the server serves. `make image` builds the server image and `make image-smoke` checks its user, `DATA_DIR` and volume persistence.
+
+**One gate everywhere:** `make doctor` (read-only) names each tool `check` lacks with its install command and exits 1 when the gate cannot run. `check-js` and `check-go` run as the factory steps `js` and `go` (`project.yaml`) through `factory slot run` when `factory` is on PATH, plainly otherwise; the install stays outside it. On a step host they run in `tools/step-image/Dockerfile` (`make step-image`; `scripts/step-image.test.ts` holds its tool versions equal to go.mod and the Makefile).
+
+**Not in `make check` (Docker VM needed):** `make image` / `make image-smoke` and the E2E suite. `make e2e` (`e2e/run.ts`) runs two stacks side by side, each derived from its id (`e2e/setup/stack.ts`); files are split by `FILE_SECONDS` in `run.ts` (update it when a file's time changes). Tests take hosts and image names from `e2e/setup/fixtures.ts`, never a literal. Pushes go through `pushImage`; the deploying daemon holds only what the receiver loaded into it. The suite bind-mounts the checkout, so the Docker VM must share it: setup fails naming this when it does not. The dev host's Colima shares only an allow-list (`colima/mounts.mini.txt` in `dotfiles`).
+
+**OpenAPI generation chain:** huma operations → `cmd/gendocs` → `openapi.json` → orval → `src/api/generated/`. Commit `openapi.json` + `src/api/generated/` together.

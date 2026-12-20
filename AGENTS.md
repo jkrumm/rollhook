@@ -4,33 +4,11 @@
 
 `make check` runs the gates CI runs (`.github/workflows/ci.yml`), one make target per CI job: `make check-js` (job `js`: `bun install --frozen-lockfile`, `bun run lint` (`bun lint --no-script --type-aware`), `format:check` (`bun fmt --no-script --check`), `typecheck` (`bun check --no-script` per app), `check:basalt`, `make test-unit` (dashboard and `scripts/` `bun test`), the fragment-gate test and a changie dry run that every pending fragment parses), `make check-go` (job `go`: Go `build`, then `test` with the floor of `scripts/coverage.sh` (80 % of `internal/`, 60 % per package: hold it, do not raise it), `vet`, `golangci-lint` and the OpenAPI drift check side by side, then `deadcode -test` alone, to hold the step's memory), and `make check-fragment` (the missing-fragment check against `origin/master`; also in job `js`). `make check` needs no Docker. `make check-full` adds `make image-smoke` and `make e2e` (Docker VM; both in job `e2e`). `make vuln` is the blocking govulncheck (job `vuln`).
 
-**CI shape:** `.github/lanes` maps paths to the lanes `js`, `go` and `e2e` (`.github/lanes.sh` reads the diff); the three jobs start together and the last job `ci` (`.github/gate.sh`) is red when a due lane did not pass. A change of `apps/marketing` or documentation alone skips `e2e`; `package.json` and `bun.lock` start `js` only. A master push whose tree equals the merged pull request's green head skips everything (`scripts/ci-proven.ts`, job `proven`); any doubt runs the whole gate. Hosted runners only (public repository). With `FACTORY_JUNIT_DIR` set, the test targets write JUnit there (Go through gotestsum).
-
 **Release notes:** a `feat` or `fix` commit under `cmd/`, `internal/`, `apps/dashboard/` or `Dockerfile` adds one sentence for the user in the same commit: `bunx changie new --kind <Added|Changed|Fixed|Removed|Security> --body "<sentence>" --interactive=false`. `make check` fails without it; a commit that needs none carries the trailer `Changelog: none`. The sentence rules are those of the `repo-standards` skill (`release.md`).
-
-**Go:** `make check-go` runs the native `go` (go.mod's `toolchain go1.27.5` line makes `go` fetch that exact toolchain if the installed one is older) and requires `golangci-lint` v2.16.0 (the Makefile's `LINT_VERSION`). Direct commands:
-
-```bash
-# Build / test
-go build ./...
-go test ./...
-
-# Regenerate openapi.json (redirect stderr first or go module logs corrupt the JSON):
-go run ./cmd/gendocs 2>/dev/null > apps/dashboard/openapi.json
-
-# Then regenerate TypeScript types:
-bun run --filter @rollhook/dashboard generate:api
-```
 
 Go 1.27.5 is pinned in the Dockerfile, go.mod (`toolchain`, which CI's `go-version-file` reads), `tools/step-image/Dockerfile` and e2e fixtures; Bun 1.5.0 in `package.json` (`packageManager`, which CI's `bun-version-file` reads), the Dockerfiles and the `oven/bun` tags in `ci.yml` and the e2e fixtures — bump them together.
 
-The dashboard builds into `apps/dashboard/dist` (gitignored); the Dockerfile copies it to `/app/public`, which the server serves. `make image` builds the server image and `make image-smoke` checks its user, `DATA_DIR` and volume persistence.
-
-**One gate everywhere:** `make doctor` (read-only) names each tool `check` lacks with its install command and exits 1 when the gate cannot run. `check-js` and `check-go` run as the factory steps `js` and `go` (`project.yaml`) through `factory slot run` when `factory` is on PATH, plainly otherwise; the install stays outside it. On a step host they run in `tools/step-image/Dockerfile` (`make step-image`; `scripts/step-image.test.ts` holds its tool versions equal to go.mod and the Makefile). The container suite runs on the dev host, a MacBook and GitHub, never on the production server: RollHook and Traefik act on every container of the daemon they talk to, and that daemon runs live apps.
-
-**Not in `make check` (Docker VM needed):** `make image` / `make image-smoke` and the E2E suite. `make e2e` (`e2e/run.ts`) runs two stacks side by side, each derived from its id (`e2e/setup/stack.ts`); files are split by `FILE_SECONDS` in `run.ts` (update it when a file's time changes). Tests take hosts and image names from `e2e/setup/fixtures.ts`, never a literal. Pushes go through `pushImage`; the deploying daemon holds only what the receiver loaded into it. The suite bind-mounts the checkout, so the Docker VM must share it: setup fails naming this when it does not. The dev host's Colima shares only an allow-list (`colima/mounts.mini.txt` in `dotfiles`).
-
-**OpenAPI generation chain:** huma operations → `cmd/gendocs` → `openapi.json` → orval → `src/api/generated/`. Commit `openapi.json` + `src/api/generated/` together.
+The container suite runs on the dev host, a MacBook and GitHub, never on the production server: RollHook and Traefik act on every container of the daemon they talk to, and that daemon runs live apps. `make doctor` names the tools a failing `check` lacks. Commit `apps/dashboard/openapi.json` with `src/api/generated/`, never one without the other. Before changing a workflow, the Go build, a gate target or `openapi.json`, read `docs/ci.md`.
 
 ---
 
@@ -38,7 +16,7 @@ The dashboard builds into `apps/dashboard/dist` (gitignored); the Dockerfile cop
 
 **The server image ships through CI, not from a checkout.** `.github/workflows/release.yml` (the **Make Release** workflow, manual `workflow_dispatch`) runs semantic-release on `master`, then builds and pushes `ghcr.io/jkrumm/rollhook:<version>` and `:latest` to GHCR. The VPS runs `ghcr.io/jkrumm/rollhook:latest`; Watchtower pulls it at the 04:00 sweep, and `make rollhook-update` in `~/SourceRoot/vps` takes a fresh release immediately. RollHook cannot deploy itself.
 
-**Release notes come from changie fragments, not commit subjects.** `scripts/release-notes.mjs` is the semantic-release notes step (`.releaserc.json`): it prints `changie batch <version>` (pinned in `package.json`) as the GitHub Release body, then consumes `.changes/unreleased/`, writes `.changes/<version>.md` and rebuilds `CHANGELOG.md` with `changie merge` (never edit it by hand). `.changes/` and `CHANGELOG.md` go into the release commit (`[skip ci]`). A real release with no fragment is refused; a dry run (`dry_run: true`) prints the notes and changes nothing. A minor or major release opens with a lead of one to three sentences, written from the fragments only as `.changes/unreleased/lead.md` and committed before the workflow runs (passed to `changie batch --header-path`). Its first line `# <title>` is stripped and appended to the version heading and, through `releaseNameTemplate`, to the Release name (`## 1.24.0 - 2026-12-02 — <title>`, `v1.24.0 — <title>`); a patch has no title; a lead of only a title adds no lead text. Releases are not reserved for the owner: the lead of a change that shipped fragments may cut one.
+**Release notes come from changie fragments, not commit subjects.** A minor or major release commits `.changes/unreleased/lead.md` before its workflow runs. Before cutting a release or writing a lead, read `docs/release.md`.
 
 `make deploy` ships nothing: it prints `deployed by CI on push` (plus a note that the server image goes through the manual release workflow) and exits 0.
 
