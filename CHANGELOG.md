@@ -2,6 +2,11 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.28.3 - 2026-12-20
+
+### Changed
+
+* The fourth chart series in dark mode uses a brighter teal.
 ## 1.28.2 - 2026-12-19
 
 ### Fixed
