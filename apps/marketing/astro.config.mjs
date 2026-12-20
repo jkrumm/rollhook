@@ -27,5 +27,7 @@ export default defineConfig({
   ],
   vite: {
     plugins: [tailwindcss()],
+    // Dev only: the marks toolbar's local server.
+    server: { proxy: { '/marks': 'http://127.0.0.1:7796' } },
   },
 })
