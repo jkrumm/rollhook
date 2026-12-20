@@ -58,13 +58,18 @@ test-unit: ## Dashboard tests and the scripts' tests (the gate, the lanes, the r
 	cd apps/dashboard && bun test $(call JUNIT_BUN,dashboard)
 	bun test scripts $(call JUNIT_BUN,scripts)
 
-# CI's job go: build first, so the four steps after it share a warm build cache, then they run side by side.
-check-go: ## CI's job go: build, then test with the coverage floor, vet, golangci-lint, deadcode and OpenAPI drift side by side (the step `go`)
+# CI's job go: build first, so the steps after it share a warm build cache; test, vet, lint and drift run side by side.
+check-go: ## CI's job go: build, then test with the coverage floor, vet, golangci-lint and OpenAPI drift side by side, then deadcode (the step `go`)
 	@$(call slot,go) make --no-print-directory go-steps
 
+# Peak memory (the factory's budget for a step is 2048 MiB, the sum of the whole process tree): go compiles and links
+# one package per core, so the dev host linked a test binary of ~350 MiB in each of 12 places while deadcode held ~2 GiB.
+# Four places (a CI runner's own count), and deadcode on its own after the others.
+go-steps: export GOFLAGS += -p=4
 go-steps:
 	go build ./...
-	$(MAKE) -j5 go-test go-vet go-lint go-deadcode go-openapi
+	$(MAKE) -j4 go-test go-vet go-lint go-openapi
+	$(MAKE) go-deadcode
 
 go-test:
 	$(GO_TEST)
@@ -79,7 +84,7 @@ go-lint:
 
 # Unreachable functions, tests counted as entry points (-test): the fakes in dockertest and telemetrytest are reached from tests.
 go-deadcode:
-	@out="$$(go run golang.org/x/tools/cmd/deadcode@$(DEADCODE_VERSION) -test ./...)" || exit 1; test -z "$$out" || { echo "$$out"; echo "deadcode: unreachable functions above: delete them"; exit 1; }
+	@out="$$(GOGC=50 go run golang.org/x/tools/cmd/deadcode@$(DEADCODE_VERSION) -test ./...)" || exit 1; test -z "$$out" || { echo "$$out"; echo "deadcode: unreachable functions above: delete them"; exit 1; }
 
 go-openapi:
 	go run ./cmd/gendocs 2>/dev/null > $(OPENAPI_FRESH)
