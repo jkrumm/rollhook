@@ -181,7 +181,7 @@ jobs:
         run: |
           pulled=0
           for i in 1 2 3; do
-            if docker pull oven/bun:1.4.5-slim; then
+            if docker pull oven/bun:1.5.0-slim; then
               pulled=1
               break
             fi
@@ -191,7 +191,7 @@ jobs:
             fi
           done
           if [ "$pulled" -ne 1 ]; then
-            echo "Failed to pull oven/bun:1.4.5-slim after 3 attempts"
+            echo "Failed to pull oven/bun:1.5.0-slim after 3 attempts"
             exit 1
           fi
       # The image built above stands for `make image` (-o): the smoke test runs against it, not a second build.

@@ -22,7 +22,7 @@ go run ./cmd/gendocs 2>/dev/null > apps/dashboard/openapi.json
 bun run --filter @rollhook/dashboard generate:api
 ```
 
-Go 1.27.5 is pinned in the Dockerfile, go.mod (`toolchain`, which CI's `go-version-file` reads), `tools/step-image/Dockerfile` and e2e fixtures; Bun 1.5.0 in `package.json` (`packageManager`, which CI's `bun-version-file` reads), the Dockerfiles and the `oven/bun` tags in the e2e fixtures — bump them together.
+Go 1.27.5 is pinned in the Dockerfile, go.mod (`toolchain`, which CI's `go-version-file` reads), `tools/step-image/Dockerfile` and e2e fixtures; Bun 1.5.0 in `package.json` (`packageManager`, which CI's `bun-version-file` reads), the Dockerfiles and the `oven/bun` tags in `ci.yml` and the e2e fixtures — bump them together.
 
 The dashboard builds into `apps/dashboard/dist` (gitignored); the Dockerfile copies it to `/app/public`, which the server serves. `make image` builds the server image and `make image-smoke` checks its user, `DATA_DIR` and volume persistence.
 
