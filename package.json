@@ -14,10 +14,10 @@
     "dev:server": "docker build -q -t rollhook-e2e-server:dev . && ROLLHOOK_SECRET=${ROLLHOOK_SECRET:-dev-secret} PROJECT_ROOT=$(pwd) docker compose -f e2e/compose.e2e.yml --env-file e2e/dev.env --project-name rollhook-e2e-dev up",
     "build:dashboard": "cd apps/dashboard && bun run build",
     "typecheck": "bun run --filter '*' typecheck",
-    "lint": "oxlint --type-aware .",
-    "lint:fix": "oxlint --type-aware --fix .",
-    "format": "oxfmt .",
-    "format:check": "oxfmt --check .",
+    "lint": "bun lint --no-script --type-aware .",
+    "lint:fix": "bun lint --no-script --type-aware --fix .",
+    "format": "bun fmt --no-script .",
+    "format:check": "bun fmt --no-script --check .",
     "check:basalt": "bun run --filter '*' tokens:check && bun run --filter '*' check:theme && bun run --filter '*' check:sync",
     "test:unit": "make test-unit",
     "test:e2e": "bun --filter @rollhook/e2e test",
@@ -29,12 +29,10 @@
     "@commitlint/config-conventional": "21.3.0",
     "@shadcn/lint": "0.2.5",
     "@types/bun": "1.4.5",
-    "basalt-ui": "3.36.0",
+    "basalt-config": "2.0.0",
+    "basalt-ui": "3.37.0",
     "changie": "1.27.0",
     "lefthook": "2.2.4",
-    "oxfmt": "0.81.0",
-    "oxlint": "1.96.0",
-    "oxlint-tsgolint": "7.0.2009",
     "typescript": "7.0.2"
   },
   "overrides": {
@@ -45,5 +43,5 @@
     "source-map-js": "1.2.2",
     "zod": "4.6.7"
   },
-  "packageManager": "bun@1.4.5"
+  "packageManager": "bun@1.5.0"
 }

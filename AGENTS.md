@@ -2,7 +2,7 @@
 
 ## Validate
 
-`make check` runs the gates CI runs (`.github/workflows/ci.yml`), one make target per CI job: `make check-js` (job `js`: `bun install --frozen-lockfile`, `bun run lint` (oxlint --type-aware), `format:check` (oxfmt), `typecheck`, `check:basalt`, `make test-unit` (dashboard and `scripts/` `bun test`), the fragment-gate test and a changie dry run that every pending fragment parses), `make check-go` (job `go`: Go `build`, then `test` with the floor of `scripts/coverage.sh` (80 % of `internal/`, 60 % per package: hold it, do not raise it), `vet`, `golangci-lint` and the OpenAPI drift check side by side, then `deadcode -test` alone, to hold the step's memory), and `make check-fragment` (the missing-fragment check against `origin/master`; also in job `js`). `make check` needs no Docker. `make check-full` adds `make image-smoke` and `make e2e` (Docker VM; both in job `e2e`). `make vuln` is the blocking govulncheck (job `vuln`).
+`make check` runs the gates CI runs (`.github/workflows/ci.yml`), one make target per CI job: `make check-js` (job `js`: `bun install --frozen-lockfile`, `bun run lint` (`bun lint --no-script --type-aware`), `format:check` (`bun fmt --no-script --check`), `typecheck` (`bun check --no-script` per app), `check:basalt`, `make test-unit` (dashboard and `scripts/` `bun test`), the fragment-gate test and a changie dry run that every pending fragment parses), `make check-go` (job `go`: Go `build`, then `test` with the floor of `scripts/coverage.sh` (80 % of `internal/`, 60 % per package: hold it, do not raise it), `vet`, `golangci-lint` and the OpenAPI drift check side by side, then `deadcode -test` alone, to hold the step's memory), and `make check-fragment` (the missing-fragment check against `origin/master`; also in job `js`). `make check` needs no Docker. `make check-full` adds `make image-smoke` and `make e2e` (Docker VM; both in job `e2e`). `make vuln` is the blocking govulncheck (job `vuln`).
 
 **CI shape:** `.github/lanes` maps paths to the lanes `js`, `go` and `e2e` (`.github/lanes.sh` reads the diff); the three jobs start together and the last job `ci` (`.github/gate.sh`) is red when a due lane did not pass. A change of `apps/marketing` or documentation alone skips `e2e`; `package.json` and `bun.lock` start `js` only. A master push whose tree equals the merged pull request's green head skips everything (`scripts/ci-proven.ts`, job `proven`); any doubt runs the whole gate. Hosted runners only (public repository). With `FACTORY_JUNIT_DIR` set, the test targets write JUnit there (Go through gotestsum).
 
@@ -22,7 +22,7 @@ go run ./cmd/gendocs 2>/dev/null > apps/dashboard/openapi.json
 bun run --filter @rollhook/dashboard generate:api
 ```
 
-Go 1.27.5 is pinned in the Dockerfile, go.mod (`toolchain`, which CI's `go-version-file` reads), `tools/step-image/Dockerfile` and e2e fixtures; Bun 1.4.5 in `package.json` (`packageManager`, which CI's `bun-version-file` reads), the Dockerfiles, the pre-pulled `oven/bun` tag in `ci.yml` and e2e fixtures — bump them together.
+Go 1.27.5 is pinned in the Dockerfile, go.mod (`toolchain`, which CI's `go-version-file` reads), `tools/step-image/Dockerfile` and e2e fixtures; Bun 1.5.0 in `package.json` (`packageManager`, which CI's `bun-version-file` reads), the Dockerfiles and the `oven/bun` tags in the e2e fixtures — bump them together.
 
 The dashboard builds into `apps/dashboard/dist` (gitignored); the Dockerfile copies it to `/app/public`, which the server serves. `make image` builds the server image and `make image-smoke` checks its user, `DATA_DIR` and volume persistence.
 
@@ -99,7 +99,7 @@ The marketing site (`rollhook.com`) is separate: `.github/workflows/deploy-marke
 
 If you encounter confusing code, contradictory patterns, or something that doesn't match expectations — flag it explicitly rather than silently working around it. Suggest a codebase fix over a docs fix. Check `docs/GO_GOTCHAS.md` before researching library quirks externally.
 
-<!-- basalt:begin 3.36.0 -->
+<!-- basalt:begin 3.37.0 -->
 
 ## basalt-ui (managed — do not hand-edit)
 
