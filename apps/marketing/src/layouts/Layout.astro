@@ -16,6 +16,13 @@ const {
 
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site)
 const ogImageUrl = new URL(image, Astro.site)
+const sourceMirror = import.meta.env.DEV ? `
+for (const e of document.querySelectorAll('[data-astro-source-file]')) {
+  const f = e.getAttribute('data-astro-source-file'), i = f.indexOf('/apps/')
+  e.setAttribute('data-src-file', i < 0 ? f : f.slice(i + 1))
+  e.setAttribute('data-src-loc', e.getAttribute('data-astro-source-loc'))
+}
+` : ''
 ---
 
 <html lang="en" class="dark" data-theme="dark">
@@ -56,5 +63,7 @@ const ogImageUrl = new URL(image, Astro.site)
   </head>
   <body class="bg-(color:--basalt-canvas) text-(color:--basalt-ink) antialiased">
     <slot />
+    {import.meta.env.DEV && <script is:inline set:html={sourceMirror} />}
+    {import.meta.env.DEV && <script is:inline src="/marks/toolbar.js" data-repo="rollhook"></script>}
   </body>
 </html>
