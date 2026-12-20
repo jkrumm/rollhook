@@ -1,14 +1,14 @@
 {
   "format": 1,
   "profile": "parts",
-  "version": "3.36.0",
+  "version": "3.37.0",
   "roots": {
     "apps/dashboard/src": "parts",
     "apps/marketing/src": "tokens"
   },
   "ejected": {},
   "managed": {
-    ".claude/agents/basalt-design-reviewer.md": "38ec6f8550e51bde5ea242b3f55532ddb28bf5cb7e95a92fc72710b0b0ccb8d1",
+    ".claude/agents/basalt-design-reviewer.md": "15c371719df646c241e1cde44c55cd7be85d75b2d51bfe9c9055ce87c4a4ff52",
     ".claude/rules/basalt-charts.md": "cfcde9cdbac2775c1f2eeb2a377f47e358e5f13135548fcd73c8c62730cbc2aa",
     ".claude/rules/basalt-page.md": "8fa3d76dbdeb70c595f25b6da92bc0e18541ab12aa82aa927361ff86d86c1e0f",
     ".claude/rules/basalt-state.md": "3cea72368866a6278b001e5b1d4adf3ee8d4a05a5f06557ae30a0552e5118bd8",
@@ -16,10 +16,10 @@
     ".claude/rules/basalt-ui.md": "ccf39bb8788368493842b056c55dcb86f170861b127025869942828660c6dacf",
     ".claude/skills/basalt-app/references/gate.md": "fe35d7dae40f6a86d7e558cf838388f98f95d1ffcd450a2dfbc2dfc8b8336269",
     ".claude/skills/basalt-app/references/live.md": "e9e776dff7803b99ceef58e4cf1fbcb004a0a1288c0cf5165c44dc31d9870aa0",
-    ".claude/skills/basalt-app/references/migrate.md": "02bfd2f29ed7527bac20c6d0e7c7e92b1fe892ba8c47fec64cb8943c4c0f1c19",
+    ".claude/skills/basalt-app/references/migrate.md": "7779e607d8fd156bfd16db68425f4536a8b3602fd32a8fdb1395ab707dda9a8a",
     ".claude/skills/basalt-app/references/performance.md": "6d49854182f14d5d9af8aa7c4e7a5fd68f2bea7602d83f0015d4381efdc48510",
     ".claude/skills/basalt-app/references/recipes.md": "3fe02bc61ef512e99c402e0db5eadc626940e8b6057d4485f714c7df8c0b346b",
-    ".claude/skills/basalt-app/references/setup.md": "0ce81abd1b2298aa1a9ce67d62df31303851e657cd0bc81fa99c82fadc15ed73",
+    ".claude/skills/basalt-app/references/setup.md": "7d327339b874c2d2dddccd47a4b2617e72a9be9f90233cc31ee2a6415d0394f9",
     ".claude/skills/basalt-app/references/testing.md": "e2b09add3cb1b92c32034510d2e710e7702ac4f561cd8af1ec5d4910d474334f",
     ".claude/skills/basalt-app/SKILL.md": "c1b2752a115ff47aa603814b2a4281029be495a2d3c2967f5cb891326334a339",
     ".claude/skills/basalt-charts/references/advanced.md": "fab0a9217c1a5637a3c66ce85b94a5837c1ae75799173aa92276254a7c47b8c7",
@@ -43,7 +43,7 @@
     ".claude/skills/basalt-design/references/gaps.md": "b65ed387c68071391034c4b7103ff34facd6819fcf4434e038e486f13b96f679",
     ".claude/skills/basalt-design/references/ladder.md": "c5bdd6d81213782814fe008242ffb4a74bf7b7811ddb46cd7a9db5a49ebfe99c",
     ".claude/skills/basalt-design/references/motion.md": "0e163935a0c61780f842f927bcc33bce6d82dcdb3106c53bbaac15886efc458e",
-    ".claude/skills/basalt-design/references/parts.md": "5183a920a1c4764d8872c9b288945fea62118e5570106cc2a7afacae1269fdde",
+    ".claude/skills/basalt-design/references/parts.md": "6ecfc2bdcaa48b2973abf6ce3a22fb73eda1e24521463b84582a3ee7b8e6ac18",
     ".claude/skills/basalt-design/references/phone.md": "3cd2a2dc403dbf20759217c6cbf987e55f341bc36087ec45a7b9f3144e487ed6",
     ".claude/skills/basalt-design/references/state.md": "5656a8e50b0a551ba5c02d67a86b8057fc0ac7eb46a95028c9fbdc04ee9a9e68",
     ".claude/skills/basalt-design/references/states.md": "d6a406366cf882820dcf711a73ad051affb808de4324567e6700a2dc15a9ee3a",

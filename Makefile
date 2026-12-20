@@ -43,12 +43,13 @@ check-full: check image-smoke e2e ## check, then the image smoke test and the co
 
 check-js: ## CI's job js: install, lint, format, typecheck, basalt, unit tests, release-notes fragments parse (the step `js`)
 	bun install --frozen-lockfile
-	@$(call slot,js) make --no-print-directory js-steps
-
-js-steps:
+# lint, format and typecheck read the tree and need no test slot: they run before the slot, the rest inside it.
 	bun run lint
 	bun run format:check
 	bun run typecheck
+	@$(call slot,js) make --no-print-directory js-steps
+
+js-steps:
 	bun run check:basalt
 	$(MAKE) test-unit
 	bash scripts/check-fragment.test.sh

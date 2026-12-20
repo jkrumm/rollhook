@@ -20,7 +20,7 @@ services:
   # Mock OIDC server — serves a fake GitHub Actions OIDC provider for E2E tests.
   # RollHook is configured to use this as its OIDC issuer via ROLLHOOK_OIDC_ISSUER.
   mock-oidc:
-    image: oven/bun:1.4.5-slim
+    image: oven/bun:1.5.0-slim
     command: bun run /mock-oidc/server.ts
     labels:
       rollhook.e2e.stack: ${E2E_STACK}
@@ -46,7 +46,7 @@ services:
 
   # OTLP sink — keeps the traces, metrics and logs RollHook sends, so telemetry.test.ts can read them back.
   otlp-sink:
-    image: oven/bun:1.4.5-slim
+    image: oven/bun:1.5.0-slim
     command: bun run /otlp-sink/server.ts
     labels:
       rollhook.e2e.stack: ${E2E_STACK}
