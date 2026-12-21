@@ -52,7 +52,7 @@ Interactive docs at `/openapi` on your running instance. Key routes:
 | `GET`  | `/jobs/{id}`      | bearer       | Job status + metadata; `{id}` may be a prefix of 4 or more characters (409 names both when two match) |
 | `GET`  | `/jobs/{id}/logs` | bearer       | SSE log stream                                                        |
 | `GET`  | `/jobs`           | bearer       | History (`?app=&service=&compose_path=&status=&limit=`, at most 200, default 50; `app` is the image name, `service` the Compose service, `compose_path` the compose file discovery recorded, which tells apart a service name two projects share)             |
-| `GET`  | `/whoami`         | bearer       | What the caller's token is: `{ kind, scope, name }`; `kind` `access` or `secret`, `scope` `read`, `operate` or `full` (the secret). A deploy token is refused |
+| `GET`  | `/whoami`         | bearer       | What the caller's token is: `{ kind, scope, name }`; `kind` `access` or `secret`, `scope` `read`, `operate`, `push` or `full` (the secret). A deploy token is refused |
 | `GET`  | `/health`         | none         | Liveness — `{ status, version }`                                      |
 | `GET`  | `/ready`          | none         | Readiness — `{ status, docker }`                                      |
 | `*`    | `/v2/*`           | bearer/basic | OCI push target (push only; other requests answer 404): a push token, the registry credential of `/auth/token`, or the secret |

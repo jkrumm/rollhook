@@ -807,7 +807,7 @@
             "type": "string"
           },
           "scope": {
-            "description": "What the caller may do: the access token's scope (read or operate), or full for the secret",
+            "description": "What the caller may do: the access token's scope (read, operate or push), or full for the secret",
             "type": "string"
           }
         },
@@ -1508,7 +1508,7 @@
     },
     "/whoami": {
       "get": {
-        "description": "Returns the kind, scope and name of the bearer token. Accepts the static ROLLHOOK_SECRET or an access token of either scope; a deploy token is refused.",
+        "description": "Returns the kind, scope and name of the bearer token. Accepts the static ROLLHOOK_SECRET or an access token of any scope; a deploy token is refused.",
         "operationId": "get-whoami",
         "responses": {
           "200": {
