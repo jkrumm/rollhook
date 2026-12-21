@@ -291,3 +291,42 @@ func splitToken(tok string) []string {
 	}
 	return parts
 }
+
+// Callers that arrive while the issuer does not answer share one fetch, and each leaves when its own
+// context ends: nobody queues behind another's timeout.
+func TestVerify_ConcurrentCallersShareOneFetch(t *testing.T) {
+	release := make(chan struct{})
+	var hits atomic.Int32
+	gate := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		<-release
+		http.Error(w, "down", http.StatusServiceUnavailable)
+	}))
+	defer gate.Close()
+	defer close(release)
+
+	v := oidcpkg.New(gate.URL, gate.URL)
+	const callers = 8
+	errs := make(chan error, callers)
+	for range callers {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 300*time.Millisecond)
+			defer cancel()
+			_, err := v.Verify(ctx, "eyJhbGciOiJSUzI1NiJ9.e30.sig")
+			errs <- err
+		}()
+	}
+	for range callers {
+		select {
+		case err := <-errs:
+			if err == nil {
+				t.Error("a caller verified against an issuer that never answered")
+			}
+		case <-time.After(5 * time.Second):
+			t.Fatal("a caller was still waiting after its own context ended")
+		}
+	}
+	if got := hits.Load(); got != 1 {
+		t.Errorf("discovery requests = %d, want 1", got)
+	}
+}
