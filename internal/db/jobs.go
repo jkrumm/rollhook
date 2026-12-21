@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -420,10 +421,14 @@ func PruneLogs(dataDir string, maxAgeDays int) (removed int, err error) {
 //
 // Rollback targets are derived from the successful jobs of a service (GET /services rollback_to),
 // so for each service the newest successful job of each of its keepTags newest tags stays however
-// old: the images the host keeps (ROLLHOOK_IMAGE_KEEP_COUNT) remain rollback targets.
+// old: the images the host keeps (ROLLHOOK_IMAGE_KEEP_COUNT) remain rollback targets. keepTags <= 0
+// is the image setting that prunes no image, so then every tag's newest successful job stays.
 func (s *Store) PruneJobs(dataDir string, maxAgeDays, keepTags int) (removed int, err error) {
 	if maxAgeDays <= 0 {
 		return 0, nil
+	}
+	if keepTags <= 0 {
+		keepTags = math.MaxInt32
 	}
 	cutoff := time.Now().UTC().Add(-time.Duration(maxAgeDays) * 24 * time.Hour).Format("2006-01-02 15:04:05")
 	rows, err := s.db.QueryContext(context.Background(),

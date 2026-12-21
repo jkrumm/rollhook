@@ -237,8 +237,12 @@ func TestPruneJobs_KeepsTheRollbackTargets(t *testing.T) {
 		}
 	}
 
-	if n, err := store.PruneJobs(dataDir, 30, 2); err != nil || n != 3 {
-		t.Fatalf("removed %d (%v), want 3", n, err)
+	// ROLLHOOK_IMAGE_KEEP_COUNT=0 prunes no image: every tag's newest successful job stays.
+	if n, err := store.PruneJobs(dataDir, 30, 0); err != nil || n != 2 {
+		t.Fatalf("keepTags 0 removed %d (%v), want 2 (the older v1 and the failed job)", n, err)
+	}
+	if n, err := store.PruneJobs(dataDir, 30, 2); err != nil || n != 1 {
+		t.Fatalf("removed %d (%v), want 1 (v1-new)", n, err)
 	}
 	for id, want := range map[string]bool{"v1-old": false, "v1-new": false, "v2": true, "v3": true, "v3-failed": false} {
 		if got, _ := store.Get(id); (got != nil) != want {
