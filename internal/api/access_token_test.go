@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -73,6 +74,7 @@ func fullServerApps(t *testing.T, appsDir string) (http.Handler, *db.Store, *doc
 	humaCfg.DocsPath = ""
 	humaAPI := humachi.New(r, humaCfg)
 	humaAPI.UseMiddleware(middleware.HumaAuth(humaAPI, testSecret, nil))
+	api.RegisterDeployCheck(humaAPI, cli, appsDir)
 	api.RegisterDeploy(humaAPI, exec, store, cli, cfg.SyncTimeout(), appsDir)
 	api.RegisterRollback(humaAPI, exec, store, cli, cfg.SyncTimeout())
 	api.RegisterAuthToken(humaAPI, testSecret, "", cli, appsDir)
@@ -108,6 +110,7 @@ func TestAccessTokens_EveryRouteEveryScope(t *testing.T) {
 		{"GET /jobs", http.MethodGet, "/jobs", "", 0, 0},
 		{"GET /jobs/{id}", http.MethodGet, "/jobs/job-1", "", 0, 0},
 		{"GET /jobs/{id}/logs", http.MethodGet, "/jobs/job-1/logs", "", 0, 0},
+		{"POST /deploy/check", http.MethodPost, "/deploy/check", deployBody, 0, 0},
 		{"POST /deploy", http.MethodPost, "/deploy?async=true", deployBody, http.StatusForbidden, 0},
 		{"POST /rollback", http.MethodPost, "/rollback?async=true", `{"service":"nope"}`, http.StatusForbidden, http.StatusNotFound},
 		{"POST /auth/token", http.MethodPost, "/auth/token", `{"image_name":"myapp"}`, http.StatusForbidden, http.StatusForbidden},
@@ -199,6 +202,63 @@ func TestAccessTokens_ReadTokenCannotDeploy(t *testing.T) {
 	}
 	if list, _ := store.List("", "", 10); len(list) != 0 {
 		t.Errorf("a refused deploy queued %d job(s)", len(list))
+	}
+}
+
+// A read token checks a deploy through POST /deploy/check, learns that the image is missing, and
+// still cannot reach POST /deploy, with or without ?dry_run=true. The check creates no job.
+func TestAccessTokens_ReadTokenChecksADeploy(t *testing.T) {
+	srv, store, cli := fullServer(t)
+	body := `{"image_tag":"ghcr.io/org/myapp:v2"}`
+	read := accessHeader(token.Read)
+
+	check := func() (ok bool, kinds []string) {
+		w := doRequest(t, srv, http.MethodPost, "/deploy/check", body, read)
+		if w.Code != http.StatusOK {
+			t.Fatalf("check with a read token: expected 200, got %d: %s", w.Code, w.Body.String())
+		}
+		var out struct {
+			OK       bool `json:"ok"`
+			Problems []struct {
+				Kind string `json:"kind"`
+			} `json:"problems"`
+		}
+		if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		for _, p := range out.Problems {
+			kinds = append(kinds, p.Kind)
+		}
+		return out.OK, kinds
+	}
+
+	if ok, kinds := check(); ok || !slices.Contains(kinds, "image_not_on_host") {
+		t.Errorf("image missing: ok=%v problems=%v, want image_not_on_host", ok, kinds)
+	}
+	cli.AddImage(dockerpkg.Image{ID: "sha256:aaa", RepoTags: []string{"ghcr.io/org/myapp:v2"}})
+	if _, kinds := check(); slices.Contains(kinds, "image_not_on_host") {
+		t.Errorf("image on the host still reported missing: %v", kinds)
+	}
+
+	for _, path := range []string{"/deploy", "/deploy?dry_run=true"} {
+		if w := doRequest(t, srv, http.MethodPost, path, body, read); w.Code != http.StatusForbidden {
+			t.Errorf("read token on POST %s: expected 403, got %d: %s", path, w.Code, w.Body.String())
+		}
+	}
+	if list, _ := store.List("", "", 10); len(list) != 0 {
+		t.Errorf("a check left %d job(s)", len(list))
+	}
+	if w := doRequest(t, srv, http.MethodPost, "/deploy/check", `{}`, read); w.Code != http.StatusUnprocessableEntity && w.Code != http.StatusBadRequest {
+		t.Errorf("check without image_tag: expected 4xx, got %d", w.Code)
+	}
+}
+
+// A deploy token is for POST /deploy of its own service only: it cannot call the check.
+func TestDeployToken_CannotCallDeployCheck(t *testing.T) {
+	srv, _, _ := fullServer(t)
+	deploy := "Bearer " + token.Mint(testSecret, token.Deploy, token.Claims{Repo: "ghcr.io/org/myapp", Project: "p", Service: "web"}, time.Hour)
+	if w := doRequest(t, srv, http.MethodPost, "/deploy/check", `{"image_tag":"ghcr.io/org/myapp:v2"}`, deploy); w.Code != http.StatusForbidden {
+		t.Errorf("expected 403, got %d: %s", w.Code, w.Body.String())
 	}
 }
 

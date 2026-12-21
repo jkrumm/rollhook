@@ -72,6 +72,7 @@ func newTestServerExec(t *testing.T) (http.Handler, *db.Store, string, *jobs.Exe
 	// Auth middleware matching production setup.
 	humaAPI.UseMiddleware(middleware.HumaAuth(humaAPI, testSecret, nil))
 
+	api.RegisterDeployCheck(humaAPI, cli, "")
 	api.RegisterDeploy(humaAPI, exec, store, cli, cfg.SyncTimeout(), "")
 	api.RegisterJobsAPI(humaAPI, store, dataDir)
 	r.With(middleware.ChiAuth(testSecret, nil, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir, exec.Logs()))

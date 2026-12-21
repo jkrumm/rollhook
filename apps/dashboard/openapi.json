@@ -23,6 +23,36 @@
         ],
         "type": "object"
       },
+      "DeployCheckInputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/DeployCheckInputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "image_tag": {
+            "description": "Full Docker image reference the deploy would roll out (e.g. registry.example.com/app:sha256)",
+            "type": "string"
+          },
+          "project": {
+            "description": "Compose project (com.docker.compose.project) of the service. Only needed when the image runs in more than one Compose service.",
+            "type": "string"
+          },
+          "service": {
+            "description": "Compose service (com.docker.compose.service). Only needed when the image runs in more than one Compose service.",
+            "type": "string"
+          }
+        },
+        "required": [
+          "image_tag"
+        ],
+        "type": "object"
+      },
       "DeployInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -810,6 +840,53 @@
           }
         ],
         "summary": "Trigger a rolling deployment",
+        "tags": [
+          "Deploy"
+        ]
+      }
+    },
+    "/deploy/check": {
+      "post": {
+        "description": "Runs discover, validate and the image check of POST /deploy without creating a job or touching a container, and returns {ok, service, compose_path, current, next, problems}. ok is false when problems stand in the way. Accepts the static ROLLHOOK_SECRET or an access token of either scope; an access token is told when the image is not on the host, because an operate token deploys only an image that is already there.",
+        "operationId": "post-deploy-check",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DeployCheckInputBody"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DeployOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Check a deployment without running it",
         "tags": [
           "Deploy"
         ]

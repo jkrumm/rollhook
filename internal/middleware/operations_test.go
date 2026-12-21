@@ -19,6 +19,7 @@ func TestAccessAllowed_ScopeTable(t *testing.T) {
 		{"get-job", true, true},
 		{"stream-job-logs", true, true},
 		{"get-job-container-logs", true, true},
+		{"post-deploy-check", true, true},
 		{"post-deploy", false, true},
 		{"post-rollback", false, true},
 		{"post-auth-token", false, false}, // a push credential never comes from an access token

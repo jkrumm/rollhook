@@ -6,6 +6,7 @@
  * OpenAPI spec version: 0.1.0
  */
 import type {
+  DeployCheckInputBody,
   DeployInputBody,
   DeployOutputBody,
   ErrorModel,
@@ -138,6 +139,47 @@ export const postDeploy = async (deployInputBody: NonReadonly<DeployInputBody>,
   {
     ...options,
     ...jsonRequestOptions('POST', deployInputBody, options?.headers)
+  }
+);}
+
+
+export type postDeployCheckResponse200 = {
+  data: DeployOutputBody
+  status: 200
+}
+
+export type postDeployCheckResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type postDeployCheckResponseSuccess = (postDeployCheckResponse200) & {
+  headers: Headers;
+};
+export type postDeployCheckResponseError = (postDeployCheckResponseDefault) & {
+  headers: Headers;
+};
+
+export type postDeployCheckResponse = (postDeployCheckResponseSuccess | postDeployCheckResponseError)
+
+export const getPostDeployCheckUrl = () => {
+
+
+
+
+  return `/deploy/check`
+}
+
+/**
+ * Runs discover, validate and the image check of POST /deploy without creating a job or touching a container, and returns {ok, service, compose_path, current, next, problems}. ok is false when problems stand in the way. Accepts the static ROLLHOOK_SECRET or an access token of either scope; an access token is told when the image is not on the host, because an operate token deploys only an image that is already there.
+ * @summary Check a deployment without running it
+ */
+export const postDeployCheck = async (deployCheckInputBody: NonReadonly<DeployCheckInputBody>, options?: Parameters<typeof customInstance>[1]): Promise<postDeployCheckResponse> => {
+
+  return customInstance<postDeployCheckResponse>(getPostDeployCheckUrl(),
+  {
+    ...options,
+    ...jsonRequestOptions('POST', deployCheckInputBody, options?.headers)
   }
 );}
 
