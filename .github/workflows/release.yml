@@ -166,7 +166,7 @@ jobs:
           build-args: |
             VERSION=${{ needs.release.outputs.version || 'dev' }}
             GIT_SHA=${{ steps.meta.outputs.short_sha }}
-          tags: ${{ inputs.dry_run && '' || format('ghcr.io/jkrumm/rollhook:{0}\nghcr.io/jkrumm/rollhook:latest', needs.release.outputs.version) }}
+          tags: ${{ !inputs.dry_run && format('ghcr.io/jkrumm/rollhook:{0}\nghcr.io/jkrumm/rollhook:latest', needs.release.outputs.version) || '' }}
           labels: ${{ steps.meta.outputs.labels }}
           annotations: ${{ steps.meta.outputs.annotations }}
           cache-from: type=gha,scope=server
