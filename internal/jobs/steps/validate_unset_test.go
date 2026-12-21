@@ -33,27 +33,9 @@ func TestReadingUnsetVariablesWritesNoLog(t *testing.T) {
 	writeFile(t, path, unsetVariablesCompose)
 	writeFile(t, filepath.Join(filepath.Dir(path), ".env"), "NO_SUCH_BASE=https://${NO_SUCH_DOMAIN}\n")
 
-	checks := steps.CheckFile(path, "")
-	if len(checks) != 1 || len(checks[0].Problems) != 1 || checks[0].Problems[0].Kind != steps.ProblemImageUnset {
-		t.Fatalf("checks = %+v, want one image_unset problem", checks)
-	}
+	steps.CheckFile(path, "")
 	steps.ListFileServices(apps)
 	if logs.Len() != 0 {
 		t.Errorf("process log got %q, want nothing", logs.String())
-	}
-}
-
-// A variable the app's .env sets is not unset, so the image is complete and no problem is reported.
-func TestDotEnvSuppliesTheImageVariable(t *testing.T) {
-	apps := t.TempDir()
-	dir := filepath.Join(apps, "app")
-	path := filepath.Join(dir, "compose.yml")
-	writeFile(t, path, unsetVariablesCompose)
-	writeFile(t, filepath.Join(dir, ".env"), "NO_SUCH_REGISTRY=ghcr.io/org\nNO_SUCH_TOKEN=x\n")
-
-	for _, check := range steps.CheckFile(path, "") {
-		if len(check.Problems) != 0 {
-			t.Errorf("service %q problems = %+v, want none", check.Service, check.Problems)
-		}
 	}
 }

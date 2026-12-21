@@ -18,7 +18,7 @@ func supersededFixture(t *testing.T, old docker.Image) (*dockertest.Fake, compos
 	f.AddImage(old)
 	f.AddImage(docker.Image{ID: "new", RepoTags: []string{"reg/app:v2"}})
 	f.AddContainer(docker.Container{ID: "old1", State: "running", ImageID: "old", Labels: serviceLabels})
-	compose := func(context.Context, string, ...string) ([]byte, error) {
+	compose := func(context.Context, string, []string, ...string) ([]byte, error) {
 		f.AddContainer(docker.Container{ID: "new1", State: "running", ImageID: "new", Labels: serviceLabels})
 		return nil, nil
 	}

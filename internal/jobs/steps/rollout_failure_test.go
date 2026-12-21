@@ -30,7 +30,7 @@ func (c *reportCollector) report(r []ContainerReport) {
 
 func rolloutWithReport(t *testing.T, f *dockertest.Fake, timeoutMS int, rc *reportCollector) error {
 	t.Helper()
-	compose := func(context.Context, string, ...string) ([]byte, error) {
+	compose := func(context.Context, string, []string, ...string) ([]byte, error) {
 		add(f, "new1", "running")
 		return nil, nil
 	}
@@ -113,7 +113,7 @@ func TestRollout_FailureKinds(t *testing.T) {
 
 	t.Run("compose up failure", func(t *testing.T) {
 		f := newFake()
-		compose := func(context.Context, string, ...string) ([]byte, error) {
+		compose := func(context.Context, string, []string, ...string) ([]byte, error) {
 			return []byte("no such image"), errors.New("exit 1")
 		}
 		err := rollout(context.Background(), f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 100, 0, func(string) {}, Hooks{})
@@ -125,7 +125,7 @@ func TestRollout_FailureKinds(t *testing.T) {
 	t.Run("too few new containers is a compose up failure", func(t *testing.T) {
 		f := newFake()
 		add(f, "old1", "running")
-		compose := func(context.Context, string, ...string) ([]byte, error) { return nil, nil }
+		compose := func(context.Context, string, []string, ...string) ([]byte, error) { return nil, nil }
 		err := rollout(context.Background(), f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 100, 0, func(string) {}, Hooks{})
 		if fe := failError(t, err); fe.Kind != db.FailureComposeUpFailed {
 			t.Errorf("kind = %q, want compose_up_failed", fe.Kind)

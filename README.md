@@ -29,7 +29,7 @@ docker compose up -d
 ```yaml
 services:
   api:
-    image: ${IMAGE_TAG:-rollhook.example.com/my-api:latest} # the host you push to, the name you deploy
+    image: rollhook.example.com/my-api:latest # the host you push to, the name you deploy; RollHook swaps the tag at each deploy
     healthcheck: # required: a new container must turn healthy before the old one stops
       test: [CMD, curl, -f, http://localhost:3000/health]
       interval: 5s
@@ -47,7 +47,7 @@ networks:
     external: true
 ```
 
-No `ports:` (the proxy reaches the container over the network, and a published port blocks scaling) and no `container_name:` (a fixed name stops a second replica from starting).
+A file written the old way, `image: ${IMAGE_TAG:-rollhook.example.com/my-api:latest}`, still works the same. No `ports:` (the proxy reaches the container over the network, and a published port blocks scaling) and no `container_name:` (a fixed name stops a second replica from starting).
 
 **3. Get the CLI and a token.** Releases attach static binaries for `darwin_arm64`, `linux_amd64` and `linux_arm64` (and a `checksums.txt`):
 

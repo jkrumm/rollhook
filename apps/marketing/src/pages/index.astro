@@ -22,8 +22,8 @@ steps:
 
 const composeVarsCode = `services:
   api:
-    # The host you push to. The repository of this default is how RollHook finds the service.
-    image: \${IMAGE_TAG:-rollhook.example.com/my-api:latest}
+    # The host you push to. The repository is how RollHook finds the service; each deploy swaps the tag.
+    image: rollhook.example.com/my-api:latest
     healthcheck:
       test: [CMD, curl, -f, http://localhost:3000/health]
       interval: 5s
@@ -164,7 +164,7 @@ rollhook verify <service> --sha <sha>`
             <!-- 2: App compose.yml -->
             <div>
               <div class="mb-3">
-                <p class="text-sm font-medium">2. Use <code class="text-xs bg-(color:--basalt-raised)/40 px-1 rounded">image: $&#123;IMAGE_TAG:-…&#125;</code> and add a healthcheck</p>
+                <p class="text-sm font-medium">2. Name your image and add a healthcheck</p>
                 <p class="text-xs text-(color:--basalt-ink-muted) mt-0.5">RollHook finds the service from its container, or from the compose file in its apps directory for the first deploy.</p>
               </div>
               <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/20 overflow-hidden">

@@ -22,7 +22,7 @@ func drainFixture(t *testing.T) (*dockertest.Fake, composeRunner) {
 	for _, id := range []string{"old1", "old2", "old3"} {
 		add(f, id, "running")
 	}
-	compose := func(context.Context, string, ...string) ([]byte, error) {
+	compose := func(context.Context, string, []string, ...string) ([]byte, error) {
 		for _, id := range []string{"new1", "new2", "new3"} {
 			add(f, id, "running")
 		}
@@ -148,7 +148,7 @@ func TestRunCompose_AHungCallEndsWithSIGTERMAtItsTimeout(t *testing.T) {
 	shrinkCompose(t, 100*time.Millisecond, 5*time.Second)
 
 	start := time.Now()
-	_, err := runCompose(context.Background(), t.TempDir(), "up")
+	_, err := runCompose(context.Background(), t.TempDir(), nil, "up")
 	if err == nil || !strings.Contains(err.Error(), "ran past") {
 		t.Fatalf("err = %v, want the compose timeout", err)
 	}
@@ -167,7 +167,7 @@ func TestRunCompose_ACallThatIgnoresSIGTERMIsKilledAfterTheWaitDelay(t *testing.
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 	defer cancel()
 	start := time.Now()
-	_, err := runCompose(ctx, t.TempDir(), "up")
+	_, err := runCompose(ctx, t.TempDir(), nil, "up")
 	if err == nil {
 		t.Fatal("a cancelled call reported success")
 	}

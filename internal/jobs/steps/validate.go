@@ -6,8 +6,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"regexp"
-	"slices"
 	"strings"
 	"sync"
 
@@ -30,8 +28,9 @@ type rawComposeFile struct {
 }
 
 // ComposeServiceUsesImageTag reports whether the raw image field of service in
-// the compose file at composePath references IMAGE_TAG, the mark of a service
-// RollHook deploys. A file that cannot be read or parsed answers false.
+// the compose file at composePath references IMAGE_TAG, the old way to mark a service
+// RollHook deploys (the rollhook.allowed_repos label is the other). A file that cannot
+// be read or parsed answers false.
 func ComposeServiceUsesImageTag(composePath, service string) bool {
 	return strings.Contains(rawImage(composePath, service), "IMAGE_TAG")
 }
@@ -48,8 +47,6 @@ const (
 	ProblemPorts               = "ports"
 	ProblemContainerName       = "container_name"
 	ProblemHealthcheck         = "healthcheck"
-	ProblemImageTag            = "image_tag"
-	ProblemImageUnset          = "image_unset"
 	ProblemNoDeployableService = "no_deployable_service"
 )
 
@@ -102,7 +99,6 @@ func ProblemsError(problems []Problem) error {
 //   - no port bindings (prevents a second instance from starting)
 //   - no fixed container_name (blocks scale-up)
 //   - healthcheck defined (required for zero-downtime polling)
-//   - image field references ${IMAGE_TAG} (ensures deploy uses the new image)
 //
 // A problem that stops the file from being read (relative path, missing or
 // invalid file, unknown service) is the only one reported, as nothing else can
@@ -116,8 +112,8 @@ func CheckService(composePath, service string) []Problem {
 }
 
 // CheckFile checks the services of one compose file: the named one, or without
-// service every service RollHook would deploy (its image references IMAGE_TAG or
-// it carries a rollhook label). A file with none is a problem of its own.
+// service every service RollHook would deploy (it carries a rollhook label or its
+// image references IMAGE_TAG). A file with none is a problem of its own.
 func CheckFile(composePath, service string) []ServiceCheck {
 	project, problem := loadComposeProject(composePath)
 	if problem != nil {
@@ -138,8 +134,8 @@ func CheckFile(composePath, service string) []ServiceCheck {
 	if len(checks) == 0 {
 		return []ServiceCheck{{Problems: []Problem{{
 			Kind:    ProblemNoDeployableService,
-			Message: fmt.Sprintf("no service in %s references IMAGE_TAG or carries a rollhook label, so RollHook has nothing to deploy", composePath),
-			Hint:    "set the service's image to ${IMAGE_TAG:-<repository>:<tag>}, or pass --service to check one service",
+			Message: fmt.Sprintf("no service in %s carries a rollhook label or references IMAGE_TAG, so RollHook has nothing to deploy", composePath),
+			Hint:    "add the label rollhook.allowed_repos=<org>/<repo> to the service, or pass --service to check one service",
 		}}}}
 	}
 	return checks
@@ -186,73 +182,6 @@ func loadComposeProject(composePath string) (*types.Project, *Problem) {
 	return project, nil
 }
 
-// bareVariable matches a variable an image field names with no default, or with an empty one: $NAME, ${NAME},
-// ${NAME:-} or ${NAME-}.
-var bareVariable = regexp.MustCompile(`\$(?:\{([A-Za-z_][A-Za-z0-9_]*)(?::?-)?\}|([A-Za-z_][A-Za-z0-9_]*))`)
-
-// unsetImageProblem reports an image field that an unset variable leaves without a repository: compose substitutes a
-// blank string, so "${REGISTRY}/app:v1" with REGISTRY unset resolves to "/app:v1". A variable inside an IMAGE_TAG
-// default is not judged: RollHook sets IMAGE_TAG at every deploy, so the default names the image only before the first
-// one. IMAGE_TAG itself is never reported.
-func unsetImageProblem(composePath, service string, project *types.Project, image string) *Problem {
-	if hasRepository(image) {
-		return nil
-	}
-	raw := rawImage(composePath, service)
-	var unset []string
-	for _, loc := range bareVariable.FindAllStringSubmatchIndex(raw, -1) {
-		if inImageTagFallback(raw, loc[0]) {
-			continue
-		}
-		name := ""
-		for group := 1; group <= 2; group++ {
-			if loc[2*group] >= 0 {
-				name = raw[loc[2*group]:loc[2*group+1]]
-			}
-		}
-		if project.Environment[name] != "" || name == "IMAGE_TAG" || slices.Contains(unset, name) {
-			continue
-		}
-		unset = append(unset, name)
-	}
-	if len(unset) == 0 {
-		return nil
-	}
-	return &Problem{
-		Kind:    ProblemImageUnset,
-		Message: fmt.Sprintf("image %q has no repository: %s not set or empty", image, strings.Join(unset, ", ")),
-		Hint:    "set the variable in the app's .env, or give it a default: ${" + unset[0] + ":-<repository>:<tag>}",
-	}
-}
-
-// inImageTagFallback reports whether position pos of raw lies inside an IMAGE_TAG default, braces included.
-func inImageTagFallback(raw string, pos int) bool {
-	for _, start := range imageTagDefault.FindAllStringIndex(raw, -1) {
-		depth := 0
-		for i := start[0] + 1; i < len(raw); i++ {
-			switch raw[i] {
-			case '{':
-				depth++
-			case '}':
-				depth--
-			}
-			if depth == 0 {
-				if pos >= start[0] && pos <= i {
-					return true
-				}
-				break
-			}
-		}
-	}
-	return false
-}
-
-// hasRepository reports whether a resolved image names a repository, as opposed to an empty string or one that
-// starts with the separator of a missing repository.
-func hasRepository(image string) bool {
-	return image != "" && !strings.HasPrefix(image, "/") && !strings.HasPrefix(image, ":") && !strings.HasPrefix(image, "@")
-}
-
 func checkLoadedService(composePath string, project *types.Project, service string) []Problem {
 	svc, err := project.GetService(service)
 	if err != nil {
@@ -286,20 +215,6 @@ func checkLoadedService(composePath string, project *types.Project, service stri
 		})
 	}
 
-	// Check raw YAML (before variable substitution) that the image field references IMAGE_TAG.
-	// compose-go resolves ${IMAGE_TAG:-default} at load time, so svc.Image cannot be used here.
-	if svc.Image != "" {
-		if image := rawImage(composePath, service); image != "" && !strings.Contains(image, "IMAGE_TAG") {
-			problems = append(problems, Problem{
-				Kind:    ProblemImageTag,
-				Message: fmt.Sprintf("service image must reference IMAGE_TAG (got: %s)", image),
-				Hint:    fmt.Sprintf("set `image: ${IMAGE_TAG:-%s}` so a deploy can replace the image", image),
-			})
-		}
-	}
-	if problem := unsetImageProblem(composePath, service, project, svc.Image); problem != nil {
-		problems = append(problems, *problem)
-	}
 	return problems
 }
 

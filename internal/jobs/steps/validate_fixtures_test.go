@@ -22,11 +22,10 @@ func TestCheckService_Fixtures(t *testing.T) {
 		{"ports.yml", "web", []string{steps.ProblemPorts}},
 		{"container-name.yml", "web", []string{steps.ProblemContainerName}},
 		{"no-healthcheck.yml", "web", []string{steps.ProblemHealthcheck}},
-		{"hardcoded-image.yml", "web", []string{steps.ProblemImageTag}},
+		{"hardcoded-image.yml", "web", nil},
 		{"invalid.yml", "web", []string{steps.ProblemComposeInvalid}},
 		{"no-service.yml", "other", []string{steps.ProblemServiceNotFound}},
 		{"two-problems.yml", "web", []string{steps.ProblemPorts, steps.ProblemHealthcheck}},
-		{"unset-image.yml", "web", []string{steps.ProblemImageUnset}},
 	}
 	for _, tc := range cases {
 		t.Run(tc.file, func(t *testing.T) {
@@ -112,7 +111,7 @@ services:
 	for _, p := range checks[0].Problems {
 		kinds[p.Kind] = true
 	}
-	if !kinds[steps.ProblemImageTag] || !kinds[steps.ProblemHealthcheck] {
+	if len(kinds) != 1 || !kinds[steps.ProblemHealthcheck] {
 		t.Errorf("problems = %+v", checks[0].Problems)
 	}
 }

@@ -210,6 +210,19 @@ func TestDiscover_SymlinkedAppsDirKeepsTheConfiguredPath(t *testing.T) {
 	}
 }
 
+// A plain image line needs no IMAGE_TAG: the allowed_repos label marks the service, and the file's image is what runs.
+func TestDiscover_PlainImageWithTheLabelIsFound(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "shop", "compose.yml"), "services:\n  web:\n    image: ghcr.io/org/shop:1\n    labels:\n      - rollhook.allowed_repos=org/shop\n")
+	got, err := discoverFromFiles(t, root, "ghcr.io/org/shop", steps.Target{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Service != "web" || got.ImageRef != "ghcr.io/org/shop:1" || !got.FromFile {
+		t.Errorf("got %+v", got)
+	}
+}
+
 func TestDiscover_ImageTagWithoutADefaultIsIgnored(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, filepath.Join(root, "shop", "compose.yml"), "services:\n  web:\n    image: ghcr.io/org/shop:${IMAGE_TAG}\n")

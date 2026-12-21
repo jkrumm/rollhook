@@ -16,6 +16,7 @@ import (
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
+	"go.yaml.in/yaml/v4"
 
 	"github.com/jkrumm/rollhook/internal/db"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
@@ -42,20 +43,21 @@ var (
 	stopGraceDefault = 10 * time.Second
 )
 
-// composeRunner runs `docker-compose <args...>` in dir and returns the combined output.
-type composeRunner func(ctx context.Context, dir string, args ...string) ([]byte, error)
+// composeRunner runs `docker-compose <args...>` in dir and returns the combined output. env is added to the
+// allow-listed environment of the call, as KEY=VALUE.
+type composeRunner func(ctx context.Context, dir string, env []string, args ...string) ([]byte, error)
 
 // runCompose is the production composeRunner. It passes only an allow-listed
 // environment so RollHook's own VERSION/PORT/DATA_DIR never shadow the app's .env.
 // A call lasts at most composeTimeout. When that or ctx ends it, compose gets SIGTERM
 // to stop what it started, and is killed composeWaitDelay later if it is still there.
-func runCompose(ctx context.Context, dir string, args ...string) ([]byte, error) {
+func runCompose(ctx context.Context, dir string, env []string, args ...string) ([]byte, error) {
 	// The standalone Compose binary: the image holds no Docker CLI, and Compose talks to the daemon itself.
 	cctx, cancel := context.WithTimeout(ctx, composeTimeout)
 	defer cancel()
 	cmd := exec.CommandContext(cctx, "docker-compose", args...)
 	cmd.Dir = dir
-	cmd.Env = composeEnv(os.Environ())
+	cmd.Env = append(composeEnv(os.Environ()), env...)
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
 	cmd.WaitDelay = composeWaitDelay
 	out, err := cmd.CombinedOutput()
@@ -116,19 +118,18 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, comp
 	}
 
 	scaleCount := scaleTarget(len(oldIDs))
-	logFn(fmt.Sprintf("[rollout] Scaling %s: %d→%d (IMAGE_TAG=%s)", service, len(oldIDs), scaleCount, imageTag))
+	logFn(fmt.Sprintf("[rollout] Scaling %s: %d→%d (%s)", service, len(oldIDs), scaleCount, imageTag))
 
-	// Write IMAGE_TAG into a job-scoped temp env file — never touch the user's .env.
-	// Docker Compose v2 --env-file replaces the auto-loaded .env entirely, so we read
-	// the user's .env (if present), merge IMAGE_TAG in, and write a temp file. This
-	// preserves all the user's existing variables while overriding IMAGE_TAG.
-	tmpEnv, err := writeTempEnv(cwd, imageTag)
+	// The new image goes in an override file in a private temp directory, merged after the app's own file: Compose
+	// keeps the first file's directory, project name and .env, so the app's variables and secrets are read where they
+	// are and never copied. The override holds the image reference and nothing else.
+	overrideDir, overridePath, err := writeOverride(service, imageTag)
 	if err != nil {
-		return fmt.Errorf("rollout: prepare env file: %w", err)
+		return fmt.Errorf("rollout: prepare image override: %w", err)
 	}
 	defer func() {
-		if removeErr := os.Remove(tmpEnv); removeErr != nil {
-			logFn(fmt.Sprintf("[rollout] Warning: failed to remove temp env file: %s", removeErr))
+		if removeErr := os.RemoveAll(overrideDir); removeErr != nil {
+			logFn(fmt.Sprintf("[rollout] Warning: failed to remove the override directory: %s", removeErr))
 		}
 	}()
 
@@ -152,9 +153,11 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, comp
 	// with --no-deps keeps compose off the rest of the project: a bare `up`
 	// creates and starts every sibling, so one broken sibling would fail this deploy.
 	scaleCtx, scaleSpan := telemetry.StartSpan(ctx, "scale up", attribute.Int("replicas.from", len(oldIDs)), attribute.Int("replicas.to", scaleCount))
-	out, err := compose(scaleCtx, cwd,
+	// IMAGE_TAG is also set for the call, so a file written with `image: ${IMAGE_TAG:-...}` resolves it to the same
+	// image for its other uses.
+	out, err := compose(scaleCtx, cwd, []string{"IMAGE_TAG=" + imageTag},
 		"-f", composePath,
-		"--env-file", tmpEnv,
+		"-f", overridePath,
 		"up", "-d", "--no-deps", "--no-recreate", "--pull", "never",
 		"--scale", fmt.Sprintf("%s=%d", service, scaleCount),
 		service,
@@ -577,56 +580,21 @@ func findNewContainers(ctx context.Context, cli dockerpkg.API, project, service 
 	return result, nil
 }
 
-// writeTempEnv reads the user's .env (if present), merges IMAGE_TAG, and writes
-// a temp file. Returns the temp file path; caller is responsible for removing it.
-func writeTempEnv(cwd, imageTag string) (string, error) {
-	content := ""
-	dotEnvPath := filepath.Join(cwd, ".env")
-	if data, err := os.ReadFile(dotEnvPath); err == nil {
-		content = string(data)
-	} else if !os.IsNotExist(err) {
-		return "", fmt.Errorf("reading .env: %w", err)
-	}
-
-	merged := setEnvLine(content, "IMAGE_TAG", imageTag)
-
-	f, err := os.CreateTemp("", "rollhook-*.env")
+// writeOverride writes a Compose override that sets the image of service to imageTag into a new directory only the
+// server's user can enter. It returns the directory, which the caller removes, and the file's path.
+func writeOverride(service, imageTag string) (dir, path string, err error) {
+	doc, err := yaml.Marshal(map[string]any{"services": map[string]any{service: map[string]string{"image": imageTag}}})
 	if err != nil {
-		return "", err
+		return "", "", err
 	}
-	defer f.Close()
-	if _, err := f.WriteString(merged); err != nil {
-		os.Remove(f.Name())
-		return "", err
+	dir, err = os.MkdirTemp("", "rollhook-override-*")
+	if err != nil {
+		return "", "", err
 	}
-	return f.Name(), nil
-}
-
-// setEnvLine merges KEY=VALUE into .env file content.
-// Replaces the last occurrence of KEY= if present, appends otherwise.
-// Preserves the file's trailing-newline convention.
-func setEnvLine(content, key, value string) string {
-	keyPrefix := key + "="
-	newLine := key + "=" + value
-	lines := strings.Split(content, "\n")
-
-	lastIdx := -1
-	for i, line := range lines {
-		if strings.HasPrefix(line, keyPrefix) {
-			lastIdx = i
-		}
+	path = filepath.Join(dir, "override.yml")
+	if err := os.WriteFile(path, doc, 0o600); err != nil {
+		_ = os.RemoveAll(dir)
+		return "", "", err
 	}
-	if lastIdx >= 0 {
-		lines[lastIdx] = newLine
-		return strings.Join(lines, "\n")
-	}
-
-	// Append, preserving the file's trailing-newline convention.
-	if content == "" {
-		return newLine
-	}
-	if strings.HasSuffix(content, "\n") {
-		return content + newLine + "\n"
-	}
-	return content + "\n" + newLine
+	return dir, path, nil
 }
