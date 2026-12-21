@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 
+	"github.com/jkrumm/rollhook/internal/cli"
 	"github.com/jkrumm/rollhook/internal/server"
 )
 
@@ -37,9 +38,9 @@ func run(args []string, stdout, stderr io.Writer) int {
 	case "token":
 		return runToken(args[1:], stdout, stderr)
 	case "health":
-		return runHealth(args[1:], stderr)
+		return cli.Health(args[1:], stderr)
 	case "status", "deploy", "rollback", "validate", "jobs", "logs", "verify", "version":
-		return runClient(args[0], args[1:], stdout, stderr)
+		return cli.Main(args[0], args[1:], version, stdout, stderr)
 	case "help", "-h", "--help":
 		fmt.Fprintf(stdout, "%s", usage)
 		return 0

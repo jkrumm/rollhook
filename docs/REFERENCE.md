@@ -85,7 +85,7 @@ Keep **container and reverse-proxy healthchecks on `/health`**. Failing a contai
 
 ## Command line, every verb
 
-The `rollhook` binary is also the client: the same file runs the server (`rollhook serve`) and asks one (`rollhook status`). It reads the server from `ROLLHOOK_URL` and a token from `ROLLHOOK_TOKEN` (an access token, see above; `ROLLHOOK_SECRET` works too). There is no config file and no login. Releases attach `rollhook_<os>_<arch>.tar.gz` for `darwin_arm64`, `linux_amd64` and `linux_arm64` and a `checksums.txt` to the GitHub Release; the binary is static.
+The `rollhook` binary of the server image is also the client: it runs the server (`rollhook serve`) and asks one (`rollhook status`). The release archives hold the client alone (`cmd/rollhook-cli`, a test holds the server's database, Docker client and telemetry out of its imports): every verb but `serve` and `token`, which answer that they run in the server container. It reads the server from `ROLLHOOK_URL` and a token from `ROLLHOOK_TOKEN` (an access token, see above; `ROLLHOOK_SECRET` works too). There is no config file and no login. Releases attach `rollhook_<os>_<arch>.tar.gz` for `darwin_arm64`, `linux_amd64` and `linux_arm64` and a `checksums.txt` to the GitHub Release; the binaries are static.
 
 ```bash
 export ROLLHOOK_URL=https://rollhook.example.com

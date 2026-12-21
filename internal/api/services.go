@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/jkrumm/rollhook/internal/composecheck"
 	"github.com/jkrumm/rollhook/internal/db"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 	jobspkg "github.com/jkrumm/rollhook/internal/jobs"
@@ -26,7 +27,7 @@ const (
 	labelProject     = "com.docker.compose.project"
 	labelService     = "com.docker.compose.service"
 	labelConfigFiles = "com.docker.compose.project.config_files"
-	labelAllowedRepo = steps.LabelAllowedRepos
+	labelAllowedRepo = composecheck.LabelAllowedRepos
 
 	// serviceJobHistory bounds the jobs read per service for last_job and rollback_to.
 	serviceJobHistory = 100
@@ -387,7 +388,7 @@ func deployable(group []dockerpkg.Container, composePath, service string) bool {
 			return true
 		}
 	}
-	return composePath != "" && steps.ComposeServiceUsesImageTag(composePath, service)
+	return composePath != "" && composecheck.ComposeServiceUsesImageTag(composePath, service)
 }
 
 // isReplica reports whether a container runs or is on its way to run.

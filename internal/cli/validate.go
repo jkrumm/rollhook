@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"path/filepath"
 
-	"github.com/jkrumm/rollhook/internal/jobs/steps"
+	"github.com/jkrumm/rollhook/internal/composecheck"
 )
 
 // ValidatedService is what validate reports for one service of the file.
@@ -43,7 +43,7 @@ func runValidate(_ context.Context, env *Env, args []string) error {
 
 	res := ValidateResult{File: path, OK: true, Services: []ValidatedService{}}
 	total := 0
-	for _, check := range steps.CheckFile(path, service) {
+	for _, check := range composecheck.CheckFile(path, service) {
 		vs := ValidatedService{Service: check.Service, OK: len(check.Problems) == 0, Problems: []Problem{}}
 		for _, pr := range check.Problems {
 			vs.Problems = append(vs.Problems, Problem{Kind: pr.Kind, Message: pr.Message, Hint: pr.Hint})

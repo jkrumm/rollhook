@@ -182,17 +182,6 @@ func TestRollout_ReplicasWaitInParallel(t *testing.T) {
 	}
 }
 
-func TestRunCompose_DropsRollHookEnv(t *testing.T) {
-	got := composeEnv([]string{
-		"PATH=/bin", "HOME=/root", "VERSION=1.2.3", "PORT=7700", "DATA_DIR=/data",
-		"DOCKER_HOST=unix:///x", "XDG_CONFIG_HOME=/c", "ROLLHOOK_SECRET=s", "LC_ALL=C", "noequals",
-	})
-	want := []string{"PATH=/bin", "HOME=/root", "DOCKER_HOST=unix:///x", "XDG_CONFIG_HOME=/c", "LC_ALL=C"}
-	if !slices.Equal(got, want) {
-		t.Errorf("composeEnv = %v, want %v", got, want)
-	}
-}
-
 func TestRollout_DrainDelay(t *testing.T) {
 	fastTiming(t)
 	const delay = 150 * time.Millisecond
