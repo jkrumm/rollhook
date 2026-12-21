@@ -110,7 +110,7 @@ rollhook verify web --sha 9f2c1ab ; echo $?      # 0 when that commit runs healt
 
 **For agents.** The surface is built to be driven without a human:
 
-- **Tokens.** `rollhook token create --scope read|operate` mints one inside the server container. `read` may use `status`, `jobs`, `logs` and `verify`; `operate` may also `deploy` an image that is already on the host and `rollback`. Neither can push or call `/auth/token`. A token is signed with `ROLLHOOK_SECRET`, has no expiry and is not stored: rotating the secret revokes every one.
+- **Tokens.** `rollhook token create --scope read|operate` mints one inside the server container. `read` may use `status`, `jobs`, `logs`, `verify` and `deploy --dry-run`; `operate` may also `deploy` an image that is already on the host and `rollback`. Neither can push or call `/auth/token`. A token is signed with `ROLLHOOK_SECRET`, has no expiry and is not stored: rotating the secret revokes every one.
 - **JSON.** Every verb takes `--format json|plain` (JSON when the output is not a terminal). Data goes to stdout; an error is one line on stderr that ends with the next command to run.
 - **Exit codes.**
 
