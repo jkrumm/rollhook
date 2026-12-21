@@ -1,5 +1,7 @@
 title: "Log streams survive silent phases and a waiting deploy call stops polling"
 prio: 55
+issue: 9113
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". A job's log stream writes nothing during a long pull or while queued, so a proxy with an idle limit cuts rollhook logs --follow. A synchronous deploy call reads the database every 200 ms while it waits.
