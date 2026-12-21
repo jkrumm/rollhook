@@ -16,7 +16,7 @@ import (
 // worker then runs the job queued behind it.
 func TestRun_ADeadlineFailsAHungJobAndTheNextOneRuns(t *testing.T) {
 	var calls atomic.Int32
-	hung := func(ctx context.Context, _ dockerpkg.API, _, _, _, _ string, _, _ int, _ func(string), _ steps.ReportFunc) error {
+	hung := func(ctx context.Context, _ dockerpkg.API, _, _, _, _ string, _, _ int, _ func(string), _ steps.Hooks) error {
 		if calls.Add(1) > 1 {
 			return nil
 		}

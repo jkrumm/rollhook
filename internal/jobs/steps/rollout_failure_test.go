@@ -34,7 +34,7 @@ func rolloutWithReport(t *testing.T, f *dockertest.Fake, timeoutMS int, rc *repo
 		add(f, "new1", "running")
 		return nil, nil
 	}
-	return rollout(context.Background(), f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", timeoutMS, 0, func(string) {}, rc.report)
+	return rollout(context.Background(), f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", timeoutMS, 0, func(string) {}, Hooks{Report: rc.report})
 }
 
 func failError(t *testing.T, err error) *FailError {
@@ -116,7 +116,7 @@ func TestRollout_FailureKinds(t *testing.T) {
 		compose := func(context.Context, string, ...string) ([]byte, error) {
 			return []byte("no such image"), errors.New("exit 1")
 		}
-		err := rollout(context.Background(), f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 100, 0, func(string) {}, nil)
+		err := rollout(context.Background(), f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 100, 0, func(string) {}, Hooks{})
 		if fe := failError(t, err); fe.Kind != db.FailureComposeUpFailed {
 			t.Errorf("kind = %q, want compose_up_failed", fe.Kind)
 		}
@@ -126,7 +126,7 @@ func TestRollout_FailureKinds(t *testing.T) {
 		f := newFake()
 		add(f, "old1", "running")
 		compose := func(context.Context, string, ...string) ([]byte, error) { return nil, nil }
-		err := rollout(context.Background(), f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 100, 0, func(string) {}, nil)
+		err := rollout(context.Background(), f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 100, 0, func(string) {}, Hooks{})
 		if fe := failError(t, err); fe.Kind != db.FailureComposeUpFailed {
 			t.Errorf("kind = %q, want compose_up_failed", fe.Kind)
 		}

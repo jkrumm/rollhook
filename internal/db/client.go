@@ -53,12 +53,12 @@ func Open(dataDir string) (*sql.DB, error) {
 	return database, nil
 }
 
-// schemaVersion is the PRAGMA user_version of the current schema.
-const schemaVersion = 1
+// schemaVersion is the PRAGMA user_version of the current schema. Version 2 added jobs.rollout.
+const schemaVersion = 2
 
 // migrate brings the database to schemaVersion. A database without a version is either new
-// (CREATE TABLE builds the whole table) or one from before versions existed, which may lack
-// columns the table later gained: upgradeLegacyJobs adds them.
+// (CREATE TABLE builds the whole table) or one from before versions existed; that one and one of an
+// older version may lack columns the table later gained: addMissingColumns adds them.
 func migrate(db *sql.DB) error {
 	ctx := context.Background()
 	var version int
@@ -81,13 +81,14 @@ func migrate(db *sql.DB) error {
 			error        TEXT,
 			failure      TEXT,
 			trace_id     TEXT,
+			rollout      TEXT,
 			created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			updated_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 		)
 	`); err != nil {
 		return fmt.Errorf("create jobs table: %w", err)
 	}
-	if err := upgradeLegacyJobs(ctx, db); err != nil {
+	if err := addMissingColumns(ctx, db); err != nil {
 		return err
 	}
 	if _, err := db.ExecContext(ctx,
@@ -101,17 +102,18 @@ func migrate(db *sql.DB) error {
 	return nil
 }
 
-// legacyColumns are the columns a jobs table created before user_version may lack, with their definitions.
-var legacyColumns = []struct{ name, def string }{
+// laterColumns are the columns an older jobs table may lack, with their definitions.
+var laterColumns = []struct{ name, def string }{
 	{"compose_path", "TEXT"},
 	{"service", "TEXT"},
 	{"trigger", "TEXT NOT NULL DEFAULT 'deploy'"},
 	{"failure", "TEXT"},
 	{"trace_id", "TEXT"},
+	{"rollout", "TEXT"},
 }
 
-// upgradeLegacyJobs adds the columns of legacyColumns that the jobs table lacks.
-func upgradeLegacyJobs(ctx context.Context, db *sql.DB) error {
+// addMissingColumns adds the columns of laterColumns that the jobs table lacks.
+func addMissingColumns(ctx context.Context, db *sql.DB) error {
 	rows, err := db.QueryContext(ctx, "PRAGMA table_info(jobs)")
 	if err != nil {
 		return fmt.Errorf("PRAGMA table_info: %w", err)
@@ -141,7 +143,7 @@ func upgradeLegacyJobs(ctx context.Context, db *sql.DB) error {
 		return err
 	}
 
-	for _, col := range legacyColumns {
+	for _, col := range laterColumns {
 		if have[col.name] {
 			continue
 		}

@@ -38,7 +38,7 @@ import (
 
 // The shutdown fits the reference stack's `stop_grace_period: 3m` (compose.yml): Docker
 // SIGKILLs the process when it runs past that, and a kill in the middle of a rollout
-// leaves the old and the new containers running. 3 + 120 + 40 + 10 + 5 = 178 s of 180 s.
+// leaves the old and the new containers running until the next start (jobs.Reconcile). 3 + 120 + 40 + 10 + 5 = 178 s of 180 s.
 // These constants are the one place the budget is written down; TestShutdownFitsTheGracePeriod
 // holds their sum under the grace period.
 const (
@@ -99,6 +99,8 @@ type Params struct {
 	// Traced puts a server span around each request that is not a probe or a push chunk.
 	Traced  bool
 	Timings Timings
+	// Interrupted are the rollouts a crash cut off; they are cleaned up before the first deploy runs.
+	Interrupted []db.InterruptedRollout
 }
 
 // Server is the HTTP server with the executor and the push receiver behind it.
@@ -127,6 +129,8 @@ func New(p Params) (*Server, error) {
 		cancelJobs()
 		return nil, err
 	}
+
+	exec.Reconcile(p.Interrupted)
 
 	handler := routes(p, exec, rc)
 	if p.Traced {

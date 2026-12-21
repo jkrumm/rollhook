@@ -21,27 +21,12 @@ import {
   pollJobUntilDone,
   REGISTRY_HOST,
   rollhookContainer,
+  serverUp,
+  waitFor,
 } from '../setup/fixtures.ts'
 
 const UNHEALTHY_IMAGE = `${REGISTRY_HOST}/${HELLO_IMAGE}:v-unhealthy`
 const GRACE_MS = 180_000
-
-async function waitFor(what: string, ok: () => boolean | Promise<boolean>, timeoutMs: number) {
-  const deadline = Date.now() + timeoutMs
-  while (Date.now() < deadline) {
-    if (await ok()) return
-    await new Promise((resolve) => setTimeout(resolve, 250))
-  }
-  throw new Error(`${what} did not happen within ${timeoutMs} ms`)
-}
-
-const up = async (): Promise<boolean> => {
-  try {
-    return (await fetch(`${BASE_URL}/health`)).ok
-  } catch {
-    return false
-  }
-}
 
 describe('docker stop in the middle of a rollout', () => {
   it('finishes inside the grace period and leaves exactly one replica after the restart', async () => {
@@ -68,7 +53,7 @@ describe('docker stop in the middle of a rollout', () => {
     expect(exitCode).toBe('0') // exited by itself, not SIGKILLed (137)
 
     execFileSync('docker', ['start', container], { stdio: 'ignore' })
-    await waitFor('RollHook to come back', up, 60_000)
+    await waitFor('RollHook to come back', serverUp, 60_000)
 
     const job: JobResult = await pollJobUntilDone(job_id)
     expect(job.status).toBe('failed')

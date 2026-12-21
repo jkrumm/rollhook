@@ -3,6 +3,7 @@ package db
 import (
 	"context"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -206,14 +207,15 @@ func (s *Store) UpdateStatus(id string, status JobStatus, errMsg *string) error 
 }
 
 // UpdateOutcome sets a job's status, error message and failure in one write, so
-// a reader that sees the job failed sees why.
+// a reader that sees the job failed sees why. It drops the stored rollout: a job
+// that reports its outcome leaves nothing to clean up.
 func (s *Store) UpdateOutcome(id string, status JobStatus, errMsg *string, failure *Failure) error {
 	col, err := failureJSON(failure)
 	if err != nil {
 		return err
 	}
 	_, err = s.db.ExecContext(context.Background(),
-		`UPDATE jobs SET status = ?, error = ?, failure = ?, updated_at = ? WHERE id = ?`,
+		`UPDATE jobs SET status = ?, error = ?, failure = ?, rollout = NULL, updated_at = ? WHERE id = ?`,
 		status, errMsg, col, time.Now().UTC().Format(time.RFC3339), id,
 	)
 	return err
@@ -225,6 +227,40 @@ func (s *Store) UpdateDiscovery(id string, composePath, service string) error {
 		`UPDATE jobs SET compose_path = ?, service = ?, updated_at = ? WHERE id = ?`,
 		composePath, service, time.Now().UTC().Format(time.RFC3339), id,
 	)
+	return err
+}
+
+// Rollout is what a job's rollout replaces, stored before it creates a container,
+// so a start after a crash can tell the old containers from the new ones. It stays
+// on the row until the job has an outcome or the cleanup after a crash is done.
+type Rollout struct {
+	Project string `json:"project"`
+	Service string `json:"service"`
+	// Containers are the IDs of the service's containers that ran before the rollout.
+	Containers []string `json:"containers"`
+	// Draining is set once the new containers are healthy and the old ones are being stopped.
+	Draining bool `json:"draining,omitempty"`
+}
+
+// InterruptedRollout is the rollout of a job that a crash cut off.
+type InterruptedRollout struct {
+	JobID string
+	Rollout
+}
+
+// UpdateRollout stores how far a job's rollout is.
+func (s *Store) UpdateRollout(id string, r Rollout) error {
+	raw, err := json.Marshal(r)
+	if err != nil {
+		return fmt.Errorf("encode rollout: %w", err)
+	}
+	_, err = s.db.ExecContext(context.Background(), `UPDATE jobs SET rollout = ? WHERE id = ?`, string(raw), id)
+	return err
+}
+
+// ClearRollout drops a job's stored rollout once its cleanup is done.
+func (s *Store) ClearRollout(id string) error {
+	_, err := s.db.ExecContext(context.Background(), `UPDATE jobs SET rollout = NULL WHERE id = ?`, id)
 	return err
 }
 
@@ -295,8 +331,10 @@ func parseTime(s string) time.Time {
 
 // MarkInterruptedJobsFailed transitions jobs left 'running' or 'queued' to
 // 'failed'. Called on startup: the queue is in-memory, so neither state can
-// survive a restart. Failures are logged, not returned, so startup proceeds.
-func (s *Store) MarkInterruptedJobsFailed() {
+// survive a restart. It returns the rollouts that are still stored, for the
+// caller to clean up: those of the jobs it failed, and one whose cleanup an
+// earlier start did not finish. Errors are logged, not returned, so startup proceeds.
+func (s *Store) MarkInterruptedJobsFailed() []InterruptedRollout {
 	var total int64
 	for _, from := range []struct {
 		status  JobStatus
@@ -308,7 +346,7 @@ func (s *Store) MarkInterruptedJobsFailed() {
 		col, err := failureJSON(&Failure{Kind: FailureInterrupted, Message: from.message, Hint: InterruptedHint})
 		if err != nil {
 			slog.Error("mark interrupted jobs failed", "err", err)
-			return
+			return nil
 		}
 		res, err := s.db.ExecContext(context.Background(),
 			`UPDATE jobs SET status = 'failed', error = ?, failure = ?, updated_at = CURRENT_TIMESTAMP WHERE status = ?`,
@@ -316,7 +354,7 @@ func (s *Store) MarkInterruptedJobsFailed() {
 		)
 		if err != nil {
 			slog.Error("mark interrupted jobs failed", "err", err)
-			return
+			return nil
 		}
 		n, _ := res.RowsAffected()
 		total += n
@@ -324,6 +362,33 @@ func (s *Store) MarkInterruptedJobsFailed() {
 	if total > 0 {
 		slog.Warn("marked interrupted jobs failed", "count", total)
 	}
+	rollouts, err := s.storedRollouts()
+	if err != nil {
+		slog.Error("read interrupted rollouts: their containers are left alone", "err", err)
+	}
+	return rollouts
+}
+
+func (s *Store) storedRollouts() ([]InterruptedRollout, error) {
+	rows, err := s.db.QueryContext(context.Background(), `SELECT id, rollout FROM jobs WHERE rollout IS NOT NULL ORDER BY rowid`)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var rollouts []InterruptedRollout
+	for rows.Next() {
+		var r InterruptedRollout
+		var raw []byte
+		if err := rows.Scan(&r.JobID, &raw); err != nil {
+			return nil, err
+		}
+		if err := json.Unmarshal(raw, &r.Rollout); err != nil {
+			slog.Error("unreadable rollout: its containers are left alone", "job", r.JobID, "err", err)
+			continue
+		}
+		rollouts = append(rollouts, r)
+	}
+	return rollouts, rows.Err()
 }
 
 // --- Log file helpers ---

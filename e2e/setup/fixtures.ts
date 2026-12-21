@@ -60,6 +60,40 @@ export const APP_NAME = names.helloImage
 // Docker Compose names containers as <project>-<service>-<index>, e.g. hello-<id>-hello-world-1.
 const CONTAINER_NAME_FILTER = `${names.helloProject}-hello-world`
 
+// IDs of the running hello-world containers, sorted.
+export function helloContainers(): string[] {
+  return execFileSync(
+    'docker',
+    ['ps', '--filter', `name=${CONTAINER_NAME_FILTER}`, '--format', '{{.ID}}'],
+    { encoding: 'utf-8' },
+  )
+    .split('\n')
+    .filter(Boolean)
+    .sort()
+}
+
+export async function waitFor(
+  what: string,
+  ok: () => boolean | Promise<boolean>,
+  timeoutMs: number,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs
+  while (Date.now() < deadline) {
+    if (await ok()) return
+    await new Promise((resolve) => setTimeout(resolve, 250))
+  }
+  throw new Error(`${what} did not happen within ${timeoutMs} ms`)
+}
+
+// Whether the stack's RollHook answers /health.
+export async function serverUp(): Promise<boolean> {
+  try {
+    return (await fetch(`${BASE_URL}/health`)).ok
+  } catch {
+    return false
+  }
+}
+
 // Count running containers whose name starts with the given prefix.
 export function getContainerCount(nameFilter: string = CONTAINER_NAME_FILTER): number {
   try {

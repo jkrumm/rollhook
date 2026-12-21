@@ -73,7 +73,7 @@ func newDeployFixture(t *testing.T, daemon bool, rollout rolloutFunc) *deployFix
 	return f
 }
 
-func okRollout(context.Context, dockerpkg.API, string, string, string, string, int, int, func(string), steps.ReportFunc) error {
+func okRollout(context.Context, dockerpkg.API, string, string, string, string, int, int, func(string), steps.Hooks) error {
 	return nil
 }
 
@@ -268,7 +268,7 @@ func durationPoint(t *testing.T, rec *telemetrytest.Recorder) attribute.Set {
 func TestQueueDepthGauge(t *testing.T) {
 	rec := telemetrytest.Install(t)
 	started, release := make(chan struct{}), make(chan struct{})
-	f := newDeployFixture(t, true, func(context.Context, dockerpkg.API, string, string, string, string, int, int, func(string), steps.ReportFunc) error {
+	f := newDeployFixture(t, true, func(context.Context, dockerpkg.API, string, string, string, string, int, int, func(string), steps.Hooks) error {
 		close(started)
 		<-release
 		return nil
