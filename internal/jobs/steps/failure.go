@@ -30,10 +30,10 @@ func fail(kind db.FailureKind, err error) error {
 }
 
 const (
-	// containerLogTail is how many log lines of a container the rollback keeps.
-	containerLogTail = 200
-	// containerLogMaxBytes caps the kept log of one container.
-	containerLogMaxBytes = 64 << 10
+	// ContainerLogTail is how many log lines of a container the rollback keeps, and the default of GET /services/{project}/{service}/logs.
+	ContainerLogTail = 200
+	// ContainerLogMaxBytes caps the kept log of one container, and the output of one replica in GET /services/{project}/{service}/logs.
+	ContainerLogMaxBytes = 64 << 10
 )
 
 // reportBudget is the longest a rollback waits for the container reports; package
@@ -94,12 +94,12 @@ func readContainer(ctx context.Context, api dockerpkg.API, id string) ContainerR
 	} else {
 		r.State, r.ExitCode, r.HealthOutput = detail.State, detail.ExitCode, detail.HealthOutput
 	}
-	logs, err := api.ContainerLogs(ctx, id, containerLogTail)
+	logs, err := api.ContainerLogs(ctx, id, ContainerLogTail)
 	if err != nil {
 		problems = append(problems, fmt.Sprintf("reading logs: %s", err))
 	}
-	if len(logs) > containerLogMaxBytes {
-		logs = logs[len(logs)-containerLogMaxBytes:]
+	if len(logs) > ContainerLogMaxBytes {
+		logs = logs[len(logs)-ContainerLogMaxBytes:]
 	}
 	r.Logs = logs
 	r.Err = strings.Join(problems, "; ")

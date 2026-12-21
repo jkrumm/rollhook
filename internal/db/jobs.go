@@ -105,6 +105,19 @@ const (
 // Zero/empty values mean no filter; limit <= 0 defaults to DefaultListLimit and
 // a larger one is cut to MaxListLimit.
 func (s *Store) List(app, status string, limit int) ([]Job, error) {
+	return s.ListFiltered(JobFilter{App: app, Status: status}, limit)
+}
+
+// JobFilter narrows ListFiltered; an empty field keeps everything.
+type JobFilter struct {
+	App     string // image name
+	Status  string
+	Service string // Compose service discovery recorded on the job
+}
+
+// ListFiltered returns jobs newest first that match f. limit <= 0 defaults to DefaultListLimit, and it is capped at MaxListLimit.
+func (s *Store) ListFiltered(f JobFilter, limit int) ([]Job, error) {
+	app, status := f.App, f.Status
 	if limit <= 0 {
 		limit = DefaultListLimit
 	}
@@ -121,6 +134,10 @@ func (s *Store) List(app, status string, limit int) ([]Job, error) {
 	if status != "" {
 		conditions = append(conditions, "status = ?")
 		args = append(args, status)
+	}
+	if f.Service != "" {
+		conditions = append(conditions, "service = ?")
+		args = append(args, f.Service)
 	}
 	if len(conditions) > 0 {
 		query += " WHERE " + strings.Join(conditions, " AND ")

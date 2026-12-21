@@ -7,8 +7,10 @@
  */
 
 export type GetJobsParams = {
-  /** Filter by app name */
+  /** Filter by app name (the image name) */
   app?: string;
+  /** Filter by Compose service (the com.docker.compose.service label discovery recorded on the job) */
+  service?: string;
   /** Filter by status: queued, running, success, or failed */
   status?: string;
   /** Maximum results to return (default 50, at most 200) */

@@ -9,11 +9,12 @@ import (
 var jobStatuses = []string{"queued", "running", "success", "failed"}
 
 func runJobs(ctx context.Context, env *Env, args []string) error {
-	var app, status string
+	var app, service, status string
 	var limit int
-	p, err := env.parse("jobs", "jobs [--app <app>] [--status queued|running|success|failed] [--limit <n>] [--format json|plain]",
-		"rollhook jobs --app web --status failed --limit 5", args, func(fs *flag.FlagSet) {
-			fs.StringVar(&app, "app", "", "only jobs of this app")
+	p, err := env.parse("jobs", "jobs [--app <app>] [--service <name>] [--status queued|running|success|failed] [--limit <n>] [--format json|plain]",
+		"rollhook jobs --service web --status failed --limit 5", args, func(fs *flag.FlagSet) {
+			fs.StringVar(&app, "app", "", "only jobs of this app (the image name)")
+			fs.StringVar(&service, "service", "", "only jobs of this Compose service")
 			fs.StringVar(&status, "status", "", "only jobs with this status: "+strings.Join(jobStatuses, ", "))
 			fs.IntVar(&limit, "limit", 0, "at most this many jobs, newest first (the server's default is 50)")
 		})
@@ -33,7 +34,7 @@ func runJobs(ctx context.Context, env *Env, args []string) error {
 	if err != nil {
 		return err
 	}
-	jobs, err := c.jobs(ctx, app, status, limit)
+	jobs, err := c.jobs(ctx, jobsQuery{app: app, service: service, status: status, limit: limit})
 	if err != nil {
 		return env.fromError(err, "rollhook status")
 	}

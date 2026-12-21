@@ -441,6 +441,38 @@
         ],
         "type": "object"
       },
+      "ReplicaLogs": {
+        "additionalProperties": false,
+        "properties": {
+          "error": {
+            "description": "Why the output could not be read; lines is empty",
+            "type": "string"
+          },
+          "id": {
+            "description": "Short container ID (12 characters), as GET /services lists it",
+            "type": "string"
+          },
+          "lines": {
+            "description": "Output lines, oldest first, stdout and stderr merged",
+            "items": {
+              "type": "string"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "truncated": {
+            "description": "True when the 64 KB cap cut the output: the oldest lines are missing",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "lines"
+        ],
+        "type": "object"
+      },
       "RollbackInputBody": {
         "additionalProperties": false,
         "properties": {
@@ -654,6 +686,42 @@
         "required": [
           "kind",
           "hint"
+        ],
+        "type": "object"
+      },
+      "ServiceLogs": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/ServiceLogs.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "project": {
+            "type": "string"
+          },
+          "replicas": {
+            "description": "Newest replica first; none while the service is stopped or not deployed",
+            "items": {
+              "$ref": "#/components/schemas/ReplicaLogs"
+            },
+            "type": [
+              "array",
+              "null"
+            ]
+          },
+          "service": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "project",
+          "service",
+          "replicas"
         ],
         "type": "object"
       },
@@ -926,16 +994,26 @@
     },
     "/jobs": {
       "get": {
-        "description": "Returns deployment jobs ordered newest-first. Supports optional filters by app name and status. Default limit is 50, at most 200.",
+        "description": "Returns deployment jobs ordered newest-first. Supports optional filters by app name (the image name), Compose service and status. Default limit is 50, at most 200.",
         "operationId": "get-jobs",
         "parameters": [
           {
-            "description": "Filter by app name",
+            "description": "Filter by app name (the image name)",
             "explode": false,
             "in": "query",
             "name": "app",
             "schema": {
-              "description": "Filter by app name",
+              "description": "Filter by app name (the image name)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by Compose service (the com.docker.compose.service label discovery recorded on the job)",
+            "explode": false,
+            "in": "query",
+            "name": "service",
+            "schema": {
+              "description": "Filter by Compose service (the com.docker.compose.service label discovery recorded on the job)",
               "type": "string"
             }
           },
@@ -1305,6 +1383,79 @@
           }
         ],
         "summary": "List the services RollHook can deploy",
+        "tags": [
+          "Services"
+        ]
+      }
+    },
+    "/services/{project}/{service}/logs": {
+      "get": {
+        "description": "Returns the last ?tail lines (default 200) of the output of each running replica of a deployable service, newest replica first, at most 64 KB each (truncated says so). 404 with the names of every deployable service when none matches, as GET /services does. A service with no running replica answers an empty replicas list: a failed rollout's own container output is GET /jobs/{id}/container-logs. The output is the app's own and can hold secrets: requires ROLLHOOK_SECRET or a read or operate access token; deploy tokens get 403. Environment variables and labels are never returned.",
+        "operationId": "get-service-logs",
+        "parameters": [
+          {
+            "description": "Compose project (com.docker.compose.project)",
+            "in": "path",
+            "name": "project",
+            "required": true,
+            "schema": {
+              "description": "Compose project (com.docker.compose.project)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Compose service (com.docker.compose.service)",
+            "in": "path",
+            "name": "service",
+            "required": true,
+            "schema": {
+              "description": "Compose service (com.docker.compose.service)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Lines of each replica to return, from the end",
+            "explode": false,
+            "in": "query",
+            "name": "tail",
+            "schema": {
+              "default": 200,
+              "description": "Lines of each replica to return, from the end",
+              "format": "int64",
+              "maximum": 10000,
+              "minimum": 1,
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ServiceLogs"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Read what the replicas of a service print",
         "tags": [
           "Services"
         ]

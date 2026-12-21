@@ -1,5 +1,5 @@
 // Package cli is the client side of the rollhook binary: the verbs status, deploy, rollback, validate,
-// jobs, logs, verify and version. All but validate talk to a RollHook server over its HTTP API.
+// jobs, logs, why, verify and version. All but validate talk to a RollHook server over its HTTP API.
 //
 // A verb reads ROLLHOOK_URL and ROLLHOOK_TOKEN from Env, never from a file. It writes its data to
 // Stdout (json, or plain text on a terminal), and on failure one line to Stderr that ends with the
@@ -40,8 +40,11 @@ const Usage = `  rollhook status [service]                           what runs: 
   rollhook rollback <service> [--to <tag>] [--wait] [--project]
                                                       go back to an earlier version still on the host
   rollhook validate <compose.yml> [--service <s>]     check a local compose file for a deploy; needs no server
-  rollhook jobs [--app --status --limit]              recent deploy jobs
-  rollhook logs <job-id> [--follow]                   a job's log
+  rollhook jobs [--app --service --status --limit]    recent deploy jobs
+  rollhook logs <job-id> [--follow | --container [--tail <n>]]
+                                                      a job's log, or the output of the container a failed rollout rolled back
+  rollhook logs --service <name> [--tail <n>]         what the running replicas of a service print
+  rollhook why <service>                              why the last deploy of a service failed: kind, hint, job log, container output
   rollhook verify <service> --sha <sha> [--wait [--timeout 5m]]
                                                       exit 0 when that commit runs healthy; --wait waits for its deploy
   rollhook version                                    this binary's version
@@ -62,6 +65,7 @@ var verbs = map[string]verb{
 	"validate": {runValidate},
 	"jobs":     {runJobs},
 	"logs":     {runLogs},
+	"why":      {runWhy},
 	"verify":   {runVerify},
 	"version":  {runVersion},
 }

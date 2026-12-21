@@ -7,8 +7,10 @@
  */
 import type {
   ErrorModel,
+  GetServiceLogsParams,
   GetServicesParams,
-  Service
+  Service,
+  ServiceLogs
 } from '../models';
 
 import { customInstance } from '../../client';
@@ -61,6 +63,60 @@ export const getGetServicesUrl = (params?: GetServicesParams,) => {
 export const getServices = async (params?: GetServicesParams, options?: Parameters<typeof customInstance>[1]): Promise<getServicesResponse> => {
 
   return customInstance<getServicesResponse>(getGetServicesUrl(params),
+  {
+    ...options,
+    method: 'GET'
+
+
+  }
+);}
+
+
+export type getServiceLogsResponse200 = {
+  data: ServiceLogs
+  status: 200
+}
+
+export type getServiceLogsResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type getServiceLogsResponseSuccess = (getServiceLogsResponse200) & {
+  headers: Headers;
+};
+export type getServiceLogsResponseError = (getServiceLogsResponseDefault) & {
+  headers: Headers;
+};
+
+export type getServiceLogsResponse = (getServiceLogsResponseSuccess | getServiceLogsResponseError)
+
+export const getGetServiceLogsUrl = (project: string,
+    service: string,
+    params?: GetServiceLogsParams,) => {
+  const normalizedParams = new URLSearchParams();
+
+  Object.entries(params || {}).forEach(([key, value]) => {
+
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
+
+  const stringifiedParams = normalizedParams.toString();
+
+  return stringifiedParams.length > 0 ? `/services/${project}/${service}/logs?${stringifiedParams}` : `/services/${project}/${service}/logs`
+}
+
+/**
+ * Returns the last ?tail lines (default 200) of the output of each running replica of a deployable service, newest replica first, at most 64 KB each (truncated says so). 404 with the names of every deployable service when none matches, as GET /services does. A service with no running replica answers an empty replicas list: a failed rollout's own container output is GET /jobs/{id}/container-logs. The output is the app's own and can hold secrets: requires ROLLHOOK_SECRET or a read or operate access token; deploy tokens get 403. Environment variables and labels are never returned.
+ * @summary Read what the replicas of a service print
+ */
+export const getServiceLogs = async (project: string,
+    service: string,
+    params?: GetServiceLogsParams, options?: Parameters<typeof customInstance>[1]): Promise<getServiceLogsResponse> => {
+
+  return customInstance<getServiceLogsResponse>(getGetServiceLogsUrl(project,service,params),
   {
     ...options,
     method: 'GET'

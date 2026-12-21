@@ -160,7 +160,7 @@ func (e *Env) printJob(format string, job Job) error {
 // follow streams a job's log through onLine until the server ends it, then reads the job. The job it
 // returns may still be running when the stream broke or was interrupted: the caller says so.
 func (e *Env) follow(ctx context.Context, c *Client, id string, onLine func(string)) (Job, error) {
-	_, err := c.streamLogs(ctx, id, onLine)
+	err := c.streamLogs(ctx, id, onLine)
 	var ne *networkError
 	if err != nil && !errors.As(err, &ne) {
 		return Job{}, e.fromError(err, "rollhook jobs")
