@@ -116,14 +116,28 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/logs"):
 		f.serveLogs(w, r, strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/jobs/"), "/logs"))
 	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/jobs/"):
+		// Like the server: an exact ID, else a prefix that one job starts with.
+		want := strings.TrimPrefix(r.URL.Path, "/jobs/")
 		f.mu.Lock()
-		j, ok := f.jobs[strings.TrimPrefix(r.URL.Path, "/jobs/")]
-		f.mu.Unlock()
-		if !ok {
-			http.Error(w, `{"detail":"job not found"}`, http.StatusNotFound)
-			return
+		var found []*Job
+		for id, j := range f.jobs {
+			if id == want {
+				found = []*Job{j}
+				break
+			}
+			if strings.HasPrefix(id, want) {
+				found = append(found, j)
+			}
 		}
-		writeJSON(w, j)
+		f.mu.Unlock()
+		switch len(found) {
+		case 0:
+			http.Error(w, `{"detail":"job not found"}`, http.StatusNotFound)
+		case 1:
+			writeJSON(w, found[0])
+		default:
+			http.Error(w, `{"detail":"2 jobs start with prefix"}`, http.StatusConflict)
+		}
 	case r.Method == http.MethodPost && r.URL.Path == "/rollback":
 		f.mu.Lock()
 		defer f.mu.Unlock()

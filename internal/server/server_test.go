@@ -369,8 +369,13 @@ func TestPruneLogs_RemovesOldLogsOnly(t *testing.T) {
 	if err := os.Chtimes(oldLog, past, past); err != nil {
 		t.Fatal(err)
 	}
+	sqlDB, err := db.Open(dataDir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { sqlDB.Close() })
 	buf := capture(t)
-	pruneLogs(dataDir, 1)
+	pruneLogs(db.NewStore(sqlDB), dataDir, 1)
 	if _, err := os.Stat(oldLog); !os.IsNotExist(err) {
 		t.Errorf("the old log is still there (%v)", err)
 	}

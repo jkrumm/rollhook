@@ -808,7 +808,7 @@
     },
     "/jobs": {
       "get": {
-        "description": "Returns deployment jobs ordered newest-first. Supports optional filters by app name and status. Default limit is 50.",
+        "description": "Returns deployment jobs ordered newest-first. Supports optional filters by app name and status. Default limit is 50, at most 200.",
         "operationId": "get-jobs",
         "parameters": [
           {
@@ -832,12 +832,12 @@
             }
           },
           {
-            "description": "Maximum results to return (default 50)",
+            "description": "Maximum results to return (default 50, at most 200)",
             "explode": false,
             "in": "query",
             "name": "limit",
             "schema": {
-              "description": "Maximum results to return (default 50)",
+              "description": "Maximum results to return (default 50, at most 200)",
               "format": "int64",
               "type": "integer"
             }
@@ -884,16 +884,16 @@
     },
     "/jobs/{id}": {
       "get": {
-        "description": "Returns a single deployment job by ID. Returns 404 if not found. compose_path and service are populated after discovery completes; error and failure are set only when status is failed; a deploy token does not receive failure.container.health_output.",
+        "description": "Returns a single deployment job by ID, or by a prefix of 4 or more characters: one match answers, several answer 409 naming each, none 404. compose_path and service are populated after discovery completes; error and failure are set only when status is failed; a deploy token does not receive failure.container.health_output.",
         "operationId": "get-job",
         "parameters": [
           {
-            "description": "Job UUID returned by POST /deploy",
+            "description": "Job UUID returned by POST /deploy, or a prefix of 4 or more characters that one job starts with",
             "in": "path",
             "name": "id",
             "required": true,
             "schema": {
-              "description": "Job UUID returned by POST /deploy",
+              "description": "Job UUID returned by POST /deploy, or a prefix of 4 or more characters that one job starts with",
               "type": "string"
             }
           }
@@ -937,12 +937,12 @@
         "operationId": "get-job-container-logs",
         "parameters": [
           {
-            "description": "Job UUID returned by POST /deploy",
+            "description": "Job UUID returned by POST /deploy, or a prefix of 4 or more characters that one job starts with",
             "in": "path",
             "name": "id",
             "required": true,
             "schema": {
-              "description": "Job UUID returned by POST /deploy",
+              "description": "Job UUID returned by POST /deploy, or a prefix of 4 or more characters that one job starts with",
               "type": "string"
             }
           }
