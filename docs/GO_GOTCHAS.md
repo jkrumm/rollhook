@@ -61,7 +61,7 @@ Scanning a nullable TEXT column into a plain `string` panics on NULL. Use `sql.N
 ## Docker images
 
 ### `reference` filter never matches untagged images
-Docker's `ImageList` `reference` filter only matches images that still carry a matching `RepoTag`. `All: true` does not change this — it surfaces stopped-container images, not dangling ones. An app deployed with a moving tag (e.g. `:latest`) untags its predecessor on every pull, leaving `<none>:<none>` images; a reference-filtered `ImageList` is structurally blind to them, so a pruner built on it (`internal/docker.PruneImages`) never sees them. Deliberately not fixed by widening the filter to dangling images — that would prune images RollHook doesn't own on a shared host. Documented as a known limitation instead (see README's "Disk usage & retention").
+Docker's `ImageList` `reference` filter only matches images that still carry a matching `RepoTag`. `All: true` does not change this — it surfaces stopped-container images, not dangling ones. An app deployed with a moving tag (e.g. `:latest`) untags its predecessor on every pull, leaving `<none>:<none>` images; a reference-filtered `ImageList` is structurally blind to them, so a pruner built on it (`internal/docker.PruneImages`) never sees them. Deliberately not fixed by widening the filter to dangling images — that would prune images RollHook doesn't own on a shared host. The one case that matters is handled where the id is known: after a successful rollout `RemoveSupersededImages` removes the image the drained containers ran when it has lost its tag and no container uses it. A failed job on a moving tag still leaves its pulled image behind once the next pull moves the tag (see README's "Disk usage & retention").
 
 ---
 
