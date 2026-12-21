@@ -12,7 +12,7 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
 COPY apps/dashboard/ apps/dashboard/
 # The server answers a client that accepts gzip from the .gz sibling of a .js or .css file (internal/server).
 RUN bun run --filter @rollhook/dashboard build \
-  && find apps/dashboard/dist -type f \( -name '*.js' -o -name '*.css' \) -exec sh -c 'gzip -9 -n -c "$1" > "$1.gz"' _ {} \;
+  && find apps/dashboard/dist -type f \( -name '*.js' -o -name '*.css' \) -exec sh -c 'gzip -9 -n -c "$1" > "$1.gz.tmp" && mv "$1.gz.tmp" "$1.gz"' _ {} \;
 
 # The packages the server binary imports from outside its own module, one import path per line. A stage of its own so
 # that a change of cmd/ or internal/ reaches go-builder only through this file: BuildKit keys a COPY --from on the
