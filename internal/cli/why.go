@@ -45,7 +45,7 @@ type WhyResult struct {
 	Summary string   `json:"summary"`
 	Job     *WhyJob  `json:"job,omitempty"`
 	Failure *Failure `json:"failure,omitempty"`
-	// JobLog is the end of the job's log; empty when retention removed it.
+	// JobLog is the end of the job's log; when retention removed it, the one line the server writes in its place.
 	JobLog          []string   `json:"job_log"`
 	ContainerOutput *WhyOutput `json:"container_output,omitempty"`
 }
@@ -125,7 +125,7 @@ func noFailureSummary(svc Service) string {
 	return fmt.Sprintf("no failed deploy: the last job %s is %s", short(svc.LastJob.ID, shortIDLen), svc.LastJob.Status)
 }
 
-// lastJobLogLines reads a job's log and keeps its last n lines. A log retention removed is no lines.
+// lastJobLogLines reads a job's log and keeps its last n lines.
 func lastJobLogLines(ctx context.Context, env *Env, c *Client, id string, n int) ([]string, error) {
 	ring := make([]string, 0, n)
 	err := c.streamLogs(ctx, id, func(line string) {
@@ -134,10 +134,6 @@ func lastJobLogLines(ctx context.Context, env *Env, c *Client, id string, n int)
 		}
 		ring = append(ring, line)
 	})
-	var ae *apiError
-	if errors.As(err, &ae) && ae.status == http.StatusNotFound {
-		return []string{}, nil
-	}
 	if err != nil {
 		return nil, env.fromError(err, "rollhook logs "+id)
 	}

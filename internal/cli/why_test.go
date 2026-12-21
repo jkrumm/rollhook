@@ -139,12 +139,11 @@ func TestWhy_AsksOnlyForTheServicesFailedJobs(t *testing.T) {
 	}
 }
 
-func TestWhy_JobLogRetentionRemovedIsNoLines(t *testing.T) {
+func TestWhy_JobLogRetentionRemovedSaysSo(t *testing.T) {
 	f := failedApi()
-	delete(f.logs, idB)
-	f.logs[idB] = nil
+	f.logs[idB] = []string{"[log removed by retention policy — see ROLLHOOK_LOG_RETENTION_DAYS]"}
 	res := call(t, serve(t, f), "why", "api", "--format", "plain")
-	if res.code != 0 || !strings.Contains(res.out, "job log (last 20 lines):\n  (none)\n") {
+	if res.code != 0 || !strings.Contains(res.out, "job log (last 20 lines):\n  [log removed by retention policy") {
 		t.Errorf("%+v", res)
 	}
 }
