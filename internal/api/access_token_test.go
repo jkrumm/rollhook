@@ -31,7 +31,6 @@ func fullServer(t *testing.T) (http.Handler, *db.Store, *dockertest.Fake) {
 	return fullServerApps(t, "")
 }
 
-// fullServerApps is fullServer with ROLLHOOK_APPS_DIR set to appsDir.
 // dataDirs is the data directory of the server fullServerApps built for a test.
 var dataDirs sync.Map
 
@@ -44,10 +43,12 @@ func dataDirOf(t *testing.T) string {
 	return dir.(string)
 }
 
+// fullServerApps is fullServer with ROLLHOOK_APPS_DIR set to appsDir.
 func fullServerApps(t *testing.T, appsDir string) (http.Handler, *db.Store, *dockertest.Fake) {
 	t.Helper()
 	dataDir := t.TempDir()
 	dataDirs.Store(t, dataDir)
+	t.Cleanup(func() { dataDirs.Delete(t) })
 	sqlDB, err := db.Open(dataDir)
 	if err != nil {
 		t.Fatalf("open db: %v", err)
