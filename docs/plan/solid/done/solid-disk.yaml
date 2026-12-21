@@ -1,5 +1,7 @@
 title: "Disk stays bounded: images pruned after every job, a capped push cache"
 prio: 75
+issue: 9124
+outcome: done
 after: ["solid-deadline"]
 facts:
   why: |-
