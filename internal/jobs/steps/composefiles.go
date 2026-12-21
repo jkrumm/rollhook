@@ -164,8 +164,8 @@ func parseServices(path string) []FileService {
 	var services []FileService
 	for _, name := range project.ServiceNames() {
 		svc, err := project.GetService(name)
-		if err != nil || svc.Image == "" {
-			continue
+		if err != nil || !hasRepository(svc.Image) {
+			continue // an image an unset variable left without a repository would match a bare name and pull it from the default registry
 		}
 		if svc.Labels[LabelAllowedRepos] == "" && !imageTagDefault.MatchString(rawImage(path, name)) {
 			continue
@@ -180,6 +180,12 @@ func parseServices(path string) []FileService {
 		})
 	}
 	return services
+}
+
+// hasRepository reports whether a resolved image names a repository, as opposed to an empty string or one that
+// starts with the separator of a missing repository.
+func hasRepository(image string) bool {
+	return image != "" && !strings.HasPrefix(image, "/") && !strings.HasPrefix(image, ":") && !strings.HasPrefix(image, "@")
 }
 
 // FindFileService returns the service declared under appsDir whose image
