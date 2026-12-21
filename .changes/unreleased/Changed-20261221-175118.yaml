@@ -1,3 +1,0 @@
-kind: Changed
-body: The server now starts while GitHub cannot be reached and fetches the OIDC keys on the first CI deploy, trying again on the next one if that fails, so a boot before the network is up no longer fails /health or disables CI deploys until a restart.
-time: 2026-12-21T17:51:18.71447+01:00

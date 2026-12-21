@@ -1,3 +1,0 @@
-kind: Fixed
-body: A service whose containers all exited is found by its last container, so a deploy starts it again instead of failing with service_not_found.
-time: 2026-12-21T17:59:28.655968+01:00

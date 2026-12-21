@@ -1,3 +1,0 @@
-kind: Added
-body: A deploy job now has a deadline (the health timeout plus 5 minutes) and fails with kind timeout when it runs past it, and a deploy whose old container cannot be stopped fails with kind drain_failed while the healthy new containers stay.
-time: 2026-12-21T16:59:07.899354+01:00

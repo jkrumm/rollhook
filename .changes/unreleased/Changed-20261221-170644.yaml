@@ -1,3 +1,0 @@
-kind: Changed
-body: A job ID prefix of 4 or more characters now resolves on the server for GET /jobs/{id} and its log routes (409 when two jobs match), GET /jobs returns at most 200 rows, and finished jobs older than ROLLHOOK_LOG_RETENTION_DAYS are deleted with their logs.
-time: 2026-12-21T17:06:44.199732+01:00
