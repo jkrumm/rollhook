@@ -89,6 +89,14 @@ describe('deploy API', () => {
     expect(jobs.some((j) => j.id === jobId)).toBe(true)
   })
 
+  it('the log stream of a successful deploy carries every pipeline step', async () => {
+    const res = await fetch(`${BASE_URL}/jobs/${jobId}/logs`, { headers: adminHeaders() })
+    expect(res.status).toBe(200)
+    const text = await res.text()
+    for (const step of ['executor', 'discover', 'validate', 'image', 'rollout'])
+      expect(text, step).toContain(`[${step}]`)
+  })
+
   it('deploy with image matching no running container returns 500', async () => {
     // Use an image name with no running containers — discover step fails fast
     const res = await fetch(`${BASE_URL}/deploy`, {

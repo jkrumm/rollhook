@@ -10,18 +10,34 @@ RUN --mount=type=cache,target=/root/.bun/install/cache \
 COPY apps/dashboard/ apps/dashboard/
 RUN bun run --filter @rollhook/dashboard build
 
-FROM golang:1.27.5-alpine AS go-builder
+# The packages the server binary imports from outside its own module, one import path per line. A stage of its own so
+# that a change of cmd/ or internal/ reaches go-builder only through this file: BuildKit keys a COPY --from on the
+# content it copies, so the dependency layers below are rebuilt only when this list changes.
+FROM golang:1.27.5-alpine AS go-deps
 WORKDIR /app
-# The version the client side of the binary reports (rollhook version, the rollhook-cli/<version> user agent).
-ARG VERSION=dev
+ENV CGO_ENABLED=0 GOOS=linux
 COPY go.mod go.sum ./
-RUN --mount=type=cache,target=/go/pkg/mod \
-    go mod download
+RUN go mod download
 COPY cmd/ ./cmd/
 COPY internal/ ./internal/
-RUN --mount=type=cache,target=/go/pkg/mod \
-    --mount=type=cache,target=/root/.cache/go-build \
-    CGO_ENABLED=0 GOOS=linux go build -ldflags="-w -s -X main.version=${VERSION#v}" -o /rollhook ./cmd/rollhook
+RUN go list -deps -f '{{if not (and .Module .Module.Main)}}{{.ImportPath}}{{end}}' ./cmd/rollhook > /deps.txt
+
+FROM golang:1.27.5-alpine AS go-builder
+WORKDIR /app
+ENV CGO_ENABLED=0 GOOS=linux
+COPY go.mod go.sum ./
+# The modules and the compiled dependencies stay in layers, not in cache mounts: a layer is what the CI cache
+# (BuildKit's GitHub backend) carries from one run to the next, a mount is not. A change of cmd/ or internal/ then
+# recompiles the module's own packages and nothing else.
+RUN go mod download
+COPY --from=go-deps /deps.txt /deps.txt
+RUN go build -o /dev/null $(cat /deps.txt)
+COPY cmd/ ./cmd/
+COPY internal/ ./internal/
+# The version the client side of the binary reports (rollhook version, the rollhook-cli/<version> user agent). Declared
+# here, after the dependency layers: a new value reaches every later RUN as an environment variable and would rebuild them.
+ARG VERSION=dev
+RUN go build -ldflags="-w -s -X main.version=${VERSION#v}" -o /rollhook ./cmd/rollhook
 
 # Download the Docker CLI and Compose static binaries in a throw-away stage.
 # Static binaries work on any Linux regardless of libc version.

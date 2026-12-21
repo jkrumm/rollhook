@@ -150,7 +150,9 @@ jobs:
 
   # Measured on pull request 117 (one stack): 3 min 12 s (the image 22 s, make e2e 2 min 33 s), so the limit is about twice that.
   # make image-smoke on that image, then make e2e: two stacks side by side, the container suite against the server image built here with BuildKit's GitHub cache. Pull requests
-  # read the cache (scope shared with release.yml) and never write it: writing cost 34 s on every run.
+  # use the cache scope shared with release.yml and write it too, so a rerun of a pull request builds from its own layers. The
+  # Dockerfile keeps the compiled Go dependencies in layers keyed on go.mod and go.sum, so a push that changes only
+  # source exports the final layers and nothing else.
   e2e:
     needs: lanes
     if: ${{ !cancelled() && needs.lanes.result == 'success' && needs.lanes.outputs.e2e == 'true' }}
@@ -176,7 +178,7 @@ jobs:
             rollhook-e2e-server:latest
             rollhook:local
           cache-from: type=gha,scope=server
-          cache-to: ${{ github.ref == 'refs/heads/master' && 'type=gha,mode=max,scope=server' || '' }}
+          cache-to: type=gha,mode=max,scope=server
       - name: Pre-pull Docker images (with retry)
         run: |
           pulled=0
