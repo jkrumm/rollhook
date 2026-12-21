@@ -174,6 +174,94 @@ func TestRun_StoresFailureAndNotifiesWithIt(t *testing.T) {
 	}
 }
 
+// A deploy that fails before the rollout keeps what the API serves of it: the error text, the log with
+// its discover and executor lines and no rollout line, and an update time that is not before its creation.
+// The compose file stands where the container the daemon lists says it lives.
+func TestRun_FailedDeployKeepsErrorAndLog(t *testing.T) {
+	const withHealthcheck = "services:\n  web:\n    image: ${IMAGE_TAG:-deploy.example.com/myapp:v1}\n    healthcheck:\n      test: [CMD, 'true']\n"
+	const withoutHealthcheck = "services:\n  web:\n    image: ${IMAGE_TAG:-deploy.example.com/myapp:v1}\n"
+	tests := []struct {
+		name      string
+		compose   string
+		wantError string
+		wantLog   []string
+	}{
+		{"the image was never pushed", withHealthcheck, "is not on this host; push it first", []string{"[discover] "}},
+		{"the service has no healthcheck", withoutHealthcheck, "healthcheck", []string{"[discover] ", "[validate]"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("ROLLHOOK_URL", "https://deploy.example.com")
+			dataDir := t.TempDir()
+			compose := filepath.Join(t.TempDir(), "compose.yml")
+			if err := os.WriteFile(compose, []byte(tc.compose), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			cli := dockertest.New()
+			cli.AddContainer(dockerpkg.Container{
+				ID: "web1", Image: "deploy.example.com/myapp:v1", State: "running", Created: 1,
+				Labels: map[string]string{
+					"com.docker.compose.project":              "shop",
+					"com.docker.compose.service":              "web",
+					"com.docker.compose.project.config_files": compose,
+				},
+			})
+			sqlDB, err := db.Open(dataDir)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { sqlDB.Close() })
+			store := db.NewStore(sqlDB)
+			notified := make(chan db.Job, 1)
+			e := &Executor{
+				docker:  cli,
+				store:   store,
+				dataDir: dataDir,
+				cfg:     config.Config{DataDir: dataDir, HealthTimeoutMS: 1000},
+				queue:   NewQueue(context.Background()),
+				notify:  func(_ context.Context, _ notifier.Config, j db.Job) { notified <- j },
+			}
+			job := NewJob("deploy.example.com/myapp:v2")
+			if err := e.Submit(context.Background(), job); err != nil {
+				t.Fatal(err)
+			}
+			select {
+			case <-notified:
+			case <-time.After(5 * time.Second):
+				t.Fatal("no notification")
+			}
+			e.Drain(2 * time.Second)
+
+			stored, err := store.Get(job.ID)
+			if err != nil || stored == nil {
+				t.Fatalf("get job: %v %v", stored, err)
+			}
+			if stored.Status != db.StatusFailed || stored.Error == nil || !strings.Contains(*stored.Error, tc.wantError) {
+				t.Errorf("job = %+v, want failed with an error containing %q", stored, tc.wantError)
+			}
+			if stored.UpdatedAt.Before(stored.CreatedAt) {
+				t.Errorf("updated_at %v is before created_at %v", stored.UpdatedAt, stored.CreatedAt)
+			}
+			if failed, err := store.List("", string(db.StatusFailed), 10); err != nil || len(failed) != 1 || failed[0].ID != job.ID {
+				t.Errorf("failed jobs = %v (%v), want only %s", failed, err, job.ID)
+			}
+			raw, err := os.ReadFile(db.LogPath(dataDir, job.ID))
+			if err != nil {
+				t.Fatal(err)
+			}
+			log := string(raw)
+			for _, want := range append(tc.wantLog, "[executor] ERROR:", tc.wantError) {
+				if !strings.Contains(log, want) {
+					t.Errorf("log lacks %q:\n%s", want, log)
+				}
+			}
+			if strings.Contains(log, "[rollout]") {
+				t.Errorf("a deploy that failed before the rollout logged one:\n%s", log)
+			}
+		})
+	}
+}
+
 func TestWriteContainerLog(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "logs", "j.container.log")
 	err := writeContainerLog(path, []steps.ContainerReport{

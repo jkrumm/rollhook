@@ -215,6 +215,56 @@ func TestListJobs_WithFilter(t *testing.T) {
 	}
 }
 
+// The filters of GET /jobs through the production router: by app, by status, both, a limit, and an app no job has.
+func TestListJobs_FiltersByAppStatusAndLimit(t *testing.T) {
+	srv, store, _ := newTestServer(t)
+	now := time.Now()
+	for i, j := range []db.Job{
+		{ID: "a-ok", App: "alpha", Status: db.StatusSuccess, ImageTag: "reg/alpha:v1"},
+		{ID: "a-bad", App: "alpha", Status: db.StatusFailed, ImageTag: "reg/alpha:v2"},
+		{ID: "b-ok", App: "beta", Status: db.StatusSuccess, ImageTag: "reg/beta:v1"},
+	} {
+		j.CreatedAt, j.UpdatedAt = now.Add(time.Duration(i)*time.Second), now.Add(time.Duration(i)*time.Second)
+		if err := store.Insert(j); err != nil {
+			t.Fatal(err)
+		}
+	}
+	tests := []struct {
+		query string
+		want  []string
+	}{
+		{"", []string{"b-ok", "a-bad", "a-ok"}},
+		{"?app=alpha", []string{"a-bad", "a-ok"}},
+		{"?status=success", []string{"b-ok", "a-ok"}},
+		{"?status=failed", []string{"a-bad"}},
+		{"?app=alpha&status=success", []string{"a-ok"}},
+		{"?app=nonexistent", []string{}},
+		{"?limit=1", []string{"b-ok"}},
+	}
+	for _, tc := range tests {
+		t.Run(tc.query, func(t *testing.T) {
+			req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/jobs"+tc.query, nil)
+			req.Header.Set("Authorization", authHeader())
+			w := httptest.NewRecorder()
+			srv.ServeHTTP(w, req)
+			if w.Code != http.StatusOK {
+				t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
+			}
+			var out []db.Job
+			if err := json.NewDecoder(w.Body).Decode(&out); err != nil {
+				t.Fatalf("decode: %v", err)
+			}
+			got := []string{}
+			for _, j := range out {
+				got = append(got, j.ID)
+			}
+			if strings.Join(got, ",") != strings.Join(tc.want, ",") {
+				t.Errorf("jobs = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}
+
 func TestListJobs_InvalidStatus(t *testing.T) {
 	srv, _, _ := newTestServer(t)
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/jobs?status=succes", nil) // typo
@@ -309,6 +359,10 @@ func TestStreamLogs_TerminalJob(t *testing.T) {
 	r.ServeHTTP(w, req)
 
 	body := w.Body.String()
+
+	if ct := w.Header().Get("Content-Type"); !strings.Contains(ct, "text/event-stream") {
+		t.Errorf("content type = %q, want text/event-stream", ct)
+	}
 
 	// Verify SSE format and [DONE] terminator.
 	if !strings.Contains(body, "data: ") {

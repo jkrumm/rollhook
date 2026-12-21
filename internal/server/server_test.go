@@ -129,6 +129,24 @@ func TestServe_RoutesAndAuth(t *testing.T) {
 	}
 }
 
+// The public probes say what they are: /health the version that runs, /openapi.json the API's title.
+func TestServe_HealthAndSpecBodies(t *testing.T) {
+	t.Setenv("VERSION", "1.2.3")
+	s := start(t, nil)
+
+	code, body := s.do(t, "GET", "/health", "", "")
+	var health struct{ Status, Version string }
+	if err := json.Unmarshal([]byte(body), &health); err != nil || code != 200 || health.Status != "ok" || health.Version != "1.2.3" {
+		t.Errorf("GET /health = %d %s (%v), want ok at 1.2.3", code, body, err)
+	}
+
+	code, body = s.do(t, "GET", "/openapi.json", "", "")
+	var spec struct{ Info struct{ Title string } }
+	if err := json.Unmarshal([]byte(body), &spec); err != nil || code != 200 || spec.Info.Title != "RollHook API" {
+		t.Errorf("GET /openapi.json = %d (%v), want the title RollHook API", code, err)
+	}
+}
+
 // A deploy is accepted, runs on the executor against the fake daemon, fails at discovery (the
 // daemon holds no such container) and its log stream carries the whole story to [DONE].
 func TestServe_DeployAndItsLogStream(t *testing.T) {

@@ -23,21 +23,16 @@ import {
 // Measured seconds per file (a run on the dev host with the default drain delay), the weights of the split.
 // A file missing here counts as DEFAULT_SECONDS.
 const FILE_SECONDS: Record<string, number> = {
-  'tests/zero-downtime.test.ts': 40,
-  'tests/queue.test.ts': 23,
+  'tests/zero-downtime.test.ts': 39,
+  'tests/queue.test.ts': 13,
   'tests/rollout-failure.test.ts': 21,
-  'tests/push.test.ts': 40,
-  'tests/shutdown.test.ts': 30,
-  'tests/deploy.test.ts': 12,
-  'tests/first-deploy.test.ts': 30,
-  'tests/services.test.ts': 30,
-  'tests/cli.test.ts': 65,
-  'tests/jobs.test.ts': 12,
-  'tests/auth.test.ts': 1,
-  'tests/oidc.test.ts': 1,
-  'tests/failure.test.ts': 1,
-  'tests/health.test.ts': 1,
-  'tests/telemetry.test.ts': 15,
+  'tests/push.test.ts': 34,
+  'tests/shutdown.test.ts': 21,
+  'tests/deploy.test.ts': 7,
+  'tests/first-deploy.test.ts': 26,
+  'tests/services.test.ts': 20,
+  'tests/cli.test.ts': 20,
+  'tests/telemetry.test.ts': 6,
 }
 const DEFAULT_SECONDS = 10
 // zero-downtime.test.ts measures dropped requests against the default drain window, so its stack keeps the default.
