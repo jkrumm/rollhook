@@ -9,7 +9,7 @@
 export interface Problem {
   /** The change that fixes it */
   hint: string;
-  /** What is wrong, one of a fixed set such as ports, healthcheck or image_tag */
+  /** What is wrong, one of a fixed set such as ports, healthcheck or container_name */
   kind: string;
   /** What is wrong */
   message: string;

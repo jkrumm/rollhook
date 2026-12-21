@@ -52,7 +52,7 @@ const (
 
 // Problem is one reason a service cannot be rolled out, with the change that fixes it.
 type Problem struct {
-	Kind    string `json:"kind" doc:"What is wrong, one of a fixed set such as ports, healthcheck or image_tag"`
+	Kind    string `json:"kind" doc:"What is wrong, one of a fixed set such as ports, healthcheck or container_name"`
 	Message string `json:"message" doc:"What is wrong"`
 	Hint    string `json:"hint" doc:"The change that fixes it"`
 }

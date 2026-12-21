@@ -223,6 +223,15 @@ func TestDiscover_PlainImageWithTheLabelIsFound(t *testing.T) {
 	}
 }
 
+// An unset registry variable leaves "/shop:v1": no repository, so the service is not found by a bare name.
+func TestDiscover_ImageWithoutARepositoryIsIgnored(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "shop", "compose.yml"), "services:\n  web:\n    image: ${NO_SUCH_REGISTRY}/shop:${IMAGE_TAG:-v1}\n")
+	if _, err := discoverFromFiles(t, root, "shop", steps.Target{}); !errors.Is(err, steps.ErrServiceNotFound) {
+		t.Fatalf("err = %v, want ErrServiceNotFound", err)
+	}
+}
+
 func TestDiscover_ImageTagWithoutADefaultIsIgnored(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, filepath.Join(root, "shop", "compose.yml"), "services:\n  web:\n    image: ghcr.io/org/shop:${IMAGE_TAG}\n")

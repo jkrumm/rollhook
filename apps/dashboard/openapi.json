@@ -332,7 +332,7 @@
             "type": "string"
           },
           "kind": {
-            "description": "What is wrong, one of a fixed set such as ports, healthcheck or image_tag",
+            "description": "What is wrong, one of a fixed set such as ports, healthcheck or container_name",
             "type": "string"
           },
           "message": {
