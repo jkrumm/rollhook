@@ -20,7 +20,7 @@ import (
 
 const (
 	defaultPort       = "7700"
-	logPruneInterval  = 24 * time.Hour
+	sweepInterval     = 24 * time.Hour
 	dockerStartupPing = 5 * time.Second
 )
 
@@ -54,7 +54,7 @@ func Run(ctx context.Context) error {
 	store.MarkInterruptedJobsFailed()
 
 	pruneLogs(store, cfg)
-	go every(ctx, logPruneInterval, func() { pruneLogs(store, cfg) })
+	go every(ctx, sweepInterval, func() { pruneLogs(store, cfg) })
 
 	cli, err := dockerpkg.NewClient()
 	if err != nil {
@@ -77,6 +77,8 @@ func Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+
+	go every(ctx, sweepInterval, srv.receiver.Sweep)
 
 	port := os.Getenv("PORT")
 	if port == "" {

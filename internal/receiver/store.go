@@ -283,18 +283,19 @@ type cachedBlob struct {
 	mtime time.Time
 }
 
-// gc applies the cache rules: blobs untouched for cacheMaxAge go; then the least
-// recently used go while the rest exceeds the size cap, never one touched within
-// cacheProtect; upload files older than uploadMaxAge go; marks of deleted blobs go.
+// gc applies the cache rules: upload files older than uploadMaxAge go; blobs untouched
+// for cacheMaxAge go; then the least recently used blobs go while blobs and unfinished
+// uploads together exceed the size cap, never one touched within cacheProtect; marks of
+// deleted blobs go.
 func (s *store) gc() {
 	now := s.now()
+	total := s.sweepUploads(now)
 	entries, err := os.ReadDir(filepath.Join(s.dir, "blobs", "sha256"))
 	if err != nil {
 		slog.Warn("receiver cache: list blobs failed", "err", err)
 		return
 	}
 	var kept []cachedBlob
-	var total int64
 	for _, e := range entries {
 		d, err := parseDigest("sha256:" + e.Name())
 		if err != nil {
@@ -322,7 +323,6 @@ func (s *store) gc() {
 		}
 	}
 
-	s.sweepUploads(now)
 	s.sweepMarks()
 }
 
@@ -337,18 +337,25 @@ func (s *store) remove(b cachedBlob, notAfter time.Time) bool {
 	return os.Remove(s.blobPath(b.d)) == nil
 }
 
-func (s *store) sweepUploads(now time.Time) {
+// sweepUploads deletes the upload files older than uploadMaxAge and returns the size of
+// those that stay: they take disk like a blob does.
+func (s *store) sweepUploads(now time.Time) (kept int64) {
 	entries, err := os.ReadDir(filepath.Join(s.dir, "uploads"))
 	if err != nil {
-		return
+		return 0
 	}
 	for _, e := range entries {
 		info, err := e.Info()
-		if err != nil || now.Sub(info.ModTime()) <= uploadMaxAge {
+		if err != nil {
 			continue
 		}
-		os.Remove(filepath.Join(s.dir, "uploads", e.Name()))
+		if now.Sub(info.ModTime()) > uploadMaxAge {
+			os.Remove(filepath.Join(s.dir, "uploads", e.Name()))
+			continue
+		}
+		kept += info.Size()
 	}
+	return kept
 }
 
 func (s *store) sweepMarks() {

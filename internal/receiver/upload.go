@@ -23,9 +23,10 @@ func (c *countedBody) Read(p []byte) (int, error) {
 	return n, err
 }
 
-// countBody wraps the body of r; the returned function adds what was read to the metric.
-func countBody(r *http.Request) (io.Reader, func()) {
-	c := &countedBody{r: r.Body}
+// countBody wraps the body of r, capped at limit bytes; the returned function adds
+// what was read to the metric.
+func countBody(w http.ResponseWriter, r *http.Request, limit int64) (io.Reader, func()) {
+	c := &countedBody{r: http.MaxBytesReader(w, r.Body, limit)}
 	return c, func() { telemetry.AddPushBytes(r.Context(), c.n) }
 }
 
@@ -65,7 +66,7 @@ func (rc *Receiver) patchUpload(w http.ResponseWriter, r *http.Request, name, id
 			return
 		}
 	}
-	body, counted := countBody(r)
+	body, counted := countBody(w, r, rc.store.maxBytes)
 	defer counted()
 	size, err := rc.store.appendUpload(id, body)
 	if err != nil {
@@ -88,7 +89,7 @@ func (rc *Receiver) finishUpload(w http.ResponseWriter, r *http.Request, reposit
 		writeError(w, http.StatusBadRequest, "DIGEST_INVALID", err.Error())
 		return
 	}
-	body, counted := countBody(r)
+	body, counted := countBody(w, r, rc.store.maxBytes)
 	defer counted()
 	if _, err := rc.store.appendUpload(id, body); err != nil {
 		uploadError(w, err)
@@ -129,7 +130,10 @@ func (rc *Receiver) headBlob(w http.ResponseWriter, repository, ref string) {
 }
 
 func uploadError(w http.ResponseWriter, err error) {
+	var tooLarge *http.MaxBytesError
 	switch {
+	case errors.As(err, &tooLarge):
+		writeError(w, http.StatusRequestEntityTooLarge, "SIZE_INVALID", "the request body is larger than the cache cap")
 	case errors.Is(err, errUploadUnknown):
 		writeError(w, http.StatusNotFound, "BLOB_UPLOAD_UNKNOWN", "upload unknown")
 	case errors.Is(err, errDigestMismatch):

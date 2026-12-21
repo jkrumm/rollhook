@@ -107,3 +107,23 @@ func TestListServiceContainers_FiltersByComposeLabels(t *testing.T) {
 		t.Errorf("ids = %v, want %v (any state, only the named service)", ids, want)
 	}
 }
+
+func TestRemoveSupersededImages(t *testing.T) {
+	f := dockertest.New()
+	f.AddImage(docker.Image{ID: "gone"})                                     // untagged, unused: removed
+	f.AddImage(docker.Image{ID: "tagged", RepoTags: []string{"reg/app:v1"}}) // a rollback target: kept
+	f.AddImage(docker.Image{ID: "used"})                                     // another container runs it: kept
+	f.AddImage(docker.Image{ID: "new"})                                      // the new deploy's image: kept
+	f.AddContainer(docker.Container{ID: "c1", State: "exited", ImageID: "used"})
+
+	var logs []string
+	err := docker.RemoveSupersededImages(context.Background(), f,
+		[]string{"gone", "gone", "tagged", "used", "new", "missing", ""}, []string{"new"},
+		func(l string) { logs = append(logs, l) })
+	if err != nil {
+		t.Fatalf("RemoveSupersededImages: %v", err)
+	}
+	if got, want := f.RemovedImages(), []string{"gone"}; !slices.Equal(got, want) {
+		t.Errorf("removed images = %v, want %v (logs: %v)", got, want, logs)
+	}
+}

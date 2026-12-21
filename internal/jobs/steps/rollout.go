@@ -92,12 +92,14 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, comp
 		return err
 	}
 	oldIDs := make(map[string]struct{}, len(existing))
+	var oldImages []string
 	for _, c := range existing {
 		if dockerpkg.IsStale(c) {
 			removeStale(ctx, api, c.ID, logFn)
 			continue
 		}
 		oldIDs[c.ID] = struct{}{}
+		oldImages = append(oldImages, c.ImageID)
 	}
 
 	scaleCount := scaleTarget(len(oldIDs))
@@ -188,8 +190,25 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, comp
 		return err
 	}
 
+	removeSuperseded(ctx, api, oldImages, newContainers, logFn)
 	logFn(fmt.Sprintf("[rollout] Service %s rolled out successfully", service))
 	return nil
+}
+
+// removeSuperseded removes the image the drained containers ran once nothing uses it
+// and it has lost its tag, so a reused tag does not leave one image behind per deploy.
+// Best effort: it never fails the rollout.
+func removeSuperseded(ctx context.Context, api dockerpkg.API, oldImages []string, fresh []dockerpkg.Container, logFn func(string)) {
+	if len(oldImages) == 0 || ctx.Err() != nil {
+		return
+	}
+	newImages := make([]string, 0, len(fresh))
+	for _, c := range fresh {
+		newImages = append(newImages, c.ImageID)
+	}
+	if err := dockerpkg.RemoveSupersededImages(ctx, api, oldImages, newImages, logFn); err != nil {
+		logFn(fmt.Sprintf("[prune] WARNING: %s", err))
+	}
 }
 
 // kindOfErr is the failure kind err carries, "" for an error of no kind.

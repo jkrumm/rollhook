@@ -65,6 +65,14 @@ type loadPlan struct {
 
 func blobName(d digest) string { return "blobs/sha256/" + d.hex() }
 
+// Sweep applies the cache rules outside a load, for the daily sweep: a blob or an
+// unfinished upload is collected even when no push follows. It waits for a running load.
+func (rc *Receiver) Sweep() {
+	rc.loadMu.Lock()
+	defer rc.loadMu.Unlock()
+	rc.store.gc()
+}
+
 // load puts the tagged image into Docker. One load runs at a time; the cache rules
 // run after it. The archive is an OCI layout (the containerd image store reads it)
 // with the docker-save manifest.json next to it (the classic overlay2 store reads
