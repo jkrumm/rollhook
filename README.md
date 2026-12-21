@@ -56,16 +56,16 @@ A file written the old way, `image: ${IMAGE_TAG:-rollhook.example.com/my-api:lat
 mkdir -p ~/.local/bin
 os=$(uname -s | tr A-Z a-z) arch=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
 curl -fsSL https://github.com/jkrumm/rollhook/releases/latest/download/rollhook_${os}_${arch}.tar.gz | tar -xz -C ~/.local/bin rollhook
-# on the host, in the directory of compose.yml: prints rha_...
-docker compose exec rollhook rollhook token create --scope operate --name me
+# on the host, in the directory of compose.yml: prints rha_..., a token that pushes and deploys
+docker compose exec rollhook rollhook token create --scope push --name me
 # on your machine
 export ROLLHOOK_URL=https://rollhook.example.com ROLLHOOK_TOKEN=rha_...
 ```
 
-**4. Push the first image and deploy it.** The push is the one step that needs `ROLLHOOK_SECRET`; a token cannot push:
+**4. Push the first image and deploy it.** The push token is also the Docker password:
 
 ```bash
-docker login rollhook.example.com -u rollhook --password-stdin <<< "$ROLLHOOK_SECRET"
+docker login rollhook.example.com -u rollhook --password-stdin <<< "$ROLLHOOK_TOKEN"
 docker build -t rollhook.example.com/my-api:v1 . && docker push rollhook.example.com/my-api:v1
 rollhook deploy rollhook.example.com/my-api:v1 --wait   # streams the log, exit 0 when it is live
 rollhook status                                         # my-api: v1, healthy
@@ -111,7 +111,7 @@ rollhook verify web --sha 9f2c1ab ; echo $?      # 0 when that commit runs healt
 
 **For agents.** The surface is built to be driven without a human:
 
-- **Tokens.** `rollhook token create --scope read|operate` mints one inside the server container. `read` may use `status`, `jobs`, `logs`, `why`, `verify` and `deploy --dry-run`; `operate` may also `deploy` an image that is already on the host and `rollback`. Neither can push or call `/auth/token`. A token is signed with `ROLLHOOK_SECRET`, has no expiry and is not stored: rotating the secret revokes every one.
+- **Tokens.** `rollhook token create --scope read|operate|push` mints one inside the server container. `read` may use `status`, `jobs`, `logs`, `why`, `verify` and `deploy --dry-run`; `operate` may also `deploy` an image that is already on the host and `rollback`; `push` may also `docker push` (`docker login` with the token as the password). None can call `/auth/token`. A token is signed with `ROLLHOOK_SECRET` and is not stored: rotating the secret revokes every one. It never expires unless it was minted with `--ttl` (a Go duration such as `720h`).
 - **JSON.** Every verb takes `--format json|plain` (JSON when the output is not a terminal). Data goes to stdout; an error is one line on stderr that ends with the next command to run.
 - **Exit codes.**
 
@@ -140,9 +140,10 @@ Everything has a default except `ROLLHOOK_SECRET` and, for `rollhook serve`, `RO
 
 | Variable                      | Default                 | Effect                                                                                                                                                                                                                                    |
 | ----------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ROLLHOOK_SECRET`             | required                | Signs every token; at least 7 characters, 32 or more recommended (a shorter one logs a warning). It is also the admin bearer and the push password.                                                                                       |
+| `ROLLHOOK_SECRET`             | required                | Signs every token; at least 7 characters, 32 or more recommended (a shorter one logs a warning). It is still accepted as the admin bearer and the push password, with one warning a day in the server log; use a token instead.           |
 | `ROLLHOOK_URL`                | server: required        | Server: the public address, e.g. `https://rollhook.example.com` (without it `serve` exits): the host every pushed image is named under, the audience of GitHub OIDC tokens and the base of dashboard links. Client: the server's address. |
-| `ROLLHOOK_TOKEN`              | unset                   | Client: an access token, or `ROLLHOOK_SECRET` itself.                                                                                                                                                                                     |
+| `ROLLHOOK_TOKEN`              | unset                   | Client: an access token (`ROLLHOOK_SECRET` also works).                                                                                                                                                                                   |
+| `ROLLHOOK_STRICT_TOKEN`       | unset                   | Client: `1` refuses a `ROLLHOOK_TOKEN` that is not a token (`rha_` or `rhd_`), such as the secret.                                                                                                                                        |
 | `ROLLHOOK_APPS_DIR`           | unset                   | Absolute directory of app compose files (one level deep, mounted at the same path). An app with no usable container is found there.                                                                                                       |
 | `DATA_DIR`                    | `data` (image: `/data`) | SQLite database, job logs and the blobs of a push in progress. Mount a volume.                                                                                                                                                            |
 | `PORT`                        | `7700`                  | HTTP listen port.                                                                                                                                                                                                                         |

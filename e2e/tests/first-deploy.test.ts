@@ -12,7 +12,7 @@ import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
-  adminHeaders,
+  pushHeaders,
   BASE_URL,
   getContainerCount,
   HELLO_IMAGE,
@@ -117,7 +117,7 @@ interface ServiceEntry {
 }
 
 async function serviceOf(dir: string): Promise<ServiceEntry | undefined> {
-  const res = await fetch(`${BASE_URL}/services`, { headers: adminHeaders() })
+  const res = await fetch(`${BASE_URL}/services`, { headers: pushHeaders() })
   expect(res.status).toBe(200)
   return ((await res.json()) as ServiceEntry[]).find((s) => s.project === dir)
 }

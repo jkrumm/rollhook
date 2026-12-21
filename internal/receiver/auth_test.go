@@ -102,6 +102,45 @@ func TestScopedTokenRejections(t *testing.T) {
 	expect(t, c.with(fresh, "").do("POST", "/v2/app/blobs/uploads/", nil), 401)
 }
 
+func TestAccessTokensOnThePushRoutes(t *testing.T) {
+	env := newEnv(t)
+	c := env.client(t)
+	basic := func(password string) string {
+		return "Basic " + base64.StdEncoding.EncodeToString([]byte("rollhook:"+password))
+	}
+	mint := func(scope token.Scope) string {
+		return token.Mint(testSecret, token.Access, token.Claims{Scope: scope}, 0)
+	}
+
+	// A push token is accepted for the ping and any repository, as Bearer and as Docker password.
+	push := mint(token.Push)
+	for _, header := range []string{"Bearer " + push, basic(push)} {
+		expect(t, c.with("", "").do("GET", "/v2/", nil, "Authorization", header), 200)
+		expect(t, c.with("", "").do("POST", "/v2/team/app/blobs/uploads/", nil, "Authorization", header), 202)
+	}
+
+	for _, scope := range []token.Scope{token.Read, token.Operate} {
+		for _, header := range []string{"Bearer " + mint(scope), basic(mint(scope))} {
+			body := expect(t, c.with("", "").do("GET", "/v2/", nil, "Authorization", header), 401)
+			if !strings.Contains(body, "--scope push") {
+				t.Errorf("%s: body = %s", scope, body)
+			}
+			expect(t, c.with("", "").do("POST", "/v2/team/app/blobs/uploads/", nil, "Authorization", header), 401)
+		}
+	}
+
+	// The receiver's clock decides: a token with a ttl expires, and the refusal says so.
+	short := token.Mint(testSecret, token.Access, token.Claims{Scope: token.Push}, time.Until(env.clock.Now().Add(time.Hour)))
+	expect(t, c.with("", "").do("GET", "/v2/", nil, "Authorization", basic(short)), 200)
+	env.clock.Advance(2 * time.Hour)
+	body := expect(t, c.with("", "").do("GET", "/v2/", nil, "Authorization", basic(short)), 401)
+	if !strings.Contains(body, "access token expired on") {
+		t.Errorf("body = %s", body)
+	}
+	forged := token.Mint("another-secret", token.Access, token.Claims{Scope: token.Push}, 0)
+	expect(t, c.with("", "").do("GET", "/v2/", nil, "Authorization", basic(forged)), 401)
+}
+
 func TestScopedTokenIsNotAcceptedOffRoute(t *testing.T) {
 	env := newEnv(t)
 	c := env.client(t)

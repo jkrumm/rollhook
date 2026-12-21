@@ -7,8 +7,10 @@
 //     image repository to exactly one Compose service, and read access to that
 //     repository's jobs. It is never a substitute for the static secret.
 //   - Access: "rha_<body>.<mac>", long-lived, printed by "rollhook token create"
-//     for agents and the dashboard. It carries a scope and a name, has no expiry and
-//     no server-side record: rotating ROLLHOOK_SECRET revokes every one.
+//     for people, agents and the dashboard. It carries a scope, a name and, only when
+//     it was minted with a lifetime, an expiry. It has no server-side record:
+//     rotating ROLLHOOK_SECRET revokes every one. A push-scope token is also a
+//     credential of the /v2/ receiver.
 //   - Registry: base64url("<expiry>:<repository>:<mac>"), short-lived, the push
 //     credential of POST /auth/token, valid for one repository of the /v2/ receiver.
 //
@@ -34,13 +36,13 @@ type Kind int
 const (
 	// Deploy is a service-scoped deploy token ("rhd_").
 	Deploy Kind = iota + 1
-	// Access is a read or operate access token ("rha_").
+	// Access is a read, operate or push access token ("rha_").
 	Access
 	// Registry is a repository-scoped push credential.
 	Registry
 )
 
-// Lifetimes callers pass to Mint. An access token never expires: Mint ignores its ttl.
+// Lifetimes callers pass to Mint. An access token takes any ttl; 0 is no expiry.
 const (
 	DeployTTL   = 30 * time.Minute // checked at request start only, so a long synchronous /deploy is not cut off
 	RegistryTTL = 15 * time.Minute
@@ -65,12 +67,14 @@ const (
 	Read Scope = "read"
 	// Operate may do everything Read may, and POST /deploy of an image already on the host.
 	Operate Scope = "operate"
+	// Push may do everything Operate may, and push images to /v2/.
+	Push Scope = "push"
 )
 
 // ParseScope returns the Scope named s.
 func ParseScope(s string) (Scope, bool) {
 	switch Scope(s) {
-	case Read, Operate:
+	case Read, Operate, Push:
 		return Scope(s), true
 	}
 	return "", false
@@ -79,6 +83,8 @@ func ParseScope(s string) (Scope, bool) {
 // Includes reports whether a token of scope s may do what needs scope need.
 func (s Scope) Includes(need Scope) bool {
 	switch s {
+	case Push:
+		return need == Read || need == Operate || need == Push
 	case Operate:
 		return need == Read || need == Operate
 	case Read:
@@ -106,7 +112,7 @@ type Claims struct {
 	Scope Scope
 	Name  string
 
-	// Expires is when a Deploy or Registry token stops being accepted; zero for an Access token.
+	// Expires is when the token stops being accepted; zero for an Access token without an expiry.
 	Expires time.Time
 }
 
@@ -132,10 +138,14 @@ type deployPayload struct {
 type accessPayload struct {
 	Scope Scope  `json:"scope"`
 	Name  string `json:"name,omitempty"`
+	Exp   int64  `json:"exp,omitempty"` // 0: never expires
 }
 
 // Mint returns a token of kind for c, valid for ttl. It panics on a kind it does not know.
 func Mint(secret string, kind Kind, c Claims, ttl time.Duration) string {
+	if kind == Access && ttl == 0 {
+		return mintAt(secret, kind, c, time.Time{})
+	}
 	return mintAt(secret, kind, c, time.Now().Add(ttl))
 }
 
@@ -145,7 +155,11 @@ func mintAt(secret string, kind Kind, c Claims, exp time.Time) string {
 		raw, _ := json.Marshal(deployPayload{Repo: c.Repo, Project: c.Project, Service: c.Service, Exp: exp.Unix()}) // cannot fail: plain strings + int
 		return signed(secret, deployPrefix, deployDomain, raw)
 	case Access:
-		raw, _ := json.Marshal(accessPayload{Scope: c.Scope, Name: c.Name}) // cannot fail: two strings
+		p := accessPayload{Scope: c.Scope, Name: c.Name}
+		if !exp.IsZero() {
+			p.Exp = exp.Unix()
+		}
+		raw, _ := json.Marshal(p) // cannot fail: two strings + int
 		return signed(secret, accessPrefix, accessDomain, raw)
 	case Registry:
 		payload := strconv.FormatInt(exp.Unix(), 10) + ":" + c.Repo
@@ -154,8 +168,8 @@ func mintAt(secret string, kind Kind, c Claims, exp time.Time) string {
 	panic("token: unknown kind")
 }
 
-// Parse validates tok as a token of kind: its signature, its shape and, for a Deploy
-// or Registry token, that it has not expired at now. It never accepts another kind's token.
+// Parse validates tok as a token of kind: its signature, its shape and, where it
+// carries an expiry, that it has not expired at now. It never accepts another kind's token.
 func Parse(secret string, kind Kind, tok string, now time.Time) (Claims, bool) {
 	switch kind {
 	case Deploy:
@@ -169,22 +183,50 @@ func Parse(secret string, kind Kind, tok string, now time.Time) (Claims, bool) {
 		}
 		return Claims{Kind: Deploy, Repo: p.Repo, Project: p.Project, Service: p.Service, Expires: time.Unix(p.Exp, 0)}, true
 	case Access:
-		raw, ok := verified(secret, accessPrefix, accessDomain, tok)
-		if !ok {
+		c, ok := parseAccess(secret, tok)
+		if !ok || (!c.Expires.IsZero() && now.After(c.Expires)) {
 			return Claims{}, false
 		}
-		var p accessPayload
-		if json.Unmarshal(raw, &p) != nil {
-			return Claims{}, false
-		}
-		if _, valid := ParseScope(string(p.Scope)); !valid {
-			return Claims{}, false
-		}
-		return Claims{Kind: Access, Scope: p.Scope, Name: p.Name}, true
+		return c, true
 	case Registry:
 		return parseRegistry(secret, tok, now)
 	}
 	return Claims{}, false
+}
+
+// ExpiredAccess reports whether tok is an access token RollHook signed that has
+// expired at now, and when it did: a refusal names the expiry only to its holder.
+func ExpiredAccess(secret, tok string, now time.Time) (time.Time, bool) {
+	c, ok := parseAccess(secret, tok)
+	if !ok || c.Expires.IsZero() || !now.After(c.Expires) {
+		return time.Time{}, false
+	}
+	return c.Expires, true
+}
+
+// ExpiredMessage is what a caller with an expired access token is told.
+func ExpiredMessage(expired time.Time) string {
+	return "access token expired on " + expired.UTC().Format(time.RFC3339) + ": mint a new one with rollhook token create"
+}
+
+// parseAccess checks the signature and shape of an access token, not its expiry.
+func parseAccess(secret, tok string) (Claims, bool) {
+	raw, ok := verified(secret, accessPrefix, accessDomain, tok)
+	if !ok {
+		return Claims{}, false
+	}
+	var p accessPayload
+	if json.Unmarshal(raw, &p) != nil {
+		return Claims{}, false
+	}
+	if _, valid := ParseScope(string(p.Scope)); !valid {
+		return Claims{}, false
+	}
+	c := Claims{Kind: Access, Scope: p.Scope, Name: p.Name}
+	if p.Exp != 0 {
+		c.Expires = time.Unix(p.Exp, 0)
+	}
+	return c, true
 }
 
 // signed returns prefix + base64url(raw) + "." + the signature of that body.

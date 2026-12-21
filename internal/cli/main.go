@@ -14,12 +14,13 @@ func Main(verb string, args []string, version string, stdout, stderr io.Writer) 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	return Run(ctx, verb, args, Env{
-		URL:      os.Getenv("ROLLHOOK_URL"),
-		Token:    os.Getenv("ROLLHOOK_TOKEN"),
-		Version:  version,
-		Stdout:   stdout,
-		Stderr:   stderr,
-		Terminal: isTerminal(stdout),
+		URL:         os.Getenv("ROLLHOOK_URL"),
+		Token:       os.Getenv("ROLLHOOK_TOKEN"),
+		StrictToken: os.Getenv("ROLLHOOK_STRICT_TOKEN") == "1",
+		Version:     version,
+		Stdout:      stdout,
+		Stderr:      stderr,
+		Terminal:    isTerminal(stdout),
 	})
 }
 

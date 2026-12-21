@@ -59,7 +59,7 @@ func TestMintIsByteIdenticalToTheFormatsBeforeTheMerge(t *testing.T) {
 	}{
 		"deploy":         {mintAt(fixtureSecret, Deploy, Claims{Repo: fixtureDeployRepo, Project: "proj", Service: "web"}, exp), fixtureDeploy},
 		"access read":    {Mint(fixtureSecret, Access, Claims{Scope: Read}, 0), fixtureAccessRead},
-		"access operate": {Mint(fixtureSecret, Access, Claims{Scope: Operate, Name: fixtureAccessOpNam}, time.Hour), fixtureAccessOp},
+		"access operate": {Mint(fixtureSecret, Access, Claims{Scope: Operate, Name: fixtureAccessOpNam}, 0), fixtureAccessOp},
 		"registry":       {mintAt(fixtureSecret, Registry, Claims{Repo: fixtureRegistryOf}, exp), fixtureRegistry},
 	} {
 		if c.got != c.want {
@@ -123,7 +123,22 @@ func TestExpiry(t *testing.T) {
 	}
 	a := Mint(secret, Access, Claims{Scope: Read}, 0)
 	if _, ok := Parse(secret, Access, a, t0.Add(1000*24*time.Hour)); !ok {
-		t.Error("an access token never expires")
+		t.Error("an access token without a ttl never expires")
+	}
+	b := mintAt(secret, Access, Claims{Scope: Push}, t0)
+	if c, ok := Parse(secret, Access, b, t0); !ok || !c.Expires.Equal(t0) {
+		t.Errorf("an access token at its expiry second: %+v, %v", c, ok)
+	}
+	if _, ok := Parse(secret, Access, b, t0.Add(time.Second)); ok {
+		t.Error("an access token with a ttl is accepted after its expiry")
+	}
+	if at, ok := ExpiredAccess(secret, b, t0.Add(time.Second)); !ok || !at.Equal(t0) {
+		t.Errorf("ExpiredAccess = %v, %v", at, ok)
+	}
+	for name, tok := range map[string]string{"live": b, "no expiry": a, "forged": b + "0"} {
+		if _, ok := ExpiredAccess(secret, tok, t0); ok {
+			t.Errorf("ExpiredAccess(%s) reported an expiry", name)
+		}
 	}
 }
 
@@ -209,6 +224,11 @@ func TestScope(t *testing.T) {
 		{Read, Operate, false},
 		{Operate, Read, true},
 		{Operate, Operate, true},
+		{Operate, Push, false},
+		{Read, Push, false},
+		{Push, Read, true},
+		{Push, Operate, true},
+		{Push, Push, true},
 		{"", Read, false},
 		{"admin", Read, false},
 	}
@@ -217,7 +237,7 @@ func TestScope(t *testing.T) {
 			t.Errorf("%q.Includes(%q) = %v, want %v", c.have, c.need, got, c.want)
 		}
 	}
-	for _, s := range []string{"read", "operate"} {
+	for _, s := range []string{"read", "operate", "push"} {
 		if got, ok := ParseScope(s); !ok || string(got) != s {
 			t.Errorf("ParseScope(%q) = %q, %v", s, got, ok)
 		}

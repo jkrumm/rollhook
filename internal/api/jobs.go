@@ -175,7 +175,7 @@ func RegisterJobsAPI(humaAPI huma.API, store *db.Store, dataDir string) {
 		Method:      http.MethodGet,
 		Path:        "/jobs/{id}/container-logs",
 		Summary:     "Get the output of the containers a failed rollout rolled back",
-		Description: "Returns plain text: for each new container the rollout removed, its state, exit code, last healthcheck output and last log lines (at most 200 lines, 64 KB), saved before the rollback removed it. 404 when the job has none: it succeeded, it failed before a container started, or log retention removed the file. Requires ROLLHOOK_SECRET or a read or operate access token; deploy tokens get 403, because an app's crash output can hold secrets. The output is never part of GET /jobs/{id}/logs.",
+		Description: "Returns plain text: for each new container the rollout removed, its state, exit code, last healthcheck output and last log lines (at most 200 lines, 64 KB), saved before the rollback removed it. 404 when the job has none: it succeeded, it failed before a container started, or log retention removed the file. Requires ROLLHOOK_SECRET or an access token; deploy tokens get 403, because an app's crash output can hold secrets. The output is never part of GET /jobs/{id}/logs.",
 		Tags:        []string{"Jobs"},
 		Security:    []map[string][]string{{"bearer": {}}},
 		Responses: map[string]*huma.Response{

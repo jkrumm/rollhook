@@ -16,18 +16,22 @@ import (
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/jkrumm/rollhook/internal/token"
 )
 
 // Env is everything a verb reads from the outside, so tests run a verb without a process.
 type Env struct {
-	URL      string // ROLLHOOK_URL
-	Token    string // ROLLHOOK_TOKEN
-	Version  string // version of this binary, sent as the user agent
-	Stdout   io.Writer
-	Stderr   io.Writer
-	Terminal bool             // Stdout is a terminal: --format defaults to plain, else json
-	Now      func() time.Time // defaults to time.Now
-	HTTP     *http.Client     // defaults to a client with connect and header timeouts
+	URL   string // ROLLHOOK_URL
+	Token string // ROLLHOOK_TOKEN
+	// StrictToken is ROLLHOOK_STRICT_TOKEN=1: refuse a Token that is not one, such as ROLLHOOK_SECRET itself.
+	StrictToken bool
+	Version     string // version of this binary, sent as the user agent
+	Stdout      io.Writer
+	Stderr      io.Writer
+	Terminal    bool             // Stdout is a terminal: --format defaults to plain, else json
+	Now         func() time.Time // defaults to time.Now
+	HTTP        *http.Client     // defaults to a client with connect and header timeouts
 	// VerifyPoll is how long verify --wait waits before it looks again when no job runs; defaults to 5 s.
 	VerifyPoll time.Duration
 }
@@ -153,6 +157,10 @@ func (e *Env) client() (*Client, error) {
 	}
 	if strings.TrimSpace(e.Token) == "" {
 		return nil, fail(ExitUnauthorised, "export ROLLHOOK_TOKEN=<token>; the server's operator mints one with: rollhook token create --scope read", "ROLLHOOK_TOKEN is not set")
+	}
+	if _, ok := token.KindOf(strings.TrimSpace(e.Token)); e.StrictToken && !ok {
+		return nil, fail(ExitUnauthorised, "export ROLLHOOK_TOKEN=<token>; the server's operator mints one with: rollhook token create --scope read",
+			"ROLLHOOK_TOKEN is not a token (rha_ or rhd_) and ROLLHOOK_STRICT_TOKEN=1")
 	}
 	return newClient(u.String(), strings.TrimSpace(e.Token), e.Version, e.HTTP), nil
 }

@@ -24,6 +24,7 @@ Server verbs "serve" and "token create" run in the server container.
 Environment:
   ROLLHOOK_URL      the server's address
   ROLLHOOK_TOKEN    a token from "rollhook token create", or the server's ROLLHOOK_SECRET itself
+  ROLLHOOK_STRICT_TOKEN  1 refuses a ROLLHOOK_TOKEN that is not a token
 `
 
 func main() {

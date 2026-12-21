@@ -3,14 +3,15 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
-  adminHeaders,
+  pushHeaders,
   BASE_URL,
   pollJobUntilDone,
   pushImage,
   pushImageWithWrongToken,
   pushMultiPlatformImage,
   REGISTRY_HOST,
-  ROLLHOOK_SECRET,
+  PUSH_TOKEN,
+  secretHeaders,
   HELLO_IMAGE,
   STACK_ID,
   stackDir,
@@ -20,7 +21,7 @@ const MANIFEST_ACCEPT =
   'application/vnd.docker.distribution.manifest.v2+json, application/vnd.oci.image.manifest.v1+json'
 
 function registryHeaders(): HeadersInit {
-  return { Authorization: `Bearer ${ROLLHOOK_SECRET}` }
+  return { Authorization: `Bearer ${PUSH_TOKEN}` }
 }
 
 function onHost(ref: string): boolean {
@@ -35,7 +36,7 @@ function onHost(ref: string): boolean {
 async function deploy(tag: string): Promise<string> {
   const res = await fetch(`${BASE_URL}/deploy`, {
     method: 'POST',
-    headers: adminHeaders(),
+    headers: pushHeaders(),
     body: JSON.stringify({ image_tag: tag }),
   })
   expect(res.status).toBe(200)
@@ -52,8 +53,13 @@ describe('push receiver — auth', () => {
     expect(wwwAuth).toContain('Basic')
   })
 
-  it('/v2/ with valid ROLLHOOK_SECRET as Bearer returns 200', async () => {
+  it('/v2/ with a push token as Bearer returns 200', async () => {
     const res = await fetch(`${BASE_URL}/v2/`, { headers: registryHeaders() })
+    expect(res.status).toBe(200)
+  })
+
+  it('/v2/ still accepts ROLLHOOK_SECRET as Bearer', async () => {
+    const res = await fetch(`${BASE_URL}/v2/`, { headers: secretHeaders() })
     expect(res.status).toBe(200)
   })
 

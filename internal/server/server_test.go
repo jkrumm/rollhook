@@ -106,6 +106,22 @@ func (r *running) do(t *testing.T, method, path, token, body string) (int, strin
 	return resp.StatusCode, string(data)
 }
 
+// The secret warning wraps the whole router, so a login to the push receiver is counted like one to the API.
+func TestServe_WarnsWhenTheSecretIsALogin(t *testing.T) {
+	var logs bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+	s := start(t, nil)
+
+	if code, body := s.do(t, "GET", "/v2/", testSecret, ""); code != 200 {
+		t.Fatalf("GET /v2/ = %d: %s", code, body)
+	}
+	if !strings.Contains(logs.String(), `route="GET /v2/"`) {
+		t.Errorf("no warning names the route: %s", logs.String())
+	}
+}
+
 func TestServe_RoutesAndAuth(t *testing.T) {
 	s := start(t, nil)
 	tests := []struct {

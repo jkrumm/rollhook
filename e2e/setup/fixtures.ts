@@ -3,9 +3,11 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { inject } from 'vitest'
 import {
   E2E_DIR,
+  mintAccessToken,
   pushImage as pushFromPusher,
   pushImageWithWrongToken as pushWithWrongTokenFromPusher,
   pushMultiPlatformImage as pushMultiPlatformFromPusher,
+  rollhookContainer as containerOfStack,
   ROLLHOOK_SECRET,
   stackNames,
 } from './stack.ts'
@@ -15,12 +17,15 @@ import {
 declare module 'vitest' {
   export interface ProvidedContext {
     stack: StackConfig
+    pushToken: string
   }
 }
 const stack = inject('stack')
 const names = stackNames(stack)
 
 export { E2E_DIR, ROLLHOOK_SECRET }
+// The push-scope token global.ts minted: it pushes, deploys what is on the host and reads.
+export const PUSH_TOKEN = inject('pushToken')
 export const STACK_ID = stack.id
 
 export type JobStatus = 'queued' | 'running' | 'success' | 'failed'
@@ -44,9 +49,8 @@ interface JobResult {
   service?: string
 }
 
-// Compose project of the hello-world app (what GET /services reports) and of the stack's infrastructure (RollHook, Traefik).
+// Compose project of the hello-world app, what GET /services reports.
 export const HELLO_PROJECT = names.helloProject
-const INFRA_PROJECT = names.infraProject
 
 export const BASE_URL = `http://localhost:${stack.rollhookPort}`
 export const TRAEFIK_URL = `http://localhost:${stack.traefikPort}`
@@ -114,31 +118,12 @@ export function pushImage(localTag: string, remoteTag: string): Promise<void> {
   return pushFromPusher(stack, localTag, remoteTag)
 }
 
-// The stack's server container: the rollhook binary inside it is the CLI the tests run.
 export function rollhookContainer(): string {
-  const container = execFileSync(
-    'docker',
-    [
-      'ps',
-      '--quiet',
-      '--filter',
-      `label=com.docker.compose.project=${INFRA_PROJECT}`,
-      '--filter',
-      'label=com.docker.compose.service=rollhook',
-    ],
-    { encoding: 'utf-8' },
-  ).trim()
-  if (!container) throw new Error(`No rollhook container in project ${INFRA_PROJECT}`)
-  return container
+  return containerOfStack(stack)
 }
 
-// An access token minted the way an operator does: by the rollhook binary inside the server container.
-export function createAccessToken(scope: 'read' | 'operate', name: string): string {
-  return execFileSync(
-    'docker',
-    ['exec', rollhookContainer(), 'rollhook', 'token', 'create', '--scope', scope, '--name', name],
-    { encoding: 'utf-8' },
-  ).trim()
+export function createAccessToken(scope: 'read' | 'operate' | 'push', name: string): string {
+  return mintAccessToken(stack, scope, name)
 }
 
 export interface CliResult {
@@ -171,6 +156,15 @@ export function bearer(token: string): HeadersInit {
   return { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }
 }
 
+export function pushHeaders(): HeadersInit {
+  return bearer(PUSH_TOKEN)
+}
+
+// The static secret, for the one thing no access token does: a deploy that pulls an image the host lacks.
+export function secretHeaders(): HeadersInit {
+  return bearer(ROLLHOOK_SECRET)
+}
+
 // Rejects: the receiver refuses the credentials.
 export function pushImageWithWrongToken(localTag: string, remoteTag: string): Promise<void> {
   return pushWithWrongTokenFromPusher(stack, localTag, remoteTag)
@@ -183,14 +177,6 @@ export function pushMultiPlatformImage(remoteTag: string): Promise<void> {
 // The directory of the stack's hello-world compose file.
 export function stackDir(): string {
   return names.dir
-}
-
-export function adminHeaders(): HeadersInit {
-  return { Authorization: `Bearer ${ROLLHOOK_SECRET}`, 'Content-Type': 'application/json' }
-}
-
-export function webhookHeaders(): HeadersInit {
-  return { Authorization: `Bearer ${ROLLHOOK_SECRET}`, 'Content-Type': 'application/json' }
 }
 
 export type { JobResult }
@@ -215,12 +201,11 @@ export function stopContainer(id: string): void {
   }
 }
 
-// Poll /jobs/:id every 200 ms until status is success or failed. Pass webhookHeaders() to mirror
-// the real CI journey where rollhook-action only has a webhook token, not an admin token.
+// Poll /jobs/:id every 200 ms until status is success or failed.
 export async function pollJobUntilDone(
   jobId: string,
   timeoutMs = 90_000,
-  headers: HeadersInit = adminHeaders(),
+  headers: HeadersInit = pushHeaders(),
 ): Promise<JobResult> {
   const deadline = Date.now() + timeoutMs
   while (Date.now() < deadline) {

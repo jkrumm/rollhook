@@ -9,7 +9,7 @@
 import { execFileSync } from 'node:child_process'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
-  adminHeaders,
+  pushHeaders,
   BASE_URL,
   createAccessToken,
   HELLO_IMAGE,
@@ -31,10 +31,10 @@ let operateToken: string
 beforeAll(async () => {
   readToken = createAccessToken('read', 'e2e-cli-read')
   operateToken = createAccessToken('operate', 'e2e-cli-operate')
-  // The host holds an image only after a deploy pulled it: deploy v1 as the owner of the secret does, then name it as a sha.
+  // Deploy v1 so that it is what runs, then name the image the host holds as a sha.
   const res = await fetch(`${BASE_URL}/deploy`, {
     method: 'POST',
-    headers: adminHeaders(),
+    headers: pushHeaders(),
     body: JSON.stringify({ image_tag: IMAGE_V1 }),
   })
   expect(res.status).toBe(200)
