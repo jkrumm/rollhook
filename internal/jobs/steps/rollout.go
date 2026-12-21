@@ -41,7 +41,7 @@ var (
 	stopGraceDefault = 10 * time.Second
 )
 
-// composeRunner runs `docker compose <args...>` in dir and returns the combined output.
+// composeRunner runs `docker-compose <args...>` in dir and returns the combined output.
 type composeRunner func(ctx context.Context, dir string, args ...string) ([]byte, error)
 
 // runCompose is the production composeRunner. It passes only an allow-listed
@@ -49,16 +49,17 @@ type composeRunner func(ctx context.Context, dir string, args ...string) ([]byte
 // A call lasts at most composeTimeout. When that or ctx ends it, compose gets SIGTERM
 // to stop what it started, and is killed composeWaitDelay later if it is still there.
 func runCompose(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	// The standalone Compose binary: the image holds no Docker CLI, and Compose talks to the daemon itself.
 	cctx, cancel := context.WithTimeout(ctx, composeTimeout)
 	defer cancel()
-	cmd := exec.CommandContext(cctx, "docker", append([]string{"compose"}, args...)...)
+	cmd := exec.CommandContext(cctx, "docker-compose", args...)
 	cmd.Dir = dir
 	cmd.Env = composeEnv(os.Environ())
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
 	cmd.WaitDelay = composeWaitDelay
 	out, err := cmd.CombinedOutput()
 	if err != nil && ctx.Err() == nil && cctx.Err() != nil {
-		err = fmt.Errorf("docker compose ran past %s: %w", composeTimeout, err)
+		err = fmt.Errorf("docker-compose ran past %s: %w", composeTimeout, err)
 	}
 	return out, err
 }
