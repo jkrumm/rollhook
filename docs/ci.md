@@ -25,3 +25,19 @@ The dashboard builds into `apps/dashboard/dist` (gitignored); the Dockerfile cop
 **Not in `make check` (Docker VM needed):** `make image` / `make image-smoke` and the E2E suite. `make e2e` (`e2e/run.ts`) runs two stacks side by side, each derived from its id (`e2e/setup/stack.ts`); files are split by `FILE_SECONDS` in `run.ts` (update it when a file's time changes). Tests take hosts and image names from `e2e/setup/fixtures.ts`, never a literal. Pushes go through `pushImage`; the deploying daemon holds only what the receiver loaded into it. The suite bind-mounts the checkout, so the Docker VM must share it: setup fails naming this when it does not. The dev host's Colima shares only an allow-list (`colima/mounts.mini.txt` in `dotfiles`).
 
 **OpenAPI generation chain:** huma operations → `cmd/gendocs` → `openapi.json` → orval → `src/api/generated/`. Commit `openapi.json` + `src/api/generated/` together.
+
+## Marketing site
+
+rollhook.com is a Cloudflare Worker of static assets, built from `apps/marketing` and deployed by Alchemy; it is not in the server image. `.github/workflows/deploy-marketing.yml` runs `bun run alchemy deploy infra/alchemy.run.ts --stage <stage> --force` from the repo root.
+
+| Event | Stage | Result |
+|-|-|-|
+| push to `master` touching the site or `infra/` | `prod` | rollhook.com, plus a Worker that redirects www to it (308, path and query kept) |
+| pull request touching them | `pr-<n>` | a workers.dev preview, URL commented on the pull request |
+| pull request closed | `pr-<n>` | destroyed; the workflow refuses any other stage name |
+
+- **Headers and cache rules:** `apps/marketing/public/_headers` (the old nginx files are gone). Worker assets ignore Zone Cache Rules and there is nothing to purge. Two rules that set the same header on one path are joined, so `/_astro/*` and the single-file media rules never overlap.
+- **Secrets:** GitHub secrets `CLOUDFLARE_API_TOKEN` (1Password `common/cloudflare` `DEPLOY_API_TOKEN`) and `CLOUDFLARE_ACCOUNT_ID`. State lives in the account's Secrets Store, shared with the other Alchemy stacks.
+- **By hand:** `bun run alchemy plan|deploy infra/alchemy.run.ts --stage prod` from the repo root, with both variables set (`secrets-run run`). `prod` resources carry `RemovalPolicy.retain`.
+- **Pins:** `alchemy`, `@alchemy.run/*` and `effect` are exact, as in the pilot (jkrumm.com `docs/alchemy.md`). `@alchemy.run/frontend-frameworks` is also a root devDependency: the deploy bundle resolves it from the root.
+- **Domain cutover (done 2026-12-21):** deploy to workers.dev, record the hostname's DNS record, delete it, attach the Custom Domain, verify. Rollback: remove the Custom Domain, re-create the record.

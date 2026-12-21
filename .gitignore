@@ -6,6 +6,7 @@ dist-ssr
 .nitro
 .tanstack
 .wrangler
+.alchemy
 __unconfig*
 *.local
 

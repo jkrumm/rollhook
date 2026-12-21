@@ -3,7 +3,8 @@
   "private": true,
   "workspaces": [
     "apps/*",
-    "e2e"
+    "e2e",
+    "infra"
   ],
   "type": "module",
   "scripts": {
@@ -22,9 +23,11 @@
     "test:unit": "make test-unit",
     "test:e2e": "bun --filter @rollhook/e2e test",
     "demo:export": "ROLLHOOK_SECRET=${ROLLHOOK_SECRET:-dev-secret} bun e2e/export-demo.ts",
+    "alchemy": "bun --bun infra/node_modules/.bin/alchemy",
     "generate:api": "bun run --filter @rollhook/dashboard generate:api"
   },
   "devDependencies": {
+    "@alchemy.run/frontend-frameworks": "2.0.0-beta.88",
     "@commitlint/cli": "21.3.0",
     "@commitlint/config-conventional": "21.3.0",
     "@shadcn/lint": "0.2.5",
