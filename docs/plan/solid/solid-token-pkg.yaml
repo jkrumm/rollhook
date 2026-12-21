@@ -1,0 +1,15 @@
+title: "One token package and one auth decision instead of three and two"
+prio: 68
+facts:
+  why: |-
+    The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". Deploy tokens, access tokens and the push password are three hand-written signed formats, and the huma and chi middlewares each implement the order of checks.
+  what: |-
+    internal/deploytoken/token.go, internal/accesstoken/token.go, internal/receiver/token.go, internal/middleware/auth.go, internal/middleware/huma_auth.go:30-41 and :109, internal/server/server.go:176, their tests.
+  change: |-
+    One package internal/token with Mint(kind, claims, ttl) and Parse for the three kinds, and one function authenticate(header, operation) that both adapters call. Delete RequireAuth and hasVerifier. Every token minted before this change still verifies: the wire formats do not change.
+  acceptance: |-
+    `go test ./internal/...` has a test that verifies one token of each kind minted by the code on master (fixtures written from master before the change) and one decision table for authenticate. `make check` passes; the coverage floor holds.
+  decided: |-
+    No behaviour change in this row: the filer's.
+  not: |-
+    The push scope, expiry and the secret as a login: solid-push-token.

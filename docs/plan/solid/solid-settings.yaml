@@ -1,0 +1,18 @@
+title: "The server starts without GitHub and four settings are gone"
+prio: 60
+facts:
+  why: |-
+    The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". The OIDC provider is fetched before the server listens and never retried: after a reboot without network yet, /health fails, and a failed fetch disables CI deploys until a restart. Four settings exist that nobody needs.
+  what: |-
+    internal/server/run.go:52, :73, :119-129 and :155-174, internal/oidc/verifier.go:43-57, internal/config/config.go:45-77 and :97-108, internal/telemetry/telemetry.go:220, internal/notifier/notifier.go:97-103, internal/receiver/auth.go:67-72, README.md (settings table), docs/REFERENCE.md.
+  change: |-
+    - Build the verifier on the first JWT with a 10 s timeout, retry on the next request after a failure.
+    - ROLLHOOK_URL is required for serve: without it the server exits with one line naming it. The request-Host fallback and the skipped audience check go.
+    - Remove ROLLHOOK_SYNC_TIMEOUT_MIN, DEPLOY_ENVIRONMENT and the userinfo form of the ntfy login (NTFY_TOKEN stays). Remove WarnRemovedNotifiers and logOldRegistryDir. ROLLHOOK_OIDC_ISSUER leaves the README table and stays in the code.
+    - A ROLLHOOK_SECRET under 32 characters logs one warning; the minimum stays 7.
+  acceptance: |-
+    `go test ./internal/...` covers: serve listens while the issuer is unreachable and a later JWT succeeds once it answers; serve without ROLLHOOK_URL exits non-zero. `rg -n 'SYNC_TIMEOUT_MIN|DEPLOY_ENVIRONMENT|WarnRemovedNotifiers|logOldRegistryDir' cmd internal README.md docs` prints nothing. `make check` passes.
+  decided: |-
+    The old registry directory was deleted on production on 2026-12-19, so only the boot walk goes. The secret minimum is not raised: a shorter production secret would stop the server (this plan, 2026-12-21).
+  not: |-
+    Tokens and the secret as a login: solid-push-token.

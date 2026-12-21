@@ -1,0 +1,17 @@
+title: "No DOCKER_GID: the server finds the socket group itself and still runs unprivileged"
+prio: 60
+after: ["solid-image"]
+seat: {role: lead, moveUp: true}
+facts:
+  why: |-
+    The owner, 2026-12-21, on running as root to drop DOCKER_GID: "Isnt 1 a security thread". So the server stays non-root and the variable goes another way. Today a wrong or missing DOCKER_GID is a first-run failure: /ready answers 503.
+  what: |-
+    Dockerfile (USER), cmd/rollhook/main.go or a new internal/server/privdrop_linux.go with its test, compose.yml:46-59, README.md:12-73, docs/REFERENCE.md:36-42, e2e/run.ts:119-140, Makefile:117.
+  change: |-
+    The image starts as root. serve, when it runs as uid 0: read the gid of the Docker socket (DOCKER_HOST unix path, default /var/run/docker.sock), set the supplementary groups to it, set gid and uid to 999 and only then open anything else; log one line with the ids. When it does not start as root (user: set in compose) it changes nothing, as today. With a tcp DOCKER_HOST it drops to 999 with no extra group. compose.yml loses group_add and DOCKER_GID, COMPOSE_DIR becomes the literal /srv/rollhook/apps, and the README quickstart loses both steps.
+  acceptance: |-
+    An E2E test starts the image with no user and no group_add: `/ready` says docker ok and `docker exec <c> rollhook health` exits 0 while /proc/1/status shows Uid 999. A test starts it with user 999 and group_add: same result. `make image-smoke`, `make e2e` and `make check` pass.
+  decided: |-
+    Start as root and drop, not run as root: this plan after the owner's question, 2026-12-21.
+  not: |-
+    Production's compose file: it keeps user and group_add until someone removes them; both forms work.

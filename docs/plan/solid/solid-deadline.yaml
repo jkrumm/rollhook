@@ -1,0 +1,18 @@
+title: "A deploy job has a deadline, and a failed drain fails the job"
+prio: 90
+facts:
+  why: |-
+    The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". One hung Docker call leaves a job running for ever and every later deploy queues behind the single worker. A drain that fails is logged as a warning and the job says success.
+  what: |-
+    internal/jobs/executor.go:128-207, internal/jobs/steps/rollout.go:35-40 and :159-168, internal/jobs/steps/pull.go:44-48, internal/db/failure.go, internal/jobs/failure.go, internal/server/server.go:37, compose.yml (stop_grace_period), docs/GO_GOTCHAS.md.
+  change: |-
+    - run: a context with a deadline over the whole job, cfg.SyncTimeout(). A job that hits it ends failed with kind timeout, and its new containers are removed as on a failed rollout.
+    - runCompose: at most 5 minutes, cmd.Cancel sends SIGTERM, cmd.WaitDelay is 15 s.
+    - Drain: stop and remove the old replicas in parallel under a context derived from context.Background with 30 s plus the service's stop grace. When an old container could not be stopped the job fails with kind drain_failed and a hint; the healthy new containers stay.
+    - One number for the shutdown budget: compose.yml and server.go:37 disagree (173 s and 178 s).
+  acceptance: |-
+    `go test ./internal/jobs/...` has a test with a fake Docker client whose compose call blocks: the job ends failed with kind timeout within the deadline and the next queued job runs. A second test: a StopContainer error gives kind drain_failed. A third: three old replicas stop at the same time. `make check` passes.
+  decided: |-
+    Deadline is cfg.SyncTimeout(), no new setting: the filer's. A drain failure never rolls the new containers back: the filer's.
+  not: |-
+    State after a killed process: solid-reconcile. Do not cut a release: solid-release does.

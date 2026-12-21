@@ -1,0 +1,16 @@
+title: "The key-broker image is pushed with a push token"
+repo: vps
+prio: 50
+after: ["solid-release"]
+seat: {role: lead, moveUp: true}
+facts:
+  why: |-
+    RollHook will stop taking its master secret as a Docker password (the owner, 2026-12-21: "yes sounds good"). apps/shutterflow/scripts/key-broker-image.sh:34 logs in with it.
+  what: |-
+    apps/shutterflow/scripts/key-broker-image.sh:8-34, apps/shutterflow/scripts/key-broker-deploy.sh:8, scripts/test_key_broker_deploy.sh:38-56, scripts/setup.sh:305, .env.tpl:51, .env.dev.tpl:81, apps/shutterflow/compose.yml:24.
+  change: |-
+    The scripts read ROLLHOOK_PUSH_TOKEN (a 1Password reference in .env.tpl) and log in with it. Comments that call the secret the registry password are rewritten. The token itself is the owner's to mint: ask him once through ask-human (--need hands) to run `docker exec rollhook rollhook token create --scope push --name vps-push` and store it at the reference you name; no agent mints a token.
+  acceptance: |-
+    `rg -n 'ROLLHOOK_SECRET' apps scripts` shows no docker login. `make check` passes. After the owner stored the token: `make shutterflow-key-broker-image` pushes, state the digest.
+  not: |-
+    ROLLHOOK_SECRET in compose.networking.yml stays: the server signs with it.

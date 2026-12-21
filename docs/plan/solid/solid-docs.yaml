@@ -1,0 +1,14 @@
+title: "Docs that match the code"
+kind: docs
+prio: 40
+facts:
+  why: |-
+    The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". Several statements in the docs contradict the code.
+  what: |-
+    docs/REFERENCE.md:28-30, :170, docs/GO_GOTCHAS.md:64, :87, :114-116, docs/ci.md:15, docs/agents-md-split.md (deleted), docs/release.md, AGENTS.md:15.
+  change: |-
+    REFERENCE: remove the five doubled separators. GO_GOTCHAS: point :64 at REFERENCE's retention section, give :87 the six arguments of server.go:169, and replace the docker-run gendocs lines with the native command of the Makefile (also ci.md:15). Delete agents-md-split.md and the link to it. State the release-note rule once, in docs/release.md, and link it from AGENTS.md.
+  acceptance: |-
+    `rg -n 'agents-md-split|Disk usage' docs AGENTS.md README.md` prints nothing. `make check` passes.
+  not: |-
+    Text that other rows of this plan change with their code.

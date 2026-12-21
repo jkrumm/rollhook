@@ -1,0 +1,17 @@
+title: "rollhook.com is served by a Cloudflare Worker, not a container"
+prio: 50
+after: ["solid-image"]
+seat: {role: lead, moveUp: true}
+facts:
+  why: |-
+    The owner, 2026-12-21: "We move marketing page to deploy to cloudflare workers using alchemy and then we can pull it out of the docker image", "see e.g. jkrumm.com repo", and it stays in this repo.
+  what: |-
+    infra/ (new: alchemy.run.ts, package.json, tsconfig.json), apps/marketing/Dockerfile, nginx.conf and security-headers.conf (deleted), apps/marketing/public/_headers (new), .github/workflows/deploy-marketing.yml, Dockerfile:5-9, package.json (workspaces), AGENTS.md (Deploy).
+  change: |-
+    Follow ~/SourceRoot/dotfiles/skills/cloudflare/deploy-alchemy.md and ~/SourceRoot/jkrumm.com (infra/alchemy.run.ts, .github/workflows/deploy.yml, docs/alchemy.md): a static Astro site on a Worker, stage prod on a master push that touches the site, a pr-<n> preview. The headers of security-headers.conf and the cache rules of nginx.conf move to _headers. GitHub secrets CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID as that document's setup says, read with secrets-run. Cut the domain over by the document's script: workers.dev first, record the DNS record, delete it, attach the domain, verify, re-create on failure. The server Dockerfile installs only the dashboard's dependencies.
+  acceptance: |-
+    `curl -sI https://rollhook.com` answers 200 with a server header of cloudflare and the security headers the nginx file set (list them in the pull request). The deploy workflow is green on master. `make image-smoke` and `make check` pass.
+  decided: |-
+    Same repo, only the deploy changes; the action stays its own repo: the owner and this plan, 2026-12-21.
+  not: |-
+    Removing the container from the server: solid-site-vps.

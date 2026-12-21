@@ -1,0 +1,15 @@
+title: "Our machines run the new CLI, and the skill describes it"
+repo: dotfiles
+prio: 20
+after: ["solid-release"]
+facts:
+  why: |-
+    The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". The launcher pins CLI 1.28.0 and gives every deploy call the operate token; the skill describes the old output.
+  what: |-
+    scripts/rollhook-install.sh (ROLLHOOK_VERSION, ROLLHOOK_CHECKSUMS_SHA256), scripts/rollhook.sh, scripts/rollhook.test.sh, skills/rollhook/SKILL.md, rules/clis.md.
+  change: |-
+    Pin the released version and its checksums file hash. The launcher uses the read token for deploy --dry-run and the new read verbs (why, doctor, logs --service). The skill names why, doctor, verify --wait, status --check and the slim output, and stays under its current length.
+  acceptance: |-
+    `rollhook version` prints the released version, `rollhook doctor` exits 0 and `rollhook why <a service>` answers. The launcher test passes: `bash scripts/rollhook.test.sh`. `make check` passes.
+  not: |-
+    Server changes.

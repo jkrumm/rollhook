@@ -1,0 +1,20 @@
+title: "The jobs table is bounded and a short job id always resolves"
+prio: 70
+seat: {role: lead, moveUp: true}
+facts:
+  why: |-
+    The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". Production holds 3,776 job rows and none is ever removed. rollhook logs <8 characters> fails for any job outside the newest 1,000, and each lookup downloads 430 KB.
+  what: |-
+    internal/db/client.go:60-130, internal/db/jobs.go:98-118 and :339-343, internal/api/jobs.go, internal/cli/jobs.go:72-87, internal/cli/logs.go, apps/dashboard/openapi.json with src/api/generated/.
+  change: |-
+    - Schema: one CREATE TABLE and a PRAGMA user_version gate instead of the five ADD COLUMN paths. First read the production schema (`rollhook jobs --limit 1 --format json` shows every column as a field) and keep an upgrade step for a database that lacks user_version.
+    - Index on jobs(compose_path, service, created_at).
+    - The 24 h sweep deletes rows older than ROLLHOOK_LOG_RETENTION_DAYS together with their log files; 0 keeps everything as today.
+    - store.List caps limit at 200.
+    - GET /jobs/{id} and its log routes accept a prefix of 4 or more characters: one match answers, two answer 409 naming both, none 404. The CLI stops fetching 1,000 jobs to resolve a prefix.
+  acceptance: |-
+    `go test ./internal/db/... ./internal/api/... ./internal/cli/...` covers the upgrade from a database without user_version, the row sweep, the cap, and prefix with one, two and no match. `make check` passes (it holds the OpenAPI drift check).
+  decided: |-
+    Rows follow the log retention, no second setting: the filer's.
+  not: |-
+    Default --limit of the jobs verb: solid-output.

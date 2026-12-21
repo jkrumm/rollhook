@@ -1,0 +1,14 @@
+title: "The downloadable CLI is a 4 MB client build"
+prio: 55
+after: ["solid-image"]
+facts:
+  why: |-
+    The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". The release archives hold the full server: 10.6 MB gzip with SQLite, the Docker client and OpenTelemetry linked in. A client build with validate is 3.9 MB (measured 2026-12-21 in a copy).
+  what: |-
+    internal/jobs/steps/validate.go and env.go (moved to a new internal/composecheck), internal/cli/validate.go:9, cmd/rollhook-cli/main.go (new), cmd/rollhook/main.go:10, .github/workflows/release.yml (job cli), a test of the import graph.
+  change: |-
+    Move the compose reading and its env allow-list into internal/composecheck, used by steps and by the CLI. cmd/rollhook-cli is the client: every verb but serve and token, which answer "runs in the server container". The release job builds it as rollhook for the three platforms. The server image keeps the full binary.
+  acceptance: |-
+    A Go test fails when `go list -deps ./cmd/rollhook-cli` names modernc.org/sqlite, github.com/moby or go.opentelemetry.io. `CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-w -s' -o /tmp/rh ./cmd/rollhook-cli` gives a file under 11 MB. `make check` passes.
+  not: |-
+    Do not cut a release: solid-release does.

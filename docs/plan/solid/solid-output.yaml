@@ -1,0 +1,22 @@
+title: "Short default output and errors that name the valid values"
+prio: 60
+after: ["solid-doctor"]
+seat: {role: lead, moveUp: true}
+facts:
+  why: |-
+    The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". status prints 7,985 bytes for nine services and jobs 23.9 KB by default. logs --format json is not parseable as one document. A mistyped service name answers with no list of names, and rollback's next command is one that fails the same way.
+  what: |-
+    internal/cli/status.go:28-35, jobs.go:36, logs.go:71-74, rollback.go:36, verify.go:53, output.go:40-45, cmd/rollhook/cli.go:42, docs/REFERENCE.md (a CLI output section), e2e/tests/cli.test.ts.
+  change: |-
+    - status: per service name, version, state, replicas healthy of total, last_job {id, status, finished_at}. status <service> and --full add digest, rollback_to, started_at and image.
+    - jobs: default --limit 10, without compose_path and trace_id unless --full.
+    - logs --format json: one compact object a line, {ts, step, msg}.
+    - Not found: the message lists the service names; rollback points at rollhook status; jobs --app or --service with no match says so on stderr.
+    - With --format json an error is {error, code, next} on stderr.
+    - Each verb's --help has one line "Output (json):" with its fields and its exit codes; the usage block lists every flag of logs. REFERENCE gets the same shapes.
+  acceptance: |-
+    `go test ./internal/cli/...` pins each shape. For a fixture of 9 services the status output is under 3,000 bytes (the test asserts it). `make e2e` and `make check` pass.
+  decided: |-
+    The slim shape is the default and --full the old one, no version flag: the only readers are this CLI's own skill and launcher (`rg 'rollhook (status|jobs|verify)'` over dotfiles, vps and factory code found no parser, 2026-12-21). No schema verb: --help and REFERENCE carry the shapes.
+  not: |-
+    The skill text: solid-cli-live.

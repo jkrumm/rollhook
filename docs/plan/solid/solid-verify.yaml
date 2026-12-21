@@ -1,0 +1,14 @@
+title: "verify waits for a deploy and says when it failed"
+prio: 78
+after: ["solid-services"]
+facts:
+  why: |-
+    The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". An agent that pushed to master polls verify one turn at a time, and a deploy of that commit that already failed reads as "runs X, not Y".
+  what: |-
+    internal/api/services.go:279 (ServiceJob), internal/cli/verify.go:77-96, internal/cli/client.go:349, internal/cli/cli.go (usage), docs/REFERENCE.md, apps/dashboard/openapi.json with src/api/generated/.
+  change: |-
+    ServiceJob gains failure {kind, hint} and has_container_log. verify: when last_job failed and its tag matches the sha, exit 1 with "deploy of <sha> failed (<kind>): <hint>" and the logs command. verify --wait [--timeout 5m]: follow a queued or running job over the stream and check again; with no job yet, look again every 5 s until the timeout, then exit 10.
+  acceptance: |-
+    `go test ./internal/cli/...` covers: failed deploy of the sha (exit 1, kind in the text), --wait over a job that ends healthy (0), --wait with no job until the timeout (10), old behaviour without --wait. `make check` passes.
+  not: |-
+    The why verb: solid-why.

@@ -1,0 +1,19 @@
+title: "One service is read in half a second and an open dashboard costs one scan"
+prio: 80
+facts:
+  why: |-
+    The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". rollhook status and verify take 1.4 to 1.8 s because they read every service of the host one after another. An open dashboard tab repeats that scan every 5 s, with a full compose-go load per compose file.
+  what: |-
+    internal/api/services.go:97-154, :198-229, :246-285, internal/jobs/steps/composefiles.go:35-68, internal/cli/status.go:21-30, internal/cli/verify.go:46-50, internal/cli/rollback.go, apps/dashboard/openapi.json with src/api/generated/.
+  change: |-
+    - GET /services takes ?service=<name> and optional &project=: only that service is described; unknown answers 404 with the list of names.
+    - describeService runs for up to four services at once; ListImages is called once a request.
+    - The full listing is cached for 2 s behind a single flight; a finished job clears it.
+    - Compose files are parsed once per (path, mtime, .env mtime).
+    - status <service>, verify and rollback use the filtered call.
+  acceptance: |-
+    `go test ./internal/api/... ./internal/cli/...` covers the filter, the 404 with names, the cache cleared by a job, and a count of Docker calls for 3 services with 2 replicas that is at most 3 inspects per service plus 2. State in the pull request the time of `rollhook status <service>` against a local stack before and after. `make check` passes.
+  decided: |-
+    2 s of staleness is fine for a read: the filer's.
+  not: |-
+    Output shape of status: solid-output. Failure on last_job: solid-verify.

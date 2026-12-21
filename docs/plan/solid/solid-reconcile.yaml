@@ -1,0 +1,17 @@
+title: "After a crash mid-rollout only one version keeps running"
+prio: 85
+after: ["solid-deadline"]
+seat: {tier: opus, effort: high, why: "Seat: opus because a startup path that removes containers must never remove the last healthy one, and no test in the repo covers this state yet."}
+facts:
+  why: |-
+    The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". A kill, an out-of-memory stop or a host reboot between scale-up and drain leaves old and new containers serving. Startup only marks the row failed, and the next deploy counts all of them as old and scales to four times.
+  what: |-
+    internal/db/jobs.go:261-289, internal/db/client.go (one new column), internal/server/run.go:54, internal/jobs/steps/rollout.go:65-76 and :108-114, a new file internal/jobs/reconcile.go with its test.
+  change: |-
+    When a rollout starts, store the ids of the containers that ran before it on the job row. At startup, for each job this start marks interrupted that has such a set: list that service's containers; while at least one container of the stored set is running, stop and remove the ones not in the set and log each. When none of the stored set runs, remove nothing and log why. The job row keeps status failed with kind interrupted.
+  acceptance: |-
+    `go test ./internal/jobs/...` covers: old set alive and two new containers (new ones removed); old set gone (nothing removed); no stored set (nothing removed); a container of another service (untouched). An E2E test kills the server container between scale-up and drain, starts it again and finds exactly the old replica count. `make check` and `make e2e` pass.
+  decided: |-
+    Roll back to the old set, never forward: new containers were not judged healthy by a finished job. This plan, 2026-12-21.
+  not: |-
+    Jobs of a server that was shut down cleanly: the shutdown path already handles them.

@@ -1,0 +1,16 @@
+title: "Disk stays bounded: images pruned after every job, a capped push cache"
+prio: 75
+after: ["solid-deadline"]
+facts:
+  why: |-
+    The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". Images are pruned only after a successful deploy, so a broken app that CI keeps pushing grows the disk by one image a push. docs/REFERENCE.md:174 tells the operator to prune by hand. The push cache is collected only after a successful load.
+  what: |-
+    internal/jobs/executor.go:374-379, internal/docker/api.go:177 and :222-234, internal/receiver/store.go:289-327, internal/receiver/upload.go:68-93, internal/receiver/load.go:75, docs/REFERENCE.md:170-175.
+  change: |-
+    Run the prune step after every job outcome, best effort. After a successful rollout remove the image the drained containers ran when its id differs from the new one and no container uses it, never forced. Run the receiver's gc on the 24 h sweep too and count unfinished uploads in the total; cap a single request body at the cache cap. REFERENCE loses the manual prune advice and names both fronts.
+  acceptance: |-
+    `go test ./internal/jobs/... ./internal/receiver/...` covers: a failed job prunes; a reused tag's previous image is removed; an image a container still uses is kept; gc counts uploads. `make check` passes.
+  decided: |-
+    The cache stays (it makes a second push cheap) and its cap stays a constant: this plan, 2026-12-17 and 2026-12-21.
+  not: |-
+    Job rows and logs: solid-db.

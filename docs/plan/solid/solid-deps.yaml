@@ -1,0 +1,15 @@
+title: "go.mod is tidy and gated, and two modules leave the binary"
+prio: 45
+facts:
+  why: |-
+    The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". go mod tidy -diff fails today: golang.org/x/crypto is listed and unused, twelve OpenTelemetry modules are marked indirect. otelhttp links httpsnoop, 1.4 MB of the binary, for one handler.
+  what: |-
+    go.mod, go.sum, Makefile (check-go), internal/telemetry/http.go:20-31, internal/jobs/executor.go:71, internal/telemetry tests, internal/api/stream_test.go.
+  change: |-
+    Run go mod tidy and add `go mod tidy -diff` to make check-go. Replace uuid.New with a crypto/rand version-4 formatter. Replace the otelhttp handler with a middleware of our own: extract the trace context, start a server span named as today, record the status code, and pass Flush through http.ResponseController. Span names and attributes stay exactly what telemetry_test.go and the E2E telemetry test assert.
+  acceptance: |-
+    `go mod tidy -diff` exits 0. `go list -deps ./cmd/rollhook | rg -c 'httpsnoop|otelhttp|google/uuid'` prints 0. `make check` and `make e2e` pass, with the telemetry and stream tests unchanged.
+  decided: |-
+    SQLite, huma, compose-go and go-oidc stay: small gain for a rewrite (this plan, 2026-12-21).
+  not: |-
+    gRPC linked through the trace exporter: an upstream matter, not in this plan.

@@ -1,0 +1,15 @@
+title: "Release the plan and run it in production"
+prio: 20
+after: ["solid-reconcile", "solid-override", "solid-disk", "solid-db", "solid-settings", "solid-stream", "solid-exited", "solid-output", "solid-push-token", "solid-socket", "solid-cli-slim", "solid-deps", "solid-e2e"]
+seat: {role: lead, moveUp: true}
+facts:
+  why: |-
+    The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". The rows before this one are merged and not released.
+  what: |-
+    .changes/unreleased/lead.md, the Make Release workflow, ~/SourceRoot/vps (make rollhook-update, run only).
+  change: |-
+    Read docs/release.md, write the lead, run the Make Release workflow, then make rollhook-update in ~/SourceRoot/vps. Production's ROLLHOOK_URL is set already (the server needs it now).
+  acceptance: |-
+    `make verify` prints healthy and /health names the new version. `docker manifest inspect ghcr.io/jkrumm/rollhook:latest` lists linux/amd64 and linux/arm64, and the amd64 layers sum to at most 36 MB. One real deploy of an app succeeds after the update: state its job id. `make logs` shows no error line from startup.
+  not: |-
+    The local CLI: solid-cli-live.
