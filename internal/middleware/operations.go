@@ -11,6 +11,7 @@ import "github.com/jkrumm/rollhook/internal/token"
 // No scope may call POST /auth/token. /v2 is not in this table: the push receiver
 // checks a push-scope token itself.
 var accessOperations = map[string]token.Scope{
+	"get-whoami":             token.Read,
 	"get-services":           token.Read,
 	"get-jobs":               token.Read,
 	"get-job":                token.Read,

@@ -39,7 +39,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 		return runToken(args[1:], stdout, stderr)
 	case "health":
 		return cli.Health(args[1:], stderr)
-	case "status", "deploy", "rollback", "validate", "jobs", "logs", "why", "verify", "version":
+	case "status", "doctor", "deploy", "rollback", "validate", "jobs", "logs", "why", "verify", "version", "--version":
 		return cli.Main(args[0], args[1:], version, stdout, stderr)
 	case "help", "-h", "--help":
 		fmt.Fprintf(stdout, "%s", usage)

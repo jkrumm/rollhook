@@ -5,7 +5,7 @@
  * Webhook-driven rolling deployment orchestrator for Docker Compose stacks
  * OpenAPI spec version: 0.1.0
  */
-import type { ReplicaHealth } from './replicaHealth';
+import type { ReplicaHealth } from './replicaHealth.ts';
 
 export interface Replica {
   /** HEALTHCHECK status; none when the container defines no healthcheck */

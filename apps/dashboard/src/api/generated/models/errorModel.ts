@@ -5,7 +5,7 @@
  * Webhook-driven rolling deployment orchestrator for Docker Compose stacks
  * OpenAPI spec version: 0.1.0
  */
-import type { ErrorDetail } from './errorDetail';
+import type { ErrorDetail } from './errorDetail.ts';
 
 export interface ErrorModel {
   /** A URL to the JSON Schema for this object. */

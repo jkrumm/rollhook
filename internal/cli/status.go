@@ -2,12 +2,16 @@ package cli
 
 import (
 	"context"
+	"flag"
 	"fmt"
 	"strings"
 )
 
 func runStatus(ctx context.Context, env *Env, args []string) error {
-	p, err := env.parse("status", "status [service] [--format json|plain]", "rollhook status web", args, nil)
+	var check bool
+	p, err := env.parse("status", "status [service] [--check] [--format json|plain]", "rollhook status web --check", args, func(fs *flag.FlagSet) {
+		fs.BoolVar(&check, "check", false, "exit 1 when a service does not run healthy or its last deploy failed")
+	})
 	if err != nil {
 		return err
 	}
@@ -35,14 +39,24 @@ func runStatus(ctx context.Context, env *Env, args []string) error {
 	if services == nil {
 		services = []Service{}
 	}
-	if p.format == formatJSON {
-		return printJSON(env.Stdout, services)
+	if err := env.printStatus(p.format, services); err != nil {
+		return err
+	}
+	if checked := checkServices(services); check && checked.faults() != "" {
+		return fail(ExitFailed, checked.nextCommand(), "not fine: %s", checked.faults())
+	}
+	return nil
+}
+
+func (e *Env) printStatus(format string, services []Service) error {
+	if format == formatJSON {
+		return printJSON(e.Stdout, services)
 	}
 	rows := [][]string{{"SERVICE", "STATE", "VERSION", "REPLICAS", "LAST DEPLOY"}}
 	for _, s := range services {
-		rows = append(rows, []string{serviceLabel(services, s), s.State, serviceVersion(s), fmt.Sprint(len(s.Replicas)), lastDeploy(env, s)})
+		rows = append(rows, []string{serviceLabel(services, s), s.State, serviceVersion(s), fmt.Sprint(len(s.Replicas)), lastDeploy(e, s)})
 	}
-	table(env.Stdout, rows)
+	table(e.Stdout, rows)
 	return nil
 }
 

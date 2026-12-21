@@ -5,8 +5,8 @@
  * Webhook-driven rolling deployment orchestrator for Docker Compose stacks
  * OpenAPI spec version: 0.1.0
  */
-import type { ContainerFailure } from './containerFailure';
-import type { FailureKind } from './failureKind';
+import type { ContainerFailure } from './containerFailure.ts';
+import type { FailureKind } from './failureKind.ts';
 
 export interface Failure {
   container?: ContainerFailure;
