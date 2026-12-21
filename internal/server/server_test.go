@@ -134,6 +134,7 @@ func TestServe_RoutesAndAuth(t *testing.T) {
 		{"the spec is public", "GET", "/openapi.json", "", 200},
 		{"jobs need a token", "GET", "/jobs", "", 401},
 		{"a wrong token is refused", "GET", "/jobs", "nope", 403},
+		{"whoami with the secret", "GET", "/whoami", testSecret, 200},
 		{"jobs with the secret", "GET", "/jobs", testSecret, 200},
 		{"services with the secret", "GET", "/services", testSecret, 200},
 		{"the log stream needs a token", "GET", "/jobs/x/logs", "", 401},
