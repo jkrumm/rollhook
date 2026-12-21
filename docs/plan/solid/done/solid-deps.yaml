@@ -1,5 +1,7 @@
 title: "go.mod is tidy and gated, and two modules leave the binary"
 prio: 45
+issue: 9106
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". go mod tidy -diff fails today: golang.org/x/crypto is listed and unused, twelve OpenTelemetry modules are marked indirect. otelhttp links httpsnoop, 1.4 MB of the binary, for one handler.
