@@ -5,9 +5,9 @@
  * Webhook-driven rolling deployment orchestrator for Docker Compose stacks
  * OpenAPI spec version: 0.1.0
  */
-import type { Replica } from './replica';
-import type { ServiceJob } from './serviceJob';
-import type { ServiceState } from './serviceState';
+import type { Replica } from './replica.ts';
+import type { ServiceJob } from './serviceJob.ts';
+import type { ServiceState } from './serviceState.ts';
 
 export interface Service {
   /** Registry digest (sha256:...) of the image the newest replica runs; the image ID when the image has no registry digest, for example one loaded from an archive */

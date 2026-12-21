@@ -51,6 +51,13 @@ func TestRun_ClientVerbsAreRouted(t *testing.T) {
 	if code != 0 || stdout != "rollhook dev\n" || stderr != "" {
 		t.Errorf("version: code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
+	code, stdout, stderr = runCLI(t, "--version", "--format", "plain")
+	if code != 0 || stdout != "rollhook dev\n" || stderr != "" {
+		t.Errorf("--version: code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
+	}
+	if code, _, stderr = runCLI(t, "doctor"); code != 2 || !strings.Contains(stderr, "ROLLHOOK_URL is not set") {
+		t.Errorf("doctor without ROLLHOOK_URL: code = %d, stderr = %q", code, stderr)
+	}
 	code, stdout, stderr = runCLI(t, "status")
 	if code != 2 || stdout != "" || !strings.Contains(stderr, "ROLLHOOK_URL is not set") {
 		t.Errorf("status without ROLLHOOK_URL: code = %d, stdout = %q, stderr = %q", code, stdout, stderr)

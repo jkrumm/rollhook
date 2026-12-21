@@ -74,6 +74,7 @@ func fullServerApps(t *testing.T, appsDir string) (http.Handler, *db.Store, *doc
 	humaCfg.DocsPath = ""
 	humaAPI := humachi.New(r, humaCfg)
 	humaAPI.UseMiddleware(middleware.HumaAuth(humaAPI, testSecret, nil))
+	api.RegisterWhoami(humaAPI)
 	api.RegisterDeployCheck(humaAPI, cli, appsDir)
 	api.RegisterDeploy(humaAPI, exec, store, cli, cfg.SyncTimeout(), appsDir)
 	api.RegisterRollback(humaAPI, exec, store, cli, cfg.SyncTimeout())
@@ -106,6 +107,7 @@ func TestAccessTokens_EveryRouteEveryScope(t *testing.T) {
 		name, method, path, body string
 		read, operate, push      int // 0: 200; else the status expected
 	}{
+		{"GET /whoami", http.MethodGet, "/whoami", "", 0, 0, 0},
 		{"GET /services", http.MethodGet, "/services", "", 0, 0, 0},
 		{"GET /services/{project}/{service}/logs", http.MethodGet, "/services/shop/nope/logs", "", http.StatusNotFound, http.StatusNotFound, http.StatusNotFound},
 		{"GET /jobs", http.MethodGet, "/jobs", "", 0, 0, 0},

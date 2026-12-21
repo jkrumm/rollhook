@@ -781,6 +781,41 @@
           "secret"
         ],
         "type": "object"
+      },
+      "WhoamiOutputBody": {
+        "additionalProperties": false,
+        "properties": {
+          "$schema": {
+            "description": "A URL to the JSON Schema for this object.",
+            "examples": [
+              "https://example.com/schemas/WhoamiOutputBody.json"
+            ],
+            "format": "uri",
+            "readOnly": true,
+            "type": "string"
+          },
+          "kind": {
+            "description": "access: an access token; secret: ROLLHOOK_SECRET itself",
+            "enum": [
+              "access",
+              "secret"
+            ],
+            "type": "string"
+          },
+          "name": {
+            "description": "The name the access token was created with",
+            "type": "string"
+          },
+          "scope": {
+            "description": "What the caller may do: the access token's scope (read or operate), or full for the secret",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "scope"
+        ],
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -1468,6 +1503,43 @@
         "summary": "Read what the replicas of a service print",
         "tags": [
           "Services"
+        ]
+      }
+    },
+    "/whoami": {
+      "get": {
+        "description": "Returns the kind, scope and name of the bearer token. Accepts the static ROLLHOOK_SECRET or an access token of either scope; a deploy token is refused.",
+        "operationId": "get-whoami",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WhoamiOutputBody"
+                }
+              }
+            },
+            "description": "OK"
+          },
+          "default": {
+            "content": {
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ErrorModel"
+                }
+              }
+            },
+            "description": "Error"
+          }
+        },
+        "security": [
+          {
+            "bearer": []
+          }
+        ],
+        "summary": "Say what the caller's token is",
+        "tags": [
+          "Auth"
         ]
       }
     }

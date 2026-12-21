@@ -14,6 +14,7 @@ func TestAccessAllowed_ScopeTable(t *testing.T) {
 		read      bool
 		operate   bool
 	}{
+		{"get-whoami", true, true},
 		{"get-services", true, true},
 		{"get-jobs", true, true},
 		{"get-job", true, true},

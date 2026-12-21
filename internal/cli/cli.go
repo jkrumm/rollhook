@@ -1,4 +1,4 @@
-// Package cli is the client side of the rollhook binary: the verbs status, deploy, rollback, validate,
+// Package cli is the client side of the rollhook binary: the verbs status, doctor, deploy, rollback, validate,
 // jobs, logs, why, verify and version. All but validate talk to a RollHook server over its HTTP API.
 //
 // A verb reads ROLLHOOK_URL and ROLLHOOK_TOKEN from Env, never from a file. It writes its data to
@@ -37,7 +37,9 @@ type Env struct {
 }
 
 // Usage lists the verbs, for the binary's own usage text.
-const Usage = `  rollhook status [service]                           what runs: version, state, replicas, last deploy
+const Usage = `  rollhook status [service] [--check]                 what runs: version, state, replicas, last deploy
+                                                      --check: exit 1 when a service is not healthy or its last deploy failed
+  rollhook doctor                                     is production fine: versions, token scope, Docker, services; exit 1 when not
   rollhook deploy <image> [--wait] [--project --service]
                                                       deploy an image; prints the job id, --wait follows it
   rollhook deploy <image> --dry-run                   check the deploy without running it; exit 1 when something stands in the way
@@ -51,7 +53,7 @@ const Usage = `  rollhook status [service]                           what runs: 
   rollhook why <service>                              why the last deploy of a service failed: kind, hint, job log, container output
   rollhook verify <service> --sha <sha> [--wait [--timeout 5m]]
                                                       exit 0 when that commit runs healthy; --wait waits for its deploy
-  rollhook version                                    this binary's version
+  rollhook version, rollhook --version                this binary's version
 
   Every verb takes --format json|plain (plain on a terminal, json otherwise) and --help.
   ROLLHOOK_URL and ROLLHOOK_TOKEN say where the server is and who asks.
@@ -64,6 +66,7 @@ type verb struct {
 
 var verbs = map[string]verb{
 	"status":   {runStatus},
+	"doctor":   {runDoctor},
 	"deploy":   {runDeploy},
 	"rollback": {runRollback},
 	"validate": {runValidate},
@@ -76,6 +79,9 @@ var verbs = map[string]verb{
 
 // Run runs the verb name with its arguments and returns the exit code.
 func Run(ctx context.Context, name string, args []string, env Env) int {
+	if name == "--version" {
+		name = "version"
+	}
 	v, ok := verbs[name]
 	if !ok {
 		fmt.Fprintf(env.Stderr, "rollhook: unknown command %q: rollhook --help\n", name)

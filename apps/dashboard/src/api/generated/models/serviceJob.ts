@@ -5,8 +5,8 @@
  * Webhook-driven rolling deployment orchestrator for Docker Compose stacks
  * OpenAPI spec version: 0.1.0
  */
-import type { ServiceJobFailure } from './serviceJobFailure';
-import type { ServiceJobStatus } from './serviceJobStatus';
+import type { ServiceJobFailure } from './serviceJobFailure.ts';
+import type { ServiceJobStatus } from './serviceJobStatus.ts';
 
 export interface ServiceJob {
   /** Why the job failed; present only when status is failed */

@@ -127,6 +127,7 @@ type apiError struct {
 	status int
 	path   string
 	detail string
+	body   []byte // the answer itself: /health and /ready say what is wrong in a 503
 }
 
 func (e *apiError) Error() string {
@@ -228,7 +229,7 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 		return &networkError{err}
 	}
 	if res.StatusCode < 200 || res.StatusCode > 299 {
-		return &apiError{status: res.StatusCode, path: path, detail: errorDetail(res.StatusCode, raw)}
+		return &apiError{status: res.StatusCode, path: path, detail: errorDetail(res.StatusCode, raw), body: raw}
 	}
 	if out == nil {
 		return nil
@@ -273,6 +274,57 @@ func (c *Client) services(ctx context.Context, name string) ([]Service, error) {
 		return nil, err
 	}
 	return out, nil
+}
+
+// serverHealth is the body of GET /health.
+type serverHealth struct {
+	Status  string `json:"status"`
+	Version string `json:"version"`
+}
+
+// serverReady is the body of GET /ready.
+type serverReady struct {
+	Status string `json:"status"`
+	Docker string `json:"docker"`
+}
+
+// whoami is the body of GET /whoami.
+type whoami struct {
+	Kind  string `json:"kind"`
+	Scope string `json:"scope"`
+	Name  string `json:"name"`
+}
+
+// probe reads /health or /ready, whose 503 carries the same body as their 200 and names the fault. valid says whether
+// a body is that answer: a 503 of the proxy in front of a stopped server is not.
+func (c *Client) probe(ctx context.Context, path string, out any, valid func() bool) error {
+	err := c.do(ctx, http.MethodGet, path, nil, nil, out)
+	var ae *apiError
+	if errors.As(err, &ae) && ae.status == http.StatusServiceUnavailable && json.Unmarshal(ae.body, out) == nil && valid() {
+		return nil
+	}
+	if err == nil && !valid() {
+		return &decodeError{path: path, err: errors.New("it has no status")}
+	}
+	return err
+}
+
+func (c *Client) health(ctx context.Context) (serverHealth, error) {
+	var out serverHealth
+	err := c.probe(ctx, "/health", &out, func() bool { return out.Status != "" })
+	return out, err
+}
+
+func (c *Client) ready(ctx context.Context) (serverReady, error) {
+	var out serverReady
+	err := c.probe(ctx, "/ready", &out, func() bool { return out.Docker != "" })
+	return out, err
+}
+
+func (c *Client) whoami(ctx context.Context) (whoami, error) {
+	var out whoami
+	err := c.do(ctx, http.MethodGet, "/whoami", nil, nil, &out)
+	return out, err
 }
 
 // jobsQuery is what GET /jobs filters by; an empty field keeps everything.

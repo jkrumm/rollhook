@@ -8,10 +8,11 @@
 import type {
   ErrorModel,
   TokenInputBody,
-  TokenOutputBody
+  TokenOutputBody,
+  WhoamiOutputBody
 } from '../models';
 
-import { customInstance } from '../../client';
+import { customInstance } from '../../client.ts';
 
 // https://stackoverflow.com/questions/49579094/typescript-conditional-types-filter-out-readonly-properties-pick-only-requir/49579497#49579497
 type IfEquals<X, Y, A = X, B = never> = (<T>() => T extends X ? 1 : 2) extends <
@@ -122,6 +123,49 @@ export const postAuthToken = async (tokenInputBody: NonReadonly<TokenInputBody>,
     method: 'POST',
     headers: getHeaders({ 'Content-Type': 'application/json' }, options?.headers),
     body: JSON.stringify(tokenInputBody)
+  }
+);}
+
+
+export type getWhoamiResponse200 = {
+  data: WhoamiOutputBody
+  status: 200
+}
+
+export type getWhoamiResponseDefault = {
+  data: ErrorModel
+  status: Exclude<HTTPStatusCodes, 200>
+}
+
+export type getWhoamiResponseSuccess = (getWhoamiResponse200) & {
+  headers: Headers;
+};
+export type getWhoamiResponseError = (getWhoamiResponseDefault) & {
+  headers: Headers;
+};
+
+export type getWhoamiResponse = (getWhoamiResponseSuccess | getWhoamiResponseError)
+
+export const getGetWhoamiUrl = () => {
+
+
+
+
+  return `/whoami`
+}
+
+/**
+ * Returns the kind, scope and name of the bearer token. Accepts the static ROLLHOOK_SECRET or an access token of either scope; a deploy token is refused.
+ * @summary Say what the caller's token is
+ */
+export const getWhoami = async ( options?: Parameters<typeof customInstance>[1]): Promise<getWhoamiResponse> => {
+
+  return customInstance<getWhoamiResponse>(getGetWhoamiUrl(),
+  {
+    ...options,
+    method: 'GET'
+
+
   }
 );}
 

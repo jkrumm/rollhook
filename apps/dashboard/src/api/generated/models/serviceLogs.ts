@@ -5,7 +5,7 @@
  * Webhook-driven rolling deployment orchestrator for Docker Compose stacks
  * OpenAPI spec version: 0.1.0
  */
-import type { ReplicaLogs } from './replicaLogs';
+import type { ReplicaLogs } from './replicaLogs.ts';
 
 export interface ServiceLogs {
   /** A URL to the JSON Schema for this object. */

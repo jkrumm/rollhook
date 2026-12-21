@@ -98,6 +98,7 @@ Set the repository variable `ROLLHOOK_URL`; there are no secrets. The action exc
 The `rollhook` binary of the server image is the server (`rollhook serve`) and its client; the release archive holds the client alone. `ROLLHOOK_URL` and `ROLLHOOK_TOKEN` are all the configuration it has.
 
 ```bash
+rollhook doctor                                  # is production fine? exit 0 yes, 1 no
 rollhook status                                  # what runs: version, state, replicas, last deploy
 rollhook deploy ghcr.io/acme/web:9f2c1ab --wait
 rollhook deploy ghcr.io/acme/web:9f2c1ab --dry-run ; echo $?   # what would stop it, without a job
@@ -111,7 +112,7 @@ rollhook verify web --sha 9f2c1ab ; echo $?      # 0 when that commit runs healt
 
 **For agents.** The surface is built to be driven without a human:
 
-- **Tokens.** `rollhook token create --scope read|operate|push` mints one inside the server container. `read` may use `status`, `jobs`, `logs`, `why`, `verify` and `deploy --dry-run`; `operate` may also `deploy` an image that is already on the host and `rollback`; `push` may also `docker push` (`docker login` with the token as the password). None can call `/auth/token`. A token is signed with `ROLLHOOK_SECRET` and is not stored: rotating the secret revokes every one. It never expires unless it was minted with `--ttl` (a Go duration such as `720h`).
+- **Tokens.** `rollhook token create --scope read|operate|push` mints one inside the server container. `read` may use `doctor`, `status`, `jobs`, `logs`, `why`, `verify` and `deploy --dry-run`; `operate` may also `deploy` an image that is already on the host and `rollback`; `push` may also `docker push` (`docker login` with the token as the password). None can call `/auth/token`. A token is signed with `ROLLHOOK_SECRET` and is not stored: rotating the secret revokes every one. It never expires unless it was minted with `--ttl` (a Go duration such as `720h`).
 - **JSON.** Every verb takes `--format json|plain` (JSON when the output is not a terminal). Data goes to stdout; an error is one line on stderr that ends with the next command to run.
 - **Exit codes.**
 
