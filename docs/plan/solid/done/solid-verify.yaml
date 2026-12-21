@@ -1,6 +1,8 @@
 title: "verify waits for a deploy and says when it failed"
 prio: 78
-after: ["solid-services"]
+after: [ "solid-services" ]
+issue: 9186
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". An agent that pushed to master polls verify one turn at a time, and a deploy of that commit that already failed reads as "runs X, not Y".
