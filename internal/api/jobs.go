@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/go-chi/chi/v5"
@@ -230,6 +231,9 @@ type LogFeed interface {
 	Subscribe(jobID string) (wake <-chan struct{}, unsubscribe func())
 }
 
+// streamKeepAlive is the longest a log stream stays silent before it writes a keep-alive comment.
+const streamKeepAlive = 15 * time.Second
+
 // StreamLogsHandler returns an http.HandlerFunc that streams job logs as SSE.
 // Register this directly on Chi (not through huma) to avoid response wrapping.
 //
@@ -269,6 +273,9 @@ func StreamLogsHandler(store *db.Store, dataDir string, feed LogFeed) http.Handl
 		// The client sees the stream open before the job has written anything.
 		w.WriteHeader(http.StatusOK)
 		flusher.Flush()
+
+		keepAlive := time.NewTicker(streamKeepAlive)
+		defer keepAlive.Stop()
 
 		send := func(line string) {
 			fmt.Fprintf(w, "data: %s\n\n", line)
@@ -315,10 +322,19 @@ func StreamLogsHandler(store *db.Store, dataDir string, feed LogFeed) http.Handl
 				return
 			}
 
-			select {
-			case <-r.Context().Done():
-				return
-			case <-wake:
+			// Waits for news. A silent stretch gets a keep-alive comment, which clients ignore; a failed write ends the stream.
+			for waiting := true; waiting; {
+				select {
+				case <-r.Context().Done():
+					return
+				case <-keepAlive.C:
+					if _, err := io.WriteString(w, ": keep-alive\n\n"); err != nil {
+						return
+					}
+					flusher.Flush()
+				case <-wake:
+					waiting = false
+				}
 			}
 			// A failed read keeps the last known state: the next wake tries again.
 			if current, getErr := store.Get(id); getErr == nil && current != nil {

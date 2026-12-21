@@ -5,7 +5,10 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"strings"
+	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -104,4 +107,69 @@ func TestStreamLogs_WaitsForTheLogFileOfAQueuedJob(t *testing.T) {
 	if got := next(t, events); got[len(got)-6:] != "queued" {
 		t.Errorf("event = %q", got)
 	}
+}
+
+// streamWriter is the ResponseWriter of a stream the test drives in-process. A socket would hold
+// the fake clock still, so the handler runs in the test's bubble with no connection in between.
+type streamWriter struct {
+	mu  sync.Mutex
+	hdr http.Header
+	buf strings.Builder
+}
+
+func (w *streamWriter) Header() http.Header { return w.hdr }
+func (w *streamWriter) WriteHeader(int)     {}
+func (w *streamWriter) Flush()              {}
+
+func (w *streamWriter) Write(p []byte) (int, error) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.buf.Write(p)
+}
+
+func (w *streamWriter) String() string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	return w.buf.String()
+}
+
+// A job that writes nothing gets a keep-alive comment every 15 s of fake time, so an idle limit on a
+// proxy does not cut the stream. The job is queued with no log file: the stream waits for it.
+func TestStreamLogs_SilentJobGetsAKeepAliveComment(t *testing.T) {
+	_, store, dataDir := newTestServer(t)
+	if err := db.EnsureLogDir(dataDir); err != nil {
+		t.Fatal(err)
+	}
+	job := db.Job{ID: "quiet", App: "app", Status: db.StatusQueued, ImageTag: "reg/app:v1", CreatedAt: time.Now(), UpdatedAt: time.Now()}
+	if err := store.Insert(job); err != nil {
+		t.Fatal(err)
+	}
+	router := chi.NewRouter()
+	router.Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir, &jobs.LogFeed{}))
+
+	synctest.Test(t, func(t *testing.T) {
+		ctx, cancel := context.WithCancel(t.Context())
+		w := &streamWriter{hdr: http.Header{}}
+		req := httptest.NewRequestWithContext(ctx, http.MethodGet, "/jobs/quiet/logs", nil)
+		done := make(chan struct{})
+		go func() {
+			defer close(done)
+			router.ServeHTTP(w, req)
+		}()
+
+		time.Sleep(14 * time.Second)
+		synctest.Wait()
+		if got := w.String(); got != "" {
+			t.Errorf("after 14 s of silence the stream wrote %q, want nothing before 15 s", got)
+		}
+
+		time.Sleep(6 * time.Second)
+		synctest.Wait()
+		if got := w.String(); !strings.Contains(got, ": keep-alive\n\n") {
+			t.Errorf("after 20 s of silence the stream wrote %q, want a keep-alive comment", got)
+		}
+
+		cancel()
+		<-done
+	})
 }
