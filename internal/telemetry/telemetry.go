@@ -98,7 +98,7 @@ func Setup(ctx context.Context) (*Telemetry, error) {
 	if err != nil {
 		return nil, fmt.Errorf("telemetry: trace exporter: %w", err)
 	}
-	tp := sdktrace.NewTracerProvider(sdktrace.WithResource(res), sdktrace.WithBatcher(traceExp))
+	tp := sdktrace.NewTracerProvider(sdktrace.WithResource(res), sdktrace.WithBatcher(retrySpans{traceExp}))
 	t.shutdowns = append(t.shutdowns, tp.Shutdown)
 
 	metricExp, err := otlpmetrichttp.New(ctx)
@@ -106,14 +106,14 @@ func Setup(ctx context.Context) (*Telemetry, error) {
 		return nil, errors.Join(fmt.Errorf("telemetry: metric exporter: %w", err), t.Shutdown(ctx))
 	}
 	// The periodic reader exports every 60 s unless OTEL_METRIC_EXPORT_INTERVAL says otherwise.
-	mp := sdkmetric.NewMeterProvider(sdkmetric.WithResource(res), sdkmetric.WithReader(sdkmetric.NewPeriodicReader(metricExp)))
+	mp := sdkmetric.NewMeterProvider(sdkmetric.WithResource(res), sdkmetric.WithReader(sdkmetric.NewPeriodicReader(retryMetrics{metricExp})))
 	t.shutdowns = append(t.shutdowns, mp.Shutdown)
 
 	logExp, err := otlploghttp.New(ctx)
 	if err != nil {
 		return nil, errors.Join(fmt.Errorf("telemetry: log exporter: %w", err), t.Shutdown(ctx))
 	}
-	lp := sdklog.NewLoggerProvider(sdklog.WithResource(res), sdklog.WithProcessor(sdklog.NewBatchProcessor(logExp)))
+	lp := sdklog.NewLoggerProvider(sdklog.WithResource(res), sdklog.WithProcessor(sdklog.NewBatchProcessor(retryLogs{logExp})))
 	t.shutdowns = append(t.shutdowns, lp.Shutdown)
 
 	t.restore = Use(Providers{Traces: tp, Metrics: mp, Logs: lp})
