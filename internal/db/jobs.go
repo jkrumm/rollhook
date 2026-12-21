@@ -113,6 +113,9 @@ type JobFilter struct {
 	App     string // image name
 	Status  string
 	Service string // Compose service discovery recorded on the job
+	// ComposePath is the compose file discovery recorded on the job: with Service it names one service, which
+	// the service name alone does not when two projects use it.
+	ComposePath string
 }
 
 // ListFiltered returns jobs newest first that match f. limit <= 0 defaults to DefaultListLimit, and it is capped at MaxListLimit.
@@ -138,6 +141,10 @@ func (s *Store) ListFiltered(f JobFilter, limit int) ([]Job, error) {
 	if f.Service != "" {
 		conditions = append(conditions, "service = ?")
 		args = append(args, f.Service)
+	}
+	if f.ComposePath != "" {
+		conditions = append(conditions, "compose_path = ?")
+		args = append(args, f.ComposePath)
 	}
 	if len(conditions) > 0 {
 		query += " WHERE " + strings.Join(conditions, " AND ")

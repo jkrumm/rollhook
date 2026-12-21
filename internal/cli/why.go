@@ -68,9 +68,21 @@ func runWhy(ctx context.Context, env *Env, args []string) error {
 	}
 	res := WhyResult{Project: svc.Project, Service: svc.Service, State: svc.State, JobLog: []string{}}
 
-	failedJobs, err := c.jobs(ctx, jobsQuery{service: svc.Service, status: "failed", limit: 1})
-	if err != nil {
-		return env.fromError(err, "rollhook status "+p.args[0])
+	// A job records the service name and its compose file, not the project: the compose file of the service's newest
+	// job tells it apart from a service of that name in another project.
+	var failedJobs []Job
+	if svc.LastJob != nil {
+		latestJob, err := c.job(ctx, svc.LastJob.ID)
+		if err != nil {
+			return env.fromError(err, "rollhook status "+p.args[0])
+		}
+		query := jobsQuery{service: svc.Service, status: "failed", limit: 1}
+		if latestJob.ComposePath != nil {
+			query.composePath = *latestJob.ComposePath
+		}
+		if failedJobs, err = c.jobs(ctx, query); err != nil {
+			return env.fromError(err, "rollhook status "+p.args[0])
+		}
 	}
 	if len(failedJobs) == 0 {
 		res.Summary = noFailureSummary(svc)
