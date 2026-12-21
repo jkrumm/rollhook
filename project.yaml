@@ -27,3 +27,29 @@ signals:
   github:
     author: jkrumm
     since: 2026-11-07T06:30:00Z
+about:
+  title: 'RollHook'
+  line: 'Rolling zero-downtime Docker Compose deployments.'
+  text: 'A small service on your own server. The new container must pass its health check before the old one stops. One Go binary, no config file, no account.'
+  state: live
+  group: product
+  site: https://rollhook.com
+  packages:
+    - { registry: ghcr, name: ghcr.io/jkrumm/rollhook }
+  topics:
+    [
+      docker-compose,
+      deployment,
+      zero-downtime,
+      rolling-deployment,
+      self-hosted,
+      docker,
+      devops,
+      golang,
+    ]
+  uses: [basalt-ui]
+  facts:
+    - 'GitHub Actions or the rollhook CLI deploys an image that docker push sent to the host.'
+    - 'An end-to-end test counts failed requests during a rollout and expects none.'
+    - 'The CLI prints JSON, sets exit codes, does dry runs and rolls back.'
+  show: true
