@@ -1,5 +1,7 @@
 title: "A service whose containers all exited can be deployed again"
 prio: 55
+issue: 9109
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". Discovery lists running containers only, so the deploy that would repair a crashed service fails with service_not_found unless ROLLHOOK_APPS_DIR is set, and the hint tells a person to run docker compose up by hand.
