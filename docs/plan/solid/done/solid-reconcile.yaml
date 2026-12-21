@@ -1,7 +1,9 @@
 title: "After a crash mid-rollout only one version keeps running"
 prio: 85
-after: ["solid-deadline"]
-seat: {tier: opus, effort: high, why: "Seat: opus because a startup path that removes containers must never remove the last healthy one, and no test in the repo covers this state yet."}
+after: [ "solid-deadline" ]
+seat: { tier: opus, effort: high, why: "Seat: opus because a startup path that removes containers must never remove the last healthy one, and no test in the repo covers this state yet." }
+issue: 9125
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". A kill, an out-of-memory stop or a host reboot between scale-up and drain leaves old and new containers serving. Startup only marks the row failed, and the next deploy counts all of them as old and scales to four times.
