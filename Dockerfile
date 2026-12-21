@@ -48,7 +48,7 @@ ARG VERSION=dev
 RUN go build -trimpath -ldflags="-w -s -X main.version=${VERSION#v}" -o /rollhook ./cmd/rollhook
 
 # What the final image takes from a distribution: the CA bundle (OIDC TLS verification), the standalone Compose
-# release binary (the Docker CLI only dispatches to it) and the two directories the server writes to.
+# release binary (the Docker CLI only dispatches to it) and the directories the server writes to.
 FROM --platform=$BUILDPLATFORM alpine:3.24 AS rootfs
 ARG TARGETARCH
 ARG COMPOSE_VERSION=5.8.1
@@ -60,7 +60,7 @@ RUN apk add --no-cache curl ca-certificates \
      else \
        COMPOSE_ARCH=x86_64; COMPOSE_SHA="${COMPOSE_AMD64_SHA256}"; \
      fi \
-  && mkdir -p /rootfs/bin /rootfs/certs /rootfs/data /rootfs/tmp \
+  && mkdir -p /rootfs/app /rootfs/bin /rootfs/certs /rootfs/data /rootfs/tmp \
   && curl -fsSL "https://github.com/docker/compose/releases/download/v${COMPOSE_VERSION}/docker-compose-linux-${COMPOSE_ARCH}" \
      -o /rootfs/bin/docker-compose \
   && echo "${COMPOSE_SHA}  /rootfs/bin/docker-compose" | sha256sum -c - \
@@ -78,6 +78,8 @@ COPY --from=go-builder /rollhook /usr/local/bin/rollhook
 # /data holds the SQLite DB, job logs and the receiver's blob cache; /tmp is for Compose and the rollout's env file.
 COPY --from=rootfs --chown=999:999 /rootfs/data /data
 COPY --from=rootfs --chown=999:999 /rootfs/tmp /tmp
+# HOME and the working directory: the user can write there.
+COPY --from=rootfs --chown=999:999 /rootfs/app /app
 COPY --from=dashboard-builder --chown=999:999 /app/apps/dashboard/dist/ /app/public/
 
 ARG VERSION=dev
