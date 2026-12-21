@@ -5,19 +5,16 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/jkrumm/rollhook/internal/composecheck"
 )
 
 // composeFileNames are the file names Compose looks for in a directory, in its order of preference.
 var composeFileNames = []string{"compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml"}
-
-// imageTagDefault matches the raw image of a service written the old way: ${IMAGE_TAG:-<image>} (or
-// ${IMAGE_TAG-<image>}), which names the image to start before any deploy.
-var imageTagDefault = regexp.MustCompile(`\$\{IMAGE_TAG:?-`)
 
 // FileService is a service RollHook can deploy that is declared in a compose
 // file under the apps directory, whether or not any container of it exists.
@@ -156,7 +153,7 @@ func servicesOf(path string) []FileService {
 }
 
 func parseServices(path string) []FileService {
-	project, problem := loadComposeProject(path)
+	project, problem := composecheck.LoadProject(path)
 	if problem != nil {
 		slog.Warn("apps dir: compose file skipped", "path", path, "problem", problem.Message)
 		return nil
@@ -167,7 +164,7 @@ func parseServices(path string) []FileService {
 		if err != nil || !hasRepository(svc.Image) {
 			continue // an image an unset variable left without a repository would match a bare name and pull it from the default registry
 		}
-		if svc.Labels[LabelAllowedRepos] == "" && !imageTagDefault.MatchString(rawImage(path, name)) {
+		if svc.Labels[composecheck.LabelAllowedRepos] == "" && !composecheck.HasImageTagDefault(composecheck.RawImage(path, name)) {
 			continue
 		}
 		services = append(services, FileService{

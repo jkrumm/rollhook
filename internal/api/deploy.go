@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
+	"github.com/jkrumm/rollhook/internal/composecheck"
 	"github.com/jkrumm/rollhook/internal/db"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 	jobspkg "github.com/jkrumm/rollhook/internal/jobs"
@@ -37,12 +38,12 @@ type DeployOutput struct {
 		Error  *string `json:"error,omitempty" doc:"Error message present only when status is failed"`
 
 		// Dry run (?dry_run=true) only.
-		OK          *bool           `json:"ok,omitempty" doc:"Dry run only: true when the deploy would start, false when problems stand in the way"`
-		Service     string          `json:"service,omitzero" doc:"Dry run only: the Compose service the deploy would roll out"`
-		ComposePath string          `json:"compose_path,omitzero" doc:"Dry run only: the compose file of that service"`
-		Current     string          `json:"current,omitzero" doc:"Dry run only: the tag the service runs now; empty when it runs a digest"`
-		Next        string          `json:"next,omitzero" doc:"Dry run only: the tag the deploy would roll out"`
-		Problems    []steps.Problem `json:"problems,omitzero" doc:"Dry run only: what stands in the way, empty when ok"`
+		OK          *bool                  `json:"ok,omitempty" doc:"Dry run only: true when the deploy would start, false when problems stand in the way"`
+		Service     string                 `json:"service,omitzero" doc:"Dry run only: the Compose service the deploy would roll out"`
+		ComposePath string                 `json:"compose_path,omitzero" doc:"Dry run only: the compose file of that service"`
+		Current     string                 `json:"current,omitzero" doc:"Dry run only: the tag the service runs now; empty when it runs a digest"`
+		Next        string                 `json:"next,omitzero" doc:"Dry run only: the tag the deploy would roll out"`
+		Problems    []composecheck.Problem `json:"problems,omitzero" doc:"Dry run only: what stands in the way, empty when ok"`
 	}
 }
 
@@ -102,7 +103,7 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 		// Operate-token callers deploy what is on the host and nothing else: the image
 		// must already be there, and the job does not pull, so a registry cannot
 		// substitute other content under the tag.
-		var imageProblem *steps.Problem
+		var imageProblem *composecheck.Problem
 		if claims, ok := token.AccessFromContext(ctx); ok && claims.Scope == token.Operate {
 			if _, err := cli.InspectImage(ctx, input.Body.ImageTag); err != nil {
 				if !errors.Is(err, dockerpkg.ErrNotFound) {
@@ -112,7 +113,7 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 				if !input.DryRun {
 					return nil, huma.NewError(http.StatusConflict, msg)
 				}
-				imageProblem = &steps.Problem{Kind: problemImageNotOnHost, Message: msg, Hint: "push the image to RollHook first, or deploy with the master secret"}
+				imageProblem = &composecheck.Problem{Kind: problemImageNotOnHost, Message: msg, Hint: "push the image to RollHook first, or deploy with the master secret"}
 			}
 			job.SkipPull = true
 		}
@@ -217,18 +218,18 @@ const (
 // dryRunDeploy runs what a deploy would run before it touches anything —
 // discover, validate, the image check — and reports every problem it finds. It
 // creates no job. imageProblem is the image check an operate token already failed.
-func dryRunDeploy(ctx context.Context, cli dockerpkg.API, appsDir string, job db.Job, imageProblem *steps.Problem) (*DeployOutput, error) {
+func dryRunDeploy(ctx context.Context, cli dockerpkg.API, appsDir string, job db.Job, imageProblem *composecheck.Problem) (*DeployOutput, error) {
 	out := &DeployOutput{}
 	out.Status = http.StatusOK
-	problems := []steps.Problem{}
+	problems := []composecheck.Problem{}
 	out.Body.Next = tagOf(job.ImageTag)
 
 	disc, err := steps.Discover(ctx, cli, job.ImageTag, steps.Target{Project: job.TargetProject, Service: job.TargetService}, appsDir)
 	switch {
 	case errors.Is(err, steps.ErrServiceNotFound):
-		problems = append(problems, steps.Problem{Kind: problemDiscover, Message: err.Error(), Hint: "declare the service in a compose file under ROLLHOOK_APPS_DIR, so the first deploy starts it"})
+		problems = append(problems, composecheck.Problem{Kind: problemDiscover, Message: err.Error(), Hint: "declare the service in a compose file under ROLLHOOK_APPS_DIR, so the first deploy starts it"})
 	case errors.Is(err, steps.ErrAmbiguousImage):
-		problems = append(problems, steps.Problem{Kind: problemDiscover, Message: err.Error(), Hint: "pass project and service to select one"})
+		problems = append(problems, composecheck.Problem{Kind: problemDiscover, Message: err.Error(), Hint: "pass project and service to select one"})
 	case err != nil:
 		return nil, discoverError(cli, err)
 	default:
@@ -236,7 +237,7 @@ func dryRunDeploy(ctx context.Context, cli dockerpkg.API, appsDir string, job db
 		if disc.Running { // a service found in a file or as a stopped container runs nothing, so it has no current tag
 			out.Body.Current = runningTag(ctx, cli, disc.ImageRef)
 		}
-		problems = append(problems, steps.CheckService(disc.ComposePath, disc.Service)...)
+		problems = append(problems, composecheck.CheckService(disc.ComposePath, disc.Service)...)
 	}
 	if imageProblem != nil {
 		problems = append(problems, *imageProblem)

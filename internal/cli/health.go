@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"context"
@@ -14,10 +14,10 @@ const (
 	healthTimeout     = 4 * time.Second
 )
 
-// runHealth is the image's HEALTHCHECK: the image holds no shell and no curl. It asks the server on this host
+// Health is the image's HEALTHCHECK: the image holds no shell and no curl. It asks the server on this host
 // for GET /health and exits 0 for a 2xx, 1 for anything else. It does not use ROLLHOOK_URL: the probe is for the
 // process in this container, whatever its public address is.
-func runHealth(args []string, stderr io.Writer) int {
+func Health(args []string, stderr io.Writer) int {
 	if len(args) > 0 {
 		fmt.Fprintf(stderr, "rollhook health takes no arguments, got %q\n", args[0])
 		return 2

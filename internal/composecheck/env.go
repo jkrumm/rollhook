@@ -1,4 +1,4 @@
-package steps
+package composecheck
 
 import "strings"
 
@@ -14,9 +14,9 @@ var (
 	allowedEnvPrefixes = []string{"DOCKER_", "XDG_", "LC_"}
 )
 
-// composeEnv filters a KEY=VALUE environment (os.Environ format) down to the
+// Env filters a KEY=VALUE environment (os.Environ format) down to the
 // allow-list needed to run docker compose.
-func composeEnv(environ []string) []string {
+func Env(environ []string) []string {
 	out := make([]string, 0, len(environ))
 	for _, kv := range environ {
 		key, _, ok := strings.Cut(kv, "=")

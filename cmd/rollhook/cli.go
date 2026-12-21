@@ -1,15 +1,12 @@
 package main
 
 import (
-	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
-	"os/signal"
 	"strings"
-	"syscall"
 	"unicode"
 
 	"github.com/jkrumm/rollhook/internal/cli"
@@ -35,30 +32,6 @@ Environment:
   ROLLHOOK_URL      server: required for "serve", its public address; "token create" prints the dashboard link; client: the server's address
   ROLLHOOK_TOKEN    client: a token from "rollhook token create", or ROLLHOOK_SECRET itself
 `
-
-// runClient runs one client verb against the server named by ROLLHOOK_URL.
-func runClient(verb string, args []string, stdout, stderr io.Writer) int {
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
-	return cli.Run(ctx, verb, args, cli.Env{
-		URL:      os.Getenv("ROLLHOOK_URL"),
-		Token:    os.Getenv("ROLLHOOK_TOKEN"),
-		Version:  version,
-		Stdout:   stdout,
-		Stderr:   stderr,
-		Terminal: isTerminal(stdout),
-	})
-}
-
-// isTerminal reports whether w is a character device, such as a terminal.
-func isTerminal(w io.Writer) bool {
-	f, ok := w.(*os.File)
-	if !ok {
-		return false
-	}
-	info, err := f.Stat()
-	return err == nil && info.Mode()&os.ModeCharDevice != 0
-}
 
 // runToken handles "rollhook token create".
 func runToken(args []string, stdout, stderr io.Writer) int {

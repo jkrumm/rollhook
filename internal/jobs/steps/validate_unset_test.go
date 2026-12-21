@@ -7,6 +7,7 @@ import (
 
 	"github.com/sirupsen/logrus"
 
+	"github.com/jkrumm/rollhook/internal/composecheck"
 	"github.com/jkrumm/rollhook/internal/jobs/steps"
 )
 
@@ -33,7 +34,7 @@ func TestReadingUnsetVariablesWritesNoLog(t *testing.T) {
 	writeFile(t, path, unsetVariablesCompose)
 	writeFile(t, filepath.Join(filepath.Dir(path), ".env"), "NO_SUCH_BASE=https://${NO_SUCH_DOMAIN}\n")
 
-	steps.CheckFile(path, "")
+	composecheck.CheckFile(path, "")
 	steps.ListFileServices(apps)
 	if logs.Len() != 0 {
 		t.Errorf("process log got %q, want nothing", logs.String())

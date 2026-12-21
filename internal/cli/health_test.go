@@ -1,4 +1,4 @@
-package main
+package cli
 
 import (
 	"bytes"
@@ -37,7 +37,7 @@ func TestProbeHealth_NothingListeningExits1(t *testing.T) {
 	}
 }
 
-func TestRun_HealthUsesPORT(t *testing.T) {
+func TestHealth_UsesPORT(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusOK) }))
 	defer srv.Close()
 	u, err := url.Parse(srv.URL)
@@ -45,10 +45,11 @@ func TestRun_HealthUsesPORT(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("PORT", u.Port())
-	if code, _, stderr := runCLI(t, "health"); code != 0 {
-		t.Errorf("exit = %d, stderr %q; want 0", code, stderr)
+	var stderr bytes.Buffer
+	if code := Health(nil, &stderr); code != 0 {
+		t.Errorf("exit = %d, stderr %q; want 0", code, stderr.String())
 	}
-	if code, _, _ := runCLI(t, "health", "extra"); code != 2 {
+	if code := Health([]string{"extra"}, &stderr); code != 2 {
 		t.Errorf("health with an argument: exit = %d, want 2", code)
 	}
 }

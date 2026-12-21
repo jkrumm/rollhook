@@ -18,6 +18,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.yaml.in/yaml/v4"
 
+	"github.com/jkrumm/rollhook/internal/composecheck"
 	"github.com/jkrumm/rollhook/internal/db"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 	"github.com/jkrumm/rollhook/internal/telemetry"
@@ -57,7 +58,7 @@ func runCompose(ctx context.Context, dir string, env []string, args ...string) (
 	defer cancel()
 	cmd := exec.CommandContext(cctx, "docker-compose", args...)
 	cmd.Dir = dir
-	cmd.Env = append(composeEnv(os.Environ()), env...)
+	cmd.Env = append(composecheck.Env(os.Environ()), env...)
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
 	cmd.WaitDelay = composeWaitDelay
 	out, err := cmd.CombinedOutput()
