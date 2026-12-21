@@ -30,7 +30,7 @@ func refuse(status int, msg string) decision { return decision{status: status, m
 //   - Missing or non-Bearer header → 401
 //   - Deploy token ("rhd_"): accepted only on deployOperations; its claims are stored
 //   - Access token ("rha_"): accepted only on the operations accessOperations lists for
-//     its scope; its claims are stored
+//     its scope; its claims are stored. An expired one → 401 naming its expiry
 //   - OIDC JWT ("eyJ", only with a verifier): accepted only on POST /auth/token; its
 //     claims are stored
 //   - Anything else must be the static secret, in constant time
@@ -54,8 +54,12 @@ func authenticate(ctx context.Context, secret string, verifier oidcpkg.Verifiabl
 		return decision{claims: &claims}
 
 	case prefixed && kind == token.Access:
-		claims, valid := token.Parse(secret, token.Access, bearer, time.Now())
+		now := time.Now()
+		claims, valid := token.Parse(secret, token.Access, bearer, now)
 		if !valid {
+			if expired, ok := token.ExpiredAccess(secret, bearer, now); ok {
+				return refuse(http.StatusUnauthorized, token.ExpiredMessage(expired))
+			}
 			return refuse(http.StatusForbidden, "invalid access token")
 		}
 		if !accessAllowed(claims, operationID) {

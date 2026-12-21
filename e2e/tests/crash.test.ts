@@ -11,7 +11,7 @@ import type { JobResult } from '../setup/fixtures.ts'
 import { execFileSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 import {
-  adminHeaders,
+  pushHeaders,
   BASE_URL,
   helloContainers,
   HELLO_IMAGE,
@@ -31,7 +31,7 @@ describe('docker kill in the middle of a rollout', () => {
 
     const res = await fetch(`${BASE_URL}/deploy?async=true`, {
       method: 'POST',
-      headers: adminHeaders(),
+      headers: pushHeaders(),
       body: JSON.stringify({ image_tag: UNHEALTHY_IMAGE }),
     })
     expect(res.status).toBe(200)
@@ -48,12 +48,12 @@ describe('docker kill in the middle of a rollout', () => {
     expect(helloContainers()).toEqual(before)
 
     const job = (await (
-      await fetch(`${BASE_URL}/jobs/${job_id}`, { headers: adminHeaders() })
+      await fetch(`${BASE_URL}/jobs/${job_id}`, { headers: pushHeaders() })
     ).json()) as JobResult
     expect(job.status).toBe('failed')
     expect(job.failure?.kind).toBe('interrupted')
     const log = await (
-      await fetch(`${BASE_URL}/jobs/${job_id}/logs`, { headers: adminHeaders() })
+      await fetch(`${BASE_URL}/jobs/${job_id}/logs`, { headers: pushHeaders() })
     ).text()
     expect(log).toContain('[reconcile] Rolling hello-world back')
   }, 240_000)

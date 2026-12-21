@@ -234,12 +234,12 @@ func (rc *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	default:
 		repository = rc.publicHost + "/" + rt.name
 	}
-	switch rc.authenticate(r, repository) {
+	switch result, message := rc.authenticate(r, repository); result {
 	case authMissing:
-		writeUnauthorized(w)
+		writeUnauthorized(w, message)
 		return
 	case authForbidden:
-		writeError(w, http.StatusForbidden, "DENIED", "the token is not valid for this repository")
+		writeError(w, http.StatusForbidden, "DENIED", message)
 		return
 	}
 
@@ -282,7 +282,10 @@ func writeError(w http.ResponseWriter, status int, code, message string) {
 	_ = json.NewEncoder(w).Encode(map[string]any{"errors": []ociError{{Code: code, Message: message}}})
 }
 
-func writeUnauthorized(w http.ResponseWriter) {
+func writeUnauthorized(w http.ResponseWriter, message string) {
+	if message == "" {
+		message = "authentication required"
+	}
 	w.Header().Set("WWW-Authenticate", `Basic realm="RollHook Registry"`)
-	writeError(w, http.StatusUnauthorized, "UNAUTHORIZED", "authentication required")
+	writeError(w, http.StatusUnauthorized, "UNAUTHORIZED", message)
 }

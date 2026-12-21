@@ -1,15 +1,15 @@
 import { randomBytes } from 'node:crypto'
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
-  adminHeaders,
+  pushHeaders,
   APP_NAME,
   BASE_URL,
   HELLO_IMAGE,
   OTLP_SINK_URL,
   pollJobUntilDone,
   REGISTRY_HOST,
+  PUSH_TOKEN,
   ROLLHOOK_SECRET,
-  webhookHeaders,
 } from '../setup/fixtures.ts'
 
 interface SinkSpan {
@@ -55,7 +55,7 @@ let spans: SinkSpan[]
 beforeAll(async () => {
   const res = await fetch(`${BASE_URL}/deploy`, {
     method: 'POST',
-    headers: { ...webhookHeaders(), traceparent: `00-${traceId}-${callerSpanId}-01` },
+    headers: { ...pushHeaders(), traceparent: `00-${traceId}-${callerSpanId}-01` },
     body: JSON.stringify({ image_tag: IMAGE_V1 }),
   })
   expect(res.status).toBe(200)
@@ -94,7 +94,7 @@ describe('telemetry', () => {
   })
 
   it('GET /jobs/:id returns the trace id', async () => {
-    const res = await fetch(`${BASE_URL}/jobs/${jobId}`, { headers: adminHeaders() })
+    const res = await fetch(`${BASE_URL}/jobs/${jobId}`, { headers: pushHeaders() })
     expect(((await res.json()) as { trace_id?: string }).trace_id).toBe(traceId)
   })
 
@@ -104,6 +104,7 @@ describe('telemetry', () => {
     const all = await sink<SinkSpan[]>('/spans')
     expect(all.some((s) => s.name.includes('/health') || s.name.includes('/ready'))).toBe(false)
     expect(JSON.stringify(all)).not.toContain(ROLLHOOK_SECRET)
+    expect(JSON.stringify(all)).not.toContain(PUSH_TOKEN)
   })
 
   it('a push is one span with the load as its child, and no span per blob', async () => {

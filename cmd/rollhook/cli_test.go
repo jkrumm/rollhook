@@ -82,6 +82,27 @@ func TestTokenCreate_PrintsAVerifiableToken(t *testing.T) {
 	}
 }
 
+func TestTokenCreate_PushScopeAndTTL(t *testing.T) {
+	t.Setenv("ROLLHOOK_SECRET", "cli-test-secret")
+	t.Setenv("ROLLHOOK_URL", "")
+	parse := func(args ...string) token.Claims {
+		t.Helper()
+		code, stdout, stderr := runCLI(t, args...)
+		claims, ok := token.Parse("cli-test-secret", token.Access, strings.TrimSpace(stdout), time.Now())
+		if code != 0 || !ok {
+			t.Fatalf("%v: code = %d, stderr = %q", args, code, stderr)
+		}
+		return claims
+	}
+	if c := parse("token", "create", "--scope", "push"); c.Scope != token.Push || !c.Expires.IsZero() {
+		t.Errorf("without --ttl: %+v", c)
+	}
+	c := parse("token", "create", "--scope", "push", "--ttl", "720h")
+	if until := time.Until(c.Expires); until < 719*time.Hour || until > 720*time.Hour {
+		t.Errorf("--ttl 720h expires in %v", until)
+	}
+}
+
 func TestTokenCreate_PrintsTheDashboardLinkWhenURLIsSet(t *testing.T) {
 	t.Setenv("ROLLHOOK_SECRET", "cli-test-secret")
 	t.Setenv("ROLLHOOK_URL", "https://rollhook.example.com/")
@@ -103,7 +124,10 @@ func TestTokenCreate_Refusals(t *testing.T) {
 		"long name":     {"token", "create", "--scope", "read", "--name", strings.Repeat("x", maxNameLen+1)},
 		"control name":  {"token", "create", "--scope", "read", "--name", "a\nb"},
 		"stray arg":     {"token", "create", "--scope", "read", "extra"},
-		"unknown flag":  {"token", "create", "--scope", "read", "--ttl", "1h"},
+		"unknown flag":  {"token", "create", "--scope", "read", "--expires", "1h"},
+		"zero ttl":      {"token", "create", "--scope", "read", "--ttl", "0"},
+		"negative ttl":  {"token", "create", "--scope", "read", "--ttl", "-1h"},
+		"ttl in days":   {"token", "create", "--scope", "read", "--ttl", "30d"},
 	}
 	for name, args := range cases {
 		code, stdout, _ := runCLI(t, args...)

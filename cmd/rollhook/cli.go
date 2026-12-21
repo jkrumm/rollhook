@@ -7,6 +7,7 @@ import (
 	"io"
 	"os"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/jkrumm/rollhook/internal/cli"
@@ -20,8 +21,8 @@ const usage = `rollhook: webhook-driven rolling deployments for Docker Compose
 
 Server:
   rollhook serve                                      run the server
-  rollhook token create --scope read|operate [--name <name>]
-                                                      print an access token for an agent
+  rollhook token create --scope read|operate|push [--name <name>] [--ttl <duration>]
+                                                      print an access token; without --ttl it never expires
   rollhook health                                     exit 0 when this host's server answers /health (the image's HEALTHCHECK)
 
 Client (talks to a running server):
@@ -31,18 +32,20 @@ Environment:
   ROLLHOOK_SECRET   server: signs every token; rotating it revokes them all
   ROLLHOOK_URL      server: required for "serve", its public address; "token create" prints the dashboard link; client: the server's address
   ROLLHOOK_TOKEN    client: a token from "rollhook token create", or ROLLHOOK_SECRET itself
+  ROLLHOOK_STRICT_TOKEN  client: 1 refuses a ROLLHOOK_TOKEN that is not a token
 `
 
 // runToken handles "rollhook token create".
 func runToken(args []string, stdout, stderr io.Writer) int {
 	if len(args) == 0 || args[0] != "create" {
-		fmt.Fprintf(stderr, "usage: rollhook token create --scope read|operate [--name <name>]\n")
+		fmt.Fprintf(stderr, "usage: rollhook token create --scope read|operate|push [--name <name>] [--ttl <duration>]\n")
 		return 2
 	}
 	fs := flag.NewFlagSet("rollhook token create", flag.ContinueOnError)
 	fs.SetOutput(stderr)
-	scopeFlag := fs.String("scope", "", "what the token may do: read or operate")
+	scopeFlag := fs.String("scope", "", "what the token may do: read, operate or push")
 	name := fs.String("name", "", "free text that says whose token this is")
+	ttl := fs.Duration("ttl", 0, "how long the token is valid, for example 720h (default: it never expires)")
 	if err := fs.Parse(args[1:]); err != nil {
 		return 2
 	}
@@ -52,7 +55,13 @@ func runToken(args []string, stdout, stderr io.Writer) int {
 	}
 	scope, ok := token.ParseScope(*scopeFlag)
 	if !ok {
-		fmt.Fprintf(stderr, "--scope must be read or operate, got %q\n", *scopeFlag)
+		fmt.Fprintf(stderr, "--scope must be read, operate or push, got %q\n", *scopeFlag)
+		return 2
+	}
+	ttlSet := false
+	fs.Visit(func(f *flag.Flag) { ttlSet = ttlSet || f.Name == "ttl" })
+	if ttlSet && *ttl < time.Second {
+		fmt.Fprintf(stderr, "--ttl must be at least 1s, got %s\n", *ttl)
 		return 2
 	}
 	if err := validateName(*name); err != nil {
@@ -65,7 +74,7 @@ func runToken(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	minted := token.Mint(secret, token.Access, token.Claims{Scope: scope, Name: *name}, 0)
+	minted := token.Mint(secret, token.Access, token.Claims{Scope: scope, Name: *name}, *ttl)
 	fmt.Fprintf(stdout, "%s\n", minted)
 	if url := strings.TrimRight(os.Getenv("ROLLHOOK_URL"), "/"); url != "" {
 		fmt.Fprintf(stderr, "%s/#token=%s\n", url, minted)

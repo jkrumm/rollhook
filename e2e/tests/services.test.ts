@@ -9,7 +9,7 @@
 import type { JobResult } from '../setup/fixtures.ts'
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
-  adminHeaders,
+  pushHeaders,
   BASE_URL,
   bearer,
   createAccessToken,
@@ -46,7 +46,7 @@ let operateToken: string
 async function deploy(imageTag: string): Promise<JobResult> {
   const res = await fetch(`${BASE_URL}/deploy`, {
     method: 'POST',
-    headers: adminHeaders(),
+    headers: pushHeaders(),
     body: JSON.stringify({ image_tag: imageTag }),
   })
   expect(res.status).toBe(200)

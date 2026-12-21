@@ -104,26 +104,26 @@ func TestAccessTokens_EveryRouteEveryScope(t *testing.T) {
 	deployBody := `{"image_tag":"ghcr.io/org/myapp:v2"}`
 	routes := []struct {
 		name, method, path, body string
-		read, operate            int // 0: a response other than the refusal
+		read, operate, push      int // 0: 200; else the status expected
 	}{
-		{"GET /services", http.MethodGet, "/services", "", 0, 0},
-		{"GET /services/{project}/{service}/logs", http.MethodGet, "/services/shop/nope/logs", "", http.StatusNotFound, http.StatusNotFound},
-		{"GET /jobs", http.MethodGet, "/jobs", "", 0, 0},
-		{"GET /jobs/{id}", http.MethodGet, "/jobs/job-1", "", 0, 0},
-		{"GET /jobs/{id}/logs", http.MethodGet, "/jobs/job-1/logs", "", 0, 0},
-		{"POST /deploy/check", http.MethodPost, "/deploy/check", deployBody, 0, 0},
-		{"POST /deploy", http.MethodPost, "/deploy?async=true", deployBody, http.StatusForbidden, 0},
-		{"POST /rollback", http.MethodPost, "/rollback?async=true", `{"service":"nope"}`, http.StatusForbidden, http.StatusNotFound},
-		{"POST /auth/token", http.MethodPost, "/auth/token", `{"image_name":"myapp"}`, http.StatusForbidden, http.StatusForbidden},
-		{"/v2/ ping", http.MethodGet, "/v2/", "", http.StatusUnauthorized, http.StatusUnauthorized},
-		{"/v2 manifest", http.MethodGet, "/v2/org/myapp/manifests/v1", "", http.StatusUnauthorized, http.StatusUnauthorized},
-		{"/v2 blob upload", http.MethodPost, "/v2/org/myapp/blobs/uploads/", "", http.StatusUnauthorized, http.StatusUnauthorized},
+		{"GET /services", http.MethodGet, "/services", "", 0, 0, 0},
+		{"GET /services/{project}/{service}/logs", http.MethodGet, "/services/shop/nope/logs", "", http.StatusNotFound, http.StatusNotFound, http.StatusNotFound},
+		{"GET /jobs", http.MethodGet, "/jobs", "", 0, 0, 0},
+		{"GET /jobs/{id}", http.MethodGet, "/jobs/job-1", "", 0, 0, 0},
+		{"GET /jobs/{id}/logs", http.MethodGet, "/jobs/job-1/logs", "", 0, 0, 0},
+		{"POST /deploy/check", http.MethodPost, "/deploy/check", deployBody, 0, 0, 0},
+		{"POST /deploy", http.MethodPost, "/deploy?async=true", deployBody, http.StatusForbidden, 0, 0},
+		{"POST /rollback", http.MethodPost, "/rollback?async=true", `{"service":"nope"}`, http.StatusForbidden, http.StatusNotFound, http.StatusNotFound},
+		{"POST /auth/token", http.MethodPost, "/auth/token", `{"image_name":"myapp"}`, http.StatusForbidden, http.StatusForbidden, http.StatusForbidden},
+		{"/v2/ ping", http.MethodGet, "/v2/", "", http.StatusUnauthorized, http.StatusUnauthorized, 0},
+		{"/v2 manifest", http.MethodGet, "/v2/org/myapp/manifests/v1", "", http.StatusUnauthorized, http.StatusUnauthorized, http.StatusNotFound},
+		{"/v2 blob upload", http.MethodPost, "/v2/org/myapp/blobs/uploads/", "", http.StatusUnauthorized, http.StatusUnauthorized, http.StatusAccepted},
 	}
 	for _, rt := range routes {
 		for _, c := range []struct {
 			scope token.Scope
 			want  int
-		}{{token.Read, rt.read}, {token.Operate, rt.operate}} {
+		}{{token.Read, rt.read}, {token.Operate, rt.operate}, {token.Push, rt.push}} {
 			w := doRequest(t, srv, rt.method, rt.path, rt.body, accessHeader(c.scope))
 			if c.want == 0 {
 				if w.Code != http.StatusOK {
@@ -191,6 +191,18 @@ func TestAccessTokens_OperateDeploysOnlyWhatIsOnTheHost(t *testing.T) {
 	}
 	if err := json.NewDecoder(w.Body).Decode(&out); err != nil || out.JobID == "" || out.Status != "queued" {
 		t.Errorf("unexpected deploy response %+v (%v)", out, err)
+	}
+}
+
+// A push token does what an operate token does, so it too deploys only what is on the host.
+func TestAccessTokens_PushDeploysOnlyWhatIsOnTheHost(t *testing.T) {
+	srv, store, _ := fullServer(t)
+	w := doRequest(t, srv, http.MethodPost, "/deploy?async=true", `{"image_tag":"ghcr.io/org/myapp:v2"}`, accessHeader(token.Push))
+	if w.Code != http.StatusConflict {
+		t.Fatalf("image not on the host: expected 409, got %d: %s", w.Code, w.Body.String())
+	}
+	if list, _ := store.List("", "", 10); len(list) != 0 {
+		t.Errorf("a refused deploy queued %d job(s)", len(list))
 	}
 }
 

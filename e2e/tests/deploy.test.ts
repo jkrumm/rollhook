@@ -2,14 +2,14 @@ import type { JobResult } from '../setup/fixtures.ts'
 import { execFileSync } from 'node:child_process'
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
-  adminHeaders,
+  pushHeaders,
+  secretHeaders,
   APP_NAME,
   BASE_URL,
   getContainerCount,
   pollJobUntilDone,
   REGISTRY_HOST,
   TRAEFIK_URL,
-  webhookHeaders,
   HELLO_IMAGE,
 } from '../setup/fixtures.ts'
 
@@ -24,7 +24,7 @@ let completedJob: JobResult
 beforeAll(async () => {
   const res = await fetch(`${BASE_URL}/deploy`, {
     method: 'POST',
-    headers: webhookHeaders(),
+    headers: pushHeaders(),
     body: JSON.stringify({ image_tag: IMAGE_V1 }),
   })
   expect(res.status).toBe(200)
@@ -54,7 +54,7 @@ describe('deploy API', () => {
   })
 
   it('completed job is retrievable via GET /jobs/:id', async () => {
-    const res = await fetch(`${BASE_URL}/jobs/${jobId}`, { headers: adminHeaders() })
+    const res = await fetch(`${BASE_URL}/jobs/${jobId}`, { headers: pushHeaders() })
     expect(res.status).toBe(200)
     const detail = (await res.json()) as Record<string, unknown>
     expect(detail.id).toBe(jobId)
@@ -63,7 +63,7 @@ describe('deploy API', () => {
   })
 
   it('successful deploy job has compose_path and service populated', async () => {
-    const res = await fetch(`${BASE_URL}/jobs/${jobId}`, { headers: adminHeaders() })
+    const res = await fetch(`${BASE_URL}/jobs/${jobId}`, { headers: pushHeaders() })
     const job = (await res.json()) as Record<string, unknown>
     expect(typeof job.compose_path).toBe('string')
     expect((job.compose_path as string).endsWith('compose.yml')).toBe(true)
@@ -71,29 +71,29 @@ describe('deploy API', () => {
   })
 
   it('successful deploy response does not include error field', async () => {
-    const res = await fetch(`${BASE_URL}/jobs/${jobId}`, { headers: adminHeaders() })
+    const res = await fetch(`${BASE_URL}/jobs/${jobId}`, { headers: pushHeaders() })
     const detail = (await res.json()) as Record<string, unknown>
     // error should be null or absent, not a string
     expect(detail.error == null || detail.error === '').toBe(true)
   })
 
   it('job is visible in app-filtered list', async () => {
-    const res = await fetch(`${BASE_URL}/jobs?app=${APP_NAME}`, { headers: adminHeaders() })
+    const res = await fetch(`${BASE_URL}/jobs?app=${APP_NAME}`, { headers: pushHeaders() })
     const jobs = (await res.json()) as Array<{ id: string }>
     expect(jobs.some((j) => j.id === jobId)).toBe(true)
   })
 
   it('job is visible in status-filtered list', async () => {
-    const res = await fetch(`${BASE_URL}/jobs?status=success`, { headers: adminHeaders() })
+    const res = await fetch(`${BASE_URL}/jobs?status=success`, { headers: pushHeaders() })
     const jobs = (await res.json()) as Array<{ id: string }>
     expect(jobs.some((j) => j.id === jobId)).toBe(true)
   })
 
   it('the log stream of a successful deploy carries every pipeline step', async () => {
-    const res = await fetch(`${BASE_URL}/jobs/${jobId}/logs`, { headers: adminHeaders() })
+    const res = await fetch(`${BASE_URL}/jobs/${jobId}/logs`, { headers: pushHeaders() })
     expect(res.status).toBe(200)
     const text = await res.text()
-    for (const step of ['executor', 'discover', 'validate', 'image', 'rollout'])
+    for (const step of ['executor', 'discover', 'validate', 'pull', 'rollout'])
       expect(text, step).toContain(`[${step}]`)
   })
 
@@ -101,7 +101,7 @@ describe('deploy API', () => {
     // Use an image name with no running containers — discover step fails fast
     const res = await fetch(`${BASE_URL}/deploy`, {
       method: 'POST',
-      headers: adminHeaders(),
+      headers: secretHeaders(),
       body: JSON.stringify({ image_tag: `${REGISTRY_HOST}/nonexistent-image:v1` }),
     })
     expect(res.status).toBe(500)
@@ -110,7 +110,7 @@ describe('deploy API', () => {
     expect(body.error).toContain('no Compose container found matching image')
 
     // compose_path and service must be null — discovery never completed
-    const jobRes = await fetch(`${BASE_URL}/jobs/${body.job_id}`, { headers: adminHeaders() })
+    const jobRes = await fetch(`${BASE_URL}/jobs/${body.job_id}`, { headers: pushHeaders() })
     const job = (await jobRes.json()) as Record<string, unknown>
     expect(job.compose_path == null).toBe(true)
     expect(job.service == null).toBe(true)
@@ -119,7 +119,7 @@ describe('deploy API', () => {
   it('missing image_tag body returns 422 validation error', async () => {
     const res = await fetch(`${BASE_URL}/deploy`, {
       method: 'POST',
-      headers: webhookHeaders(),
+      headers: pushHeaders(),
       body: JSON.stringify({}),
     })
     expect(res.status).toBe(422)
@@ -129,7 +129,7 @@ describe('deploy API', () => {
     // Use a nonexistent tag so the job fails fast at pull (~3s) rather than ~16s rollout
     const res = await fetch(`${BASE_URL}/deploy?async=true`, {
       method: 'POST',
-      headers: webhookHeaders(),
+      headers: secretHeaders(),
       body: JSON.stringify({ image_tag: NONEXISTENT_IMAGE }),
     })
     expect(res.status).toBe(200)

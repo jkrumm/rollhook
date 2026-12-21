@@ -13,7 +13,7 @@
 import type { JobResult } from '../setup/fixtures.ts'
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
-  adminHeaders,
+  pushHeaders,
   BASE_URL,
   createAccessToken,
   getContainerCount,
@@ -45,13 +45,13 @@ beforeAll(async () => {
   // pull + scale-up + ~11s healthcheck + rollback.
   const res = await fetch(`${BASE_URL}/deploy`, {
     method: 'POST',
-    headers: adminHeaders(),
+    headers: pushHeaders(),
     body: JSON.stringify({ image_tag: UNHEALTHY_IMAGE }),
   })
   expect(res.status).toBe(500)
   const { job_id } = (await res.json()) as { job_id: string }
 
-  const jobRes = await fetch(`${BASE_URL}/jobs/${job_id}`, { headers: adminHeaders() })
+  const jobRes = await fetch(`${BASE_URL}/jobs/${job_id}`, { headers: pushHeaders() })
   failedJob = (await jobRes.json()) as JobResult
 
   // Read at once: the newest failed job of the service is the one this file made.
@@ -82,7 +82,7 @@ describe('rollout health-check failure + rollback', () => {
 
   it("container log holds the app's own output, saved before the rollback removed it", async () => {
     const res = await fetch(`${BASE_URL}/jobs/${failedJob.id}/container-logs`, {
-      headers: adminHeaders(),
+      headers: pushHeaders(),
     })
     expect(res.status).toBe(200)
     const text = await res.text()
@@ -91,19 +91,19 @@ describe('rollout health-check failure + rollback', () => {
   })
 
   it("the app's output never reaches the job log stream", async () => {
-    const res = await fetch(`${BASE_URL}/jobs/${failedJob.id}/logs`, { headers: adminHeaders() })
+    const res = await fetch(`${BASE_URL}/jobs/${failedJob.id}/logs`, { headers: pushHeaders() })
     expect(await res.text()).not.toContain('unhealthy-fixture')
   })
 
   it('job logs contain rollout step (scale-up happened)', async () => {
-    const res = await fetch(`${BASE_URL}/jobs/${failedJob.id}/logs`, { headers: adminHeaders() })
+    const res = await fetch(`${BASE_URL}/jobs/${failedJob.id}/logs`, { headers: pushHeaders() })
     expect(res.status).toBe(200)
     const text = await res.text()
     expect(text).toContain('[rollout]')
   })
 
   it('job logs confirm rollback was triggered', async () => {
-    const res = await fetch(`${BASE_URL}/jobs/${failedJob.id}/logs`, { headers: adminHeaders() })
+    const res = await fetch(`${BASE_URL}/jobs/${failedJob.id}/logs`, { headers: pushHeaders() })
     const text = await res.text()
     expect(text).toContain('Rollback triggered')
     expect(text).toContain('[executor] ERROR:')
@@ -129,7 +129,7 @@ describe('rollout health-check failure + rollback', () => {
   })
 
   it('failed job appears in ?status=failed list', async () => {
-    const res = await fetch(`${BASE_URL}/jobs?status=failed`, { headers: adminHeaders() })
+    const res = await fetch(`${BASE_URL}/jobs?status=failed`, { headers: pushHeaders() })
     expect(res.status).toBe(200)
     const jobs = (await res.json()) as Array<{ id: string; status: string }>
     expect(jobs.some((j) => j.id === failedJob.id)).toBe(true)

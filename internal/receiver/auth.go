@@ -38,30 +38,47 @@ func credential(r *http.Request) (string, bool) {
 	return password, found && password != ""
 }
 
-// authenticate checks r against the static secret and the scoped registry tokens.
+// authenticate checks r against the static secret, the push-scope access tokens
+// and the scoped registry tokens. message is set for a refusal that has more to
+// say than its authResult.
 //
-// The static secret is accepted everywhere. A scoped token is accepted for the
-// /v2/ ping (repository "") and for the one repository it was minted for; that
-// repository is "<host>/<path>", so a token cannot be replayed under another host.
-func (rc *Receiver) authenticate(r *http.Request, repository string) authResult {
+// The static secret and a push-scope access token are accepted everywhere. A
+// registry token is accepted for the /v2/ ping (repository "") and for the one
+// repository it was minted for; that repository is "<host>/<path>", so a token
+// cannot be replayed under another host.
+func (rc *Receiver) authenticate(r *http.Request, repository string) (result authResult, message string) {
 	cred, ok := credential(r)
 	if !ok {
-		return authMissing
+		return authMissing, ""
 	}
 	if subtle.ConstantTimeCompare([]byte(cred), []byte(rc.secret)) == 1 {
-		return authOK
+		return authOK, ""
 	}
-	claims, ok := token.Parse(rc.secret, token.Registry, cred, rc.now())
+	now := rc.now()
+	if kind, ok := token.KindOf(cred); ok && kind == token.Access {
+		claims, valid := token.Parse(rc.secret, token.Access, cred, now)
+		switch {
+		case valid && claims.Scope.Includes(token.Push):
+			return authOK, ""
+		case valid:
+			return authMissing, "this token's scope (" + string(claims.Scope) + ") cannot push: mint one with rollhook token create --scope push"
+		}
+		if expired, ok := token.ExpiredAccess(rc.secret, cred, now); ok {
+			return authMissing, token.ExpiredMessage(expired)
+		}
+		return authMissing, ""
+	}
+	claims, ok := token.Parse(rc.secret, token.Registry, cred, now)
 	if !ok {
-		return authMissing
+		return authMissing, ""
 	}
 	if repository == "" {
-		return authOK
+		return authOK, ""
 	}
 	if claims.Repo != repository {
-		return authForbidden
+		return authForbidden, "the token is not valid for this repository"
 	}
-	return authOK
+	return authOK, ""
 }
 
 // Repository is the scope of a registry token for the repository path as it is

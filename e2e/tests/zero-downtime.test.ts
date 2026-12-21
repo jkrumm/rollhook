@@ -1,12 +1,11 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
-  adminHeaders,
+  pushHeaders,
   BASE_URL,
   getContainerCount,
   pollJobUntilDone,
   REGISTRY_HOST,
   TRAEFIK_URL,
-  webhookHeaders,
   HELLO_IMAGE,
   HELLO_PROJECT,
 } from '../setup/fixtures.ts'
@@ -19,7 +18,7 @@ beforeAll(async () => {
   // The synchronous deploy blocks until complete, so we know v1 is fully up when tests begin.
   const res = await fetch(`${BASE_URL}/deploy`, {
     method: 'POST',
-    headers: adminHeaders(),
+    headers: pushHeaders(),
     body: JSON.stringify({ image_tag: IMAGE_V1 }),
   })
   expect(res.status).toBe(200)
@@ -43,7 +42,7 @@ describe('zero-downtime rolling deployment', () => {
     // Trigger v2 deployment asynchronously so the traffic poller runs concurrently with rollout
     const deployRes = await fetch(`${BASE_URL}/deploy?async=true`, {
       method: 'POST',
-      headers: webhookHeaders(),
+      headers: pushHeaders(),
       body: JSON.stringify({ image_tag: IMAGE_V2 }),
     })
     expect(deployRes.status).toBe(200)
@@ -104,12 +103,12 @@ describe('zero-downtime rolling deployment', () => {
     expect(maxContainerCount).toBeLessThanOrEqual(2)
 
     // Pipeline logs: all four steps must appear, no executor error
-    const logsRes = await fetch(`${BASE_URL}/jobs/${job_id}/logs`, { headers: adminHeaders() })
+    const logsRes = await fetch(`${BASE_URL}/jobs/${job_id}/logs`, { headers: pushHeaders() })
     expect(logsRes.status).toBe(200)
     const logText = await logsRes.text()
     expect(logText).toContain('[discover] ')
     expect(logText).toContain('[validate]')
-    expect(logText).toContain('[image]')
+    expect(logText).toContain('[pull] ')
     expect(logText).toContain('[rollout]')
     expect(logText).not.toContain('[executor] ERROR:')
   })
@@ -131,7 +130,7 @@ describe('zero-downtime rolling deployment', () => {
 describe('rollback', () => {
   it('returns to v1 with no failed request, and records the job as a rollback', async () => {
     const services = (await (
-      await fetch(`${BASE_URL}/services`, { headers: adminHeaders() })
+      await fetch(`${BASE_URL}/services`, { headers: pushHeaders() })
     ).json()) as {
       project: string
       service: string
@@ -159,7 +158,7 @@ describe('rollback', () => {
 
     const res = await fetch(`${BASE_URL}/rollback?async=true`, {
       method: 'POST',
-      headers: adminHeaders(),
+      headers: pushHeaders(),
       body: JSON.stringify({ service: 'hello-world', project: HELLO_PROJECT }),
     })
     expect(res.status).toBe(200)
@@ -183,7 +182,7 @@ describe('rollback', () => {
     expect(getContainerCount()).toBe(1)
 
     const logText = await (
-      await fetch(`${BASE_URL}/jobs/${job_id}/logs`, { headers: adminHeaders() })
+      await fetch(`${BASE_URL}/jobs/${job_id}/logs`, { headers: pushHeaders() })
     ).text()
     expect(logText).toContain('[pull] ')
     expect(logText).toContain('not pulling')
@@ -193,7 +192,7 @@ describe('rollback', () => {
   it('refuses an image that is not on the host with the tags that are', async () => {
     const res = await fetch(`${BASE_URL}/rollback?async=true`, {
       method: 'POST',
-      headers: adminHeaders(),
+      headers: pushHeaders(),
       body: JSON.stringify({ service: 'hello-world', project: HELLO_PROJECT, to: 'v-gone' }),
     })
     expect(res.status).toBe(409)

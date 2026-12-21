@@ -57,7 +57,7 @@ export const getGetServicesUrl = (params?: GetServicesParams,) => {
 }
 
 /**
- * Lists every Compose service on the Docker host that RollHook can deploy: one whose image references IMAGE_TAG or whose containers carry a rollhook.allowed_repos label, or one declared in a compose file under ROLLHOOK_APPS_DIR that has no container yet (state not_deployed). One entry per project and service, ordered by project then service, with what runs now (image, version, digest, state, replicas), the newest deploy job and the versions a rollback can return to. Environment variables and the labels of a container are never returned. Without a filter the listing may be up to 2 seconds old; a deploy that finishes discards it. ?service=<name> (and ?project=<name>) describes only the matching services, read fresh: 404 with the names of every deployable service when none matches. Accepts the static ROLLHOOK_SECRET or an access token of either scope.
+ * Lists every Compose service on the Docker host that RollHook can deploy: one whose image references IMAGE_TAG or whose containers carry a rollhook.allowed_repos label, or one declared in a compose file under ROLLHOOK_APPS_DIR that has no container yet (state not_deployed). One entry per project and service, ordered by project then service, with what runs now (image, version, digest, state, replicas), the newest deploy job and the versions a rollback can return to. Environment variables and the labels of a container are never returned. Without a filter the listing may be up to 2 seconds old; a deploy that finishes discards it. ?service=<name> (and ?project=<name>) describes only the matching services, read fresh: 404 with the names of every deployable service when none matches. Accepts the static ROLLHOOK_SECRET or an access token of any scope.
  * @summary List the services RollHook can deploy
  */
 export const getServices = async (params?: GetServicesParams, options?: Parameters<typeof customInstance>[1]): Promise<getServicesResponse> => {
@@ -109,7 +109,7 @@ export const getGetServiceLogsUrl = (project: string,
 }
 
 /**
- * Returns the last ?tail lines (default 200) of the output of each running replica of a deployable service, newest replica first, at most 64 KB each (truncated says so). 404 with the names of every deployable service when none matches, as GET /services does. A service with no running replica answers an empty replicas list: a failed rollout's own container output is GET /jobs/{id}/container-logs. The output is the app's own and can hold secrets: requires ROLLHOOK_SECRET or a read or operate access token; deploy tokens get 403. Environment variables and labels are never returned.
+ * Returns the last ?tail lines (default 200) of the output of each running replica of a deployable service, newest replica first, at most 64 KB each (truncated says so). 404 with the names of every deployable service when none matches, as GET /services does. A service with no running replica answers an empty replicas list: a failed rollout's own container output is GET /jobs/{id}/container-logs. The output is the app's own and can hold secrets: requires ROLLHOOK_SECRET or an access token; deploy tokens get 403. Environment variables and labels are never returned.
  * @summary Read what the replicas of a service print
  */
 export const getServiceLogs = async (project: string,

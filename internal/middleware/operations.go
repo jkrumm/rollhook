@@ -8,8 +8,8 @@ import "github.com/jkrumm/rollhook/internal/token"
 // is added here. The huma operations are identified by their OperationID; the
 // chi route GET /jobs/{id}/logs by the ID of the same name in the OpenAPI spec.
 //
-// Neither scope appears on POST /auth/token or on /v2: those are not operations
-// of this table, so they are refused, and a push credential never comes from here.
+// No scope may call POST /auth/token. /v2 is not in this table: the push receiver
+// checks a push-scope token itself.
 var accessOperations = map[string]token.Scope{
 	"get-services":           token.Read,
 	"get-jobs":               token.Read,

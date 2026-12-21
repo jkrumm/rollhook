@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
@@ -62,6 +63,12 @@ func TestAuthenticate(t *testing.T) {
 		{name: "bearer without a space", op: "get-jobs", header: "Bearer", want: 401},
 		{name: "the secret without Bearer", op: "get-jobs", header: testSecret, want: 401},
 		{name: "empty bearer", op: "get-jobs", header: "Bearer ", want: 403},
+
+		// push and expiring access tokens
+		{name: "push token deploys", op: "post-deploy", header: bearer(mintAccess(testSecret, token.Push)), want: 200, wantKind: token.Access},
+		{name: "push token reads", op: "get-jobs", header: bearer(mintAccess(testSecret, token.Push)), want: 200, wantKind: token.Access},
+		{name: "push token on an unlisted operation", op: "get-other", header: bearer(mintAccess(testSecret, token.Push)), want: 403},
+		{name: "expired access token", op: "get-jobs", header: bearer(token.Mint(testSecret, token.Access, token.Claims{Scope: token.Read}, -time.Hour)), want: 401},
 
 		// the static secret
 		{name: "static secret", op: "get-jobs", header: bearer(testSecret), want: 200},

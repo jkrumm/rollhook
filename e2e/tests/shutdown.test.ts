@@ -14,7 +14,7 @@ import type { JobResult } from '../setup/fixtures.ts'
 import { execFileSync } from 'node:child_process'
 import { describe, expect, it } from 'vitest'
 import {
-  adminHeaders,
+  pushHeaders,
   BASE_URL,
   getContainerCount,
   HELLO_IMAGE,
@@ -35,7 +35,7 @@ describe('docker stop in the middle of a rollout', () => {
 
     const res = await fetch(`${BASE_URL}/deploy?async=true`, {
       method: 'POST',
-      headers: adminHeaders(),
+      headers: pushHeaders(),
       body: JSON.stringify({ image_tag: UNHEALTHY_IMAGE }),
     })
     expect(res.status).toBe(200)

@@ -11,6 +11,7 @@ import {
   composeEnv,
   docker,
   E2E_DIR,
+  mintAccessToken,
   readStackEnv,
   pushImage,
   removePusher,
@@ -100,18 +101,18 @@ export async function setup(project: TestProject): Promise<void> {
 
   lap('RollHook up')
 
+  // The push token every push and most requests of the suite use.
+  const pushToken = mintAccessToken(stack, 'push', 'e2e-push')
   // Authenticate with the push receiver
   await withDockerConfigLock(() =>
-    execSync(
-      `docker login ${names.registryHost} --username rollhook --password ${ROLLHOOK_SECRET}`,
-      {
-        stdio: 'inherit',
-      },
-    ),
+    execSync(`docker login ${names.registryHost} --username rollhook --password-stdin`, {
+      input: pushToken,
+      stdio: ['pipe', 'inherit', 'inherit'],
+    }),
   )
 
   // Push the images to RollHook from the pusher: the host daemon holds only what the receiver loaded into it.
-  await startPusher(stack, ROLLHOOK_SECRET)
+  await startPusher(stack, pushToken)
   lap('pusher up')
   const push = (tag: string): Promise<void> =>
     pushImage(
@@ -140,6 +141,7 @@ export async function setup(project: TestProject): Promise<void> {
   docker(['rmi', ...TAGS.map((tag) => `${names.helloImage}:${tag}`)])
   lap('ready')
   project.provide('stack', stack)
+  project.provide('pushToken', pushToken)
 }
 
 export async function teardown(): Promise<void> {

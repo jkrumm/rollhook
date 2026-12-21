@@ -75,6 +75,40 @@ export function composeEnv(stack: StackConfig): Record<string, string> {
   }
 }
 
+// The stack's server container: the rollhook binary inside it is the CLI the tests run.
+export function rollhookContainer(stack: StackConfig): string {
+  const container = docker([
+    'ps',
+    '--quiet',
+    '--filter',
+    `label=com.docker.compose.project=${stackNames(stack).infraProject}`,
+    '--filter',
+    'label=com.docker.compose.service=rollhook',
+  ]).trim()
+  if (!container)
+    throw new Error(`No rollhook container in project ${stackNames(stack).infraProject}`)
+  return container
+}
+
+// An access token minted the way an operator does: by the rollhook binary inside the server container.
+export function mintAccessToken(
+  stack: StackConfig,
+  scope: 'read' | 'operate' | 'push',
+  name: string,
+): string {
+  return docker([
+    'exec',
+    rollhookContainer(stack),
+    'rollhook',
+    'token',
+    'create',
+    '--scope',
+    scope,
+    '--name',
+    name,
+  ]).trim()
+}
+
 export function readStackEnv(): StackConfig {
   const raw = process.env.E2E_STACK_CONFIG
   if (!raw)

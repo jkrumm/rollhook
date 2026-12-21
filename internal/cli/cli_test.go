@@ -408,6 +408,29 @@ func TestVerbs_EnvironmentAndUsage(t *testing.T) {
 	}
 }
 
+// ROLLHOOK_STRICT_TOKEN=1 refuses a value that is not a token before anything is sent; without it the secret passes.
+func TestVerbs_StrictToken(t *testing.T) {
+	for _, tc := range []struct {
+		token  string
+		strict bool
+		code   int
+	}{
+		{"the-master-secret", false, ExitOK},
+		{"the-master-secret", true, ExitUnauthorised},
+		{"rha_body.mac", true, ExitOK},
+		{"rhd_body.mac", true, ExitOK},
+	} {
+		f := newFake()
+		res := callAs(t, Env{URL: serve(t, f), Token: tc.token, StrictToken: tc.strict}, "status")
+		if res.code != tc.code {
+			t.Errorf("%q strict=%v: %+v", tc.token, tc.strict, res)
+		}
+		if tc.code != ExitOK && (f.token != "" || !strings.Contains(res.errOut, "ROLLHOOK_STRICT_TOKEN") || strings.Contains(res.errOut, tc.token)) {
+			t.Errorf("%q: a refusal sends nothing, names the switch and hides the value: sent %q, stderr %q", tc.token, f.token, res.errOut)
+		}
+	}
+}
+
 func TestVerbs_HelpHasOneExample(t *testing.T) {
 	for _, name := range []string{"status", "deploy", "rollback", "validate", "jobs", "logs", "verify", "version"} {
 		for _, flagName := range []string{"--help", "-h"} {

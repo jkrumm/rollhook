@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
-  adminHeaders,
+  pushHeaders,
   APP_NAME,
   BASE_URL,
   getContainerCount,
   pollJobUntilDone,
   REGISTRY_HOST,
-  webhookHeaders,
   HELLO_IMAGE,
 } from '../setup/fixtures.ts'
 
@@ -20,7 +19,7 @@ describe('job queue', () => {
     const deploy = () =>
       fetch(`${BASE_URL}/deploy?async=true`, {
         method: 'POST',
-        headers: webhookHeaders(),
+        headers: pushHeaders(),
         body: JSON.stringify({ image_tag: IMAGE_V1 }),
       })
     const res1 = await deploy()
@@ -40,7 +39,7 @@ describe('job queue', () => {
 
     // While the jobs are queued or running, GET /jobs lists both with a live or finished status
     const listRes = await fetch(`${BASE_URL}/jobs?app=${APP_NAME}&limit=5`, {
-      headers: adminHeaders(),
+      headers: pushHeaders(),
     })
     expect(listRes.status).toBe(200)
     const listedJobs = (await listRes.json()) as Array<{ id: string; status: string }>
