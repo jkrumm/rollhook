@@ -15,6 +15,7 @@ You need a Linux host with Docker and a DNS name that points at it. Four steps e
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/jkrumm/rollhook/master/compose.yml
+sudo mkdir -p /srv/rollhook/apps/my-api && sudo chown -R "$USER" /srv/rollhook/apps
 cat > .env <<EOF
 ROLLHOOK_HOST=rollhook.example.com
 ROLLHOOK_SECRET=$(openssl rand -hex 32)
@@ -23,7 +24,7 @@ EOF
 docker compose up -d
 ```
 
-**2. Describe your app** in `/srv/rollhook/apps/my-api/compose.yml` (the directory `compose.yml` mounts and RollHook reads). RollHook reads it for the first deploy, so no container needs to be started by hand:
+**2. Describe your app** in `/srv/rollhook/apps/my-api/compose.yml` (the directory `compose.yml` mounts, created above). RollHook reads it for the first deploy, so no container needs to be started by hand:
 
 ```yaml
 services:
