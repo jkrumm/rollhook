@@ -1,5 +1,7 @@
 title: "One service is read in half a second and an open dashboard costs one scan"
 prio: 80
+issue: 9111
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". rollhook status and verify take 1.4 to 1.8 s because they read every service of the host one after another. An open dashboard tab repeats that scan every 5 s, with a full compose-go load per compose file.
