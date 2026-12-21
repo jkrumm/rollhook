@@ -35,7 +35,11 @@ const apps = [
 ] as const
 const [good, bad] = apps
 // An image line with no IMAGE_TAG; the .env beside the file supplies MARKER.
-const plain = { dir: `plain-${STACK_ID}`, image: `rollhook-e2e-plain-${STACK_ID}`, marker: 'from-the-app-dotenv' }
+const plain = {
+  dir: `plain-${STACK_ID}`,
+  image: `rollhook-e2e-plain-${STACK_ID}`,
+  marker: 'from-the-app-dotenv',
+}
 
 // What compose.e2e.yml sets ROLLHOOK_APPS_DIR to: the directory the hello-world app's own directory sits in.
 const APPS_DIR = dirname(stackDir())
@@ -217,7 +221,7 @@ describe('first deploy from the compose file', () => {
     expect(service).toMatchObject({ state: 'not_deployed', last_job: { status: 'failed' } })
   })
 
-  it('deploys a plain image line, then rolls it to a new tag, with the app\'s own .env', async () => {
+  it("deploys a plain image line, then rolls it to a new tag, with the app's own .env", async () => {
     const authRes = await exchange(plain.image)
     expect(authRes.status).toBe(200)
     const { secret } = (await authRes.json()) as { secret: string }
