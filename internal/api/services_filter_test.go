@@ -136,6 +136,7 @@ func TestServices_FinishedJobClearsTheCache(t *testing.T) {
 	compose := composeFileOf(t, cli)
 	cli.AddContainer(composeContainer("cccccccccccccccc", "shop", "web", compose, appRepo+":v2", "sha256:img-v2", "running", 150, nil))
 	cli.SetHealth("cccccccccccccccc", "healthy")
+	cachedAt := time.Now()
 	if got := getServices(t, srv, authHeader()); len(got[0].Replicas) != 1 {
 		t.Fatalf("the listing was read again inside the cache window: %+v", got)
 	}
@@ -151,8 +152,14 @@ func TestServices_FinishedJobClearsTheCache(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	// The job's status is stored just before the cache is cleared. The cache TTL is 2 s,
-	// so the listing must be fresh within 500 ms: only the clear can make it so.
+	// The cache expires on its own cacheTTL after the cached read. If that happened before
+	// the job finished, a fresh listing proves nothing: fail rather than pass vacuously.
+	const cacheTTL = 2 * time.Second // serviceCacheTTL in services.go; this test is package api_test
+	if time.Since(cachedAt) > cacheTTL-500*time.Millisecond {
+		t.Fatal("the cached listing expired before the job finished: the test cannot tell a clear from an expiry")
+	}
+	// The job's status is stored just before the cache is cleared, so the listing must be
+	// fresh within 500 ms: only the clear can make it so.
 	clearBy := time.Now().Add(500 * time.Millisecond)
 	for {
 		if got := getServices(t, srv, authHeader()); len(got[0].Replicas) == 2 {
