@@ -105,12 +105,13 @@ rollhook rollback web --wait                     # the newest earlier version st
 rollhook validate compose.yml                    # the deploy's checks on a local file, no server
 rollhook jobs --status failed --limit 5
 rollhook logs 7c1e --follow                      # a job ID prefix of 4 characters or more works
+rollhook why web                                 # why the last deploy of web failed: kind, hint, job log, app output
 rollhook verify web --sha 9f2c1ab ; echo $?      # 0 when that commit runs healthy
 ```
 
 **For agents.** The surface is built to be driven without a human:
 
-- **Tokens.** `rollhook token create --scope read|operate` mints one inside the server container. `read` may use `status`, `jobs`, `logs`, `verify` and `deploy --dry-run`; `operate` may also `deploy` an image that is already on the host and `rollback`. Neither can push or call `/auth/token`. A token is signed with `ROLLHOOK_SECRET`, has no expiry and is not stored: rotating the secret revokes every one.
+- **Tokens.** `rollhook token create --scope read|operate` mints one inside the server container. `read` may use `status`, `jobs`, `logs`, `why`, `verify` and `deploy --dry-run`; `operate` may also `deploy` an image that is already on the host and `rollback`. Neither can push or call `/auth/token`. A token is signed with `ROLLHOOK_SECRET`, has no expiry and is not stored: rotating the secret revokes every one.
 - **JSON.** Every verb takes `--format json|plain` (JSON when the output is not a terminal). Data goes to stdout; an error is one line on stderr that ends with the next command to run.
 - **Exit codes.**
 
