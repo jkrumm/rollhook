@@ -1,7 +1,9 @@
 title: "rollhook.com is served by a Cloudflare Worker, not a container"
 prio: 50
-after: ["solid-image"]
-seat: {role: lead, moveUp: true}
+after: [ "solid-image" ]
+seat: { role: lead, moveUp: true }
+issue: 9179
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-21: "We move marketing page to deploy to cloudflare workers using alchemy and then we can pull it out of the docker image", "see e.g. jkrumm.com repo", and it stays in this repo.
