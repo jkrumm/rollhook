@@ -3,7 +3,7 @@
 // stacks share nothing (setup/stack.ts), so they run side by side, and so do two runs on one Docker host.
 //
 //   bun run test                       every file, two stacks
-//   bun run test tests/auth.test.ts    the named files, one stack
+//   bun run test tests/deploy.test.ts  the named files, one stack
 //   EXPORT_DEMO=1 bun run test         one stack: the demo export reads the jobs of the whole suite from one server
 import { execFileSync, spawn } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
