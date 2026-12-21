@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"context"
+	"crypto/rand"
 	"fmt"
 	"log/slog"
 	"os"
@@ -9,7 +10,6 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
@@ -86,13 +86,22 @@ func (e *Executor) Logs() *LogFeed {
 func NewJob(imageTag string) db.Job {
 	now := time.Now().UTC()
 	return db.Job{
-		ID:        uuid.New().String(),
+		ID:        newID(),
 		App:       dockerpkg.AppFromRef(imageTag),
 		Status:    db.StatusQueued,
 		ImageTag:  imageTag,
 		CreatedAt: now,
 		UpdatedAt: now,
 	}
+}
+
+// newID is a random version-4 UUID in its canonical text form, read from crypto/rand.
+func newID() string {
+	var b [16]byte
+	_, _ = rand.Read(b[:]) // never fails: since Go 1.24 a failure ends the process instead of returning
+	b[6] = b[6]&0x0f | 0x40
+	b[8] = b[8]&0x3f | 0x80
+	return fmt.Sprintf("%x-%x-%x-%x-%x", b[0:4], b[4:6], b[6:8], b[8:10], b[10:16])
 }
 
 // Submit persists job in the database, writes the initial log entry, and
