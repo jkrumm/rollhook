@@ -78,7 +78,7 @@ services:
     image: ${E2E_SERVER_IMAGE}
     pull_policy: never
     command: [/usr/local/bin/rollhook, serve]
-    # Mirror production: the image's non-root rollhook user, granted the Docker socket
+    # Mirror production: the image's non-root user (uid 999), granted the Docker socket
     # through the socket's group. run.ts resolves DOCKER_GID from inside a container
     # (correct on Linux and Docker Desktop alike) and sets E2E_USER=root only when it
     # cannot, so a local oddity degrades to the old behaviour instead of failing.
