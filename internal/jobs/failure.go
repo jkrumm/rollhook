@@ -61,7 +61,7 @@ func kindOf(ctx context.Context, err error) db.FailureKind {
 func hintFor(kind db.FailureKind, jobID string) string {
 	switch kind {
 	case db.FailureServiceNotFound:
-		return "Start the service once with docker compose up -d so RollHook finds its running container, then deploy again."
+		return "No Compose container of this image exists on the host: declare its service in a compose file under ROLLHOOK_APPS_DIR, where the first deploy starts it, then deploy again."
 	case db.FailureServiceAmbiguous:
 		return "The image runs in more than one Compose service: name the one to deploy with the project and service of the deploy."
 	case db.FailureComposeInvalid:

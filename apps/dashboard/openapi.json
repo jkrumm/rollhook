@@ -599,7 +599,7 @@
             "type": "string"
           },
           "image_name": {
-            "description": "Image repository without tag: a bare name (myapp), a path suffix (org/myapp) or the full repository (ghcr.io/org/myapp). Matched on whole path segments against the image of the running service; a registry-qualified name only matches that registry.",
+            "description": "Image repository without tag: a bare name (myapp), a path suffix (org/myapp) or the full repository (ghcr.io/org/myapp). Matched on whole path segments against the image of the running service, else of its newest stopped container; a registry-qualified name only matches that registry.",
             "type": "string"
           },
           "project": {
@@ -660,7 +660,7 @@
   "paths": {
     "/auth/token": {
       "post": {
-        "description": "Validates the OIDC token and checks allowed_repos/allowed_refs labels on the running service, or, when none runs, on the service's entry in a compose file under ROLLHOOK_APPS_DIR. Returns a registry password scoped to the repository that service runs for docker login and a short-lived deploy token scoped to that service (POST /deploy, GET /jobs/{id}, GET /jobs/{id}/logs). Never returns ROLLHOOK_SECRET. PR refs are always denied.",
+        "description": "Validates the OIDC token and checks allowed_repos/allowed_refs labels on the running service, else on the newest stopped container of its image, else on the service's entry in a compose file under ROLLHOOK_APPS_DIR. Returns a registry password scoped to the repository that service runs for docker login and a short-lived deploy token scoped to that service (POST /deploy, GET /jobs/{id}, GET /jobs/{id}/logs). Never returns ROLLHOOK_SECRET. PR refs are always denied.",
         "operationId": "post-auth-token",
         "requestBody": {
           "content": {
@@ -707,7 +707,7 @@
     },
     "/deploy": {
       "post": {
-        "description": "With ?dry_run=true it runs discover, validate and the image check without creating a job and returns {ok, service, compose_path, current, next, problems}. Otherwise enqueues a zero-downtime rolling deploy for the service matching image_tag: the running one, or with none running the one declared in a compose file under ROLLHOOK_APPS_DIR, which the first rollout starts as a single replica (removed again when it does not become healthy). If the image matches more than one repository or Compose service and project and service do not select one, the job fails and its error names the candidates; it never picks one. By default blocks until the job reaches a terminal state and returns the result. Pass ?async=true to return immediately with status=queued. The app name is derived from the last path segment of image_tag before the colon (e.g. ghcr.io/org/my-api:sha → my-api). Returns 500 with an error field if the deploy fails. Accepts the static ROLLHOOK_SECRET, an operate access token or a deploy token from POST /auth/token; an operate token deploys only an image that is already on the host (409 otherwise) and never pulls it; a deploy token is only valid when the image_tag repository (registry host + path, tag/digest stripped) equals the repository the token was issued for, and only for that service.",
+        "description": "With ?dry_run=true it runs discover, validate and the image check without creating a job and returns {ok, service, compose_path, current, next, problems}. Otherwise enqueues a zero-downtime rolling deploy for the service matching image_tag: the running one, else the newest stopped one, else the one declared in a compose file under ROLLHOOK_APPS_DIR, which the first rollout starts as a single replica (removed again when it does not become healthy). If the image matches more than one repository or Compose service and project and service do not select one, the job fails and its error names the candidates; it never picks one. By default blocks until the job reaches a terminal state and returns the result. Pass ?async=true to return immediately with status=queued. The app name is derived from the last path segment of image_tag before the colon (e.g. ghcr.io/org/my-api:sha → my-api). Returns 500 with an error field if the deploy fails. Accepts the static ROLLHOOK_SECRET, an operate access token or a deploy token from POST /auth/token; an operate token deploys only an image that is already on the host (409 otherwise) and never pulls it; a deploy token is only valid when the image_tag repository (registry host + path, tag/digest stripped) equals the repository the token was issued for, and only for that service.",
         "operationId": "post-deploy",
         "parameters": [
           {

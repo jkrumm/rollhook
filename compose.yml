@@ -40,7 +40,7 @@ services:
       ROLLHOOK_URL: https://${ROLLHOOK_HOST}
       # Database, job logs and the blobs of a push in progress live here; the volume below persists them.
       DATA_DIR: /data
-      # Where RollHook finds an app that has no running container yet, so the first deploy needs no manual
+      # Where RollHook finds an app that has no container at all yet, so the first deploy needs no manual
       # `docker compose up`: the compose files in this directory and one level below. Mounted below at the same path.
       ROLLHOOK_APPS_DIR: ${COMPOSE_DIR}
     # RollHook runs as a non-root user. Add the group that owns the Docker socket, or the
