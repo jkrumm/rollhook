@@ -14,7 +14,7 @@ export interface ServiceJob {
   /** When the job ended; absent while queued or running */
   finished_at?: string;
   /** True when the saved output of the container a failed rollout rolled back exists: GET /jobs/{id}/container-logs */
-  has_container_log: boolean;
+  has_container_log?: boolean;
   /** Job UUID, as GET /jobs/{id} takes it */
   id: string;
   /** Full image reference the job deployed */

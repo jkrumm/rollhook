@@ -51,13 +51,13 @@ type Replica struct {
 
 // ServiceJob is the newest deploy job of a service.
 type ServiceJob struct {
-	ID         string     `json:"id" doc:"Job UUID, as GET /jobs/{id} takes it"`
-	Status     string     `json:"status" enum:"queued,running,success,failed"`
-	ImageTag   string     `json:"image_tag" doc:"Full image reference the job deployed"`
-	FinishedAt *time.Time `json:"finished_at,omitempty" doc:"When the job ended; absent while queued or running"`
+	ID         string             `json:"id" doc:"Job UUID, as GET /jobs/{id} takes it"`
+	Status     string             `json:"status" enum:"queued,running,success,failed"`
+	ImageTag   string             `json:"image_tag" doc:"Full image reference the job deployed"`
+	FinishedAt *time.Time         `json:"finished_at,omitempty" doc:"When the job ended; absent while queued or running"`
 	Failure    *ServiceJobFailure `json:"failure,omitempty" doc:"Why the job failed; present only when status is failed"`
 	// HasContainerLog is read from the logs directory when the listing is built, so a job whose retention ran reads false.
-	HasContainerLog bool `json:"has_container_log" doc:"True when the saved output of the container a failed rollout rolled back exists: GET /jobs/{id}/container-logs"`
+	HasContainerLog bool `json:"has_container_log,omitempty" doc:"True when the saved output of the container a failed rollout rolled back exists: GET /jobs/{id}/container-logs"`
 }
 
 // ServiceJobFailure is the kind and the fix of a failed job: all a caller needs to branch, without the job read.

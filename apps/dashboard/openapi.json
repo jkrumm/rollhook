@@ -590,8 +590,7 @@
         "required": [
           "id",
           "status",
-          "image_tag",
-          "has_container_log"
+          "image_tag"
         ],
         "type": "object"
       },
