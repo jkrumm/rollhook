@@ -45,8 +45,17 @@ type Verifier struct {
 	issuer   string
 	audience string
 
-	mu    sync.Mutex
-	inner *coreidc.IDTokenVerifier // nil until a fetch succeeded
+	mu     sync.Mutex
+	inner  *coreidc.IDTokenVerifier // nil until a fetch succeeded
+	flight *discovery               // the fetch in progress, if any
+}
+
+// discovery is one fetch of the discovery document; every caller that arrives while it runs
+// waits for its result instead of starting another.
+type discovery struct {
+	done  chan struct{}
+	inner *coreidc.IDTokenVerifier
+	err   error
 }
 
 // Issuer is the issuer of the tokens the server accepts: GitHub Actions, unless
@@ -64,22 +73,46 @@ func New(issuer, audience string) *Verifier {
 }
 
 // provider returns the go-oidc verifier, fetching the discovery document the first time.
-// Callers queue behind a fetch in flight, so an unreachable issuer costs each of them at most
-// discoveryTimeout and never a second fetch at the same time.
+// One fetch runs at a time, bounded by discoveryTimeout and independent of any caller's
+// context; a caller waits for it or for its own context, whichever ends first. A fetch that
+// failed is not remembered: the next caller starts a new one.
 func (v *Verifier) provider(ctx context.Context) (*coreidc.IDTokenVerifier, error) {
 	v.mu.Lock()
-	defer v.mu.Unlock()
 	if v.inner != nil {
+		defer v.mu.Unlock()
 		return v.inner, nil
 	}
-	ctx, cancel := context.WithTimeout(ctx, discoveryTimeout)
+	f := v.flight
+	if f == nil {
+		f = &discovery{done: make(chan struct{})}
+		v.flight = f
+		go v.discover(f)
+	}
+	v.mu.Unlock()
+
+	select {
+	case <-f.done:
+		return f.inner, f.err
+	case <-ctx.Done():
+		return nil, fmt.Errorf("oidc provider: %w", ctx.Err())
+	}
+}
+
+// discover fetches the discovery document for f and publishes the result.
+func (v *Verifier) discover(f *discovery) {
+	ctx, cancel := context.WithTimeout(context.Background(), discoveryTimeout)
 	defer cancel()
 	provider, err := coreidc.NewProvider(ctx, v.issuer)
 	if err != nil {
-		return nil, fmt.Errorf("oidc provider: %w", err)
+		f.err = fmt.Errorf("oidc provider: %w", err)
+	} else {
+		f.inner = provider.Verifier(&coreidc.Config{ClientID: v.audience})
 	}
-	v.inner = provider.Verifier(&coreidc.Config{ClientID: v.audience})
-	return v.inner, nil
+	v.mu.Lock()
+	v.inner = f.inner
+	v.flight = nil
+	v.mu.Unlock()
+	close(f.done)
 }
 
 // Verify validates the raw OIDC JWT and returns the extracted claims.
