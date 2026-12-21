@@ -95,7 +95,7 @@ Set the repository variable `ROLLHOOK_URL`; there are no secrets. The action exc
 
 ## Command line
 
-The `rollhook` binary is the server (`rollhook serve`) and its client. `ROLLHOOK_URL` and `ROLLHOOK_TOKEN` are all the configuration it has.
+The `rollhook` binary of the server image is the server (`rollhook serve`) and its client; the release archive holds the client alone. `ROLLHOOK_URL` and `ROLLHOOK_TOKEN` are all the configuration it has.
 
 ```bash
 rollhook status                                  # what runs: version, state, replicas, last deploy
