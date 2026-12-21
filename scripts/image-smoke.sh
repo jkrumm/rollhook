@@ -26,7 +26,7 @@ docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$IMAGE" | g
 
 # 2. The server starts as root, drops to 999:999 (with no Docker socket mounted: no extra group) on a fresh named volume and answers its own health verb.
 start() {
-  docker run -d --name "$NAME" -v "$VOL:/data" -e ROLLHOOK_SECRET="$SECRET" "$IMAGE" >/dev/null
+  docker run -d --name "$NAME" -v "$VOL:/data" -e ROLLHOOK_SECRET="$SECRET" -e ROLLHOOK_URL=https://rollhook.example.com "$IMAGE" >/dev/null
   for _ in $(seq 1 30); do
     if docker exec "$NAME" rollhook health >/dev/null 2>&1; then return 0; fi
     sleep 1
