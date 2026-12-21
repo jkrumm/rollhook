@@ -9,6 +9,7 @@ Summary and the rules that bind every change: root `AGENTS.md` §Validate. Split
 ```bash
 # Build / test
 go build ./...
+go mod tidy -diff
 go test ./...
 
 # Regenerate openapi.json (redirect stderr first or go module logs corrupt the JSON):
