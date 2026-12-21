@@ -1,0 +1,17 @@
+{
+  "name": "@rollhook/infra",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "typecheck": "bun check --no-script -p tsconfig.json"
+  },
+  "devDependencies": {
+    "@alchemy.run/cloudflare": "2.0.0-beta.88",
+    "@alchemy.run/frontend-frameworks": "2.0.0-beta.88",
+    "@effect/platform-bun": "4.1.7",
+    "@effect/platform-node": "4.1.7",
+    "@types/node": "26.1.1",
+    "alchemy": "2.0.0-beta.88",
+    "effect": "4.1.7"
+  }
+}

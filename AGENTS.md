@@ -20,11 +20,11 @@ The container suite runs on the dev host, a MacBook and GitHub, never on the pro
 
 `make deploy` ships nothing: it prints `deployed by CI on push` (plus a note that the server image goes through the manual release workflow) and exits 0.
 
-The marketing site (`rollhook.com`) is separate: `.github/workflows/deploy-marketing.yml` deploys it after CI succeeds on a `master` push that touches it, via `jkrumm/rollhook-action@v1`.
+The marketing site (`rollhook.com`) is separate: a Cloudflare Worker of static assets, deployed through Alchemy (`infra/alchemy.run.ts`) by `.github/workflows/deploy-marketing.yml`: stage `prod` on a `master` push that touches the site, stage `pr-<n>` per pull request (a workers.dev preview, URL commented on the PR, destroyed on close). Headers and cache rules are `apps/marketing/public/_headers`; the server image does not contain the site. Setup, cutover and findings: `docs/ci.md` (Marketing site).
 
 **Factory manifest:** `project.yaml` declares `deploy.mode none` (a merge deploys nothing the factory can verify) and `ship via pr` (this repo is PR-required). `make verify` is a standalone production probe; there is no `make version` (the image is not tied to a master commit).
 
-**Rollback:** pushed image tags are immutable. Roll the server back by pointing the VPS at the previous tag (or reverting the commit and cutting a new release). Revert a marketing change and push — the workflow redeploys it.
+**Rollback:** pushed image tags are immutable. Roll the server back by pointing the VPS at the previous tag (or reverting the commit and cutting a new release). Revert a marketing change and push — the workflow redeploys it. Moving rollhook.com back to a container means removing the Worker's Custom Domain and re-creating the hostname's DNS record (skill `cloudflare`).
 
 ---
 

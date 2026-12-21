@@ -3,12 +3,12 @@
 
 FROM --platform=$BUILDPLATFORM oven/bun:1.5.0-alpine AS dashboard-builder
 WORKDIR /app
+# Only the root (its tsconfig extends basalt-config) and the dashboard are installed: the website and infra/ deploy
+# through .github/workflows/deploy-marketing.yml and never enter this image.
 COPY package.json bun.lock tsconfig.json ./
 COPY apps/dashboard/package.json apps/dashboard/
-COPY apps/marketing/package.json apps/marketing/
-COPY e2e/package.json e2e/
 RUN --mount=type=cache,target=/root/.bun/install/cache \
-    bun install --frozen-lockfile --ignore-scripts
+    bun install --frozen-lockfile --ignore-scripts --filter './' --filter @rollhook/dashboard
 COPY apps/dashboard/ apps/dashboard/
 # The server answers a client that accepts gzip from the .gz sibling of a .js or .css file (internal/server).
 RUN bun run --filter @rollhook/dashboard build \

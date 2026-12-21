@@ -1,0 +1,36 @@
+# Response headers for Cloudflare Workers static assets (copied into dist/). They replace security-headers.conf and the
+# cache rules of nginx.conf. A header set by more than one matching rule is joined, so no two rules below set the same
+# header on the same path.
+
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains; preload
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Content-Security-Policy: default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'
+
+# Content-hashed build output: a changed file is a new URL. HTML, the manifest, robots.txt and the sitemap keep the
+# platform default (public, max-age=0, must-revalidate).
+/_astro/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Unhashed media: an hour of staleness is fine.
+/favicon.ico
+  Cache-Control: public, max-age=3600
+/favicon.svg
+  Cache-Control: public, max-age=3600
+/favicon-96x96.png
+  Cache-Control: public, max-age=3600
+/apple-touch-icon.png
+  Cache-Control: public, max-age=3600
+/og.png
+  Cache-Control: public, max-age=3600
+/web-app-manifest-192x192.png
+  Cache-Control: public, max-age=3600
+/web-app-manifest-512x512.png
+  Cache-Control: public, max-age=3600
+
+# Preview deployments answer on workers.dev; keep them out of search.
+https://:worker.:subdomain.workers.dev/*
+  X-Robots-Tag: noindex
