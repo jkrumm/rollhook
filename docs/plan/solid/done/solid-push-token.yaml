@@ -1,7 +1,9 @@
 title: "A push token, and tokens that can expire"
 prio: 66
-after: ["solid-check-token"]
-seat: {role: lead, moveUp: true}
+after: [ "solid-check-token" ]
+seat: { role: lead, moveUp: true }
+issue: 9250
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-21, on a push-scope token and the secret no longer being a login: "yes sounds good". Today a push by hand needs ROLLHOOK_SECRET as the Docker password, and an access token never expires.
