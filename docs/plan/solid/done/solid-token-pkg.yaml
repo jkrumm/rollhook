@@ -1,5 +1,7 @@
 title: "One token package and one auth decision instead of three and two"
 prio: 68
+issue: 9114
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". Deploy tokens, access tokens and the push password are three hand-written signed formats, and the huma and chi middlewares each implement the order of checks.
