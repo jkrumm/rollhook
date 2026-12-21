@@ -1,6 +1,8 @@
 title: "The downloadable CLI is a 4 MB client build"
 prio: 55
-after: ["solid-image"]
+after: [ "solid-image" ]
+issue: 9178
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". The release archives hold the full server: 10.6 MB gzip with SQLite, the Docker client and OpenTelemetry linked in. A client build with validate is 3.9 MB (measured 2026-12-21 in a copy).
