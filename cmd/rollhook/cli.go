@@ -25,6 +25,7 @@ Server:
   rollhook serve                                      run the server
   rollhook token create --scope read|operate [--name <name>]
                                                       print an access token for an agent
+  rollhook health                                     exit 0 when this host's server answers /health (the image's HEALTHCHECK)
 
 Client (talks to a running server):
 ` + cli.Usage + `

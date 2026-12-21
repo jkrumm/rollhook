@@ -84,7 +84,10 @@ function buildServerImage(image: string): void {
 
 // A daemon in a VM (Colima, Docker Desktop) mounts a path it does not share as an empty directory instead of
 // failing, so the stack's containers would start without their files.
-function assertCheckoutVisibleToDocker(image: string): void {
+// The server image holds no shell and no coreutils, so the two probes below run in a small throw-away image.
+const PROBE_IMAGE = 'alpine:3.24'
+
+function assertCheckoutVisibleToDocker(): void {
   try {
     execFileSync(
       'docker',
@@ -95,7 +98,7 @@ function assertCheckoutVisibleToDocker(image: string): void {
         `${E2E_DIR}:/probe:ro`,
         '--entrypoint',
         'test',
-        image,
+        PROBE_IMAGE,
         '-f',
         '/probe/compose.e2e.yml',
       ],
@@ -114,7 +117,7 @@ function assertCheckoutVisibleToDocker(image: string): void {
 // Group that owns the Docker socket as seen from inside a container. Asking a container (instead of stat-ing the
 // host path) gives the right answer on Linux and on Docker Desktop. Returns an env that runs RollHook as its non-root
 // user with that group, or root when the gid cannot be resolved.
-function resolveSocketEnv(image: string): Record<string, string> {
+function resolveSocketEnv(): Record<string, string> {
   try {
     const gid = docker([
       'run',
@@ -123,7 +126,7 @@ function resolveSocketEnv(image: string): Record<string, string> {
       'stat',
       '-v',
       '/var/run/docker.sock:/var/run/docker.sock',
-      image,
+      PROBE_IMAGE,
       '-c',
       '%g',
       '/var/run/docker.sock',
@@ -239,8 +242,8 @@ async function main(): Promise<number> {
   if (swept.length > 0) console.warn(`Removed stale E2E stacks: ${swept.join(', ')}`)
 
   buildServerImage(serverImage)
-  assertCheckoutVisibleToDocker(serverImage)
-  const socketEnv = resolveSocketEnv(serverImage)
+  assertCheckoutVisibleToDocker()
+  const socketEnv = resolveSocketEnv()
   await buildHelloImages(ids)
 
   const stacks: StackConfig[] = []

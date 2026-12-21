@@ -6,12 +6,16 @@ package server
 import (
 	"context"
 	"errors"
+	"io"
 	"io/fs"
 	"log/slog"
+	"mime"
 	"net"
 	"net/http"
 	"os"
+	"path"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -194,7 +198,8 @@ func routes(p Params, exec *jobs.Executor, rc *receiver.Receiver) http.Handler {
 }
 
 // dashboardHandler serves the single-page dashboard from dir: a file that exists, else index.html.
-// It is nil when dir holds no index.html (a local run without a build).
+// A .js or .css file that has a pre-compressed sibling (name.gz, written by the image build) is served from it
+// to a client that accepts gzip. It is nil when dir holds no index.html (a local run without a build).
 func dashboardHandler(dir string) http.HandlerFunc {
 	if dir == "" {
 		return nil
@@ -203,16 +208,69 @@ func dashboardHandler(dir string) http.HandlerFunc {
 		return nil
 	}
 	files := http.FileServer(http.Dir(dir))
+	fsys := os.DirFS(dir)
 	return func(w http.ResponseWriter, req *http.Request) {
 		if !strings.Contains(req.URL.Path, ".") {
 			// No file extension: a SPA route.
 			req.URL.Path = "/"
-		} else if _, err := fs.Stat(os.DirFS(dir), strings.TrimPrefix(req.URL.Path, "/")); err != nil {
+		} else if _, err := fs.Stat(fsys, strings.TrimPrefix(req.URL.Path, "/")); err != nil {
 			// A file with an extension that does not exist is also the SPA's.
 			req.URL.Path = "/"
+		} else if serveGzipped(w, req, fsys) {
+			return
 		}
 		files.ServeHTTP(w, req)
 	}
+}
+
+// serveGzipped answers req from the .gz sibling of a .js or .css file when the client accepts gzip and the
+// sibling exists. It reports whether it answered.
+func serveGzipped(w http.ResponseWriter, req *http.Request, fsys fs.FS) bool {
+	if req.Method != http.MethodGet && req.Method != http.MethodHead {
+		return false
+	}
+	ext := path.Ext(req.URL.Path)
+	if ext != ".js" && ext != ".css" {
+		return false
+	}
+	w.Header().Add("Vary", "Accept-Encoding")
+	if !acceptsGzip(req.Header.Get("Accept-Encoding")) {
+		return false
+	}
+	name := strings.TrimPrefix(path.Clean(req.URL.Path), "/") + ".gz"
+	f, err := fsys.Open(name)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }()
+	info, err := f.Stat()
+	if err != nil || info.IsDir() {
+		return false
+	}
+	rs, ok := f.(io.ReadSeeker)
+	if !ok {
+		return false
+	}
+	w.Header().Set("Content-Type", mime.TypeByExtension(ext))
+	w.Header().Set("Content-Encoding", "gzip")
+	http.ServeContent(w, req, name, info.ModTime(), rs)
+	return true
+}
+
+// acceptsGzip reports whether an Accept-Encoding value lists gzip with a non-zero quality.
+func acceptsGzip(header string) bool {
+	for _, part := range strings.Split(header, ",") {
+		coding, params, _ := strings.Cut(strings.TrimSpace(part), ";")
+		if !strings.EqualFold(strings.TrimSpace(coding), "gzip") {
+			continue
+		}
+		if q, ok := strings.CutPrefix(strings.ReplaceAll(params, " ", ""), "q="); ok {
+			v, err := strconv.ParseFloat(q, 64)
+			return err == nil && v > 0
+		}
+		return true
+	}
+	return false
 }
 
 // untraced is the requests that get no server span: the probes that run every few

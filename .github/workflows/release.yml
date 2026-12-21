@@ -105,7 +105,8 @@ jobs:
   docker:
     name: Build & Push Images
     needs: release
-    if: needs.release.outputs.published == 'true'
+    # A dry run builds both platforms and pushes nothing: no tag, no login, no registry write.
+    if: needs.release.outputs.published == 'true' || inputs.dry_run
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -114,9 +115,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ needs.release.outputs.version }}
+          ref: ${{ needs.release.outputs.version || github.sha }}
 
       - name: Log in to GitHub Container Registry
+        if: ${{ !inputs.dry_run }}
         uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:
           registry: ghcr.io
@@ -125,41 +127,48 @@ jobs:
 
       - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
 
+      # The image labels, written once. The same lines are the annotations of each platform's manifest and of the
+      # index (GHCR reads the package page from the index), so a multi-platform image carries them everywhere.
       - name: Get build metadata
         id: meta
+        env:
+          VERSION: ${{ needs.release.outputs.version || 'dev' }}
         run: |
-          echo "created=$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> $GITHUB_OUTPUT
-          echo "revision=$(git rev-parse HEAD)" >> $GITHUB_OUTPUT
-          echo "short_sha=$(git rev-parse --short=7 HEAD)" >> $GITHUB_OUTPUT
+          labels="$(cat <<LABELS
+          org.opencontainers.image.title=RollHook
+          org.opencontainers.image.description=Webhook-driven rolling deployment orchestrator for Docker Compose
+          org.opencontainers.image.url=https://github.com/jkrumm/rollhook
+          org.opencontainers.image.source=https://github.com/jkrumm/rollhook
+          org.opencontainers.image.version=$VERSION
+          org.opencontainers.image.created=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          org.opencontainers.image.revision=$(git rev-parse HEAD)
+          LABELS
+          )"
+          {
+            echo "short_sha=$(git rev-parse --short=7 HEAD)"
+            echo "labels<<LABELS_EOF"
+            echo "$labels"
+            echo "LABELS_EOF"
+            echo "annotations<<ANNOTATIONS_EOF"
+            echo "$labels" | sed -e 's/^/manifest:/'
+            echo "$labels" | sed -e 's/^/index:/'
+            echo "ANNOTATIONS_EOF"
+          } >> "$GITHUB_OUTPUT"
 
-      - name: Build & push server
+      # Go and Bun run on the runner's own platform and cross-compile (Dockerfile), so no emulation is set up.
+      - name: Build ${{ inputs.dry_run && '(dry run, no push)' || '& push' }} server
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
         with:
           context: .
           file: Dockerfile
-          push: true
+          platforms: linux/amd64,linux/arm64
+          push: ${{ !inputs.dry_run }}
           build-args: |
-            VERSION=${{ needs.release.outputs.version }}
+            VERSION=${{ needs.release.outputs.version || 'dev' }}
             GIT_SHA=${{ steps.meta.outputs.short_sha }}
-          tags: |
-            ghcr.io/jkrumm/rollhook:${{ needs.release.outputs.version }}
-            ghcr.io/jkrumm/rollhook:latest
-          labels: |
-            org.opencontainers.image.title=RollHook
-            org.opencontainers.image.description=Webhook-driven rolling deployment orchestrator for Docker Compose
-            org.opencontainers.image.url=https://github.com/jkrumm/rollhook
-            org.opencontainers.image.source=https://github.com/jkrumm/rollhook
-            org.opencontainers.image.version=${{ needs.release.outputs.version }}
-            org.opencontainers.image.created=${{ steps.meta.outputs.created }}
-            org.opencontainers.image.revision=${{ steps.meta.outputs.revision }}
-          annotations: |
-            manifest:org.opencontainers.image.title=RollHook
-            manifest:org.opencontainers.image.description=Webhook-driven rolling deployment orchestrator for Docker Compose
-            manifest:org.opencontainers.image.url=https://github.com/jkrumm/rollhook
-            manifest:org.opencontainers.image.source=https://github.com/jkrumm/rollhook
-            manifest:org.opencontainers.image.version=${{ needs.release.outputs.version }}
-            manifest:org.opencontainers.image.created=${{ steps.meta.outputs.created }}
-            manifest:org.opencontainers.image.revision=${{ steps.meta.outputs.revision }}
+          tags: ${{ inputs.dry_run && '' || format('ghcr.io/jkrumm/rollhook:{0}\nghcr.io/jkrumm/rollhook:latest', needs.release.outputs.version) }}
+          labels: ${{ steps.meta.outputs.labels }}
+          annotations: ${{ steps.meta.outputs.annotations }}
           cache-from: type=gha,scope=server
           cache-to: type=gha,mode=max,scope=server
 

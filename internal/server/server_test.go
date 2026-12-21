@@ -246,6 +246,47 @@ func TestDashboard(t *testing.T) {
 	}
 }
 
+func TestDashboard_ServesTheGzipSibling(t *testing.T) {
+	dir := t.TempDir()
+	for name, content := range map[string]string{"index.html": "INDEX", "app.js": "PLAIN", "app.js.gz": "GZIPPED", "other.js": "OTHER", "style.css": "CSS", "style.css.gz": "CSSGZ", "logo.svg": "SVG", "logo.svg.gz": "NO"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	h := dashboardHandler(dir)
+	get := func(path, acceptEncoding string) *httptest.ResponseRecorder {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)
+		if acceptEncoding != "" {
+			req.Header.Set("Accept-Encoding", acceptEncoding)
+		}
+		rec := httptest.NewRecorder()
+		h(rec, req)
+		return rec
+	}
+	for _, tc := range []struct {
+		path, accept, body, encoding, contentType string
+	}{
+		{"/app.js", "gzip, deflate, br", "GZIPPED", "gzip", "text/javascript"},
+		{"/app.js", "br;q=1.0, gzip;q=0.5", "GZIPPED", "gzip", "text/javascript"},
+		{"/style.css", "gzip", "CSSGZ", "gzip", "text/css"},
+		{"/app.js", "", "PLAIN", "", "text/javascript"},
+		{"/app.js", "gzip;q=0", "PLAIN", "", "text/javascript"},
+		{"/app.js", "br", "PLAIN", "", "text/javascript"},
+		{"/other.js", "gzip", "OTHER", "", "text/javascript"}, // no sibling
+		{"/logo.svg", "gzip", "SVG", "", "image/svg+xml"},     // only .js and .css are served from a sibling
+	} {
+		rec := get(tc.path, tc.accept)
+		if rec.Code != 200 || rec.Body.String() != tc.body || rec.Header().Get("Content-Encoding") != tc.encoding ||
+			!strings.HasPrefix(rec.Header().Get("Content-Type"), tc.contentType) {
+			t.Errorf("GET %s (Accept-Encoding %q) = %d %q, encoding %q, type %q; want %q, %q, %q", tc.path, tc.accept, rec.Code, rec.Body.String(),
+				rec.Header().Get("Content-Encoding"), rec.Header().Get("Content-Type"), tc.body, tc.encoding, tc.contentType)
+		}
+	}
+	if got := get("/app.js", "gzip").Header().Get("Vary"); got != "Accept-Encoding" {
+		t.Errorf("Vary = %q, want Accept-Encoding", got)
+	}
+}
+
 func TestDashboardHandler_NoneWithoutAnIndex(t *testing.T) {
 	if dashboardHandler("") != nil {
 		t.Error("an empty directory name serves a dashboard")

@@ -113,13 +113,8 @@ image: ## Build the server image (rollhook:local) from the Dockerfile
 step-image: ## Build tools/step-image/Dockerfile (rollhook-step:local), the image the js and go steps run in on a step host
 	docker build -t rollhook-step:local --build-arg BUN=$$(sed -n 's/.*"packageManager": "bun@\(.*\)".*/\1/p' package.json) - < tools/step-image/Dockerfile
 
-image-smoke: image ## Smoke-test the built image: non-root user, DATA_DIR=/data owned by rollhook, named-volume data survives recreate
-	docker run --rm --entrypoint sh rollhook:local -c 'test "$$(id -un)" = rollhook && test "$$DATA_DIR" = /data && test "$$(stat -c %U /data)" = rollhook && test "$$(id -u)" = 999 && test "$$(id -g)" = 999'
-	docker volume rm -f rollhook-smoke >/dev/null
-	docker run --rm -v rollhook-smoke:/data --entrypoint sh rollhook:local -c 'echo kept > /data/probe'
-	docker run --rm -v rollhook-smoke:/data --entrypoint sh rollhook:local -c 'test "$$(cat /data/probe)" = kept'
-	docker volume rm rollhook-smoke >/dev/null
-	@echo "image-smoke: ok"
+image-smoke: image ## Smoke-test the built image (no shell in it): user, DATA_DIR, health verb, volume persistence, compressed size
+	bash scripts/image-smoke.sh
 
 deploy: ## CI-deployed: the server image ships via the manual Make Release workflow, the marketing site on push
 	@echo "deployed by CI on push (marketing site); the server image ships via the manual 'Make Release' workflow and the VPS pulls :latest - see AGENTS.md section Deploy. Nothing to run here."

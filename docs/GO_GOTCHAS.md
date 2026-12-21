@@ -171,8 +171,10 @@ During the drain `POST /deploy` and a new upload or load (`POST .../blobs/upload
 
 ## Dockerfile
 
-### Multi-stage: the runner is Alpine too
-`tool-downloader` only downloads static binaries (docker CLI, docker-compose), and the runner executes nothing but static binaries (RollHook, docker, compose) plus curl, so musl is enough.
+### The runner is `scratch`: no shell, no Docker CLI, no curl
+The image holds the CA bundle, `rollhook`, the standalone `docker-compose` release binary and the dashboard (each `.js` and `.css` with a `.gz` beside it that the server sends to a client that accepts gzip). The Docker CLI only dispatches `docker compose` to Compose, so the rollout runs `docker-compose` directly, and the healthcheck is `rollhook health` (`GET /health` on `$PORT`). There is no `/etc/passwd`: the user is the number `999:999`, `HOME=/app`, and `/data` and `/tmp` are copied in owned by it. `docker exec rollhook sh` fails; `docker exec rollhook rollhook token create …` works. A tool a debug session needs goes in a throw-away container that shares the volume or the PID namespace, not in the image.
+
+The Go, Bun and download stages run on the build platform (`FROM --platform=$BUILDPLATFORM`) and cross-compile, so a `linux/amd64,linux/arm64` build needs no QEMU. Compose's checksums are per architecture (`COMPOSE_AMD64_SHA256`, `COMPOSE_ARM64_SHA256`); bump the version and both together.
 
 ### `.env` file conflict with docker compose scale-up
 `docker compose` auto-reads `.env` from the project directory, potentially overriding `IMAGE_TAG` set by the rollout step.

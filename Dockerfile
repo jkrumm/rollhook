@@ -1,5 +1,7 @@
 # syntax=docker/dockerfile:1
-FROM oven/bun:1.5.0-alpine AS dashboard-builder
+# Every stage but the last runs on the build platform and cross-compiles, so a multi-platform build needs no emulation.
+
+FROM --platform=$BUILDPLATFORM oven/bun:1.5.0-alpine AS dashboard-builder
 WORKDIR /app
 COPY package.json bun.lock tsconfig.json ./
 COPY apps/dashboard/package.json apps/dashboard/
@@ -8,23 +10,29 @@ COPY e2e/package.json e2e/
 RUN --mount=type=cache,target=/root/.bun/install/cache \
     bun install --frozen-lockfile --ignore-scripts
 COPY apps/dashboard/ apps/dashboard/
-RUN bun run --filter @rollhook/dashboard build
+# The server answers a client that accepts gzip from the .gz sibling of a .js or .css file (internal/server).
+RUN bun run --filter @rollhook/dashboard build \
+  && find apps/dashboard/dist -type f \( -name '*.js' -o -name '*.css' \) -exec sh -c 'gzip -9 -n -c "$1" > "$1.gz"' _ {} \;
 
 # The packages the server binary imports from outside its own module, one import path per line. A stage of its own so
 # that a change of cmd/ or internal/ reaches go-builder only through this file: BuildKit keys a COPY --from on the
 # content it copies, so the dependency layers below are rebuilt only when this list changes.
-FROM golang:1.27.5-alpine AS go-deps
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS go-deps
 WORKDIR /app
-ENV CGO_ENABLED=0 GOOS=linux
+ARG TARGETOS=linux
+ARG TARGETARCH
+ENV CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH}
 COPY go.mod go.sum ./
 RUN go mod download
 COPY cmd/ ./cmd/
 COPY internal/ ./internal/
 RUN go list -deps -f '{{if not (and .Module .Module.Main)}}{{.ImportPath}}{{end}}' ./cmd/rollhook > /deps.txt
 
-FROM golang:1.27.5-alpine AS go-builder
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS go-builder
 WORKDIR /app
-ENV CGO_ENABLED=0 GOOS=linux
+ARG TARGETOS=linux
+ARG TARGETARCH
+ENV CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH}
 COPY go.mod go.sum ./
 # The modules and the compiled dependencies stay in layers, not in cache mounts: a layer is what the CI cache
 # (BuildKit's GitHub backend) carries from one run to the next, a mount is not. A change of cmd/ or internal/ then
@@ -37,63 +45,49 @@ COPY internal/ ./internal/
 # The version the client side of the binary reports (rollhook version, the rollhook-cli/<version> user agent). Declared
 # here, after the dependency layers: a new value reaches every later RUN as an environment variable and would rebuild them.
 ARG VERSION=dev
-RUN go build -ldflags="-w -s -X main.version=${VERSION#v}" -o /rollhook ./cmd/rollhook
+RUN go build -trimpath -ldflags="-w -s -X main.version=${VERSION#v}" -o /rollhook ./cmd/rollhook
 
-# Download the Docker CLI and Compose static binaries in a throw-away stage.
-# Static binaries work on any Linux regardless of libc version.
-FROM alpine:3.24 AS tool-downloader
+# What the final image takes from a distribution: the CA bundle (OIDC TLS verification), the standalone Compose
+# release binary (the Docker CLI only dispatches to it) and the two directories the server writes to.
+FROM --platform=$BUILDPLATFORM alpine:3.24 AS rootfs
 ARG TARGETARCH
-ARG DOCKER_VERSION=29.9.3
-ARG DOCKER_AMD64_SHA256=3fb5d1f13014c18cc54945bc177c58a9056a482dada031e17d12cf2e6922c973
-ARG DOCKER_ARM64_SHA256=1b27fd739378ef938401e81ce5afb73b7ad7432d4f598814a9ff5f826bb464d2
-ARG COMPOSE_VERSION=2.40.3
-ARG COMPOSE_AMD64_SHA256=dba9d98e1ba5bfe11d88c99b9bd32fc4a0624a30fafe68eea34d61a3e42fd372
-ARG COMPOSE_ARM64_SHA256=d26373b19e89160546d15407516cc59f453030d9bc5b43ba7faf16f7b4980137
-RUN apk add --no-cache curl \
+ARG COMPOSE_VERSION=5.8.1
+ARG COMPOSE_AMD64_SHA256=cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359
+ARG COMPOSE_ARM64_SHA256=e169103deb35aa6633a78eca0a2a0658275d573dd689a33c839c71badfa00cce
+RUN apk add --no-cache curl ca-certificates \
   && if [ "$TARGETARCH" = "arm64" ]; then \
-       DOCKER_ARCH=aarch64; DOCKER_SHA="${DOCKER_ARM64_SHA256}"; COMPOSE_SHA="${COMPOSE_ARM64_SHA256}"; \
+       COMPOSE_ARCH=aarch64; COMPOSE_SHA="${COMPOSE_ARM64_SHA256}"; \
      else \
-       DOCKER_ARCH=x86_64; DOCKER_SHA="${DOCKER_AMD64_SHA256}"; COMPOSE_SHA="${COMPOSE_AMD64_SHA256}"; \
+       COMPOSE_ARCH=x86_64; COMPOSE_SHA="${COMPOSE_AMD64_SHA256}"; \
      fi \
-  && curl -fsSL "https://download.docker.com/linux/static/stable/${DOCKER_ARCH}/docker-${DOCKER_VERSION}.tgz" -o /tmp/docker.tgz \
-  && echo "${DOCKER_SHA}  /tmp/docker.tgz" | sha256sum -c - \
-  && tar xz --strip-components=1 -C /usr/local/bin -f /tmp/docker.tgz docker/docker \
-  && curl -fsSL "https://github.com/docker/compose/releases/download/v${COMPOSE_VERSION}/docker-compose-linux-${DOCKER_ARCH}" \
-     -o /usr/local/bin/docker-compose-plugin \
-  && echo "${COMPOSE_SHA}  /usr/local/bin/docker-compose-plugin" | sha256sum -c - \
-  && chmod +x /usr/local/bin/docker-compose-plugin
+  && mkdir -p /rootfs/bin /rootfs/certs /rootfs/data /rootfs/tmp \
+  && curl -fsSL "https://github.com/docker/compose/releases/download/v${COMPOSE_VERSION}/docker-compose-linux-${COMPOSE_ARCH}" \
+     -o /rootfs/bin/docker-compose \
+  && echo "${COMPOSE_SHA}  /rootfs/bin/docker-compose" | sha256sum -c - \
+  && chmod 0755 /rootfs/bin/docker-compose \
+  && cp /etc/ssl/certs/ca-certificates.crt /rootfs/certs/ca-certificates.crt \
+  && chmod 1777 /rootfs/tmp
 
-FROM alpine:3.24 AS runner
-WORKDIR /app
-
-# curl (healthcheck) and ca-certificates (OIDC TLS verification). The Docker CLI,
-# Compose and RollHook are static binaries, so musl is enough.
-RUN apk add --no-cache curl ca-certificates
-
-COPY --from=tool-downloader /usr/local/bin/docker /usr/local/bin/docker
-RUN mkdir -p /usr/local/lib/docker/cli-plugins
-COPY --from=tool-downloader /usr/local/bin/docker-compose-plugin /usr/local/lib/docker/cli-plugins/docker-compose
+# Nothing but the binaries, the CA bundle and the dashboard: no shell, no package manager, no Docker CLI, no curl.
+FROM scratch AS runner
+COPY --from=rootfs /rootfs/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=rootfs /rootfs/bin/docker-compose /usr/local/bin/docker-compose
 COPY --from=go-builder /rollhook /usr/local/bin/rollhook
-COPY --from=dashboard-builder /app/apps/dashboard/dist/ /app/public/
+# uid and gid are 999: hosts give that gid read access to their .env files. A directory is created owned by it, so a
+# named volume mounted at /data inherits that ownership on first use; the compose stack mounts its volume there.
+# /data holds the SQLite DB, job logs and the receiver's blob cache; /tmp is for Compose and the rollout's env file.
+COPY --from=rootfs --chown=999:999 /rootfs/data /data
+COPY --from=rootfs --chown=999:999 /rootfs/tmp /tmp
+COPY --from=dashboard-builder --chown=999:999 /app/apps/dashboard/dist/ /app/public/
 
 ARG VERSION=dev
 ENV VERSION=$VERSION
 # Short git SHA of the build; reported as the OTLP service.version (omitted when empty).
 ARG GIT_SHA=
 ENV GIT_SHA=$GIT_SHA
-
-# /data holds the SQLite DB, job logs and the receiver's blob cache. It is created
-# owned by rollhook so a named volume mounted here inherits that ownership on
-# first use; the compose stack mounts its volume at /data.
-ENV DATA_DIR=/data
-# uid and gid are 999: hosts give that gid read access to their .env files. Alpine's own system group
-# (ping) holds 999, so a line using it is dropped first.
-RUN sed -i -E '/^[^:]*:[^:]*:999:/d' /etc/group /etc/passwd \
-  && addgroup -S -g 999 rollhook \
-  && adduser -S -u 999 -G rollhook -h /app -s /sbin/nologin rollhook \
-  && mkdir -p /data \
-  && chown rollhook:rollhook /data \
-  && chown -R rollhook:rollhook /app
+ENV DATA_DIR=/data \
+    HOME=/app \
+    PATH=/usr/local/bin
 
 # Liveness only — deliberately /health, NOT /ready. Do not "fix" this.
 # Traefik's Docker provider drops unhealthy containers from its config entirely,
@@ -101,8 +95,9 @@ RUN sed -i -E '/^[^:]*:[^:]*:999:/d' /etc/group /etc/passwd \
 # See docs/GO_GOTCHAS.md → "Traefik (reference stack)".
 # Point monitoring (Uptime Kuma, Prometheus, …) at /ready instead.
 HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=5 \
-  CMD curl -sf http://localhost:7700/health || exit 1
+  CMD ["/usr/local/bin/rollhook", "health"]
 
+WORKDIR /app
 EXPOSE 7700
-USER rollhook
+USER 999:999
 CMD ["/usr/local/bin/rollhook", "serve"]

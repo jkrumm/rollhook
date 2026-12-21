@@ -82,7 +82,7 @@ services:
     # through the socket's group. run.ts resolves DOCKER_GID from inside a container
     # (correct on Linux and Docker Desktop alike) and sets E2E_USER=root only when it
     # cannot, so a local oddity degrades to the old behaviour instead of failing.
-    user: ${E2E_USER:-rollhook}
+    user: ${E2E_USER:-999:999}
     group_add:
       - '${DOCKER_GID:-0}'
     labels:

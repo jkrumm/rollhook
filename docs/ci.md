@@ -18,7 +18,7 @@ go run ./cmd/gendocs 2>/dev/null > apps/dashboard/openapi.json
 bun run --filter @rollhook/dashboard generate:api
 ```
 
-The dashboard builds into `apps/dashboard/dist` (gitignored); the Dockerfile copies it to `/app/public`, which the server serves. `make image` builds the server image and `make image-smoke` checks its user, `DATA_DIR` and volume persistence.
+The dashboard builds into `apps/dashboard/dist` (gitignored); the Dockerfile copies it to `/app/public`, which the server serves. `make image` builds the server image and `make image-smoke` (`scripts/image-smoke.sh`) checks, without a shell in the image, that no shell runs, the user is `999:999`, `DATA_DIR` is `/data`, the server answers `rollhook health` on a fresh volume and its data survives a recreate, and the compressed size stays under 36 MB.
 
 **One gate everywhere:** `make doctor` (read-only) names each tool `check` lacks with its install command and exits 1 when the gate cannot run. `check-js` and `check-go` run as the factory steps `js` and `go` (`project.yaml`) through `factory slot run` when `factory` is on PATH, plainly otherwise; the install stays outside it. On a step host they run in `tools/step-image/Dockerfile` (`make step-image`; `scripts/step-image.test.ts` holds its tool versions equal to go.mod and the Makefile).
 
