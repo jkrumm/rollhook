@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/url"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 )
@@ -199,6 +200,42 @@ func PruneImages(ctx context.Context, api API, imageTag string, keep int, logFn 
 			continue
 		}
 		removeImage(ctx, api, img, logFn)
+	}
+	return nil
+}
+
+// RemoveSupersededImages removes the images the drained containers ran (oldIDs)
+// that a new deploy replaced: the id differs from every newIDs entry, no container
+// uses it, and no repo tag names it any more. That is the predecessor of a reused
+// tag such as :latest, which the repo-scoped PruneImages cannot see because the
+// pull took its tag. An image that still carries a tag is a rollback target and
+// belongs to PruneImages' keep count. Never forced; best effort.
+func RemoveSupersededImages(ctx context.Context, api API, oldIDs, newIDs []string, logFn func(string)) error {
+	inUse, err := inUseImageIDs(ctx, api)
+	if err != nil {
+		return fmt.Errorf("listing containers for prune: %w", err)
+	}
+	seen := make(map[string]struct{}, len(oldIDs))
+	for _, id := range oldIDs {
+		if _, dup := seen[id]; dup || id == "" || slices.Contains(newIDs, id) {
+			continue
+		}
+		seen[id] = struct{}{}
+		if _, used := inUse[id]; used {
+			continue
+		}
+		detail, err := api.InspectImage(ctx, id)
+		if errors.Is(err, ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			logFn(fmt.Sprintf("[prune] Warning: could not inspect image %s: %s", shortID(id), err))
+			continue
+		}
+		if len(detail.RepoTags) > 0 {
+			continue
+		}
+		removeImage(ctx, api, Image{ID: id}, logFn)
 	}
 	return nil
 }

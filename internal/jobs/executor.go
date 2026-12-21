@@ -194,7 +194,9 @@ func (e *Executor) run(ctx context.Context, job db.Job, parent trace.SpanContext
 	finalStatus := db.StatusSuccess
 	var finalErr *string
 	var failure *db.Failure
-	if err := e.execute(jobCtx, job, log); err != nil {
+	execErr := e.execute(jobCtx, job, log)
+	e.prune(ctx, job, log)
+	if err := execErr; err != nil {
 		finalStatus = db.StatusFailed
 		msg := err.Error()
 		failure = classify(jobCtx, job.ID, err)
@@ -388,13 +390,25 @@ func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) er
 	}); err != nil {
 		return err
 	}
+	return nil
+}
 
-	// Step 5: Prune — best-effort, never fails a successful deploy.
+// pruneTimeout bounds the prune after a job. It runs on the server's context, not the
+// job's: a job that ran past its deadline has pulled an image too.
+const pruneTimeout = time.Minute
+
+// prune removes the stale images of the job's repository after every outcome, so a broken
+// app that CI keeps pushing cannot grow the disk by one image a push. Best effort: it never
+// changes the job's outcome.
+func (e *Executor) prune(ctx context.Context, job db.Job, log func(string)) {
+	if ctx.Err() != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, pruneTimeout)
+	defer cancel()
 	if _, err := step(ctx, "prune", nil, func(ctx context.Context) (struct{}, error) {
 		return struct{}{}, steps.Prune(ctx, e.docker, job.ImageTag, e.cfg.ImageKeepCount, log)
 	}); err != nil {
 		log(fmt.Sprintf("[prune] WARNING: %s", err))
 	}
-
-	return nil
 }

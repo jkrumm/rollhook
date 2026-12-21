@@ -161,3 +161,21 @@ func TestHeadAndPutTouchTheBlob(t *testing.T) {
 		t.Errorf("mtime after a second PUT = %v, want %v", got, env.clock.Now())
 	}
 }
+
+func TestARequestBodyAboveTheCacheCapIsRefused(t *testing.T) {
+	env := newEnv(t)
+	env.rc.store.maxBytes = 10
+	c := env.client(t)
+	big := []byte(strings.Repeat("x", 11))
+
+	expect(t, c.do("POST", "/v2/app/blobs/uploads/?digest="+sum(big), big), 413)
+
+	resp := c.do("POST", "/v2/app/blobs/uploads/", nil)
+	loc := resp.Header.Get("Location")
+	expect(t, resp, 202)
+	expect(t, c.do("PATCH", loc, big), 413)
+	expect(t, c.do("PUT", loc+"?digest="+sum(big), big), 413)
+
+	small := []byte(strings.Repeat("x", 10))
+	c.pushBlob("app", small)
+}

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -199,5 +200,35 @@ func TestNotifyAsync_DoesNotBlockAndDrainWaits(t *testing.T) {
 	go close(release)
 	if !e2.Drain(5 * time.Second) {
 		t.Fatal("Drain should return true once in-flight notify completes")
+	}
+}
+
+// A job that fails still pruned: a broken app that CI keeps pushing must not grow the
+// disk by one image a push. Discover fails here (no container runs the service), before
+// any pull or rollout.
+func TestRun_AFailedJobPrunesTheRepositorysImages(t *testing.T) {
+	e := newShutdownExecutor(t, t.Context())
+	e.cfg.ImageKeepCount = 1
+	cli := dockertest.New()
+	for i, id := range []string{"i1", "i2", "i3"} {
+		cli.AddImage(dockerpkg.Image{ID: id, Created: int64(i + 1), RepoTags: []string{"registry.example.com/org/myapp:v" + id[1:]}})
+	}
+	cli.AddImage(dockerpkg.Image{ID: "other", Created: 1, RepoTags: []string{"registry.example.com/org/other:v1"}})
+	e.docker = cli
+
+	job := NewJob("registry.example.com/org/myapp:v3")
+	if err := e.Submit(t.Context(), job); err != nil {
+		t.Fatal(err)
+	}
+	e.Drain(5 * time.Second)
+
+	got, err := e.store.Get(job.ID)
+	if err != nil || got == nil || got.Status != db.StatusFailed {
+		t.Fatalf("job = %+v, %v; want a failed job", got, err)
+	}
+	removed := cli.RemovedImages()
+	slices.Sort(removed)
+	if want := []string{"i1", "i2"}; !slices.Equal(removed, want) {
+		t.Errorf("removed images = %v, want %v: the failed job must prune the repository and only it", removed, want)
 	}
 }

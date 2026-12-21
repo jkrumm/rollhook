@@ -216,3 +216,56 @@ func TestKeyedLockSerialisesOneKey(t *testing.T) {
 		t.Errorf("%d locks leaked", len(k.m))
 	}
 }
+
+func TestCacheCountsUnfinishedUploadsInTheSize(t *testing.T) {
+	s, clock := newTestStore(t)
+	s.maxBytes = 100
+	// The blob fits the cap alone; with the 50 bytes of an unfinished upload the cache is over it.
+	blob := blobAged(t, s, clock, "a", 60, 5*time.Hour)
+	id, err := s.newUpload()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.appendUpload(id, strings.NewReader(strings.Repeat("u", 50))); err != nil {
+		t.Fatal(err)
+	}
+	now := clock.Now()
+	if err := os.Chtimes(filepath.Join(s.dir, "uploads", id), now, now); err != nil {
+		t.Fatal(err)
+	}
+	s.gc()
+	wantStored(t, s, map[digest]bool{blob: false})
+	if _, err := s.uploadSize(id); err != nil {
+		t.Errorf("a recent upload was deleted: %v", err)
+	}
+}
+
+func TestCacheDoesNotCountAnUploadItDeletes(t *testing.T) {
+	s, clock := newTestStore(t)
+	s.maxBytes = 100
+	blob := blobAged(t, s, clock, "a", 60, 5*time.Hour)
+	id, err := s.newUpload()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.appendUpload(id, strings.NewReader(strings.Repeat("u", 80))); err != nil {
+		t.Fatal(err)
+	}
+	started := clock.Now()
+	if err := os.Chtimes(filepath.Join(s.dir, "uploads", id), started, started); err != nil {
+		t.Fatal(err)
+	}
+	clock.Advance(uploadMaxAge + time.Minute)
+	s.gc()
+	wantStored(t, s, map[digest]bool{blob: true})
+	if _, err := s.uploadSize(id); err == nil {
+		t.Error("an upload older than 24 h survived gc")
+	}
+}
+
+func TestSweepAppliesTheCacheRulesWithoutALoad(t *testing.T) {
+	env := newEnv(t)
+	d := blobAged(t, env.rc.store, env.clock, "old", 10, cacheMaxAge+time.Second)
+	env.rc.Sweep()
+	wantStored(t, env.rc.store, map[digest]bool{d: false})
+}
