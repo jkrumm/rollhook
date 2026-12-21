@@ -1,0 +1,21 @@
+name: Security
+
+# Weekly dependency scan of the lockfiles with OSV-Scanner, and on demand. A finding fails the run; the reusable
+# workflow uploads its SARIF to code scanning. Pinned by commit, the tag in the comment (see ci.yml).
+on:
+  schedule:
+    - cron: '23 5 * * 1'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  scan:
+    uses: google/osv-scanner-action/.github/workflows/osv-scanner-reusable.yml@a2b667c3c1f146327c5e3ec33cc24173895ae77e # v2.8.0
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    with:
+      fail-on-vuln: true
