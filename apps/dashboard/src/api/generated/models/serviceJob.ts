@@ -5,11 +5,16 @@
  * Webhook-driven rolling deployment orchestrator for Docker Compose stacks
  * OpenAPI spec version: 0.1.0
  */
+import type { ServiceJobFailure } from './serviceJobFailure';
 import type { ServiceJobStatus } from './serviceJobStatus';
 
 export interface ServiceJob {
+  /** Why the job failed; present only when status is failed */
+  failure?: ServiceJobFailure;
   /** When the job ended; absent while queued or running */
   finished_at?: string;
+  /** True when the saved output of the container a failed rollout rolled back exists: GET /jobs/{id}/container-logs */
+  has_container_log: boolean;
   /** Job UUID, as GET /jobs/{id} takes it */
   id: string;
   /** Full image reference the job deployed */

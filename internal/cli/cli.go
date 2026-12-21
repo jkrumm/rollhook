@@ -28,6 +28,8 @@ type Env struct {
 	Terminal bool             // Stdout is a terminal: --format defaults to plain, else json
 	Now      func() time.Time // defaults to time.Now
 	HTTP     *http.Client     // defaults to a client with connect and header timeouts
+	// VerifyPoll is how long verify --wait waits before it looks again when no job runs; defaults to 5 s.
+	VerifyPoll time.Duration
 }
 
 // Usage lists the verbs, for the binary's own usage text.
@@ -40,7 +42,8 @@ const Usage = `  rollhook status [service]                           what runs: 
   rollhook validate <compose.yml> [--service <s>]     check a local compose file for a deploy; needs no server
   rollhook jobs [--app --status --limit]              recent deploy jobs
   rollhook logs <job-id> [--follow]                   a job's log
-  rollhook verify <service> --sha <sha>               exit 0 when that commit runs healthy
+  rollhook verify <service> --sha <sha> [--wait [--timeout 5m]]
+                                                      exit 0 when that commit runs healthy; --wait waits for its deploy
   rollhook version                                    this binary's version
 
   Every verb takes --format json|plain (plain on a terminal, json otherwise) and --help.

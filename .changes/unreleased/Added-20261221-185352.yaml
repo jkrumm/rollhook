@@ -1,0 +1,3 @@
+kind: Added
+body: verify --wait follows a queued or running deploy and waits for the deploy of the commit, a failed deploy of the commit exits 1 with its failure kind and hint, and GET /services reports the failure and has_container_log of the last job.
+time: 2026-12-21T18:53:52.812847+01:00

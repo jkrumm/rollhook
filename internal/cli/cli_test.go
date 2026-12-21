@@ -8,8 +8,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path"
+	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -37,6 +39,8 @@ type fake struct {
 	fail     int             // every request answers this status
 	// newJob is the state the job POST /deploy creates ends in.
 	newJob Job
+	// afterLogs runs once a job's log stream has sent its lines, before it ends: a job that finishes while followed.
+	afterLogs map[string]func(f *fake)
 	// containerLogs is the text GET /jobs/{id}/container-logs serves; a job without an entry has none.
 	containerLogs map[string]string
 
@@ -92,12 +96,15 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		f.servicesQuery = r.URL.RawQuery
 		f.mu.Unlock()
 		service, project := r.URL.Query().Get("service"), r.URL.Query().Get("project")
+		f.mu.Lock()
+		all := slices.Clone(f.services)
+		f.mu.Unlock()
 		if service == "" && project == "" {
-			writeJSON(w, f.services)
+			writeJSON(w, all)
 			return
 		}
 		out := []Service{}
-		for _, s := range f.services {
+		for _, s := range all {
 			if (service == "" || s.Service == service) && (project == "" || s.Project == project) {
 				out = append(out, s)
 			}
@@ -204,6 +211,12 @@ func (f *fake) serveLogs(w http.ResponseWriter, r *http.Request, id string) {
 		fmt.Fprintf(w, "data: %s\n\n", l)
 	}
 	w.(http.Flusher).Flush()
+	f.mu.Lock()
+	after := f.afterLogs[id]
+	if after != nil {
+		after(f)
+	}
+	f.mu.Unlock()
 	if hold {
 		<-r.Context().Done()
 		return
@@ -642,7 +655,14 @@ func TestVerify(t *testing.T) {
 		{name: "longer sha", args: []string{"web", "--sha", "9F2C1AB0123456789"}, code: 0, stdout: "web runs 9f2c1ab, 1 of 1 replicas healthy\n"},
 		{name: "longer tag", args: []string{"web", "--sha", "9f2c1ab"}, code: 0, stdout: "web runs 9f2c1ab0123456789, 1 of 1 replicas healthy\n",
 			mutate: func(f *fake) { f.services[1].Version = "9f2c1ab0123456789" }},
-		{name: "another sha", args: []string{"api", "--sha", "b7710fe"}, code: 1, stderr: "rollhook: api runs 41d07e3, not b7710fe: rollhook jobs --app api\n"},
+		{name: "another sha", args: []string{"api", "--sha", "1234567"}, code: 1, stderr: "rollhook: api runs 41d07e3, not 1234567: rollhook jobs --app api\n"},
+		{name: "failed deploy of the sha", args: []string{"api", "--sha", "b7710fe"}, code: 1, stderr: "rollhook: deploy of b7710fe failed: rollhook logs " + idB + "\n"},
+		{name: "failed deploy of the sha with a kind", args: []string{"api", "--sha", "b7710fe0123"}, code: 1,
+			stderr: "rollhook: deploy of b7710fe0123 failed (unhealthy): The new container never became healthy: fix its healthcheck.: rollhook logs " + idB + " --container\n",
+			mutate: func(f *fake) {
+				j := f.services[0].LastJob
+				j.Failure, j.HasContainerLog = &ServiceJobFailure{Kind: "unhealthy", Hint: "The new container never became healthy: fix its healthcheck."}, true
+			}},
 		{name: "tag too short to count", args: []string{"web", "--sha", "9f2c1ab"}, code: 1, stderr: "rollhook: web runs 9f2c, not 9f2c1ab: rollhook jobs --app web\n",
 			mutate: func(f *fake) { f.services[1].Version = "9f2c" }},
 		{name: "a replica starting", args: []string{"api", "--sha", "41d07e3"}, code: 1, stderr: "rollhook: api runs 41d07e3 but 1 of 2 replicas are not healthy (starting): rollhook status api\n",
@@ -690,6 +710,101 @@ func TestVerify(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+func TestVerify_FailedDeployJSON(t *testing.T) {
+	f := newFake()
+	j := f.services[0].LastJob
+	j.Failure, j.HasContainerLog = &ServiceJobFailure{Kind: "pull_failed", Hint: "Check the registry login."}, false
+	res := call(t, serve(t, f), "verify", "api", "--sha", "b7710fe", "--format", "json")
+	var got verifyResult
+	if err := json.Unmarshal([]byte(res.out), &got); err != nil || res.code != ExitFailed {
+		t.Fatalf("%+v: %v", res, err)
+	}
+	if got.Verified || got.Failure == nil || got.Failure.Kind != "pull_failed" || got.Failure.JobID != idB || got.Failure.Hint != "Check the registry login." {
+		t.Errorf("result %+v, failure %+v", got, got.Failure)
+	}
+	if !strings.HasSuffix(res.errOut, "(pull_failed): Check the registry login.: rollhook logs "+idB+"\n") {
+		t.Errorf("stderr %q", res.errOut)
+	}
+}
+
+// api runs 41d07e3; a deploy of b7710fe is running and, once its log ends, the service runs it.
+func deployingFake() *fake {
+	f := newFake()
+	f.services[0].LastJob = &ServiceJob{ID: idC, Status: "running", ImageTag: "ghcr.io/acme/api:b7710fe"}
+	f.afterLogs = map[string]func(*fake){idC: func(f *fake) {
+		f.services[0].Version = "b7710fe"
+		f.services[0].LastJob = &ServiceJob{ID: idC, Status: "success", ImageTag: "ghcr.io/acme/api:b7710fe", FinishedAt: tp(now)}
+	}}
+	return f
+}
+
+func TestVerify_WaitFollowsARunningJob(t *testing.T) {
+	for _, format := range formats {
+		res := callAs(t, Env{URL: serve(t, deployingFake()), Token: "tok", VerifyPoll: 10 * time.Millisecond}, "verify", "api", "--sha", "b7710fe", "--wait", "--format", format)
+		if res.code != 0 || res.errOut != "" {
+			t.Fatalf("%s: %+v", format, res)
+		}
+		if format == "plain" && res.out != "api runs b7710fe, 2 of 2 replicas healthy\n" {
+			t.Errorf("stdout %q", res.out)
+		}
+		if format == "json" && !strings.Contains(res.out, `"verified": true`) {
+			t.Errorf("stdout %q", res.out)
+		}
+	}
+	// Without --wait the same state is a pending deploy.
+	if res := call(t, serve(t, deployingFake()), "verify", "api", "--sha", "b7710fe"); res.code != ExitPending {
+		t.Errorf("without --wait: %+v", res)
+	}
+}
+
+func TestVerify_WaitLooksAgainUntilTheDeployShowsUp(t *testing.T) {
+	f := newFake()
+	var n atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/services" && n.Add(1) == 3 {
+			f.mu.Lock()
+			f.services[1].Version = "abcdef0"
+			f.services[1].LastJob = &ServiceJob{ID: idA, Status: "success", ImageTag: "ghcr.io/acme/web:abcdef0", FinishedAt: tp(now)}
+			f.mu.Unlock()
+		}
+		f.ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	res := callAs(t, Env{URL: srv.URL, Token: "tok", VerifyPoll: 10 * time.Millisecond}, "verify", "web", "--sha", "abcdef0", "--wait", "--format", "plain")
+	if res.code != 0 || n.Load() != 3 || res.out != "web runs abcdef0, 1 of 1 replicas healthy\n" {
+		t.Errorf("after %d reads: %+v", n.Load(), res)
+	}
+}
+
+func TestVerify_WaitWithNoJobEndsPendingAtTheTimeout(t *testing.T) {
+	for _, format := range formats {
+		res := callAs(t, Env{URL: serve(t, newFake()), Token: "tok", VerifyPoll: 10 * time.Millisecond}, "verify", "web", "--sha", "abcdef0", "--wait", "--timeout", "150ms", "--format", format)
+		if res.code != ExitPending {
+			t.Fatalf("%s: %+v", format, res)
+		}
+		oneLine(t, format, res.errOut)
+		if want := "rollhook: no deploy of abcdef0 finished healthy within 150ms: web runs 9f2c1ab, not abcdef0: rollhook jobs --app web\n"; res.errOut != want {
+			t.Errorf("stderr %q, want %q", res.errOut, want)
+		}
+	}
+}
+
+func TestVerify_WaitEndsAtOnceOnAFailedDeployOfTheSha(t *testing.T) {
+	f := newFake()
+	f.services[0].LastJob.Failure = &ServiceJobFailure{Kind: "unhealthy", Hint: "Fix the healthcheck."}
+	res := callAs(t, Env{URL: serve(t, f), Token: "tok", VerifyPoll: time.Hour}, "verify", "api", "--sha", "b7710fe", "--wait", "--timeout", "1h", "--format", "plain")
+	if res.code != ExitFailed || !strings.Contains(res.errOut, "deploy of b7710fe failed (unhealthy): Fix the healthcheck.") {
+		t.Errorf("%+v", res)
+	}
+}
+
+func TestVerify_WaitTimeoutMustBePositive(t *testing.T) {
+	res := call(t, serve(t, newFake()), "verify", "web", "--sha", "9f2c1ab", "--wait", "--timeout", "0s")
+	if res.code != ExitUsage {
+		t.Errorf("%+v", res)
 	}
 }
 

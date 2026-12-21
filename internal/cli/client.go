@@ -30,6 +30,16 @@ type ServiceJob struct {
 	Status     string     `json:"status"`
 	ImageTag   string     `json:"image_tag"`
 	FinishedAt *time.Time `json:"finished_at,omitempty"`
+	// Failure is why a failed job failed: the kind and the fix.
+	Failure *ServiceJobFailure `json:"failure,omitempty"`
+	// HasContainerLog is true when `rollhook logs <id> --container` has output to show.
+	HasContainerLog bool `json:"has_container_log,omitempty"`
+}
+
+// ServiceJobFailure is the kind and hint of a failed job, as GET /services reports them.
+type ServiceJobFailure struct {
+	Kind string `json:"kind"`
+	Hint string `json:"hint"`
 }
 
 // Service is one entry of GET /services.
