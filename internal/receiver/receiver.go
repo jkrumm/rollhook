@@ -21,6 +21,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jkrumm/rollhook/internal/config"
 	"github.com/jkrumm/rollhook/internal/state"
 )
 
@@ -71,7 +72,7 @@ func New(cfg Config) (*Receiver, error) {
 		return nil, errors.New("receiver: loader is required")
 	case cfg.Dir == "":
 		return nil, errors.New("receiver: dir is required")
-	case !hostPattern.MatchString(hostOfURL(cfg.PublicURL)):
+	case !config.ValidHost(hostOfURL(cfg.PublicURL)):
 		return nil, errors.New("receiver: public URL is required and needs a plain host")
 	}
 	rc := &Receiver{
@@ -151,7 +152,6 @@ var (
 	// adjacent, so a ".." or a leading dot cannot occur.
 	namePattern = regexp.MustCompile(`^[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*(?:/[a-z0-9]+(?:(?:[._]|__|-+)[a-z0-9]+)*)*$`)
 	tagPattern  = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9._-]{0,127}$`)
-	hostPattern = regexp.MustCompile(`^[A-Za-z0-9.\-]+(?::[0-9]+)?$`)
 )
 
 func validName(name string) bool { return len(name) <= 255 && namePattern.MatchString(name) }

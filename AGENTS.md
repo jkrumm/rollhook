@@ -67,7 +67,7 @@ The marketing site (`rollhook.com`) is separate: `.github/workflows/deploy-marke
 
 - `docs/GO_GOTCHAS.md` — fixes for Go stdlib, SQLite, Docker client, huma, orval, compose-go
 - `compose.yml` — canonical production stack (Traefik + RollHook + example app service)
-- `docs/REFERENCE.md` — API, CLI verbs, telemetry, retention. The README settings table lists exactly the variables the code reads
+- `docs/REFERENCE.md` — API, CLI verbs, telemetry, retention. The README settings table lists the variables the code reads, bar `ROLLHOOK_OIDC_ISSUER` (the end-to-end stack points the server at its mock issuer with it)
 - `IMPROVEMENTS.md` — open backlog (test gaps)
 - `e2e/hello-world/` — reference app with healthcheck + graceful shutdown
 

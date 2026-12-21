@@ -9,6 +9,7 @@ import (
 	"net/url"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strconv"
 	"strings"
 	"time"
@@ -68,11 +69,17 @@ var ErrPublicURL = errors.New("ROLLHOOK_URL must be set to the address clients r
 func PublicURL() (string, error) {
 	raw := os.Getenv("ROLLHOOK_URL")
 	u, err := url.Parse(raw)
-	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || !ValidHost(u.Host) {
 		return "", ErrPublicURL
 	}
 	return raw, nil
 }
+
+var hostPattern = regexp.MustCompile(`^[A-Za-z0-9.\-]+(?::[0-9]+)?$`)
+
+// ValidHost reports whether host is a plain registry host, with an optional port: what a
+// Docker image reference can name. The host of ROLLHOOK_URL must be one.
+func ValidHost(host string) bool { return hostPattern.MatchString(host) }
 
 // Load reads the environment. Unset, unparseable or out-of-range values fall
 // back to their defaults (with a warning for non-empty bad values).
