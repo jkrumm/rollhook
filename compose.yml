@@ -60,7 +60,7 @@ services:
       - rollhook-data:/data
     # Required: RollHook's shutdown is sized to it (the constants of internal/server/server.go add up to
     # under 180 s). A longer grace period is harmless; a shorter one SIGKILLs a rollout in the middle and
-    # leaves the old and the new containers running.
+    # leaves the old and the new containers running until the next start.
     stop_grace_period: 3m
     # Health probes are split, and the split is load-bearing:
     #   /health  liveness — the image's HEALTHCHECK and the Traefik label below.

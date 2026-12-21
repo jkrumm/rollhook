@@ -22,7 +22,7 @@ import (
 )
 
 // rolloutFunc has the signature of steps.Rollout.
-type rolloutFunc func(ctx context.Context, api dockerpkg.API, composePath, service, project, imageTag string, healthTimeoutMS, drainDelayMS int, logFn func(string), report steps.ReportFunc) error
+type rolloutFunc func(ctx context.Context, api dockerpkg.API, composePath, service, project, imageTag string, healthTimeoutMS, drainDelayMS int, logFn func(string), hooks steps.Hooks) error
 
 // Executor orchestrates sequential job execution via the internal queue.
 type Executor struct {
@@ -341,6 +341,15 @@ func step[T any](ctx context.Context, name string, attrs []attribute.KeyValue, f
 	return v, err
 }
 
+// reportTo saves the output of the containers a rollback removes as the job's container log.
+func (e *Executor) reportTo(jobID string, log func(string)) steps.ReportFunc {
+	return func(reports []steps.ContainerReport) {
+		if err := writeContainerLog(db.ContainerLogPath(e.dataDir, jobID), reports); err != nil {
+			log(fmt.Sprintf("[rollout] Warning: could not save the new containers' logs: %s", err))
+		}
+	}
+}
+
 func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) error {
 	// Step 1: Discover
 	result, err := step(ctx, "discover", nil, func(ctx context.Context) (*steps.DiscoveryResult, error) {
@@ -376,17 +385,24 @@ func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) er
 	}
 
 	// Step 4: Rollout
-	report := func(reports []steps.ContainerReport) {
-		if err := writeContainerLog(db.ContainerLogPath(e.dataDir, job.ID), reports); err != nil {
-			log(fmt.Sprintf("[rollout] Warning: could not save the new containers' logs: %s", err))
-		}
+	progress := db.Rollout{Project: result.Project, Service: result.Service}
+	hooks := steps.Hooks{
+		Started: func(oldIDs []string) error {
+			progress.Containers = oldIDs
+			return e.store.UpdateRollout(job.ID, progress)
+		},
+		Draining: func() error {
+			progress.Draining = true
+			return e.store.UpdateRollout(job.ID, progress)
+		},
+		Report: e.reportTo(job.ID, log),
 	}
 	rollout := e.rollout
 	if rollout == nil {
 		rollout = steps.Rollout
 	}
 	if _, err := step(ctx, "rollout", nil, func(ctx context.Context) (struct{}, error) {
-		return struct{}{}, rollout(ctx, e.docker, result.ComposePath, result.Service, result.Project, job.ImageTag, e.cfg.HealthTimeoutMS, e.cfg.DrainDelayMS, log, report)
+		return struct{}{}, rollout(ctx, e.docker, result.ComposePath, result.Service, result.Project, job.ImageTag, e.cfg.HealthTimeoutMS, e.cfg.DrainDelayMS, log, hooks)
 	}); err != nil {
 		return err
 	}

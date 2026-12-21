@@ -495,6 +495,47 @@ func TestLogHelpers(t *testing.T) {
 	})
 }
 
+func TestMarkInterruptedJobsFailed_ReturnsTheRolloutsItCutOff(t *testing.T) {
+	store := newTestStore(t)
+	for _, id := range []string{"rolling", "early", "done"} {
+		if err := store.Insert(makeJob(id, "app", "app:v1")); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.UpdateStatus(id, StatusRunning, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []string{"rolling", "done"} {
+		for _, draining := range []bool{false, true} {
+			if err := store.UpdateRollout(id, Rollout{Project: "shop", Service: "web", Containers: []string{"a", "b"}, Draining: draining}); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	if err := store.UpdateStatus("done", StatusSuccess, nil); err != nil {
+		t.Fatal(err)
+	}
+
+	// A row this build cannot read must not hide the others.
+	if _, err := store.db.ExecContext(t.Context(), `UPDATE jobs SET rollout = 'x' WHERE id = 'early'`); err != nil {
+		t.Fatal(err)
+	}
+
+	// The second start stands for a crash before the cleanup was done: it gets the rollout again.
+	for range 2 {
+		got := store.MarkInterruptedJobsFailed()
+		if len(got) != 1 || got[0].JobID != "rolling" || got[0].Project != "shop" || got[0].Service != "web" || len(got[0].Containers) != 2 || !got[0].Draining {
+			t.Errorf("rollouts = %+v, want the running job's, as last stored", got)
+		}
+	}
+	if err := store.ClearRollout("rolling"); err != nil {
+		t.Fatal(err)
+	}
+	if got := store.MarkInterruptedJobsFailed(); len(got) != 0 {
+		t.Errorf("after the cleanup a start returned %+v, want nothing", got)
+	}
+}
+
 func TestMarkInterruptedJobsFailed(t *testing.T) {
 	store := newTestStore(t)
 	for _, j := range []struct {

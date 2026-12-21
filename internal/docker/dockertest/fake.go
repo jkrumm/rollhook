@@ -28,6 +28,10 @@ type Fake struct {
 	// StopContainer's. A test blocks, counts or fails a stop with it.
 	OnStop func(ctx context.Context, id string) error
 
+	// OnRemove, when set, runs inside RemoveContainer before the removal; its error is
+	// RemoveContainer's.
+	OnRemove func(id string) error
+
 	// InspectErrs maps a container ID to the error InspectContainer returns for it.
 	InspectErrs map[string]error
 
@@ -56,6 +60,17 @@ func (f *Fake) AddContainer(c docker.Container) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.containers = append(f.containers, c)
+}
+
+// SetState changes the state a list reports for container id.
+func (f *Fake) SetState(id, state string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.containers {
+		if f.containers[i].ID == id {
+			f.containers[i].State = state
+		}
+	}
 }
 
 // AddImage puts img on the daemon.
@@ -224,6 +239,11 @@ func (f *Fake) StopContainer(ctx context.Context, id string) error {
 }
 
 func (f *Fake) RemoveContainer(_ context.Context, id string) error {
+	if f.OnRemove != nil {
+		if err := f.OnRemove(id); err != nil {
+			return err
+		}
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.removed = append(f.removed, id)

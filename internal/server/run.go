@@ -51,7 +51,7 @@ func Run(ctx context.Context) error {
 	defer sqlDB.Close()
 	logOldRegistryDir(cfg.DataDir)
 	store := db.NewStore(sqlDB)
-	store.MarkInterruptedJobsFailed()
+	interrupted := store.MarkInterruptedJobsFailed()
 
 	pruneLogs(store, cfg)
 	go every(ctx, sweepInterval, func() { pruneLogs(store, cfg) })
@@ -73,6 +73,7 @@ func Run(ctx context.Context) error {
 		OIDC:         newVerifier(ctx, publicURL),
 		DashboardDir: "public",
 		Traced:       tele.Active(),
+		Interrupted:  interrupted,
 	})
 	if err != nil {
 		return err
