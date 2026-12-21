@@ -134,7 +134,7 @@ func TestPublicURL(t *testing.T) {
 			t.Errorf("PublicURL() with %q = %q, %v", ok, got, err)
 		}
 	}
-	for _, bad := range []string{"", "rollhook.example.com", "ftp://rollhook.example.com", "https://", "::not a url::"} {
+	for _, bad := range []string{"", "rollhook.example.com", "ftp://rollhook.example.com", "https://", "::not a url::", "https://exa_mple.com", "http://[::1]:7700"} {
 		t.Setenv("ROLLHOOK_URL", bad)
 		if _, err := PublicURL(); !errors.Is(err, ErrPublicURL) {
 			t.Errorf("PublicURL() with %q = %v, want ErrPublicURL", bad, err)
