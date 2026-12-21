@@ -36,7 +36,7 @@ services:
     image: ghcr.io/jkrumm/rollhook:latest
     environment:
       ROLLHOOK_SECRET: ${ROLLHOOK_SECRET}
-      # The public URL: the audience of GitHub OIDC tokens, and the base of the dashboard links.
+      # The public URL, required: the host every pushed image is named under, the audience of GitHub OIDC tokens and the base of the dashboard links.
       ROLLHOOK_URL: https://${ROLLHOOK_HOST}
       # Database, job logs and the blobs of a push in progress live here; the volume below persists them.
       DATA_DIR: /data

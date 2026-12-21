@@ -35,8 +35,8 @@ func TestResource(t *testing.T) {
 		want map[string]string
 	}{
 		{"defaults", nil, map[string]string{"service.name": "rollhook", "service.namespace": "rollhook"}},
-		{"version and environment", map[string]string{"GIT_SHA": "abc1234", "DEPLOY_ENVIRONMENT": "prod"}, map[string]string{
-			"service.name": "rollhook", "service.namespace": "rollhook", "service.version": "abc1234", "deployment.environment.name": "prod",
+		{"version", map[string]string{"GIT_SHA": "abc1234"}, map[string]string{
+			"service.name": "rollhook", "service.namespace": "rollhook", "service.version": "abc1234",
 		}},
 		{"resource attributes override a default but never service.name", map[string]string{
 			"GIT_SHA": "abc1234", "OTEL_RESOURCE_ATTRIBUTES": "service.name=other,service.version=v9,team=infra",

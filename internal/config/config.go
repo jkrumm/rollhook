@@ -6,6 +6,7 @@ package config
 import (
 	"errors"
 	"log/slog"
+	"net/url"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -29,7 +30,6 @@ type Config struct {
 	DataDir string // DATA_DIR
 
 	HealthTimeoutMS int // ROLLHOOK_HEALTH_TIMEOUT_MS (positive)
-	SyncTimeoutMin  int // ROLLHOOK_SYNC_TIMEOUT_MIN (positive); 0 = derive from the health timeout
 	DrainDelayMS    int // ROLLHOOK_DRAIN_DELAY_MS; 0 = drain old containers immediately
 
 	// AppsDir is a directory of app compose files (ROLLHOOK_APPS_DIR, absolute); "" = discover containers only, no compose file.
@@ -41,8 +41,12 @@ type Config struct {
 	LogRetentionDays int // ROLLHOOK_LOG_RETENTION_DAYS
 }
 
-// MinSecretLen is the shortest ROLLHOOK_SECRET the server and "token create" accept.
-const MinSecretLen = 7
+// MinSecretLen is the shortest ROLLHOOK_SECRET the server and "token create" accept;
+// RecommendedSecretLen is the length under which the server warns.
+const (
+	MinSecretLen         = 7
+	RecommendedSecretLen = 32
+)
 
 // ErrSecret is the failure of Secret.
 var ErrSecret = errors.New("ROLLHOOK_SECRET must be set and at least 7 characters")
@@ -56,24 +60,18 @@ func Secret() (string, error) {
 	return secret, nil
 }
 
-// RemovedNotifierEnv are the notification variables an earlier RollHook read
-// and this one ignores: Pushover and Slack are gone, the generic webhook
-// (NOTIFICATION_WEBHOOK_URL) replaces them.
-var RemovedNotifierEnv = []string{"PUSHOVER_USER_KEY", "PUSHOVER_APP_TOKEN", "SLACK_WEBHOOK_URL"}
+// ErrPublicURL is the failure of PublicURL.
+var ErrPublicURL = errors.New("ROLLHOOK_URL must be set to the address clients reach the server at, for example https://rollhook.example.com")
 
-// WarnRemovedNotifiers logs one line when a variable of RemovedNotifierEnv is set.
-// It returns the names it found, for the caller's test.
-func WarnRemovedNotifiers() []string {
-	var set []string
-	for _, name := range RemovedNotifierEnv {
-		if os.Getenv(name) != "" {
-			set = append(set, name)
-		}
+// PublicURL reads ROLLHOOK_URL, which the server needs: its host names every pushed image and
+// the whole URL is the audience of GitHub OIDC tokens.
+func PublicURL() (string, error) {
+	raw := os.Getenv("ROLLHOOK_URL")
+	u, err := url.Parse(raw)
+	if err != nil || u.Host == "" || (u.Scheme != "http" && u.Scheme != "https") {
+		return "", ErrPublicURL
 	}
-	if len(set) > 0 {
-		slog.Warn("ignoring removed notification variables: send to NOTIFICATION_WEBHOOK_URL instead", "vars", set)
-	}
-	return set
+	return raw, nil
 }
 
 // Load reads the environment. Unset, unparseable or out-of-range values fall
@@ -87,19 +85,15 @@ func Load() Config {
 		DataDir:          dataDir,
 		AppsDir:          envAbsDir("ROLLHOOK_APPS_DIR"),
 		HealthTimeoutMS:  envInt("ROLLHOOK_HEALTH_TIMEOUT_MS", DefaultHealthTimeoutMS, false),
-		SyncTimeoutMin:   envInt("ROLLHOOK_SYNC_TIMEOUT_MIN", 0, false),
 		DrainDelayMS:     envInt("ROLLHOOK_DRAIN_DELAY_MS", DefaultDrainDelayMS, true),
 		ImageKeepCount:   envInt("ROLLHOOK_IMAGE_KEEP_COUNT", DefaultImageKeepCount, true),
 		LogRetentionDays: envInt("ROLLHOOK_LOG_RETENTION_DAYS", DefaultLogRetentionDays, true),
 	}
 }
 
-// SyncTimeout is how long a synchronous /deploy waits for its job: the explicit
-// override if set, otherwise the health timeout plus a pull/queue buffer.
+// SyncTimeout is how long a synchronous /deploy waits for its job and the deadline of the
+// job: the health timeout plus a pull/queue buffer.
 func (c Config) SyncTimeout() time.Duration {
-	if c.SyncTimeoutMin > 0 {
-		return time.Duration(c.SyncTimeoutMin) * time.Minute
-	}
 	healthMS := c.HealthTimeoutMS
 	if healthMS <= 0 {
 		healthMS = DefaultHealthTimeoutMS

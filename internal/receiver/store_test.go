@@ -122,7 +122,7 @@ func TestCacheDeletesOldUploadsAtStartAndAfterALoad(t *testing.T) {
 	stale, recent := write("stale", uploadMaxAge+time.Minute), write("recent", uploadMaxAge-time.Minute)
 
 	daemon := &fakeDaemon{}
-	rc, err := New(Config{Dir: dir, Secret: testSecret, Loader: daemon, Now: clock.Now})
+	rc, err := New(Config{Dir: dir, Secret: testSecret, PublicURL: "https://rollhook.example.com", Loader: daemon, Now: clock.Now})
 	if err != nil {
 		t.Fatal(err)
 	}

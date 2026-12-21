@@ -36,8 +36,7 @@ type Config struct {
 	Dir string
 	// Secret is the static admin secret and the key of the scoped registry tokens.
 	Secret string
-	// PublicURL is ROLLHOOK_URL. Its host is the host of every pushed reference;
-	// when empty the request's Host header is used.
+	// PublicURL is ROLLHOOK_URL, required. Its host is the host of every pushed reference.
 	PublicURL string
 	Loader    Loader
 	// Now is the clock of the cache rules and token expiry; time.Now when nil.
@@ -72,6 +71,8 @@ func New(cfg Config) (*Receiver, error) {
 		return nil, errors.New("receiver: loader is required")
 	case cfg.Dir == "":
 		return nil, errors.New("receiver: dir is required")
+	case !hostPattern.MatchString(hostOfURL(cfg.PublicURL)):
+		return nil, errors.New("receiver: public URL is required and needs a plain host")
 	}
 	rc := &Receiver{
 		secret:     cfg.Secret,
@@ -222,7 +223,6 @@ func (rc *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	defer rc.leave()
-	host := rc.host(r)
 
 	// The scope of a token is the whole reference path, host included. A request
 	// that is no route can only be answered with the static secret.
@@ -232,7 +232,7 @@ func (rc *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		repository = ""
 	case routeNone:
 	default:
-		repository = host + "/" + rt.name
+		repository = rc.publicHost + "/" + rt.name
 	}
 	switch rc.authenticate(r, repository) {
 	case authMissing:
@@ -246,10 +246,6 @@ func (rc *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if rt.kind != routePing && rt.kind != routeNone {
 		if !validName(rt.name) {
 			writeError(w, http.StatusBadRequest, "NAME_INVALID", "invalid repository name")
-			return
-		}
-		if !hostPattern.MatchString(host) {
-			writeError(w, http.StatusBadRequest, "NAME_INVALID", "invalid registry host")
 			return
 		}
 	}

@@ -117,6 +117,9 @@ func newEnv(t *testing.T, opts ...envOption) *testEnv {
 	t.Helper()
 	env := &testEnv{daemon: &fakeDaemon{}, clock: newClock(), dir: t.TempDir()}
 	cfg := Config{Dir: env.dir, Secret: testSecret, Loader: env.daemon, Now: env.clock.Now, OS: "linux", Arch: "arm64"}
+	// The receiver names every image under the host of its public URL: the test server's own.
+	env.srv = httptest.NewUnstartedServer(nil)
+	cfg.PublicURL = "http://" + env.srv.Listener.Addr().String()
 	for _, o := range opts {
 		o(&cfg)
 	}
@@ -125,7 +128,8 @@ func newEnv(t *testing.T, opts ...envOption) *testEnv {
 		t.Fatal(err)
 	}
 	env.rc = rc
-	env.srv = httptest.NewServer(rc)
+	env.srv.Config.Handler = rc
+	env.srv.Start()
 	t.Cleanup(env.srv.Close)
 	return env
 }

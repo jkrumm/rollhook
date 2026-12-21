@@ -1,5 +1,7 @@
 title: "The server starts without GitHub and four settings are gone"
 prio: 60
+issue: 9112
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". The OIDC provider is fetched before the server listens and never retried: after a reboot without network yet, /health fails, and a failed fetch disables CI deploys until a restart. Four settings exist that nobody needs.

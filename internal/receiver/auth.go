@@ -64,25 +64,11 @@ func (rc *Receiver) authenticate(r *http.Request, repository string) authResult 
 	return authOK
 }
 
-// host is the registry host an image pushed through r is named under: the host of
-// ROLLHOOK_URL when it is set, else the request's Host header.
-func (rc *Receiver) host(r *http.Request) string {
-	if rc.publicHost != "" {
-		return rc.publicHost
-	}
-	return r.Host
-}
-
 // Repository is the scope of a registry token for the repository path as it is
-// pushed to this server: the host of ROLLHOOK_URL (publicURL) or, when that is
-// unset, the host of the request (requestHost), then "/" and the path. It is the
-// repository token.Mint takes for a Registry token.
-func Repository(publicURL, requestHost, path string) string {
-	host := hostOfURL(publicURL)
-	if host == "" {
-		host = requestHost
-	}
-	return host + "/" + path
+// pushed to this server: the host of ROLLHOOK_URL (publicURL), then "/" and the
+// path. It is the repository token.Mint takes for a Registry token.
+func Repository(publicURL, path string) string {
+	return hostOfURL(publicURL) + "/" + path
 }
 
 // hostOfURL returns the host (with port) of a base URL, or "" when there is none.

@@ -32,7 +32,7 @@ Client (talks to a running server):
 
 Environment:
   ROLLHOOK_SECRET   server: signs every token; rotating it revokes them all
-  ROLLHOOK_URL      server: with it, "token create" also prints the dashboard link; client: the server's address
+  ROLLHOOK_URL      server: required for "serve", its public address; "token create" prints the dashboard link; client: the server's address
   ROLLHOOK_TOKEN    client: a token from "rollhook token create", or ROLLHOOK_SECRET itself
 `
 

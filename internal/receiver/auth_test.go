@@ -53,20 +53,23 @@ func TestBearerAndBasicAreAccepted(t *testing.T) {
 func TestScopedTokenIsBoundToHostAndRepository(t *testing.T) {
 	env := newEnv(t)
 	c := env.client(t)
-	tok := freshRegistryToken(testSecret, "good.example/team/app")
+	tok := freshRegistryToken(testSecret, strings.TrimPrefix(env.srv.URL, "http://")+"/team/app")
 
-	// The request's Host is the token's host: allowed for its repository only.
-	scoped := c.with(tok, "good.example")
+	// The token's host is the server's public host: allowed for its repository only.
+	scoped := c.with(tok, "")
 	expect(t, scoped.do("POST", "/v2/team/app/blobs/uploads/", nil), 202)
-	expect(t, scoped.do("POST", "/v2/team/other/blobs/uploads/", nil), 403)
-	expect(t, scoped.do("GET", "/v2/", nil), 200) // ping: any valid token
-
-	// A forged Host header cannot reach a repository of the token's name.
-	forged := c.with(tok, "evil.example")
-	body := expect(t, forged.do("POST", "/v2/team/app/blobs/uploads/", nil), 403)
+	body := expect(t, scoped.do("POST", "/v2/team/other/blobs/uploads/", nil), 403)
 	if !strings.Contains(body, "DENIED") {
 		t.Errorf("body = %s", body)
 	}
+	expect(t, scoped.do("GET", "/v2/", nil), 200) // ping: any valid token
+
+	// The Host header a client sends changes nothing.
+	expect(t, c.with(tok, "evil.example").do("POST", "/v2/team/app/blobs/uploads/", nil), 202)
+
+	// A token for the same path under another host is no token for this server.
+	other := c.with(freshRegistryToken(testSecret, "good.example/team/app"), "good.example")
+	expect(t, other.do("POST", "/v2/team/app/blobs/uploads/", nil), 403)
 }
 
 func TestPublicURLHostWinsOverTheHostHeader(t *testing.T) {
@@ -102,18 +105,27 @@ func TestScopedTokenRejections(t *testing.T) {
 func TestScopedTokenIsNotAcceptedOffRoute(t *testing.T) {
 	env := newEnv(t)
 	c := env.client(t)
-	tok := freshRegistryToken(testSecret, "good.example/app")
-	expect(t, c.with(tok, "good.example").do("GET", "/v2/_catalog", nil), 403)
+	tok := freshRegistryToken(testSecret, strings.TrimPrefix(env.srv.URL, "http://")+"/app")
+	expect(t, c.with(tok, "").do("GET", "/v2/_catalog", nil), 403)
 	expect(t, c.do("GET", "/v2/_catalog", nil), 404)
 }
 
 func TestNewRefusesAnEmptySecret(t *testing.T) {
 	// An empty secret would let the credential ":" in.
-	if _, err := New(Config{Dir: t.TempDir(), Loader: &fakeDaemon{}}); err == nil {
+	if _, err := New(Config{Dir: t.TempDir(), PublicURL: "https://rollhook.example.com", Loader: &fakeDaemon{}}); err == nil {
 		t.Fatal("New accepted an empty secret")
 	}
-	if _, err := New(Config{Dir: t.TempDir(), Secret: "s"}); err == nil {
+	if _, err := New(Config{Dir: t.TempDir(), PublicURL: "https://rollhook.example.com", Secret: "s"}); err == nil {
 		t.Fatal("New accepted no loader")
+	}
+}
+
+// Without a public URL there is no host to name a pushed image under.
+func TestNewRefusesNoPublicURL(t *testing.T) {
+	for _, u := range []string{"", "rollhook.example.com", "https://bad host/"} {
+		if _, err := New(Config{Dir: t.TempDir(), Secret: "s", PublicURL: u, Loader: &fakeDaemon{}}); err == nil {
+			t.Errorf("New accepted the public URL %q", u)
+		}
 	}
 }
 

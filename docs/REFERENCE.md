@@ -137,8 +137,8 @@ Every verb takes `--format json|plain` (plain on a terminal, json otherwise) and
 ## Notifications and telemetry
 
 Set `NOTIFICATION_WEBHOOK_URL` to POST the full `JobResult` JSON anywhere.
-Set `NTFY_URL` (full topic URL, optional `https://:<token>@host/topic` basic-auth form) and optional `NTFY_TOKEN` (Bearer) for native ntfy push: title, tags, a short image reference, high priority on failure, and, when `ROLLHOOK_URL` is set, a click-through to the job in the dashboard.
-Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send OpenTelemetry traces, metrics and logs over OTLP/HTTP (protobuf, or JSON with `OTEL_EXPORTER_OTLP_PROTOCOL=http/json`). Without it RollHook sets up nothing. The standard `OTEL_*` variables work (`OTEL_EXPORTER_OTLP_HEADERS` for auth, `OTEL_METRIC_EXPORT_INTERVAL`, `OTEL_TRACES_SAMPLER`, …); `DEPLOY_ENVIRONMENT` sets `deployment.environment.name` and `OTEL_RESOURCE_ATTRIBUTES` adds or overrides resource attributes. An unreachable collector never slows or fails a deploy; telemetry is dropped, and a final flush on shutdown takes at most 5 s.
+Set `NTFY_URL` (full topic URL) and optional `NTFY_TOKEN` (Bearer) for native ntfy push: title, tags, a short image reference, high priority on failure, and a click-through to the job in the dashboard.
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send OpenTelemetry traces, metrics and logs over OTLP/HTTP (protobuf, or JSON with `OTEL_EXPORTER_OTLP_PROTOCOL=http/json`). Without it RollHook sets up nothing. The standard `OTEL_*` variables work (`OTEL_EXPORTER_OTLP_HEADERS` for auth, `OTEL_METRIC_EXPORT_INTERVAL`, `OTEL_TRACES_SAMPLER`, …); `OTEL_RESOURCE_ATTRIBUTES` adds or overrides resource attributes (`deployment.environment.name=prod`, for example). An unreachable collector never slows or fails a deploy; telemetry is dropped, and a final flush on shutdown takes at most 5 s.
 
 - **Traces:** every request is a server span named by its route (`/health` and `/ready` are left out) and continues an incoming `traceparent`. A job is a span `deploy <app>` in the trace of the request that created it, with the steps `discover`, `validate`, `image`, `rollout` (`scale up`, `wait healthy` per new container, `drain`) and `prune` as children. A push is one span `push <name>:<tag>` with `load image` below it. A failed job sets the span status and `failure.kind`. `GET /jobs/{id}` returns the job's `trace_id`; the CLI sends a `traceparent` when `TRACEPARENT` is set.
 - **Metrics (every 60 s):** `rollhook.deploy.duration` (by `service`, `result`, `failure.kind`), `rollhook.image.load.duration`, `rollhook.push.bytes`, `rollhook.queue.depth`.
@@ -149,7 +149,6 @@ Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send OpenTelemetry traces, metrics and logs
 | `service.name`                             | `rollhook` (the emitter; fixed)                                        |
 | `service.namespace`                        | `rollhook`                                                             |
 | `service.version`                          | short git SHA of the build (release images; omitted when not baked in) |
-| `deployment.environment.name`              | from `DEPLOY_ENVIRONMENT` (omitted if unset)                           |
 | `deploy.service`                           | deployed app name                                                      |
 | `deploy.image_tag`                         | full image reference                                                   |
 | `deploy.status`                            | `success` \| `failed`                                                  |

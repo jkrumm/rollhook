@@ -8,7 +8,7 @@ import (
 
 func TestLoad_Defaults(t *testing.T) {
 	for _, k := range []string{
-		"DATA_DIR", "ROLLHOOK_HEALTH_TIMEOUT_MS", "ROLLHOOK_SYNC_TIMEOUT_MIN", "ROLLHOOK_DRAIN_DELAY_MS",
+		"DATA_DIR", "ROLLHOOK_HEALTH_TIMEOUT_MS", "ROLLHOOK_DRAIN_DELAY_MS",
 		"ROLLHOOK_IMAGE_KEEP_COUNT", "ROLLHOOK_LOG_RETENTION_DAYS", "ROLLHOOK_APPS_DIR",
 	} {
 		t.Setenv(k, "")
@@ -37,12 +37,11 @@ func TestLoad_AppsDir(t *testing.T) {
 func TestLoad_ValidValues(t *testing.T) {
 	t.Setenv("DATA_DIR", "/data")
 	t.Setenv("ROLLHOOK_HEALTH_TIMEOUT_MS", "30000")
-	t.Setenv("ROLLHOOK_SYNC_TIMEOUT_MIN", "20")
 	t.Setenv("ROLLHOOK_DRAIN_DELAY_MS", "1500")
 	t.Setenv("ROLLHOOK_IMAGE_KEEP_COUNT", "9")
 	t.Setenv("ROLLHOOK_LOG_RETENTION_DAYS", "7")
 	want := Config{
-		DataDir: "/data", HealthTimeoutMS: 30000, SyncTimeoutMin: 20, DrainDelayMS: 1500,
+		DataDir: "/data", HealthTimeoutMS: 30000, DrainDelayMS: 1500,
 		ImageKeepCount: 9, LogRetentionDays: 7,
 	}
 	if got := Load(); got != want {
@@ -53,13 +52,9 @@ func TestLoad_ValidValues(t *testing.T) {
 func TestLoad_PositiveOnlyRejectsNonPositive(t *testing.T) {
 	for _, v := range []string{"0", "-1", "abc", "1.5"} {
 		t.Setenv("ROLLHOOK_HEALTH_TIMEOUT_MS", v)
-		t.Setenv("ROLLHOOK_SYNC_TIMEOUT_MIN", v)
 		got := Load()
 		if got.HealthTimeoutMS != DefaultHealthTimeoutMS {
 			t.Errorf("health=%q -> %d, want default", v, got.HealthTimeoutMS)
-		}
-		if got.SyncTimeoutMin != 0 {
-			t.Errorf("sync=%q -> %d, want 0", v, got.SyncTimeoutMin)
 		}
 	}
 }
@@ -92,7 +87,6 @@ func TestSyncTimeout(t *testing.T) {
 	}{
 		{"zero config uses default health", Config{}, 60*time.Second + 5*time.Minute},
 		{"derived from health", Config{HealthTimeoutMS: 120_000}, 7 * time.Minute},
-		{"explicit override wins", Config{HealthTimeoutMS: 120_000, SyncTimeoutMin: 20}, 20 * time.Minute},
 	}
 	for _, tt := range tests {
 		if got := tt.cfg.SyncTimeout(); got != tt.want {
@@ -129,6 +123,21 @@ func TestSecret(t *testing.T) {
 		t.Setenv("ROLLHOOK_SECRET", short)
 		if _, err := Secret(); !errors.Is(err, ErrSecret) {
 			t.Errorf("Secret() with %q = %v, want ErrSecret", short, err)
+		}
+	}
+}
+
+func TestPublicURL(t *testing.T) {
+	for _, ok := range []string{"https://rollhook.example.com", "http://localhost:7700", "https://rollhook.example.com/"} {
+		t.Setenv("ROLLHOOK_URL", ok)
+		if got, err := PublicURL(); err != nil || got != ok {
+			t.Errorf("PublicURL() with %q = %q, %v", ok, got, err)
+		}
+	}
+	for _, bad := range []string{"", "rollhook.example.com", "ftp://rollhook.example.com", "https://", "::not a url::"} {
+		t.Setenv("ROLLHOOK_URL", bad)
+		if _, err := PublicURL(); !errors.Is(err, ErrPublicURL) {
+			t.Errorf("PublicURL() with %q = %v, want ErrPublicURL", bad, err)
 		}
 	}
 }
