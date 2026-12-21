@@ -417,13 +417,28 @@ func PruneLogs(dataDir string, maxAgeDays int) (removed int, err error) {
 // PruneJobs deletes the finished jobs created more than maxAgeDays ago together with their log
 // files, and returns how many rows it removed. maxAgeDays <= 0 keeps everything. A job whose log
 // file cannot be removed keeps its row, so the next sweep tries again; a missing file is fine.
-func (s *Store) PruneJobs(dataDir string, maxAgeDays int) (removed int, err error) {
+//
+// Rollback targets are derived from the successful jobs of a service (GET /services rollback_to),
+// so for each service the newest successful job of each of its keepTags newest tags stays however
+// old: the images the host keeps (ROLLHOOK_IMAGE_KEEP_COUNT) remain rollback targets.
+func (s *Store) PruneJobs(dataDir string, maxAgeDays, keepTags int) (removed int, err error) {
 	if maxAgeDays <= 0 {
 		return 0, nil
 	}
 	cutoff := time.Now().UTC().Add(-time.Duration(maxAgeDays) * 24 * time.Hour).Format("2006-01-02 15:04:05")
 	rows, err := s.db.QueryContext(context.Background(),
-		`SELECT id FROM jobs WHERE status IN (?, ?) AND datetime(created_at) < ?`, StatusSuccess, StatusFailed, cutoff)
+		`WITH per_tag AS (
+			SELECT id, compose_path, service, created_at,
+				ROW_NUMBER() OVER (PARTITION BY compose_path, service, image_tag ORDER BY created_at DESC, rowid DESC) AS newest_of_tag
+			FROM jobs WHERE status = ? AND compose_path IS NOT NULL AND service IS NOT NULL
+		), rollback_targets AS (
+			SELECT id, ROW_NUMBER() OVER (PARTITION BY compose_path, service ORDER BY created_at DESC, id DESC) AS tag_rank
+			FROM per_tag WHERE newest_of_tag = 1
+		)
+		SELECT id FROM jobs
+		WHERE status IN (?, ?) AND datetime(created_at) < ?
+		  AND id NOT IN (SELECT id FROM rollback_targets WHERE tag_rank <= ?)`,
+		StatusSuccess, StatusSuccess, StatusFailed, cutoff, keepTags)
 	if err != nil {
 		return 0, fmt.Errorf("select expired jobs: %w", err)
 	}

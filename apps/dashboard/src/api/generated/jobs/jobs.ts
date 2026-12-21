@@ -55,7 +55,7 @@ export const getGetJobsUrl = (params?: GetJobsParams,) => {
 }
 
 /**
- * Returns deployment jobs ordered newest-first. Supports optional filters by app name and status. Default limit is 50.
+ * Returns deployment jobs ordered newest-first. Supports optional filters by app name and status. Default limit is 50, at most 200.
  * @summary List deployment jobs
  */
 export const getJobs = async (params?: GetJobsParams, options?: Parameters<typeof customInstance>[1]): Promise<getJobsResponse> => {
@@ -98,7 +98,7 @@ export const getGetJobUrl = (id: string,) => {
 }
 
 /**
- * Returns a single deployment job by ID. Returns 404 if not found. compose_path and service are populated after discovery completes; error and failure are set only when status is failed; a deploy token does not receive failure.container.health_output.
+ * Returns a single deployment job by ID, or by a prefix of 4 or more characters: one match answers, several answer 409 naming each, none 404. compose_path and service are populated after discovery completes; error and failure are set only when status is failed; a deploy token does not receive failure.container.health_output.
  * @summary Get job by ID
  */
 export const getJob = async (id: string, options?: Parameters<typeof customInstance>[1]): Promise<getJobResponse> => {

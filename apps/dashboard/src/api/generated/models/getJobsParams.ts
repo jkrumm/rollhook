@@ -11,6 +11,6 @@ export type GetJobsParams = {
   app?: string;
   /** Filter by status: queued, running, success, or failed */
   status?: string;
-  /** Maximum results to return (default 50) */
+  /** Maximum results to return (default 50, at most 200) */
   limit?: number;
 };

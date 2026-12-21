@@ -375,7 +375,7 @@ func TestPruneLogs_RemovesOldLogsOnly(t *testing.T) {
 	}
 	t.Cleanup(func() { sqlDB.Close() })
 	buf := capture(t)
-	pruneLogs(db.NewStore(sqlDB), dataDir, 1)
+	pruneLogs(db.NewStore(sqlDB), config.Config{DataDir: dataDir, LogRetentionDays: 1, ImageKeepCount: 5})
 	if _, err := os.Stat(oldLog); !os.IsNotExist(err) {
 		t.Errorf("the old log is still there (%v)", err)
 	}
