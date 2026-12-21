@@ -31,7 +31,7 @@ See [`e2e/hello-world/`](../e2e/hello-world/) for a complete reference app.
 
 ## Data and the Docker socket
 
-**Data.** The image sets `DATA_DIR=/data`, owned by the non-root `rollhook` user. [`compose.yml`](../compose.yml) mounts the `rollhook-data` volume there, so the database and job logs survive container recreation (images live in Docker on the host). If you mount your own volume or bind mount, mount it at `/data` (or change `DATA_DIR`) and make it writable for the `rollhook` user.
+**Data.** The image sets `DATA_DIR=/data`, owned by uid and gid 999, the image's non-root user. [`compose.yml`](../compose.yml) mounts the `rollhook-data` volume there, so the database and job logs survive container recreation (images live in Docker on the host). If you mount your own volume or bind mount, mount it at `/data` (or change `DATA_DIR`) and make it writable for uid 999.
 
 **Socket.** RollHook runs as a non-root user without the `docker` group, so a bind-mounted `/var/run/docker.sock` (`root:docker`, mode `0660`) is unreadable and `/ready` returns `503`. Grant the socket's group with `group_add`, and put the host's gid in your `.env`:
 

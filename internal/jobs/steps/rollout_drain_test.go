@@ -126,11 +126,11 @@ func TestLongestStopGrace(t *testing.T) {
 	}
 }
 
-// fakeDocker puts a docker executable first on PATH that runs script.
-func fakeDocker(t *testing.T, script string) {
+// fakeCompose puts a docker-compose executable first on PATH that runs script.
+func fakeCompose(t *testing.T, script string) {
 	t.Helper()
 	dir := t.TempDir()
-	if err := os.WriteFile(filepath.Join(dir, "docker"), []byte("#!/bin/sh\n"+script+"\n"), 0o700); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "docker-compose"), []byte("#!/bin/sh\n"+script+"\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
@@ -144,7 +144,7 @@ func shrinkCompose(t *testing.T, timeout, wait time.Duration) {
 }
 
 func TestRunCompose_AHungCallEndsWithSIGTERMAtItsTimeout(t *testing.T) {
-	fakeDocker(t, "exec sleep 30")
+	fakeCompose(t, "exec sleep 30")
 	shrinkCompose(t, 100*time.Millisecond, 5*time.Second)
 
 	start := time.Now()
@@ -161,7 +161,7 @@ func TestRunCompose_AHungCallEndsWithSIGTERMAtItsTimeout(t *testing.T) {
 }
 
 func TestRunCompose_ACallThatIgnoresSIGTERMIsKilledAfterTheWaitDelay(t *testing.T) {
-	fakeDocker(t, "trap '' TERM\nwhile true; do sleep 1; done")
+	fakeCompose(t, "trap '' TERM\nwhile true; do sleep 1; done")
 	shrinkCompose(t, time.Minute, 200*time.Millisecond)
 
 	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
