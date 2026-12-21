@@ -27,8 +27,6 @@ See [`e2e/hello-world/`](../e2e/hello-world/) for a complete reference app.
 
 ---
 
----
-
 ## Data and the Docker socket
 
 **Data.** The image sets `DATA_DIR=/data`, owned by uid and gid 999, the user the server runs as. [`compose.yml`](../compose.yml) mounts the `rollhook-data` volume there, so the database and job logs survive container recreation (images live in Docker on the host). If you mount your own volume or bind mount, mount it at `/data` (or change `DATA_DIR`) and make it writable for uid 999.
@@ -36,8 +34,6 @@ See [`e2e/hello-world/`](../e2e/hello-world/) for a complete reference app.
 **Socket.** The image starts as root and `rollhook serve` drops root before it opens anything: it reads the group of the Docker socket (the path of a `unix://` `DOCKER_HOST`, else `/var/run/docker.sock`), makes it the only supplementary group, sets gid and uid to 999 and logs one line with the ids. A bind-mounted socket (`root:docker`, mode `0660`) therefore needs no `group_add` and no host gid in your `.env`. If the socket is missing the server still drops to 999 and `/ready` returns `503`; if the drop fails the server exits instead of running as root. A compose file that sets `user:` (with `group_add` for the socket's group) runs as that user and the server changes nothing.
 
 The alternative is [docker-socket-proxy](https://github.com/Tecnativa/docker-socket-proxy): point `DOCKER_HOST` at the proxy (for example `tcp://socket-proxy:2375`) and drop the socket mount. The server still drops to 999, with no extra group. RollHook's deploys need container, image, network and compose-related endpoints, so the proxy must allow them with write access.
-
----
 
 ---
 
@@ -78,8 +74,6 @@ If the name matches more than one repository, or the same repository runs in mor
 **Liveness vs readiness:** `/health` reports only that the process is up; `/ready` also verifies the Docker daemon is reachable and returns `503` when it is not. A RollHook that cannot reach Docker will fail every deploy, so point your **monitoring** (Uptime Kuma, Prometheus, …) at `/ready` — that is the alert you want, and polling it is also what drives RollHook's daemon-connectivity logging to stderr.
 
 Keep **container and reverse-proxy healthchecks on `/health`**. Failing a container healthcheck on a downstream dependency cascades: Traefik's Docker provider drops containers that Docker reports as unhealthy from its configuration entirely, so a daemon blip would `404` every route on the host — including the push receiver at `/v2/*`, which does not touch the daemon — and suppress the `503` that names the endpoint RollHook failed to dial. Anonymous callers get the status fields only; a bearer token adds `docker_host` and the underlying `detail`, which are also always written to stderr.
-
----
 
 ---
 
@@ -132,8 +126,6 @@ Every verb takes `--format json|plain` (plain on a terminal, json otherwise) and
 
 ---
 
----
-
 ## Notifications and telemetry
 
 Set `NOTIFICATION_WEBHOOK_URL` to POST the full `JobResult` JSON anywhere.
@@ -161,9 +153,7 @@ Notification failures are written to the job log — they never affect job statu
 
 ---
 
----
-
-## Disk usage & retention
+## Retention
 
 RollHook bounds disk growth on four fronts, all on by default:
 

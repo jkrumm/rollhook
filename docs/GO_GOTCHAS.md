@@ -61,7 +61,7 @@ Scanning a nullable TEXT column into a plain `string` panics on NULL. Use `sql.N
 ## Docker images
 
 ### `reference` filter never matches untagged images
-Docker's `ImageList` `reference` filter only matches images that still carry a matching `RepoTag`. `All: true` does not change this — it surfaces stopped-container images, not dangling ones. An app deployed with a moving tag (e.g. `:latest`) untags its predecessor on every pull, leaving `<none>:<none>` images; a reference-filtered `ImageList` is structurally blind to them, so a pruner built on it (`internal/docker.PruneImages`) never sees them. Deliberately not fixed by widening the filter to dangling images — that would prune images RollHook doesn't own on a shared host. The one case that matters is handled where the id is known: after a successful rollout `RemoveSupersededImages` removes the image the drained containers ran when it has lost its tag and no container uses it. A failed job on a moving tag still leaves its pulled image behind once the next pull moves the tag (see "Disk usage & retention" in docs/REFERENCE.md).
+Docker's `ImageList` `reference` filter only matches images that still carry a matching `RepoTag`. `All: true` does not change this — it surfaces stopped-container images, not dangling ones. An app deployed with a moving tag (e.g. `:latest`) untags its predecessor on every pull, leaving `<none>:<none>` images; a reference-filtered `ImageList` is structurally blind to them, so a pruner built on it (`internal/docker.PruneImages`) never sees them. Deliberately not fixed by widening the filter to dangling images — that would prune images RollHook doesn't own on a shared host. The one case that matters is handled where the id is known: after a successful rollout `RemoveSupersededImages` removes the image the drained containers ran when it has lost its tag and no container uses it. A failed job on a moving tag still leaves its pulled image behind once the next pull moves the tag (see the Retention section of docs/REFERENCE.md).
 
 ---
 
@@ -84,7 +84,7 @@ huma routes and chi direct routes coexist on the same underlying chi router — 
 `GET /jobs/{id}/logs` subscribes to `jobs.LogFeed` before it reads the job; the executor notifies after every log line and after the job's outcome is stored. The stream reads the status before the file, so a job that is finished at that moment has written every line it will write, and a finished job is read once. Notifications coalesce into one pending wake per reader. While it waits, the stream writes a `: keep-alive` comment every 15 s of silence; clients ignore it, and a proxy's idle limit does not cut the stream. A synchronous deploy or rollback (`awaitJob`) waits on the same feed, reading the job after each wake and at a 5 s safety tick.
 
 ### `huma.Register` is safe with nil handler deps for spec generation
-`api.RegisterDeploy(humaAPI, nil, nil, nil)` works in `cmd/gendocs` because huma only invokes the handler closure on HTTP requests, not during registration. Spec is generated without any running deps.
+`api.RegisterDeploy(humaAPI, nil, nil, nil, 0, "")` works in `cmd/gendocs` because huma only invokes the handler closure on HTTP requests, not during registration. Spec is generated without any running deps.
 
 ---
 
@@ -112,8 +112,8 @@ Context7 docs show an older object-based signature. orval v8 generates calls to 
 **Fix:** `bun run --filter @rollhook/dashboard generate:api`.
 
 ### Redirect stderr before stdout when capturing JSON from `go run`
-`docker run ... go run ./cmd/gendocs > openapi.json 2>&1` merges go module download logs into the JSON file → invalid JSON.
-**Fix:** `docker run ... go run ./cmd/gendocs 2>/dev/null > openapi.json`.
+`go run ./cmd/gendocs > openapi.json 2>&1` merges go module download logs into the JSON file → invalid JSON.
+**Fix:** `go run ./cmd/gendocs 2>/dev/null > apps/dashboard/openapi.json`.
 
 ### `mode: 'tags-split'` generates `'.././models'` relative imports
 orval splits by OpenAPI tag (`deploy.ts`, `jobs.ts`, `health.ts`) + `models/` directory. The relative import path `'.././models'` is intentional and valid TypeScript.
