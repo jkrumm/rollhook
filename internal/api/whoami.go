@@ -18,7 +18,7 @@ const (
 type whoamiOutput struct {
 	Body struct {
 		Kind  string `json:"kind" enum:"access,secret" doc:"access: an access token; secret: ROLLHOOK_SECRET itself"`
-		Scope string `json:"scope" doc:"What the caller may do: the access token's scope (read or operate), or full for the secret"`
+		Scope string `json:"scope" doc:"What the caller may do: the access token's scope (read, operate or push), or full for the secret"`
 		Name  string `json:"name,omitempty" doc:"The name the access token was created with"`
 	}
 }
@@ -30,7 +30,7 @@ func RegisterWhoami(api huma.API) {
 		Method:      http.MethodGet,
 		Path:        "/whoami",
 		Summary:     "Say what the caller's token is",
-		Description: "Returns the kind, scope and name of the bearer token. Accepts the static ROLLHOOK_SECRET or an access token of either scope; a deploy token is refused.",
+		Description: "Returns the kind, scope and name of the bearer token. Accepts the static ROLLHOOK_SECRET or an access token of any scope; a deploy token is refused.",
 		Tags:        []string{"Auth"},
 		Security:    []map[string][]string{{"bearer": {}}},
 	}, func(ctx context.Context, _ *struct{}) (*whoamiOutput, error) {

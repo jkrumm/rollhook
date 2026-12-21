@@ -155,7 +155,7 @@ export const getGetWhoamiUrl = () => {
 }
 
 /**
- * Returns the kind, scope and name of the bearer token. Accepts the static ROLLHOOK_SECRET or an access token of either scope; a deploy token is refused.
+ * Returns the kind, scope and name of the bearer token. Accepts the static ROLLHOOK_SECRET or an access token of any scope; a deploy token is refused.
  * @summary Say what the caller's token is
  */
 export const getWhoami = async ( options?: Parameters<typeof customInstance>[1]): Promise<getWhoamiResponse> => {

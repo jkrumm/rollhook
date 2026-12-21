@@ -14,6 +14,6 @@ export interface WhoamiOutputBody {
   kind: WhoamiOutputBodyKind;
   /** The name the access token was created with */
   name?: string;
-  /** What the caller may do: the access token's scope (read or operate), or full for the secret */
+  /** What the caller may do: the access token's scope (read, operate or push), or full for the secret */
   scope: string;
 }
