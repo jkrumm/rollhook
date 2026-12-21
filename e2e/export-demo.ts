@@ -27,13 +27,14 @@ async function fetchLogs(jobId: string): Promise<string[]> {
     const parts = buffer.split('\n\n')
     buffer = parts.pop() ?? ''
     for (const part of parts) {
+      if (!part.startsWith('data:')) continue // SSE comments, such as the keep-alive
       const line = part.replace(/^data: /, '').trim()
       if (line && line !== '[DONE]') lines.push(line)
     }
   }
   // Flush decoder and emit any trailing buffered event not terminated by \n\n
   buffer += decoder.decode()
-  const tail = buffer.replace(/^data: /, '').trim()
+  const tail = buffer.startsWith('data:') ? buffer.replace(/^data: /, '').trim() : ''
   if (tail && tail !== '[DONE]') lines.push(tail)
   return lines
 }
