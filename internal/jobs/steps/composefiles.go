@@ -15,8 +15,8 @@ import (
 // composeFileNames are the file names Compose looks for in a directory, in its order of preference.
 var composeFileNames = []string{"compose.yaml", "compose.yml", "docker-compose.yaml", "docker-compose.yml"}
 
-// imageTagDefault matches the raw image of a service RollHook can start for the first time:
-// ${IMAGE_TAG:-<image>} (or ${IMAGE_TAG-<image>}), which names the image to start before any deploy.
+// imageTagDefault matches the raw image of a service written the old way: ${IMAGE_TAG:-<image>} (or
+// ${IMAGE_TAG-<image>}), which names the image to start before any deploy.
 var imageTagDefault = regexp.MustCompile(`\$\{IMAGE_TAG:?-`)
 
 // FileService is a service RollHook can deploy that is declared in a compose
@@ -31,8 +31,8 @@ type FileService struct {
 }
 
 // ListFileServices reads the compose files in appsDir and in each directory one
-// level below it and returns the services whose image references IMAGE_TAG and
-// has a default repository. In a directory Compose's own file name order picks
+// level below it and returns the services that carry the rollhook.allowed_repos label
+// or whose image is written ${IMAGE_TAG:-<image>}, and that name an image. In a directory Compose's own file name order picks
 // the one file. A file that does not load, or whose real path leaves appsDir
 // through a symlink, is skipped with a warning. An empty appsDir returns nothing.
 func ListFileServices(appsDir string) []FileService {
@@ -164,7 +164,10 @@ func parseServices(path string) []FileService {
 	var services []FileService
 	for _, name := range project.ServiceNames() {
 		svc, err := project.GetService(name)
-		if err != nil || svc.Image == "" || !imageTagDefault.MatchString(rawImage(path, name)) {
+		if err != nil || svc.Image == "" {
+			continue
+		}
+		if svc.Labels[LabelAllowedRepos] == "" && !imageTagDefault.MatchString(rawImage(path, name)) {
 			continue
 		}
 		services = append(services, FileService{

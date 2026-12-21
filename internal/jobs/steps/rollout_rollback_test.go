@@ -51,7 +51,7 @@ func TestRollout_RollsBackNewContainersOnFailure(t *testing.T) {
 		{
 			name: "compose up fails part-way",
 			compose: func(f *dockertest.Fake, _ context.CancelFunc) composeRunner {
-				return func(context.Context, string, ...string) ([]byte, error) {
+				return func(context.Context, string, []string, ...string) ([]byte, error) {
 					add(f, "new1", "created") // created before the failure
 					return []byte("boom"), errors.New("exit 1")
 				}
@@ -61,7 +61,7 @@ func TestRollout_RollsBackNewContainersOnFailure(t *testing.T) {
 		{
 			name: "poll times out",
 			compose: func(f *dockertest.Fake, _ context.CancelFunc) composeRunner {
-				return func(context.Context, string, ...string) ([]byte, error) {
+				return func(context.Context, string, []string, ...string) ([]byte, error) {
 					add(f, "new1", "running") // only 1 of 2 expected
 					return nil, nil
 				}
@@ -71,7 +71,7 @@ func TestRollout_RollsBackNewContainersOnFailure(t *testing.T) {
 		{
 			name: "context cancelled while waiting for health",
 			compose: func(f *dockertest.Fake, cancel context.CancelFunc) composeRunner {
-				return func(context.Context, string, ...string) ([]byte, error) {
+				return func(context.Context, string, []string, ...string) ([]byte, error) {
 					add(f, "new1", "running")
 					add(f, "new2", "running")
 					cancel()
@@ -83,7 +83,7 @@ func TestRollout_RollsBackNewContainersOnFailure(t *testing.T) {
 		{
 			name: "one replica unhealthy",
 			compose: func(f *dockertest.Fake, _ context.CancelFunc) composeRunner {
-				return func(context.Context, string, ...string) ([]byte, error) {
+				return func(context.Context, string, []string, ...string) ([]byte, error) {
 					add(f, "new1", "running")
 					add(f, "new2", "running")
 					f.SetHealth("new1", "healthy")
@@ -127,7 +127,7 @@ func TestRollout_SuccessDoesNotRollBack(t *testing.T) {
 	add(f, "stale", "exited")
 
 	var composeArgs []string
-	err := runRollout(t, context.Background(), f, func(_ context.Context, _ string, args ...string) ([]byte, error) {
+	err := runRollout(t, context.Background(), f, func(_ context.Context, _ string, _ []string, args ...string) ([]byte, error) {
 		composeArgs = args
 		add(f, "new1", "running")
 		add(f, "new2", "running")
@@ -168,7 +168,7 @@ func TestRollout_ReplicasWaitInParallel(t *testing.T) {
 	}()
 
 	start := time.Now()
-	err := rollout(context.Background(), f, func(context.Context, string, ...string) ([]byte, error) {
+	err := rollout(context.Background(), f, func(context.Context, string, []string, ...string) ([]byte, error) {
 		for _, id := range []string{"n1", "n2", "n3", "n4", "n5", "n6"} {
 			add(f, id, "running")
 		}
@@ -198,7 +198,7 @@ func TestRollout_DrainDelay(t *testing.T) {
 	const delay = 150 * time.Millisecond
 
 	run := func(ctx context.Context, f *dockertest.Fake) error {
-		compose := func(context.Context, string, ...string) ([]byte, error) {
+		compose := func(context.Context, string, []string, ...string) ([]byte, error) {
 			add(f, "new1", "running")
 			return nil, nil
 		}

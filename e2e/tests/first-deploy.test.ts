@@ -3,7 +3,9 @@
  *
  * RollHook finds such an app by its compose file under ROLLHOOK_APPS_DIR (the stack's directory, see compose.e2e.yml).
  * The test writes one, then runs the journey of a first CI deploy through the OIDC mock: token, push, deploy. It ends
- * with a healthy app. A second app whose image never turns healthy ends with nothing running.
+ * with a healthy app. A second app whose image never turns healthy ends with nothing running. A third app names its image
+ * plainly, with no IMAGE_TAG: its first deploy comes from the file, its second rolls a running container, and the .env
+ * beside the file is still the one Compose reads.
  */
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
@@ -32,15 +34,19 @@ const apps = [
   },
 ] as const
 const [good, bad] = apps
+// An image line with no IMAGE_TAG; the .env beside the file supplies MARKER.
+const plain = { dir: `plain-${STACK_ID}`, image: `rollhook-e2e-plain-${STACK_ID}`, marker: 'from-the-app-dotenv' }
 
 // What compose.e2e.yml sets ROLLHOOK_APPS_DIR to: the directory the hello-world app's own directory sits in.
 const APPS_DIR = dirname(stackDir())
 
-function composeFile(image: string): string {
+function composeFile(image: string, plainImage = false): string {
   return [
     'services:',
     '  app:',
-    `    image: ${'${'}IMAGE_TAG:-${REGISTRY_HOST}/${image}:v1}`,
+    plainImage
+      ? `    image: ${REGISTRY_HOST}/${image}:v1`
+      : `    image: ${'${'}IMAGE_TAG:-${REGISTRY_HOST}/${image}:v1}`,
     '    environment:',
     "      PORT: '3000'",
     '    healthcheck:',
@@ -59,6 +65,7 @@ function composeFile(image: string): string {
     '    labels:',
     `      - rollhook.e2e.stack=${STACK_ID}`,
     `      - rollhook.allowed_repos=${REPOSITORY}`,
+    ...(plainImage ? ['      - rollhook.e2e.marker=${MARKER}'] : []),
     '',
   ].join('\n')
 }
@@ -116,10 +123,13 @@ beforeAll(() => {
     mkdirSync(join(APPS_DIR, app.dir), { recursive: true })
     writeFileSync(join(APPS_DIR, app.dir, 'compose.yml'), composeFile(app.image))
   }
+  mkdirSync(join(APPS_DIR, plain.dir), { recursive: true })
+  writeFileSync(join(APPS_DIR, plain.dir, 'compose.yml'), composeFile(plain.image, true))
+  writeFileSync(join(APPS_DIR, plain.dir, '.env'), `MARKER=${plain.marker}\n`)
 })
 
 afterAll(() => {
-  for (const app of apps) {
+  for (const app of [...apps, { dir: plain.dir, image: plain.image }]) {
     const ids = containersOf(app.dir)
     if (ids.length > 0) docker(['rm', '-f', '-v', ...ids])
     try {
@@ -205,5 +215,48 @@ describe('first deploy from the compose file', () => {
     expect(containersOf(bad.dir)).toHaveLength(0)
     const service = await serviceOf(bad.dir)
     expect(service).toMatchObject({ state: 'not_deployed', last_job: { status: 'failed' } })
+  })
+
+  it('deploys a plain image line, then rolls it to a new tag, with the app\'s own .env', async () => {
+    const authRes = await exchange(plain.image)
+    expect(authRes.status).toBe(200)
+    const { secret } = (await authRes.json()) as { secret: string }
+    const scoped = { Authorization: `Bearer ${secret}`, 'Content-Type': 'application/json' }
+
+    const imagesOf = (): string[] =>
+      docker([
+        'ps',
+        '--filter',
+        `label=com.docker.compose.project=${plain.dir}`,
+        '--format',
+        '{{.Image}}',
+      ])
+        .split('\n')
+        .filter(Boolean)
+
+    for (const tag of ['v1', 'v2']) {
+      const imageTag = `${REGISTRY_HOST}/${plain.image}:${tag}`
+      await pushImage(`${HELLO_IMAGE}:${tag}`, imageTag)
+      const deployRes = await fetch(`${BASE_URL}/deploy?async=true`, {
+        method: 'POST',
+        headers: scoped,
+        body: JSON.stringify({ image_tag: imageTag }),
+      })
+      expect(deployRes.status).toBe(200)
+      const { job_id } = (await deployRes.json()) as { job_id: string }
+      const job = await pollJobUntilDone(job_id, 120_000, scoped)
+      expect(job.error ?? '').toBe('')
+      expect(job.status).toBe('success')
+      expect(imagesOf()).toEqual([imageTag])
+    }
+
+    const label = docker([
+      'ps',
+      '--filter',
+      `label=com.docker.compose.project=${plain.dir}`,
+      '--format',
+      '{{.Label "rollhook.e2e.marker"}}',
+    ])
+    expect(label).toBe(plain.marker)
   })
 })

@@ -79,7 +79,7 @@ func TestRollout_AHookErrorStopsBeforeTheStep(t *testing.T) {
 
 // scaleUp is a compose that adds two healthy containers, or fails before it creates one.
 func scaleUp(f *dockertest.Fake, ok bool, events *[]string) composeRunner {
-	return func(context.Context, string, ...string) ([]byte, error) {
+	return func(context.Context, string, []string, ...string) ([]byte, error) {
 		*events = append(*events, "scale up")
 		if !ok {
 			return nil, errors.New("exit 1")

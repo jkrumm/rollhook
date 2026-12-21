@@ -251,7 +251,7 @@ func TestDryRun_ReportsEveryProblem(t *testing.T) {
 			t.Errorf("problem %q lacks a message or hint", p.Kind)
 		}
 	}
-	for _, want := range []string{"ports", "healthcheck", "image_tag"} {
+	for _, want := range []string{"ports", "healthcheck"} {
 		if !kinds[want] {
 			t.Errorf("missing problem %q in %s", want, raw)
 		}

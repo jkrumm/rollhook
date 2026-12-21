@@ -184,7 +184,5 @@ The image holds the CA bundle, `rollhook`, the standalone `docker-compose` relea
 
 The Go, Bun and download stages run on the build platform (`FROM --platform=$BUILDPLATFORM`) and cross-compile, so a `linux/amd64,linux/arm64` build needs no QEMU. Compose's checksums are per architecture (`COMPOSE_AMD64_SHA256`, `COMPOSE_ARM64_SHA256`); bump the version and both together.
 
-### `.env` file conflict with docker compose scale-up
-`docker compose` auto-reads `.env` from the project directory, potentially overriding `IMAGE_TAG` set by the rollout step.
-**Fix:** write a temp env file, pass via `--env-file <tmpfile>`. The temp file contains the existing `.env` contents with `IMAGE_TAG` merged/replaced. `setEnvLine` handles duplicate key edge cases.
-Temp file removed via `defer os.Remove(tmpFile)`.
+### The new image travels in an override file, never in a copy of the app's `.env`
+The rollout runs `docker-compose -f <app file> -f <override>`. The override (`services.<service>.image: <ref>`, in a `0700` directory of its own that the rollout removes) sets the image; Compose keeps the first file's directory, project name and `.env`, so the app's variables are read where they are and its secrets are copied nowhere. `IMAGE_TAG=<ref>` is also set in the command's environment, so a file written `image: ${IMAGE_TAG:-...}` resolves to the same image. Passing `--env-file` instead replaces the `.env` Compose loads and needs a copy of it.

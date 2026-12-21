@@ -1,6 +1,10 @@
 package steps
 
 import (
+	"context"
+	"os"
+	"path/filepath"
+	"slices"
 	"testing"
 )
 
@@ -22,79 +26,48 @@ func TestScaleTarget(t *testing.T) {
 	}
 }
 
-func TestSetEnvLine(t *testing.T) {
-	tests := []struct {
-		name    string
-		content string
-		key     string
-		value   string
-		want    string
-	}{
-		{
-			name:    "empty content",
-			content: "",
-			key:     "IMAGE_TAG",
-			value:   "app:v2",
-			want:    "IMAGE_TAG=app:v2",
-		},
-		{
-			name:    "append to non-empty content without trailing newline",
-			content: "FOO=bar",
-			key:     "IMAGE_TAG",
-			value:   "app:v2",
-			want:    "FOO=bar\nIMAGE_TAG=app:v2",
-		},
-		{
-			name:    "append preserving trailing newline",
-			content: "FOO=bar\n",
-			key:     "IMAGE_TAG",
-			value:   "app:v2",
-			want:    "FOO=bar\nIMAGE_TAG=app:v2\n",
-		},
-		{
-			name:    "replace existing key",
-			content: "FOO=bar\nIMAGE_TAG=app:v1\nBAZ=qux",
-			key:     "IMAGE_TAG",
-			value:   "app:v2",
-			want:    "FOO=bar\nIMAGE_TAG=app:v2\nBAZ=qux",
-		},
-		{
-			name:    "replace last occurrence when key appears multiple times",
-			content: "IMAGE_TAG=old\nIMAGE_TAG=app:v1",
-			key:     "IMAGE_TAG",
-			value:   "app:v2",
-			want:    "IMAGE_TAG=old\nIMAGE_TAG=app:v2",
-		},
-		{
-			name:    "does not match partial key prefix",
-			content: "MY_IMAGE_TAG=other\n",
-			key:     "IMAGE_TAG",
-			value:   "app:v2",
-			want:    "MY_IMAGE_TAG=other\nIMAGE_TAG=app:v2\n",
-		},
-		{
-			// Commented-out key must NOT be treated as an existing value —
-			// it should be appended as a new line, not replace the comment.
-			name:    "commented key is not replaced",
-			content: "# IMAGE_TAG=old\n",
-			key:     "IMAGE_TAG",
-			value:   "app:v2",
-			want:    "# IMAGE_TAG=old\nIMAGE_TAG=app:v2\n",
-		},
-		{
-			name:    "commented key mid-file is not replaced",
-			content: "FOO=bar\n# IMAGE_TAG=old\nBAZ=qux",
-			key:     "IMAGE_TAG",
-			value:   "app:v2",
-			want:    "FOO=bar\n# IMAGE_TAG=old\nBAZ=qux\nIMAGE_TAG=app:v2",
-		},
+// The new image reaches Compose as a second file in a private directory: no .env is read, copied or passed, and
+// the directory is gone when the rollout ends.
+func TestRollout_ImageTravelsInAnOverrideFile(t *testing.T) {
+	fastTiming(t)
+	f := newFake("new1")
+	var (
+		args    []string
+		env     []string
+		doc     []byte
+		dirMode os.FileMode
+	)
+	err := runRollout(t, context.Background(), f, func(_ context.Context, _ string, e []string, a ...string) ([]byte, error) {
+		args, env = a, e
+		i := slices.Index(a, "-f")
+		i = slices.Index(a[i+1:], "-f") + i + 1
+		var rerr error
+		if doc, rerr = os.ReadFile(a[i+1]); rerr != nil {
+			t.Errorf("read the override: %v", rerr)
+		}
+		if info, serr := os.Stat(filepath.Dir(a[i+1])); serr == nil {
+			dirMode = info.Mode().Perm()
+		}
+		add(f, "new1", "running")
+		return nil, nil
+	})
+	if err != nil {
+		t.Fatalf("rollout: %v", err)
 	}
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := setEnvLine(tt.content, tt.key, tt.value)
-			if got != tt.want {
-				t.Errorf("got %q, want %q", got, tt.want)
-			}
-		})
+	if slices.Contains(args, "--env-file") {
+		t.Errorf("compose args = %v, want no --env-file", args)
+	}
+	if want := "services:\n    web:\n        image: app:v2\n"; string(doc) != want {
+		t.Errorf("override = %q, want %q", doc, want)
+	}
+	if want := []string{"IMAGE_TAG=app:v2"}; !slices.Equal(env, want) {
+		t.Errorf("env = %v, want %v", env, want)
+	}
+	if dirMode != 0o700 {
+		t.Errorf("override directory mode = %v, want 0700", dirMode)
+	}
+	override := args[slices.Index(args, "-f")+3]
+	if _, err := os.Stat(filepath.Dir(override)); !os.IsNotExist(err) {
+		t.Errorf("override directory still exists after the rollout: %v", err)
 	}
 }

@@ -21,7 +21,7 @@ func TestRollout_Spans(t *testing.T) {
 	add(f, "old1", "running")
 
 	ctx, parent := telemetry.StartSpan(context.Background(), "rollout")
-	err := runRollout(t, ctx, f, func(context.Context, string, ...string) ([]byte, error) {
+	err := runRollout(t, ctx, f, func(context.Context, string, []string, ...string) ([]byte, error) {
 		add(f, "new1", "running")
 		return nil, nil
 	})
@@ -57,7 +57,7 @@ func TestRollout_WaitSpanPerContainerAndKindOnFailure(t *testing.T) {
 	f.SetHealth("new1", "healthy")
 	f.SetHealth("new2", "unhealthy")
 
-	err := runRollout(t, context.Background(), f, func(context.Context, string, ...string) ([]byte, error) {
+	err := runRollout(t, context.Background(), f, func(context.Context, string, []string, ...string) ([]byte, error) {
 		add(f, "new1", "running")
 		add(f, "new2", "running")
 		return nil, nil

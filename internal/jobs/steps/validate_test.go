@@ -201,7 +201,8 @@ services:
 	}
 }
 
-func TestValidate_HardcodedImageFails(t *testing.T) {
+// A plain image line is deployable: the rollout swaps the image through an override file.
+func TestValidate_HardcodedImageIsAccepted(t *testing.T) {
 	dir := t.TempDir()
 	path := writeCompose(t, dir, `
 services:
@@ -213,11 +214,7 @@ services:
       timeout: 3s
       retries: 3
 `)
-	err := steps.Validate(path, "web", "myapp:latest", nil)
-	if err == nil {
-		t.Error("expected error for hardcoded image (no IMAGE_TAG reference)")
-	}
-	if !strings.Contains(err.Error(), "IMAGE_TAG") {
-		t.Errorf("expected error to mention IMAGE_TAG, got: %q", err)
+	if err := steps.Validate(path, "web", "myapp:v2", nil); err != nil {
+		t.Errorf("hardcoded image rejected: %v", err)
 	}
 }

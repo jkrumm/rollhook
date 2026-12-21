@@ -65,7 +65,7 @@ func hintFor(kind db.FailureKind, jobID string) string {
 	case db.FailureServiceAmbiguous:
 		return "The image runs in more than one Compose service: name the one to deploy with the project and service of the deploy."
 	case db.FailureComposeInvalid:
-		return "Fix the compose file or the service as the message says: a rolling deploy needs a healthcheck, no ports, no container_name and an image that uses IMAGE_TAG."
+		return "Fix the compose file or the service as the message says: a rolling deploy needs a healthcheck, no ports and no container_name."
 	case db.FailureImageMissing:
 		return "Push the image to RollHook with docker push first, then deploy it."
 	case db.FailurePullFailed:
