@@ -55,6 +55,13 @@ func TestRun_ClientVerbsAreRouted(t *testing.T) {
 	if code != 2 || stdout != "" || !strings.Contains(stderr, "ROLLHOOK_URL is not set") {
 		t.Errorf("status without ROLLHOOK_URL: code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
 	}
+	// Every verb of the client is routed to it: its own usage error, never "unknown command".
+	for _, verb := range []string{"deploy", "rollback", "validate", "jobs", "logs", "why", "verify"} {
+		code, _, stderr = runCLI(t, verb)
+		if code != 2 || strings.Contains(stderr, "unknown command") {
+			t.Errorf("%s: code = %d, stderr = %q", verb, code, stderr)
+		}
+	}
 }
 
 func TestTokenCreate_PrintsAVerifiableToken(t *testing.T) {
