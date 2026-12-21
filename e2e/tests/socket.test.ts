@@ -77,6 +77,8 @@ function startServer(variant: string, extra: string[]): { name: string; url: str
     '127.0.0.1::7700',
     '-e',
     `ROLLHOOK_SECRET=${ROLLHOOK_SECRET}`,
+    '-e',
+    'ROLLHOOK_URL=http://localhost:7700',
     ...extra,
     stack.serverImage,
   ])
