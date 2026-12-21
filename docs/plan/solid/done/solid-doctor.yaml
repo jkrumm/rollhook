@@ -1,6 +1,8 @@
 title: "rollhook doctor and status --check answer \"is production fine\" by exit code"
 prio: 65
-after: ["solid-why"]
+after: [ "solid-why" ]
+issue: 9254
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". An agent learns its token's scope only by being refused, sees a version mismatch only as exit 9, and status exits 0 with a stopped service.
