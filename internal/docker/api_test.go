@@ -8,36 +8,11 @@ import (
 
 // --- Unit tests for unexported helpers (no Docker required) ---
 
-func TestIsLocalhost(t *testing.T) {
-	cases := []struct {
-		imageTag string
-		want     bool
-	}{
-		{"localhost:7700/app:v1", true},
-		{"localhost:5000/rollhook-e2e-hello:v1", true},
-		{"127.0.0.1:5000/app:latest", true},
-		{"registry.jkrumm.com/app:v1", false},
-		{"ghcr.io/user/app:sha256-abc", false},
-		{"docker.io/library/nginx:latest", false},
-		{"nginx:latest", false},
-		{"nginx", false},
-	}
-	for _, tc := range cases {
-		got := isLocalhost(tc.imageTag)
-		if got != tc.want {
-			t.Errorf("isLocalhost(%q) = %v, want %v", tc.imageTag, got, tc.want)
-		}
-	}
-}
-
 func TestIsOwnRegistry(t *testing.T) {
-	t.Run("localhost is own while ROLLHOOK_URL is unset", func(t *testing.T) {
+	t.Run("nothing is own while ROLLHOOK_URL is unset", func(t *testing.T) {
 		t.Setenv("ROLLHOOK_URL", "")
-		if !IsOwnRegistry("localhost:7700/app:v1") {
-			t.Error("localhost should be own without ROLLHOOK_URL")
-		}
-		if IsOwnRegistry("rollhook.example.com/app:v1") {
-			t.Error("without ROLLHOOK_URL, external hosts must not match")
+		if IsOwnRegistry("localhost:7700/app:v1") || IsOwnRegistry("rollhook.example.com/app:v1") {
+			t.Error("without ROLLHOOK_URL no host is RollHook's")
 		}
 	})
 
@@ -69,8 +44,8 @@ func TestIsOwnRegistry(t *testing.T) {
 		if IsOwnRegistry("rollhook.example.com/app:v1") {
 			t.Error("malformed URL should not match anything")
 		}
-		if !IsOwnRegistry("localhost:7700/app:v1") {
-			t.Error("a malformed URL leaves localhost as the receiver's host")
+		if IsOwnRegistry("localhost:7700/app:v1") {
+			t.Error("a malformed URL names no host")
 		}
 	})
 }

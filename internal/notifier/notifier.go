@@ -19,8 +19,8 @@ import (
 // Config holds optional notification settings loaded from environment variables.
 type Config struct {
 	WebhookURL   string // NOTIFICATION_WEBHOOK_URL
-	NtfyURL      string // NTFY_URL (topic URL, optional userinfo)
-	NtfyToken    string // NTFY_TOKEN (Bearer; wins over URL userinfo)
+	NtfyURL      string // NTFY_URL (topic URL)
+	NtfyToken    string // NTFY_TOKEN (Bearer)
 	DashboardURL string // ROLLHOOK_URL (base for links to a job in the dashboard)
 }
 
@@ -72,8 +72,7 @@ func sendNtfy(ctx context.Context, rawURL, token, dashboardURL string, job db.Jo
 	if err != nil || u.Host == "" {
 		return errors.New("ntfy: invalid URL")
 	}
-	user := u.User
-	u.User = nil
+	u.User = nil // the credentials of a URL are not sent: NTFY_TOKEN is the login
 
 	title, tags, body := "Deployed "+job.App, "white_check_mark", shortImage(job.ImageTag)
 	if job.Status != db.StatusSuccess {
@@ -94,12 +93,8 @@ func sendNtfy(ctx context.Context, rawURL, token, dashboardURL string, job db.Jo
 	if dashboardURL != "" {
 		req.Header.Set("Click", strings.TrimRight(dashboardURL, "/")+"/?job="+url.QueryEscape(job.ID))
 	}
-	switch {
-	case token != "":
+	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
-	case user != nil:
-		pass, _ := user.Password()
-		req.SetBasicAuth(user.Username(), pass)
 	}
 
 	resp, err := httpClient.Do(req)

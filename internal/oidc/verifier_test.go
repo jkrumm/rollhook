@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -103,13 +104,7 @@ func makeToken(repo, ref string, expOffset int64) (string, error) {
 
 func newVerifier(t *testing.T) *oidcpkg.Verifier {
 	t.Helper()
-	t.Setenv("ROLLHOOK_OIDC_ISSUER", testIssuer)
-	os.Unsetenv("ROLLHOOK_URL") //nolint:errcheck
-	v, err := oidcpkg.New(context.Background())
-	if err != nil {
-		t.Fatalf("new verifier: %v", err)
-	}
-	return v
+	return oidcpkg.New(testIssuer, testIssuer)
 }
 
 func TestVerify_ValidToken(t *testing.T) {
@@ -143,12 +138,7 @@ func TestVerify_ExpiredToken(t *testing.T) {
 }
 
 func TestVerify_WrongIssuer(t *testing.T) {
-	// Create a verifier for a different issuer URL
-	t.Setenv("ROLLHOOK_OIDC_ISSUER", testIssuer)
-	v, err := oidcpkg.New(context.Background())
-	if err != nil {
-		t.Fatal(err)
-	}
+	v := newVerifier(t)
 	// Sign a token with a different issuer claim
 	tok, _ := signJWT(testKey,
 		map[string]any{"alg": "RS256", "typ": "JWT", "kid": "test-key-1"},
@@ -160,9 +150,77 @@ func TestVerify_WrongIssuer(t *testing.T) {
 			"iat": time.Now().Unix(),
 		},
 	)
-	_, err = v.Verify(context.Background(), tok)
+	_, err := v.Verify(context.Background(), tok)
 	if err == nil {
 		t.Error("expected error for wrong issuer, got nil")
+	}
+}
+
+func TestVerify_WrongAudience(t *testing.T) {
+	v := oidcpkg.New(testIssuer, "https://rollhook.example.com")
+	now := time.Now().Unix()
+	tok, err := signJWT(testKey, // aud is the issuer, not the server's URL
+		map[string]any{"alg": "RS256", "typ": "JWT", "kid": "test-key-1"},
+		map[string]any{"iss": testIssuer, "aud": testIssuer, "repository": "testorg/myapp", "iat": now, "exp": now + 3600},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := v.Verify(context.Background(), tok); err == nil {
+		t.Error("expected error for a token of another audience, got nil")
+	}
+}
+
+// New does no I/O: the discovery document is fetched by the first token, and a failed
+// fetch is tried again by the next one.
+func TestVerify_FetchesOnTheFirstTokenAndRetriesAfterAFailure(t *testing.T) {
+	var up atomic.Bool
+	var hits atomic.Int32
+	var gate *httptest.Server
+	gate = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		hits.Add(1)
+		if !up.Load() {
+			http.Error(w, "down", http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		json.NewEncoder(w).Encode(map[string]string{ //nolint:errcheck
+			"issuer":   gate.URL,
+			"jwks_uri": testIssuer + "/.well-known/jwks",
+		})
+	}))
+	defer gate.Close()
+
+	v := oidcpkg.New(gate.URL, gate.URL)
+	if hits.Load() != 0 {
+		t.Fatalf("New fetched the discovery document (%d requests)", hits.Load())
+	}
+	now := time.Now().Unix()
+	tok, err := signJWT(testKey,
+		map[string]any{"alg": "RS256", "typ": "JWT", "kid": "test-key-1"},
+		map[string]any{"iss": gate.URL, "aud": gate.URL, "repository": "testorg/myapp", "iat": now, "exp": now + 3600},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := v.Verify(context.Background(), tok); err == nil {
+		t.Fatal("a token verified while the issuer was down")
+	}
+	if hits.Load() != 1 {
+		t.Fatalf("requests after the first token = %d, want 1", hits.Load())
+	}
+
+	up.Store(true)
+	claims, err := v.Verify(context.Background(), tok)
+	if err != nil || claims.Repository != "testorg/myapp" {
+		t.Fatalf("Verify once the issuer answers = %+v, %v", claims, err)
+	}
+	if _, err := v.Verify(context.Background(), tok); err != nil {
+		t.Fatalf("second Verify: %v", err)
+	}
+	if hits.Load() != 2 {
+		t.Errorf("discovery requests = %d, want 2 (one failed, one cached)", hits.Load())
 	}
 }
 

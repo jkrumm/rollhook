@@ -83,7 +83,7 @@ func hintFor(kind db.FailureKind, jobID string) string {
 	case db.FailureInterrupted:
 		return db.InterruptedHint
 	case db.FailureTimeout:
-		return "The job ran past its deadline (ROLLHOOK_SYNC_TIMEOUT_MIN, else the health timeout plus 5 minutes): read the last line of the job log for the step it stopped in, fix the slow or hung step and deploy again."
+		return "The job ran past its deadline (the health timeout plus 5 minutes): read the last line of the job log for the step it stopped in, fix the slow or hung step and deploy again."
 	case db.FailureDrainFailed:
 		return "The new containers are healthy and serve, but an old container would not stop: stop and remove it by hand (docker rm -f), or check the Docker daemon, then deploy again."
 	}

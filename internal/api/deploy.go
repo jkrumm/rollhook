@@ -186,7 +186,7 @@ const awaitSafetyTick = 5 * time.Second
 // wrote or finished, and reads the store after each wake and after each safety tick. The timeout is
 // Config.SyncTimeout: ROLLHOOK_HEALTH_TIMEOUT_MS + 5 min for image pull + queue
 // wait, 10 minutes by default — well within Traefik's read timeout and long
-// enough for most deploys. ROLLHOOK_SYNC_TIMEOUT_MIN overrides it.
+// enough for most deploys.
 func awaitJob(ctx context.Context, store *db.Store, feed LogFeed, id string, timeout time.Duration) (*db.Job, error) {
 	// Subscribed before the first read, so a finish after that read wakes the loop.
 	wake, unsubscribe := feed.Subscribe(id)

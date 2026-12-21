@@ -79,7 +79,7 @@ func fullServerApps(t *testing.T, appsDir string) (http.Handler, *db.Store, *doc
 	api.RegisterJobsAPI(humaAPI, store, dataDir)
 	api.RegisterServices(humaAPI, cli, store, appsDir, dataDir, exec)
 	r.With(middleware.ChiAuth(testSecret, nil, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir, exec.Logs()))
-	rc, err := receiver.New(receiver.Config{Dir: t.TempDir(), Secret: testSecret, Loader: cli})
+	rc, err := receiver.New(receiver.Config{Dir: t.TempDir(), Secret: testSecret, PublicURL: "https://rollhook.example.com", Loader: cli})
 	if err != nil {
 		t.Fatalf("receiver: %v", err)
 	}

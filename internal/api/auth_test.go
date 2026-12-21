@@ -82,7 +82,7 @@ func newAuthTestServerApps(t *testing.T, claims *oidcpkg.Claims, cli docker.API,
 		humaAPI.UseMiddleware(middleware.HumaAuth(humaAPI, testSecret, nil))
 	}
 
-	api.RegisterAuthToken(humaAPI, testSecret, "", cli, appsDir)
+	api.RegisterAuthToken(humaAPI, testSecret, "https://example.com", cli, appsDir)
 	return r
 }
 

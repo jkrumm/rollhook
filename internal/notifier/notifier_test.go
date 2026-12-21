@@ -205,26 +205,17 @@ func TestNotifier_Ntfy_BearerToken(t *testing.T) {
 	}
 }
 
-func TestNotifier_Ntfy_BasicAuthFromURL(t *testing.T) {
+// The credentials of a topic URL are not a login any more: they are stripped and not sent.
+func TestNotifier_Ntfy_UserinfoIsNotSent(t *testing.T) {
 	ts, c := newNtfyServer(t, http.StatusOK)
 	u := strings.Replace(ts.URL, "http://", "http://:tk_abc@", 1) + "/updates"
 	Notify(context.Background(), Config{NtfyURL: u}, makeJob(db.StatusSuccess, nil))
 
-	if !c.hasAut || c.user != "" || c.pass != "tk_abc" {
-		t.Errorf("BasicAuth = (%q, %q, %v), want (\"\", tk_abc, true)", c.user, c.pass, c.hasAut)
+	if c.hasAut || c.header.Get("Authorization") != "" {
+		t.Errorf("an Authorization was sent for a URL with userinfo: %q", c.header.Get("Authorization"))
 	}
 	if c.path != "/updates" {
 		t.Errorf("path = %q, want /updates", c.path)
-	}
-}
-
-func TestNotifier_Ntfy_TokenWinsOverUserinfo(t *testing.T) {
-	ts, c := newNtfyServer(t, http.StatusOK)
-	u := strings.Replace(ts.URL, "http://", "http://:url_tok@", 1) + "/updates"
-	Notify(context.Background(), Config{NtfyURL: u, NtfyToken: "env_tok"}, makeJob(db.StatusSuccess, nil))
-
-	if got := c.header.Get("Authorization"); got != "Bearer env_tok" {
-		t.Errorf("Authorization = %q, want Bearer env_tok", got)
 	}
 }
 

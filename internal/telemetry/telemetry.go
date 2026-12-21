@@ -197,8 +197,7 @@ func Use(p Providers) (restore func()) {
 }
 
 // Resource is the resource every signal carries. service.name is fixed;
-// service.namespace, service.version (GIT_SHA) and deployment.environment.name
-// (DEPLOY_ENVIRONMENT) are defaults; OTEL_RESOURCE_ATTRIBUTES overrides any of
+// service.namespace and service.version (GIT_SHA) are defaults; OTEL_RESOURCE_ATTRIBUTES overrides any of
 // them except service.name. No host fact is added: nothing here guesses.
 func Resource(getenv func(string) string) *resource.Resource {
 	attrs := []attribute.KeyValue{attribute.String("service.name", ServiceName)}
@@ -217,7 +216,6 @@ func Resource(getenv func(string) string) *resource.Resource {
 
 	set("service.namespace", ServiceName)
 	set("service.version", getenv("GIT_SHA"))
-	set("deployment.environment.name", getenv("DEPLOY_ENVIRONMENT"))
 	for _, kv := range parseResourceAttributes(getenv("OTEL_RESOURCE_ATTRIBUTES")) {
 		if kv[0] != "service.name" {
 			set(kv[0], kv[1])

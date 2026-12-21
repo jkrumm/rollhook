@@ -5,11 +5,17 @@ import (
 	"fmt"
 	"os"
 	"strings"
+	"sync"
+	"time"
 
 	coreidc "github.com/coreos/go-oidc/v3/oidc"
 )
 
-const githubIssuer = "https://token.actions.githubusercontent.com"
+const (
+	githubIssuer = "https://token.actions.githubusercontent.com"
+	// discoveryTimeout bounds the fetch of the provider's discovery document.
+	discoveryTimeout = 10 * time.Second
+)
 
 type claimsKey struct{}
 
@@ -31,34 +37,58 @@ type Verifiable interface {
 	Verify(ctx context.Context, rawToken string) (Claims, error)
 }
 
-// Verifier wraps the go-oidc provider verifier.
+// Verifier checks a token against one issuer and audience. It fetches the provider's
+// discovery document on the first token, not at construction, so the server starts
+// (and stays up) while the issuer cannot be reached; a failed fetch is tried again
+// by the next token.
 type Verifier struct {
-	inner *coreidc.IDTokenVerifier
+	issuer   string
+	audience string
+
+	mu    sync.Mutex
+	inner *coreidc.IDTokenVerifier // nil until a fetch succeeded
 }
 
-// New creates an OIDC verifier by fetching the provider discovery document.
-// ROLLHOOK_OIDC_ISSUER overrides the issuer (useful for testing with a mock server).
-// If ROLLHOOK_URL is set, the audience (aud) claim is verified against it;
-// otherwise the aud check is skipped.
-func New(ctx context.Context) (*Verifier, error) {
-	issuer := os.Getenv("ROLLHOOK_OIDC_ISSUER")
-	if issuer == "" {
-		issuer = githubIssuer
+// Issuer is the issuer of the tokens the server accepts: GitHub Actions, unless
+// ROLLHOOK_OIDC_ISSUER names another (the end-to-end tests do).
+func Issuer() string {
+	if issuer := os.Getenv("ROLLHOOK_OIDC_ISSUER"); issuer != "" {
+		return issuer
 	}
-	provider, err := coreidc.NewProvider(ctx, issuer)
+	return githubIssuer
+}
+
+// New returns a verifier for tokens of issuer whose aud claim is audience. It does no I/O.
+func New(issuer, audience string) *Verifier {
+	return &Verifier{issuer: issuer, audience: audience}
+}
+
+// provider returns the go-oidc verifier, fetching the discovery document the first time.
+// Callers queue behind a fetch in flight, so an unreachable issuer costs each of them at most
+// discoveryTimeout and never a second fetch at the same time.
+func (v *Verifier) provider(ctx context.Context) (*coreidc.IDTokenVerifier, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	if v.inner != nil {
+		return v.inner, nil
+	}
+	ctx, cancel := context.WithTimeout(ctx, discoveryTimeout)
+	defer cancel()
+	provider, err := coreidc.NewProvider(ctx, v.issuer)
 	if err != nil {
-		return nil, fmt.Errorf("oidc provider init: %w", err)
+		return nil, fmt.Errorf("oidc provider: %w", err)
 	}
-	cfg := &coreidc.Config{SkipClientIDCheck: true}
-	if audience := os.Getenv("ROLLHOOK_URL"); audience != "" {
-		cfg = &coreidc.Config{ClientID: audience}
-	}
-	return &Verifier{inner: provider.Verifier(cfg)}, nil
+	v.inner = provider.Verifier(&coreidc.Config{ClientID: v.audience})
+	return v.inner, nil
 }
 
 // Verify validates the raw OIDC JWT and returns the extracted claims.
 func (v *Verifier) Verify(ctx context.Context, rawToken string) (Claims, error) {
-	tok, err := v.inner.Verify(ctx, rawToken)
+	inner, err := v.provider(ctx)
+	if err != nil {
+		return Claims{}, err
+	}
+	tok, err := inner.Verify(ctx, rawToken)
 	if err != nil {
 		return Claims{}, fmt.Errorf("oidc verify: %w", err)
 	}

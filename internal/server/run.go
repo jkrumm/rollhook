@@ -2,12 +2,10 @@ package server
 
 import (
 	"context"
-	"io/fs"
 	"log/slog"
 	"net"
 	"os"
 	"os/signal"
-	"path/filepath"
 	"syscall"
 	"time"
 
@@ -35,6 +33,10 @@ func Run(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	publicURL, err := config.PublicURL()
+	if err != nil {
+		return err
+	}
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt, syscall.SIGTERM)
 	defer stop()
 
@@ -45,15 +47,15 @@ func Run(ctx context.Context) error {
 		slog.Error("telemetry disabled: setup failed", "err", err)
 	}
 
+	warnShortSecret(secret)
+
 	cfg := config.Load()
-	config.WarnRemovedNotifiers()
 
 	sqlDB, err := db.Open(cfg.DataDir)
 	if err != nil {
 		return err
 	}
 	defer sqlDB.Close()
-	logOldRegistryDir(cfg.DataDir)
 	store := db.NewStore(sqlDB)
 	interrupted := store.MarkInterruptedJobsFailed()
 
@@ -67,14 +69,13 @@ func Run(ctx context.Context) error {
 	defer cli.Close()
 	pingDocker(ctx, cli)
 
-	publicURL := os.Getenv("ROLLHOOK_URL")
 	srv, err := New(Params{
 		Config:       cfg,
 		Secret:       secret,
 		PublicURL:    publicURL,
 		Store:        store,
 		Docker:       cli,
-		OIDC:         newVerifier(ctx, publicURL),
+		OIDC:         oidcpkg.New(oidcpkg.Issuer(), publicURL),
 		DashboardDir: "public",
 		Traced:       tele.Active(),
 		Interrupted:  interrupted,
@@ -106,6 +107,14 @@ func Run(ctx context.Context) error {
 	return serveErr
 }
 
+// warnShortSecret logs one warning for a secret under config.RecommendedSecretLen characters.
+// The server still starts: production may run one that is shorter than the recommendation.
+func warnShortSecret(secret string) {
+	if len(secret) < config.RecommendedSecretLen {
+		slog.Warn("ROLLHOOK_SECRET is short: use at least 32 random characters", "length", len(secret))
+	}
+}
+
 // pingDocker is the startup connectivity check. It is non-fatal, so the process stays up and
 // /ready can report why, instead of the container never becoming healthy at all.
 func pingDocker(ctx context.Context, cli dockerpkg.API) {
@@ -117,22 +126,6 @@ func pingDocker(ctx context.Context, cli dockerpkg.API) {
 		return
 	}
 	slog.Info("docker daemon reachable", "docker_host", cli.DaemonHost())
-}
-
-// newVerifier starts the GitHub Actions OIDC verifier. ROLLHOOK_OIDC_ISSUER overrides the
-// issuer (for E2E tests); publicURL is the expected audience, and without it the audience
-// check is skipped. A failure is not fatal: OIDC tokens are rejected, the static secret works.
-// It returns a nil interface then, never a typed nil.
-func newVerifier(ctx context.Context, publicURL string) oidcpkg.Verifiable {
-	v, err := oidcpkg.New(ctx)
-	if err != nil {
-		slog.Warn("OIDC verifier init failed — OIDC tokens will be rejected", "error", err)
-		return nil
-	}
-	if publicURL == "" {
-		slog.Warn("ROLLHOOK_URL not set — OIDC audience (aud) check is skipped")
-	}
-	return v
 }
 
 // pruneLogs removes the finished jobs older than the retention with their logs (bar the rollback
@@ -165,25 +158,4 @@ func every(ctx context.Context, interval time.Duration, fn func()) {
 			fn()
 		}
 	}
-}
-
-// logOldRegistryDir reports the registry directory an earlier RollHook kept under
-// DATA_DIR. Nothing reads it any more; it is never deleted here.
-func logOldRegistryDir(dataDir string) {
-	dir := filepath.Join(dataDir, "registry")
-	if _, err := os.Stat(dir); err != nil {
-		return
-	}
-	var size int64
-	// A file that cannot be read adds nothing to the estimate; the walk goes on.
-	_ = filepath.WalkDir(dir, func(_ string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() {
-			return nil //nolint:nilerr // a size estimate skips what it cannot read
-		}
-		if info, infoErr := d.Info(); infoErr == nil {
-			size += info.Size()
-		}
-		return nil
-	})
-	slog.Info("old registry data is no longer used and can be deleted", "path", dir, "size_mb", size>>20)
 }

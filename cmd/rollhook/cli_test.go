@@ -26,6 +26,16 @@ func TestRun_NoArgumentsPrintsHelpAndExits2(t *testing.T) {
 	}
 }
 
+// serve needs ROLLHOOK_URL: without it the process exits non-zero with one line naming it.
+func TestRun_ServeWithoutPublicURLExits1(t *testing.T) {
+	t.Setenv("ROLLHOOK_SECRET", strings.Repeat("s", 32))
+	t.Setenv("ROLLHOOK_URL", "")
+	code, stdout, stderr := runCLI(t, "serve")
+	if code != 1 || stdout != "" || !strings.Contains(stderr, "ROLLHOOK_URL must be set") || strings.Count(strings.TrimSpace(stderr), "\n") != 0 {
+		t.Errorf("serve without ROLLHOOK_URL: code = %d, stdout = %q, stderr = %q", code, stdout, stderr)
+	}
+}
+
 func TestRun_UnknownCommandExits2(t *testing.T) {
 	for _, args := range [][]string{{"bogus"}, {"serve", "extra"}, {"token"}, {"token", "list"}} {
 		if code, _, _ := runCLI(t, args...); code != 2 {

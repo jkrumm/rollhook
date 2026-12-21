@@ -19,10 +19,14 @@ import (
 	"github.com/jkrumm/rollhook/internal/config"
 	"github.com/jkrumm/rollhook/internal/db"
 	"github.com/jkrumm/rollhook/internal/docker/dockertest"
+	oidcpkg "github.com/jkrumm/rollhook/internal/oidc"
 	"github.com/jkrumm/rollhook/internal/state"
 )
 
-const testSecret = "server-secret-8"
+const (
+	testSecret = "server-secret-8"
+	testURL    = "https://rollhook.example.com"
+)
 
 // instant is a shutdown that waits for nothing: the steps still run in order.
 var instant = Timings{ProxyWait: time.Nanosecond, Drain: time.Second, CancelWait: time.Second, HTTP: time.Second}
@@ -47,11 +51,12 @@ func start(t *testing.T, mutate func(*Params)) *running {
 	t.Cleanup(func() { sqlDB.Close() })
 
 	p := Params{
-		Config:  config.Config{DataDir: dataDir, HealthTimeoutMS: 1000},
-		Secret:  testSecret,
-		Store:   db.NewStore(sqlDB),
-		Docker:  dockertest.New(),
-		Timings: instant,
+		Config:    config.Config{DataDir: dataDir, HealthTimeoutMS: 1000},
+		Secret:    testSecret,
+		PublicURL: testURL,
+		Store:     db.NewStore(sqlDB),
+		Docker:    dockertest.New(),
+		Timings:   instant,
 	}
 	if mutate != nil {
 		mutate(&p)
@@ -173,6 +178,21 @@ func TestServe_DeployAndItsLogStream(t *testing.T) {
 	}
 }
 
+// The issuer is fetched on the first JWT, so a server whose issuer cannot be reached still
+// listens: the probes and the secret work, and a JWT is refused.
+func TestServe_ListensWhileTheIssuerIsUnreachable(t *testing.T) {
+	s := start(t, func(p *Params) { p.OIDC = oidcpkg.New("http://127.0.0.1:1", testURL) })
+	if code, body := s.do(t, "GET", "/health", "", ""); code != 200 {
+		t.Errorf("GET /health = %d: %s", code, body)
+	}
+	if code, body := s.do(t, "GET", "/jobs", testSecret, ""); code != 200 {
+		t.Errorf("GET /jobs with the secret = %d: %s", code, body)
+	}
+	if code, body := s.do(t, "POST", "/auth/token", "eyJhbGciOiJSUzI1NiJ9.e30.sig", `{"image_name":"app"}`); code != 403 {
+		t.Errorf("POST /auth/token with a JWT = %d, want 403: %s", code, body)
+	}
+}
+
 func TestServe_ShutdownTurnsHealthTo503AndReturns(t *testing.T) {
 	s := start(t, nil)
 	s.stop()
@@ -186,7 +206,7 @@ func TestServe_ShutdownTurnsHealthTo503AndReturns(t *testing.T) {
 }
 
 func TestServe_ListenerFailureIsReturned(t *testing.T) {
-	srv, err := New(Params{Config: config.Config{DataDir: t.TempDir()}, Secret: testSecret, Docker: dockertest.New(), Timings: instant})
+	srv, err := New(Params{Config: config.Config{DataDir: t.TempDir()}, Secret: testSecret, PublicURL: testURL, Docker: dockertest.New(), Timings: instant})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -208,13 +228,13 @@ func TestNew_FailsWhenTheReceiverCannotStart(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The receiver's directory would sit below a regular file.
-	if _, err := New(Params{Config: config.Config{DataDir: file}, Secret: testSecret, Docker: dockertest.New()}); err == nil {
+	if _, err := New(Params{Config: config.Config{DataDir: file}, Secret: testSecret, PublicURL: testURL, Docker: dockertest.New()}); err == nil {
 		t.Error("New succeeded with a data directory that is a file")
 	}
 }
 
 func TestHandler_IsTheRoutes(t *testing.T) {
-	srv, err := New(Params{Config: config.Config{DataDir: t.TempDir()}, Secret: testSecret, Docker: dockertest.New(), Traced: true})
+	srv, err := New(Params{Config: config.Config{DataDir: t.TempDir()}, Secret: testSecret, PublicURL: testURL, Docker: dockertest.New(), Traced: true})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -329,6 +349,40 @@ func TestRun_RefusesAShortSecret(t *testing.T) {
 	}
 }
 
+func TestRun_RefusesNoPublicURL(t *testing.T) {
+	t.Setenv("ROLLHOOK_SECRET", strings.Repeat("s", 32))
+	t.Setenv("ROLLHOOK_URL", "")
+	if err := Run(t.Context()); !errors.Is(err, config.ErrPublicURL) {
+		t.Errorf("Run = %v, want %v", err, config.ErrPublicURL)
+	}
+}
+
+func TestRun_WarnsOnAShortSecret(t *testing.T) {
+	buf := capture(t)
+	t.Setenv("ROLLHOOK_SECRET", strings.Repeat("s", config.MinSecretLen))
+	t.Setenv("ROLLHOOK_URL", "https://rollhook.example.com")
+	t.Setenv("DATA_DIR", t.TempDir())
+	t.Setenv("PORT", "0")
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel() // the server stops at once: only the start-up log is checked
+	_ = Run(ctx)
+	if got := buf.String(); strings.Count(got, "ROLLHOOK_SECRET is short") != 1 {
+		t.Errorf("log = %s, want one short-secret warning", got)
+	}
+}
+
+func TestWarnShortSecret(t *testing.T) {
+	buf := capture(t)
+	warnShortSecret(strings.Repeat("s", config.RecommendedSecretLen))
+	if buf.Len() != 0 {
+		t.Errorf("a long secret logged: %s", buf)
+	}
+	warnShortSecret(strings.Repeat("s", config.MinSecretLen))
+	if got := buf.String(); strings.Count(got, "ROLLHOOK_SECRET is short") != 1 {
+		t.Errorf("log = %s, want one warning", got)
+	}
+}
+
 // capture routes slog into a buffer for the length of the test.
 func capture(t *testing.T) *bytes.Buffer {
 	t.Helper()
@@ -371,27 +425,6 @@ func TestPingDocker_LogsOutcome(t *testing.T) {
 	pingDocker(t.Context(), down)
 	if !strings.Contains(buf.String(), "unreachable at startup") || !strings.Contains(buf.String(), "fake://daemon") {
 		t.Errorf("log = %s", buf)
-	}
-}
-
-func TestLogOldRegistryDir(t *testing.T) {
-	dataDir := t.TempDir()
-	buf := capture(t)
-	logOldRegistryDir(dataDir)
-	if buf.Len() != 0 {
-		t.Errorf("no registry directory, yet it logged: %s", buf)
-	}
-
-	registry := filepath.Join(dataDir, "registry", "blobs")
-	if err := os.MkdirAll(registry, 0o755); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(registry, "layer"), make([]byte, 3<<20), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	logOldRegistryDir(dataDir)
-	if out := buf.String(); !strings.Contains(out, "size_mb=3") || !strings.Contains(out, "registry") {
-		t.Errorf("log = %s", out)
 	}
 }
 
