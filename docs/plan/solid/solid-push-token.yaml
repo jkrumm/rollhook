@@ -1,0 +1,21 @@
+title: "A push token, and tokens that can expire"
+prio: 66
+after: ["solid-check-token"]
+seat: {role: lead, moveUp: true}
+facts:
+  why: |-
+    The owner, 2026-12-21, on a push-scope token and the secret no longer being a login: "yes sounds good". Today a push by hand needs ROLLHOOK_SECRET as the Docker password, and an access token never expires.
+  what: |-
+    internal/token (from solid-token-pkg), internal/receiver/auth.go:44-63, cmd/rollhook/cli.go:35, internal/cli/cli.go:148, README.md:61-70, docs/REFERENCE.md, e2e/setup/fixtures.ts.
+  change: |-
+    - rollhook token create --scope push: may push to /v2/* and do what operate does. docker login -p <token> works.
+    - token create --ttl <duration>: an exp claim; without the flag the token has no expiry as today.
+    - The server still accepts ROLLHOOK_SECRET as bearer and as Docker password, and logs one warning a day when it is used, naming the route.
+    - The client refuses a ROLLHOOK_TOKEN that is not a token (no rha_ or rhd_ prefix) only when ROLLHOOK_STRICT_TOKEN=1; the README quickstart uses a push token.
+    - E2E helpers take tokens; rename the stale "admin token" and "webhook token" names.
+  acceptance: |-
+    `go test ./internal/...` covers a push token on /v2/ (accepted), a read and an operate token there (refused), an expired token (401 naming expiry) and the warning. `make e2e` pushes with a push token. `make check` passes.
+  decided: |-
+    No default expiry: an expired agent token would stop the owner's agents and only he mints tokens (this plan, 2026-12-21).
+  not: |-
+    Refusing the secret as a login: solid-secret-off, after the hosts moved (solid-vps-push).

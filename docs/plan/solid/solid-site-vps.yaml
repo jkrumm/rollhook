@@ -1,0 +1,15 @@
+title: "The marketing container is gone from the server"
+repo: vps
+prio: 30
+after: ["solid-site"]
+facts:
+  why: |-
+    rollhook.com moved to a Cloudflare Worker (row solid-site), so its container and route on the server serve nothing.
+  what: |-
+    apps/rollhook-marketing/ (deleted), compose files and Makefile targets that name it, docs that list the app, the Uptime Kuma monitor if one names the container.
+  change: |-
+    First check `curl -sI https://rollhook.com` shows a Cloudflare Worker answering. Remove the app directory, its lines in the compose and make files and docs, then stop and remove the running container through the repo's own make target.
+  acceptance: |-
+    `rg -n 'rollhook-marketing' .` prints nothing. `rollhook status` no longer lists rollhook-marketing and https://rollhook.com answers 200. `make check` passes.
+  not: |-
+    The site itself: solid-site.

@@ -1,0 +1,21 @@
+title: "A 33 MB image for amd64 and arm64 with no Docker CLI, no curl and no shell"
+prio: 88
+seat: {role: lead, moveUp: true}
+facts:
+  why: |-
+    The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". The image is 60.6 MB compressed: Docker CLI 20.3, Compose 21.7, binary 10.9, Alpine and curl 6.6. The CLI only dispatches to Compose, curl only serves the healthcheck, and the image is built for amd64 alone although the README offers an arm64 CLI.
+  what: |-
+    Dockerfile:24-88, internal/jobs/steps/rollout.go:36, cmd/rollhook/ (a health verb), internal/server/server.go:200, .github/workflows/release.yml:135-162, Makefile:117 (image-smoke), docs/GO_GOTCHAS.md:175, docs/REFERENCE.md.
+  change: |-
+    - Install the Compose release binary as /usr/local/bin/docker-compose and run that; no Docker CLI download. Pin the newest Compose release past the cooldown (look it up, the pin is 2.40.3) with both checksums.
+    - rollhook health: GET http://localhost:$PORT/health, exit 0 or 1; the HEALTHCHECK calls it.
+    - Final stage FROM scratch: the CA bundle, the two binaries, the dashboard with COPY --chown, /data and a /tmp owned by 999, USER 999:999, HOME=/app. -trimpath on the build.
+    - Dashboard assets: gzip the .js and .css files at build and serve the .gz when the request accepts it.
+    - release.yml builds linux/amd64 and linux/arm64 with the Go and Bun stages on the build platform; one metadata step replaces the duplicated label lines.
+    - image-smoke checks the user, DATA_DIR and persistence without a shell in the image.
+  acceptance: |-
+    `make image-smoke` and `make e2e` pass. `docker image inspect` of the local build shows no shell: `docker run --rm --entrypoint sh <image>` fails. State the compressed size of the built image in the pull request: at most 36 MB. A workflow_dispatch dry build of both platforms is green (do not push a release tag). `make check` passes.
+  decided: |-
+    Compose stays: replacing it with Docker API calls means rebuilding its container setup (this plan, 2026-12-21). Losing docker exec sh is accepted; docker exec rollhook rollhook token create keeps working.
+  not: |-
+    The user the container runs as and DOCKER_GID: solid-socket. The marketing lines of the Dockerfile: solid-site. Do not cut a release: solid-release does.

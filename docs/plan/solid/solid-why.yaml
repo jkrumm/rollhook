@@ -1,0 +1,20 @@
+title: "One call says why a deploy failed, and a running service shows its output"
+prio: 72
+after: ["solid-verify"]
+seat: {role: lead, moveUp: true}
+facts:
+  why: |-
+    The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". "Why did the last deploy of X fail" takes three calls today, and nothing shows what a running container prints, which leaves ssh as the only way.
+  what: |-
+    internal/cli/ (new why.go, logs.go:44-74, jobs.go:16), internal/api/services.go (one new route), internal/middleware/operations.go:13-21, internal/jobs/containerlog.go, cmd/rollhook/cli.go (usage), docs/REFERENCE.md, apps/dashboard/openapi.json with src/api/generated/.
+  change: |-
+    - GET /services/{project}/{service}/logs?tail=N: the last N lines (default 200, 64 KB at most) of each running replica, scope read, the cap of containerlog.go.
+    - rollhook logs --service <name> [--tail N]; rollhook logs <job> --container takes --tail too.
+    - rollhook jobs --service <name> filters by Compose service, not image name.
+    - rollhook why <service>: the last failed job, its failure kind, message and hint, the last 20 log lines and the last 40 lines of the container output, as one object.
+  acceptance: |-
+    `go test ./internal/cli/... ./internal/api/...` covers each verb in both formats, a service with no failed job (exit 0, says so) and the 64 KB cap. An E2E test deploys an image that never gets healthy and reads the cause with one `rollhook why`. `make check` passes.
+  decided: |-
+    Environment and labels are still never returned. No MCP server, no events stream, no restart verb: this plan, 2026-12-21.
+  not: |-
+    doctor and status --check: solid-doctor.

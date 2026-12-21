@@ -1,0 +1,13 @@
+title: "Log streams survive silent phases and a waiting deploy call stops polling"
+prio: 55
+facts:
+  why: |-
+    The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". A job's log stream writes nothing during a long pull or while queued, so a proxy with an idle limit cuts rollhook logs --follow. A synchronous deploy call reads the database every 200 ms while it waits.
+  what: |-
+    internal/api/jobs.go:223-262, internal/api/deploy.go:187-207, internal/jobs/logfeed.go, internal/api/stream_test.go.
+  change: |-
+    Add a 15 s tick to the stream loop that writes an SSE comment line and flushes; a failed write ends the stream. awaitJob waits on the LogFeed wake instead of the 200 ms select, with one read after each wake and a 5 s safety tick.
+  acceptance: |-
+    `go test ./internal/api/...` covers: a stream with no log line for 20 s of fake time receives a comment line; awaitJob returns on the wake without a tick. `make check` passes.
+  not: |-
+    Progress lines during a pull: not in this plan.

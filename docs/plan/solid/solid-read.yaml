@@ -1,0 +1,13 @@
+title: "Read the numbers of the plan"
+prio: 10
+after: ["solid-cli-live", "solid-site-vps", "solid-secret-off"]
+measures: "image MB, CLI MB, status seconds and bytes, pull-request minutes, against 60.6 MB, 10.6 MB, 1.5 s, 7,985 B, 4.5 min"
+facts:
+  why: |-
+    The plan promised numbers; this row reads them.
+  what: |-
+    Nothing in the repo changes.
+  change: |-
+    Measure and write into the Issue: compressed image size per platform, size of the CLI archive, time of `rollhook status <service>` (median of 5), bytes of `rollhook status`, minutes of the last five pull-request CI runs with the e2e lane, and whether the production log of 7 days holds a timeout, drain_failed or interrupted job.
+  acceptance: |-
+    The Issue holds the table with today's value beside 60.6 MB, 10.6 MB, 1.5 s, 7,985 B and 4.5 min.

@@ -1,0 +1,15 @@
+title: "A shorter container suite: no file that repeats a Go test, a cached image build"
+prio: 95
+facts:
+  why: |-
+    The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". The container suite is the slow part of a pull request: image build 55 s, suite 167 s. Five of its files repeat Go tests.
+  what: |-
+    e2e/tests/auth.test.ts, health.test.ts, jobs.test.ts, oidc.test.ts, failure.test.ts (deleted), e2e/tests/cli.test.ts, e2e/run.ts (FILE_SECONDS), .github/workflows/ci.yml (job e2e, step "Build server image"), IMPROVEMENTS.md.
+  change: |-
+    Delete the five files: their cases live in internal/api/auth_test.go, ready_test.go, api_test.go, internal/oidc/verifier_test.go and internal/jobs/failure_test.go, and first-deploy.test.ts keeps the real OIDC journey. For each deleted case name the Go test that covers it in the pull request text; move a case no Go test covers into the Go test first. Cut cli.test.ts (65 s) to one deploy --wait plus verify. Give the image build in job e2e a layer cache (GitHub Actions cache backend of buildx). Update FILE_SECONDS. Drop the line of IMPROVEMENTS.md about the removed Validate image check.
+  acceptance: |-
+    `make e2e` passes locally. The job e2e of the pull request is green and its "Build server image" step is under 30 s on a rerun. `make check` passes.
+  decided: |-
+    The lanes, proven and gate scripts stay: the 30 s master run depends on them (this plan, 2026-12-21).
+  not: |-
+    Token names in the remaining tests: solid-push-token.

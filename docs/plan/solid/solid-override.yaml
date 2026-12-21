@@ -1,0 +1,17 @@
+title: "Any compose file with an image line deploys, without the IMAGE_TAG convention"
+prio: 70
+after: ["solid-reconcile"]
+seat: {role: lead, moveUp: true}
+facts:
+  why: |-
+    The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". To swap the image RollHook copies the app's .env into a temp file and requires image: ${IMAGE_TAG:-...} in every compose file. The copy holds the app's secrets and stays behind on a kill.
+  what: |-
+    internal/jobs/steps/rollout.go:81-93 and :414-466 (writeTempEnv, setEnvLine), internal/jobs/steps/validate.go:195-254 and :289-302, internal/jobs/steps/composefiles.go:17, validate_unset_test.go, validate_fallback_test.go, e2e/fixtures/validate/, README.md, docs/REFERENCE.md, docs/GO_GOTCHAS.md:177-180.
+  change: |-
+    Write an override file with services.<service>.image: <ref> into a private temp directory and run compose with -f <app file> -f <override>, no --env-file. Compose keeps the first file's directory, project name and .env (checked 2026-12-21 with docker compose 5.8.1: config printed the override's image, the app's .env values and the app directory's volume path). Also set IMAGE_TAG=<ref> in the command's environment so files written the old way behave as before. Validate accepts a hardcoded image; first-deploy discovery matches on the service's image and the allowed_repos label. Delete writeTempEnv, setEnvLine and the two validate rules with their tests and fixtures. README and REFERENCE describe a plain image line; the old form is named once as still working.
+  acceptance: |-
+    `make e2e` passes with one fixture app that has a hardcoded image and one that keeps ${IMAGE_TAG:-...}: both roll to the new tag. `rg -n 'writeTempEnv|setEnvLine' internal` prints nothing. `make check` passes.
+  decided: |-
+    Old compose files keep working, nothing in other repos has to change: this plan, 2026-12-21.
+  not: |-
+    Do not cut a release: solid-release does.

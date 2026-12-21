@@ -1,0 +1,13 @@
+title: "A service whose containers all exited can be deployed again"
+prio: 55
+facts:
+  why: |-
+    The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". Discovery lists running containers only, so the deploy that would repair a crashed service fails with service_not_found unless ROLLHOOK_APPS_DIR is set, and the hint tells a person to run docker compose up by hand.
+  what: |-
+    internal/jobs/steps/discover.go:58, internal/docker/api.go:23-29, internal/jobs/failure.go:49, internal/jobs/steps/discover_test.go.
+  change: |-
+    When no running container matches the image, match again over all Compose containers and take the labels of the newest one; a running match always wins, and the ambiguity rules are the same. Rewrite the hint of service_not_found.
+  acceptance: |-
+    `go test ./internal/jobs/steps/...` covers: only exited containers (found), running and exited (running wins), two exited services with the same image (ambiguous, as today for running ones). `make check` passes.
+  not: |-
+    Services that never had a container: ROLLHOOK_APPS_DIR covers them.
