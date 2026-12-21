@@ -1,3 +1,0 @@
-kind: Changed
-body: 'The downloadable rollhook CLI is a client-only build of about 9 MB instead of the 29 MB server binary: every verb works except serve and token, which stay in the server image.'
-time: 2026-12-21T18:35:34.222918+01:00

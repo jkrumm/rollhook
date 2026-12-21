@@ -1,3 +1,0 @@
-kind: Added
-body: rollhook doctor and rollhook status --check now tell you by exit code whether production is fine, rollhook --version prints the version, and GET /whoami returns your token's kind, scope and name.
-time: 2026-12-21T21:48:12.496578+01:00
