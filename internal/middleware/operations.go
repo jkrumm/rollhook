@@ -16,6 +16,7 @@ var accessOperations = map[string]token.Scope{
 	"get-job":                token.Read,
 	"stream-job-logs":        token.Read,
 	"get-job-container-logs": token.Read,
+	"post-deploy-check":      token.Read,
 	"post-deploy":            token.Operate,
 	"post-rollback":          token.Operate,
 }

@@ -182,7 +182,7 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		job.ImageTag = "ghcr.io/acme/" + f.rollbackBody.Service + ":3b1a9f0"
 		f.jobs[idNew] = &job
 		writeJSON(w, RollbackResult{JobID: idNew, App: job.App, ImageTag: job.ImageTag, Status: "queued"})
-	case r.Method == http.MethodPost && r.URL.Path == "/deploy" && r.URL.Query().Get("dry_run") == "true":
+	case r.Method == http.MethodPost && r.URL.Path == "/deploy/check":
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		_ = json.NewDecoder(r.Body).Decode(&f.deployBody)

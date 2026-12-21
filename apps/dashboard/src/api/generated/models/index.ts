@@ -7,6 +7,7 @@
  */
 
 export * from './containerFailure';
+export * from './deployCheckInputBody';
 export * from './deployInputBody';
 export * from './deployOutputBody';
 export * from './errorDetail';

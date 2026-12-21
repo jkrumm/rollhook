@@ -103,7 +103,7 @@ type Problem struct {
 	Hint    string `json:"hint"`
 }
 
-// DryRunResult is the body of POST /deploy?dry_run=true.
+// DryRunResult is the body of POST /deploy/check.
 type DryRunResult struct {
 	OK          bool      `json:"ok"`
 	Service     string    `json:"service"`
@@ -338,10 +338,10 @@ func (c *Client) deploy(ctx context.Context, req deployRequest) (DeployResult, e
 	return out, err
 }
 
-// deployDryRun asks what the deploy would run into; no job is created.
+// deployDryRun asks what the deploy would run into; no job is created. It needs only a read token.
 func (c *Client) deployDryRun(ctx context.Context, req deployRequest) (DryRunResult, error) {
 	var out DryRunResult
-	err := c.do(ctx, http.MethodPost, "/deploy", url.Values{"dry_run": {"true"}}, req, &out)
+	err := c.do(ctx, http.MethodPost, "/deploy/check", nil, req, &out)
 	if out.Problems == nil {
 		out.Problems = []Problem{}
 	}

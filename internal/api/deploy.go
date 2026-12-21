@@ -29,6 +29,15 @@ type DeployInput struct {
 	}
 }
 
+// DeployCheckInput is the body of POST /deploy/check: the same image and optional target as POST /deploy.
+type DeployCheckInput struct {
+	Body struct {
+		ImageTag string `json:"image_tag" required:"true" doc:"Full Docker image reference the deploy would roll out (e.g. registry.example.com/app:sha256)"`
+		Project  string `json:"project,omitempty" doc:"Compose project (com.docker.compose.project) of the service. Only needed when the image runs in more than one Compose service."`
+		Service  string `json:"service,omitempty" doc:"Compose service (com.docker.compose.service). Only needed when the image runs in more than one Compose service."`
+	}
+}
+
 type DeployOutput struct {
 	Status int
 	Body   struct {
@@ -82,6 +91,55 @@ func checkOIDCLabels(claims oidcpkg.Claims, labels map[string]string) error {
 	return fmt.Errorf("ref %q is not in rollhook.allowed_refs", claims.Ref)
 }
 
+// RegisterDeployCheck serves POST /deploy/check: the dry run of POST /deploy under a read token. It creates no
+// job and changes nothing, so the weakest scope may call it. A deploy token is refused (it is not in
+// deployOperations); an access token is held to the image check an operate deploy would face.
+func RegisterDeployCheck(humaAPI huma.API, cli dockerpkg.API, appsDir string) {
+	huma.Register(humaAPI, huma.Operation{
+		OperationID: "post-deploy-check",
+		Method:      http.MethodPost,
+		Path:        "/deploy/check",
+		Summary:     "Check a deployment without running it",
+		Description: "Runs discover, validate and the image check of POST /deploy without creating a job or touching a container, and returns {ok, service, compose_path, current, next, problems}. ok is false when problems stand in the way. Accepts the static ROLLHOOK_SECRET or an access token of either scope; an access token is told when the image is not on the host, because an operate token deploys only an image that is already there.",
+		Tags:        []string{"Deploy"},
+		Security:    []map[string][]string{{"bearer": {}}},
+	}, func(ctx context.Context, input *DeployCheckInput) (*DeployOutput, error) {
+		if input.Body.ImageTag == "" {
+			return nil, huma.NewError(http.StatusBadRequest, "image_tag is required")
+		}
+		job := jobspkg.NewJob(input.Body.ImageTag)
+		job.TargetProject, job.TargetService = strings.TrimSpace(input.Body.Project), strings.TrimSpace(input.Body.Service)
+		var imageProblem *composecheck.Problem
+		if claims, ok := token.AccessFromContext(ctx); ok {
+			hint := "push the image to RollHook first, then an operate token deploys it"
+			if claims.Scope == token.Operate {
+				hint = "push the image to RollHook first, or deploy with the master secret"
+			}
+			p, err := imageOnHostProblem(ctx, cli, input.Body.ImageTag, hint)
+			if err != nil {
+				return nil, err
+			}
+			imageProblem = p
+		}
+		return dryRunDeploy(ctx, cli, appsDir, job, imageProblem)
+	})
+}
+
+// imageOnHostProblem is the problem an access token meets when the image is not on the host: nil when it is.
+func imageOnHostProblem(ctx context.Context, cli dockerpkg.API, imageTag, hint string) (*composecheck.Problem, error) {
+	if _, err := cli.InspectImage(ctx, imageTag); err != nil {
+		if !errors.Is(err, dockerpkg.ErrNotFound) {
+			return nil, discoverError(cli, err)
+		}
+		return &composecheck.Problem{Kind: problemImageNotOnHost, Message: imageNotOnHostMessage(imageTag), Hint: hint}, nil
+	}
+	return nil, nil
+}
+
+func imageNotOnHostMessage(imageTag string) string {
+	return fmt.Sprintf("image %s is not on the host: an operate token deploys only an image that is already there", imageTag)
+}
+
 // RegisterDeploy serves POST /deploy. appsDir is ROLLHOOK_APPS_DIR: where an app with no container at all is found.
 func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, cli dockerpkg.API, syncTimeout time.Duration, appsDir string) {
 	huma.Register(humaAPI, huma.Operation{
@@ -105,16 +163,14 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 		// substitute other content under the tag.
 		var imageProblem *composecheck.Problem
 		if claims, ok := token.AccessFromContext(ctx); ok && claims.Scope == token.Operate {
-			if _, err := cli.InspectImage(ctx, input.Body.ImageTag); err != nil {
-				if !errors.Is(err, dockerpkg.ErrNotFound) {
-					return nil, discoverError(cli, err)
-				}
-				msg := fmt.Sprintf("image %s is not on the host: an operate token deploys only an image that is already there", input.Body.ImageTag)
-				if !input.DryRun {
-					return nil, huma.NewError(http.StatusConflict, msg)
-				}
-				imageProblem = &composecheck.Problem{Kind: problemImageNotOnHost, Message: msg, Hint: "push the image to RollHook first, or deploy with the master secret"}
+			p, err := imageOnHostProblem(ctx, cli, input.Body.ImageTag, "push the image to RollHook first, or deploy with the master secret")
+			if err != nil {
+				return nil, err
 			}
+			if p != nil && !input.DryRun {
+				return nil, huma.NewError(http.StatusConflict, p.Message)
+			}
+			imageProblem = p
 			job.SkipPull = true
 		}
 

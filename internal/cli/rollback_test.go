@@ -63,7 +63,7 @@ func TestDeploy_DryRun(t *testing.T) {
 	if res.code != 0 || res.out != "web  9f2c1ab -> a1b2c3d  ok\n" {
 		t.Errorf("ok run: %+v", res)
 	}
-	if f.dryRunQuery != "dry_run=true" {
+	if f.dryRunQuery != "" {
 		t.Errorf("query %q", f.dryRunQuery)
 	}
 	if f.deployAsync != "" || len(f.jobs) != 3 {
