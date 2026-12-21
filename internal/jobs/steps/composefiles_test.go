@@ -232,6 +232,14 @@ func TestDiscover_ImageWithoutARepositoryIsIgnored(t *testing.T) {
 	}
 }
 
+func TestDiscover_ImageWithAnEmptyPathSegmentIsIgnored(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "shop", "compose.yml"), "services:\n  web:\n    image: ghcr.io/${NO_SUCH_OWNER}/shop:${IMAGE_TAG:-v1}\n")
+	if _, err := discoverFromFiles(t, root, "shop", steps.Target{}); !errors.Is(err, steps.ErrServiceNotFound) {
+		t.Fatalf("err = %v, want ErrServiceNotFound", err)
+	}
+}
+
 func TestDiscover_ImageTagWithoutADefaultIsIgnored(t *testing.T) {
 	root := t.TempDir()
 	writeFile(t, filepath.Join(root, "shop", "compose.yml"), "services:\n  web:\n    image: ghcr.io/org/shop:${IMAGE_TAG}\n")
