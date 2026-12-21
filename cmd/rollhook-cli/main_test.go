@@ -56,7 +56,7 @@ func TestRun_ClientVerbsAreRouted(t *testing.T) {
 // The client exists to stay small: the server's database, Docker client and telemetry must not come back in through
 // an import. This is the guard of the release archive's size.
 func TestImportGraph_HoldsNoServerDependency(t *testing.T) {
-	out, err := exec.Command("go", "list", "-deps", ".").CombinedOutput()
+	out, err := exec.CommandContext(t.Context(), "go", "list", "-deps", ".").CombinedOutput()
 	if err != nil {
 		t.Fatalf("go list -deps: %v\n%s", err, out)
 	}
