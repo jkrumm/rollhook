@@ -1,7 +1,9 @@
 title: "Release the plan and run it in production"
 prio: 20
-after: ["solid-reconcile", "solid-override", "solid-disk", "solid-db", "solid-settings", "solid-stream", "solid-exited", "solid-output", "solid-push-token", "solid-socket", "solid-cli-slim", "solid-deps", "solid-e2e"]
-seat: {role: lead, moveUp: true}
+after: [ "solid-reconcile", "solid-override", "solid-disk", "solid-db", "solid-settings", "solid-stream", "solid-exited", "solid-output", "solid-push-token", "solid-socket", "solid-cli-slim", "solid-deps", "solid-e2e" ]
+seat: { role: lead, moveUp: true }
+issue: 9287
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". The rows before this one are merged and not released.
