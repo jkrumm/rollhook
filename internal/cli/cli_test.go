@@ -48,6 +48,8 @@ type fake struct {
 	rollbackBody rollbackRequest
 	rollbackCode int // POST /rollback answers this status when not 0
 	query        map[string]string
+	// servicesQuery is the raw query of the last GET /services.
+	servicesQuery string
 }
 
 func newFake() *fake {
@@ -86,7 +88,27 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	switch {
 	case r.Method == http.MethodGet && r.URL.Path == "/services":
-		writeJSON(w, f.services)
+		f.mu.Lock()
+		f.servicesQuery = r.URL.RawQuery
+		f.mu.Unlock()
+		service, project := r.URL.Query().Get("service"), r.URL.Query().Get("project")
+		if service == "" && project == "" {
+			writeJSON(w, f.services)
+			return
+		}
+		out := []Service{}
+		for _, s := range f.services {
+			if (service == "" || s.Service == service) && (project == "" || s.Project == project) {
+				out = append(out, s)
+			}
+		}
+		if len(out) == 0 {
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(http.StatusNotFound)
+			_ = json.NewEncoder(w).Encode(map[string]any{"title": "Not Found", "status": 404, "detail": fmt.Sprintf("no service %q; deployable services (project/service): shop/api, shop/web", service)})
+			return
+		}
+		writeJSON(w, out)
 	case r.Method == http.MethodGet && r.URL.Path == "/jobs":
 		f.mu.Lock()
 		for k := range r.URL.Query() {
@@ -410,6 +432,37 @@ web      running  9f2c1ab  1         success 12m ago
 		if res.code != ExitNotFound || res.out != "" || !strings.HasSuffix(res.errOut, ": rollhook status\n") {
 			t.Errorf("%s unknown service: %+v", format, res)
 		}
+	}
+}
+
+func TestStatus_AsksForOnlyTheServiceItNames(t *testing.T) {
+	f := newFake()
+	url := serve(t, f)
+	for _, tc := range []struct {
+		args      []string
+		wantQuery string
+	}{
+		{[]string{"status", "web"}, "service=web"},
+		{[]string{"status", "shop/web"}, "project=shop&service=web"},
+		{[]string{"status"}, ""},
+		{[]string{"verify", "web", "--sha", "9f2c1ab"}, "service=web"},
+	} {
+		if res := call(t, url, tc.args...); res.code != 0 {
+			t.Fatalf("%v: %+v", tc.args, res)
+		}
+		f.mu.Lock()
+		got := f.servicesQuery
+		f.mu.Unlock()
+		if got != tc.wantQuery {
+			t.Errorf("%v asked GET /services?%s, want ?%s", tc.args, got, tc.wantQuery)
+		}
+	}
+}
+
+func TestStatus_UnknownServiceShowsTheNamesTheServerListed(t *testing.T) {
+	res := call(t, serve(t, newFake()), "status", "nope", "--format", "plain")
+	if res.code != ExitNotFound || !strings.Contains(res.errOut, "shop/api, shop/web") {
+		t.Errorf("want ExitNotFound naming the services, got %+v", res)
 	}
 }
 

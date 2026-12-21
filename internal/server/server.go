@@ -183,7 +183,7 @@ func routes(p Params, exec *jobs.Executor, rc *receiver.Receiver) http.Handler {
 	api.RegisterRollback(humaAPI, exec, p.Store, p.Docker, cfg.SyncTimeout())
 	api.RegisterAuthToken(humaAPI, p.Secret, p.PublicURL, p.Docker, cfg.AppsDir)
 	api.RegisterJobsAPI(humaAPI, p.Store, cfg.DataDir)
-	api.RegisterServices(humaAPI, p.Docker, p.Store, cfg.AppsDir)
+	api.RegisterServices(humaAPI, p.Docker, p.Store, cfg.AppsDir, exec)
 
 	// The SSE log stream is registered on Chi to bypass huma's response wrapping.
 	r.With(middleware.ChiAuth(p.Secret, p.OIDC, "stream-job-logs")).

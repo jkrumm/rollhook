@@ -3,16 +3,22 @@ package api
 import (
 	"context"
 	"errors"
+	"fmt"
 	"log/slog"
 	"net/http"
 	"slices"
+	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/jkrumm/rollhook/internal/db"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
+	jobspkg "github.com/jkrumm/rollhook/internal/jobs"
 	"github.com/jkrumm/rollhook/internal/jobs/steps"
+	"golang.org/x/sync/errgroup"
+	"golang.org/x/sync/singleflight"
 )
 
 const (
@@ -67,35 +73,175 @@ type listServicesOutput struct {
 	Body []Service
 }
 
+type listServicesInput struct {
+	Service string `query:"service" doc:"Describe only this Compose service. 404 with the names of every service when none has it."`
+	Project string `query:"project" doc:"Narrow to this Compose project, for a service name more than one project has"`
+}
+
+// serviceCacheTTL is how long the unfiltered listing is served from memory: a dashboard polls it every few seconds.
+const serviceCacheTTL = 2 * time.Second
+
+// describeConcurrency bounds the services described at once, so a large host does not open a connection per service.
+const describeConcurrency = 4
+
 // RegisterServices registers GET /services.
 // appsDir is ROLLHOOK_APPS_DIR: its compose files list as not_deployed until a first deploy.
-func RegisterServices(humaAPI huma.API, cli dockerpkg.API, store *db.Store, appsDir string) {
+// exec, when set, clears the cached listing each time a job finishes.
+func RegisterServices(humaAPI huma.API, cli dockerpkg.API, store *db.Store, appsDir string, exec *jobspkg.Executor) {
+	cache := &serviceCache{}
+	if exec != nil {
+		exec.OnFinish(cache.clear)
+	}
 	huma.Register(humaAPI, huma.Operation{
 		OperationID: "get-services",
 		Method:      http.MethodGet,
 		Path:        "/services",
 		Summary:     "List the services RollHook can deploy",
-		Description: "Lists every Compose service on the Docker host that RollHook can deploy: one whose image references IMAGE_TAG or whose containers carry a rollhook.allowed_repos label, or one declared in a compose file under ROLLHOOK_APPS_DIR that has no container yet (state not_deployed). One entry per project and service, ordered by project then service, with what runs now (image, version, digest, state, replicas), the newest deploy job and the versions a rollback can return to. Environment variables and the labels of a container are never returned. Accepts the static ROLLHOOK_SECRET or an access token of either scope.",
+		Description: "Lists every Compose service on the Docker host that RollHook can deploy: one whose image references IMAGE_TAG or whose containers carry a rollhook.allowed_repos label, or one declared in a compose file under ROLLHOOK_APPS_DIR that has no container yet (state not_deployed). One entry per project and service, ordered by project then service, with what runs now (image, version, digest, state, replicas), the newest deploy job and the versions a rollback can return to. Environment variables and the labels of a container are never returned. Without a filter the listing may be up to 2 seconds old; a deploy that finishes discards it. ?service=<name> (and ?project=<name>) describes only the matching services, read fresh: 404 with the names of every deployable service when none matches. Accepts the static ROLLHOOK_SECRET or an access token of either scope.",
 		Tags:        []string{"Services"},
 		Security:    []map[string][]string{{"bearer": {}}},
-	}, func(ctx context.Context, _ *struct{}) (*listServicesOutput, error) {
-		services, err := listServices(ctx, cli, store, appsDir)
-		if err != nil {
-			if errors.Is(err, dockerpkg.ErrDaemonUnreachable) {
-				slog.Error("docker daemon unreachable while listing services", "docker_host", cli.DaemonHost(), "error", err)
-				return nil, huma.NewError(http.StatusServiceUnavailable, "RollHook cannot reach the Docker daemon at "+cli.DaemonHost())
+	}, func(ctx context.Context, in *listServicesInput) (*listServicesOutput, error) {
+		filter := serviceFilter{service: strings.TrimSpace(in.Service), project: strings.TrimSpace(in.Project)}
+		var services []Service
+		var err error
+		if filter.empty() {
+			services, err = cache.get(ctx, func(ctx context.Context) ([]Service, error) {
+				return listServices(ctx, cli, store, appsDir, filter)
+			})
+		} else {
+			services, err = listServices(ctx, cli, store, appsDir, filter)
+			if err == nil && len(services) == 0 {
+				return nil, unknownService(ctx, cli, appsDir, filter)
 			}
-			return nil, huma.NewError(http.StatusInternalServerError, "listing services failed: "+err.Error())
+		}
+		if err != nil {
+			return nil, servicesFailure(cli, err)
 		}
 		return &listServicesOutput{Body: services}, nil
 	})
 }
 
-// listServices reads the daemon and the job history into one entry per
-// deployable Compose service. A service is deployable when any of its containers
-// carries rollhook.allowed_repos, or its compose file's image references IMAGE_TAG.
-func listServices(ctx context.Context, cli dockerpkg.API, store *db.Store, appsDir string) ([]Service, error) {
-	containers, err := cli.ListContainers(ctx, dockerpkg.ListContainersOptions{All: true})
+// servicesFailure is the response for a failed read of the daemon.
+func servicesFailure(cli dockerpkg.API, err error) error {
+	if errors.Is(err, dockerpkg.ErrDaemonUnreachable) {
+		slog.Error("docker daemon unreachable while listing services", "docker_host", cli.DaemonHost(), "error", err)
+		return huma.NewError(http.StatusServiceUnavailable, "RollHook cannot reach the Docker daemon at "+cli.DaemonHost())
+	}
+	return huma.NewError(http.StatusInternalServerError, "listing services failed: "+err.Error())
+}
+
+// unknownService is the 404 for a filter that names nothing, with the services that do exist.
+func unknownService(ctx context.Context, cli dockerpkg.API, appsDir string, f serviceFilter) error {
+	all, err := candidates(ctx, cli, appsDir, serviceFilter{})
+	if err != nil {
+		return servicesFailure(cli, err)
+	}
+	names := make([]string, len(all))
+	for i, c := range all {
+		names[i] = c.project + "/" + c.service
+	}
+	what := fmt.Sprintf("service %q", f.service)
+	switch {
+	case f.service == "":
+		what = fmt.Sprintf("service in project %q", f.project)
+	case f.project != "":
+		what += fmt.Sprintf(" in project %q", f.project)
+	}
+	if len(names) == 0 {
+		return huma.NewError(http.StatusNotFound, "no "+what+": RollHook has no deployable service on this host")
+	}
+	return huma.NewError(http.StatusNotFound, "no "+what+"; deployable services (project/service): "+strings.Join(names, ", "))
+}
+
+// serviceFilter narrows a listing to one service, one project, or both. The zero value keeps everything.
+type serviceFilter struct{ service, project string }
+
+func (f serviceFilter) empty() bool { return f.service == "" && f.project == "" }
+
+// labels are the container labels the daemon filters by.
+func (f serviceFilter) labels() []string {
+	var out []string
+	if f.service != "" {
+		out = append(out, labelService+"="+f.service)
+	}
+	if f.project != "" {
+		out = append(out, labelProject+"="+f.project)
+	}
+	return out
+}
+
+func (f serviceFilter) matches(project, service string) bool {
+	return (f.service == "" || f.service == service) && (f.project == "" || f.project == project)
+}
+
+// serviceCache holds the unfiltered listing for serviceCacheTTL. Concurrent misses share one read, and clear
+// discards a listing, and one still being read, so a finished job is never answered with what came before it.
+type serviceCache struct {
+	mu    sync.Mutex
+	value []Service
+	at    time.Time
+	valid bool
+	gen   uint64
+	group singleflight.Group
+}
+
+func (c *serviceCache) get(ctx context.Context, load func(context.Context) ([]Service, error)) ([]Service, error) {
+	c.mu.Lock()
+	if c.valid && time.Since(c.at) < serviceCacheTTL {
+		value := c.value
+		c.mu.Unlock()
+		return value, nil
+	}
+	gen := c.gen
+	c.mu.Unlock()
+
+	// The read outlives a caller that gives up: the others are waiting on it.
+	loadCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+	defer cancel()
+	v, err, _ := c.group.Do(strconv.FormatUint(gen, 10), func() (any, error) {
+		c.mu.Lock()
+		if c.valid && c.gen == gen && time.Since(c.at) < serviceCacheTTL {
+			value := c.value // a flight that ended after this caller looked has filled it
+			c.mu.Unlock()
+			return value, nil
+		}
+		c.mu.Unlock()
+		services, err := load(loadCtx)
+		if err != nil {
+			return nil, err
+		}
+		c.mu.Lock()
+		if c.gen == gen {
+			c.value, c.at, c.valid = services, time.Now(), true
+		}
+		c.mu.Unlock()
+		return services, nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	return v.([]Service), nil
+}
+
+func (c *serviceCache) clear() {
+	c.mu.Lock()
+	c.gen++
+	c.valid, c.value = false, nil
+	c.mu.Unlock()
+}
+
+// candidate is a deployable service found, before it is described.
+type candidate struct {
+	project, service, composePath string
+	group                         []dockerpkg.Container // its containers, none for a file service
+	file                          *steps.FileService    // a service declared under the apps directory with no container
+}
+
+// candidates finds the deployable services that match f with one read of the daemon and the compose files; nothing
+// is inspected. A service is deployable when any of its containers carries rollhook.allowed_repos, or its compose
+// file's image references IMAGE_TAG.
+func candidates(ctx context.Context, cli dockerpkg.API, appsDir string, f serviceFilter) ([]candidate, error) {
+	containers, err := cli.ListContainers(ctx, dockerpkg.ListContainersOptions{All: true, Labels: f.labels()})
 	if err != nil {
 		return nil, err
 	}
@@ -109,48 +255,94 @@ func listServices(ctx context.Context, cli dockerpkg.API, store *db.Store, appsD
 		}
 		groups[key{project, service}] = append(groups[key{project, service}], c)
 	}
-	keys := make([]key, 0, len(groups))
-	for k := range groups {
-		keys = append(keys, k)
-	}
-	slices.SortFunc(keys, func(a, b key) int {
-		return strings.Compare(a.project+"/"+a.service, b.project+"/"+b.service)
-	})
 
-	services := make([]Service, 0, len(keys))
-	for _, k := range keys {
-		group := groups[k]
+	var out []candidate
+	for k, group := range groups {
 		composePath := composeFile(group)
-		if !deployable(group, composePath, k.service) {
-			continue
+		if deployable(group, composePath, k.service) {
+			out = append(out, candidate{project: k.project, service: k.service, composePath: composePath, group: group})
 		}
-		svc, err := describeService(ctx, cli, store, k.project, k.service, composePath, group)
-		if err != nil {
-			return nil, err
-		}
-		services = append(services, svc)
 	}
-
 	// A service of a compose file under the apps directory with no container, running or not, is not deployed yet.
 	for _, fs := range steps.ListFileServices(appsDir) {
-		if _, hasContainers := groups[key{fs.Project, fs.Service}]; hasContainers {
+		if _, hasContainers := groups[key{fs.Project, fs.Service}]; hasContainers || !f.matches(fs.Project, fs.Service) {
 			continue
 		}
-		svc := Service{
-			Project: fs.Project, Service: fs.Service, Image: fs.Image, State: stateNotDeployed,
-			Replicas: []Replica{}, RollbackTo: []string{},
+		out = append(out, candidate{project: fs.Project, service: fs.Service, composePath: fs.ComposePath, file: &fs})
+	}
+	slices.SortFunc(out, func(a, b candidate) int {
+		return strings.Compare(a.project+"/"+a.service, b.project+"/"+b.service)
+	})
+	return out, nil
+}
+
+// listServices reads the daemon and the job history into one entry per deployable Compose service that matches f,
+// describing up to describeConcurrency of them at once and listing the host's images once.
+func listServices(ctx context.Context, cli dockerpkg.API, store *db.Store, appsDir string, f serviceFilter) ([]Service, error) {
+	found, err := candidates(ctx, cli, appsDir, f)
+	if err != nil {
+		return nil, err
+	}
+	images := &hostImages{}
+	services := make([]Service, len(found))
+	var g errgroup.Group
+	g.SetLimit(describeConcurrency)
+	for i, c := range found {
+		g.Go(func() error {
+			var err error
+			if c.file != nil {
+				services[i], err = describeFileService(ctx, cli, store, images, *c.file)
+			} else {
+				services[i], err = describeService(ctx, cli, store, images, c.project, c.service, c.composePath, c.group)
+			}
+			return err
+		})
+	}
+	if err := g.Wait(); err != nil {
+		return nil, err
+	}
+	return services, nil
+}
+
+func describeFileService(ctx context.Context, cli dockerpkg.API, store *db.Store, images *hostImages, fs steps.FileService) (Service, error) {
+	svc := Service{
+		Project: fs.Project, Service: fs.Service, Image: fs.Image, State: stateNotDeployed,
+		Replicas: []Replica{}, RollbackTo: []string{},
+	}
+	if store != nil {
+		if err := addJobHistory(ctx, cli, store, images, &svc, fs.ComposePath); err != nil {
+			return Service{}, err
 		}
-		if store != nil {
-			if err := addJobHistory(ctx, cli, store, &svc, fs.ComposePath); err != nil {
-				return nil, err
+	}
+	return svc, nil
+}
+
+// hostImages is the host's images by repository and tag, read at most once for a request.
+type hostImages struct {
+	once  sync.Once
+	byRef map[string]map[string]bool // repository -> tags on the host
+	err   error
+}
+
+func (h *hostImages) tags(ctx context.Context, cli dockerpkg.API, repo string) (map[string]bool, error) {
+	h.once.Do(func() {
+		images, err := cli.ListImages(ctx, "")
+		if err != nil {
+			h.err = err
+			return
+		}
+		h.byRef = map[string]map[string]bool{}
+		for _, img := range images {
+			for _, ref := range img.RepoTags {
+				r := dockerpkg.RepoFromRef(ref)
+				if h.byRef[r] == nil {
+					h.byRef[r] = map[string]bool{}
+				}
+				h.byRef[r][tagOf(ref)] = true
 			}
 		}
-		services = append(services, svc)
-	}
-	slices.SortFunc(services, func(a, b Service) int {
-		return strings.Compare(a.Project+"/"+a.Service, b.Project+"/"+b.Service)
 	})
-	return services, nil
+	return h.byRef[repo], h.err
 }
 
 // composeFile returns the first compose file the containers were started from.
@@ -188,7 +380,7 @@ func newestFirst(a, b dockerpkg.Container) int {
 	return strings.Compare(a.ID, b.ID)
 }
 
-func describeService(ctx context.Context, cli dockerpkg.API, store *db.Store, project, service, composePath string, group []dockerpkg.Container) (Service, error) {
+func describeService(ctx context.Context, cli dockerpkg.API, store *db.Store, images *hostImages, project, service, composePath string, group []dockerpkg.Container) (Service, error) {
 	slices.SortFunc(group, newestFirst)
 
 	svc := Service{Project: project, Service: service, State: stateStopped, Replicas: []Replica{}, RollbackTo: []string{}}
@@ -259,7 +451,7 @@ func describeService(ctx context.Context, cli dockerpkg.API, store *db.Store, pr
 	svc.Digest = digestOf(image, svc.Image)
 
 	if store != nil && composePath != "" {
-		if err := addJobHistory(ctx, cli, store, &svc, composePath); err != nil {
+		if err := addJobHistory(ctx, cli, store, images, &svc, composePath); err != nil {
 			return Service{}, err
 		}
 	}
@@ -267,7 +459,7 @@ func describeService(ctx context.Context, cli dockerpkg.API, store *db.Store, pr
 }
 
 // addJobHistory fills last_job and rollback_to from the jobs that deployed this service.
-func addJobHistory(ctx context.Context, cli dockerpkg.API, store *db.Store, svc *Service, composePath string) error {
+func addJobHistory(ctx context.Context, cli dockerpkg.API, store *db.Store, images *hostImages, svc *Service, composePath string) error {
 	jobs, err := store.ListForService(composePath, svc.Service, serviceJobHistory)
 	if err != nil {
 		return err
@@ -282,17 +474,9 @@ func addJobHistory(ctx context.Context, cli dockerpkg.API, store *db.Store, svc 
 		svc.LastJob.FinishedAt = &finished
 	}
 
-	images, err := cli.ListImages(ctx, svc.Image)
+	onHost, err := images.tags(ctx, cli, svc.Image)
 	if err != nil {
 		return err
-	}
-	onHost := map[string]bool{}
-	for _, img := range images {
-		for _, ref := range img.RepoTags {
-			if dockerpkg.RepoFromRef(ref) == svc.Image {
-				onHost[tagOf(ref)] = true
-			}
-		}
 	}
 	seen := map[string]bool{svc.Version: true}
 	for _, job := range jobs {

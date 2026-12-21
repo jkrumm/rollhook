@@ -14,6 +14,7 @@ export * from './errorModel';
 export * from './failure';
 export * from './failureKind';
 export * from './getJobsParams';
+export * from './getServicesParams';
 export * from './healthOutputBody';
 export * from './job';
 export * from './postDeployParams';

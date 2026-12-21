@@ -32,7 +32,7 @@ func TestClient_SendsTraceparentWhenSet(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv("TRACEPARENT", tc.traceparent)
 			t.Setenv("TRACESTATE", tc.tracestate)
-			if _, err := c.services(context.Background()); err != nil {
+			if _, err := c.services(context.Background(), ""); err != nil {
 				t.Fatal(err)
 			}
 			if v := got.Get("traceparent"); v != tc.want {

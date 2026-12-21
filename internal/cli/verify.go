@@ -43,7 +43,7 @@ func runVerify(ctx context.Context, env *Env, args []string) error {
 	if err != nil {
 		return err
 	}
-	all, err := c.services(ctx)
+	all, err := c.services(ctx, p.args[0])
 	if err != nil {
 		return env.servicesError(err)
 	}
