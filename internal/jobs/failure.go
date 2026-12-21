@@ -24,9 +24,24 @@ func classify(ctx context.Context, jobID string, err error) *db.Failure {
 	return f
 }
 
+// errJobDeadline is the cause of a job context that ran out of time, as opposed to one
+// a shutdown cancelled.
+var errJobDeadline = errors.New("job deadline exceeded")
+
+// deadlineHit reports whether ctx ended because the job ran out of time.
+func deadlineHit(ctx context.Context) bool {
+	return errors.Is(context.Cause(ctx), errJobDeadline)
+}
+
 func kindOf(ctx context.Context, err error) db.FailureKind {
 	var fe *steps.FailError
 	switch {
+	case errors.As(err, &fe) && fe.Kind == db.FailureDrainFailed:
+		// The drain runs on a context of its own: the deadline did not cause it.
+		return db.FailureDrainFailed
+	case deadlineHit(ctx):
+		// Whatever error the step surfaced, the deadline cut it off.
+		return db.FailureTimeout
 	case errors.Is(err, dockerpkg.ErrDaemonUnreachable):
 		return db.FailureDockerUnreachable
 	case ctx.Err() != nil, errors.Is(err, context.Canceled), errors.Is(err, context.DeadlineExceeded):
@@ -67,6 +82,10 @@ func hintFor(kind db.FailureKind, jobID string) string {
 		return "RollHook cannot reach the Docker daemon: check DOCKER_HOST and the Docker socket (or socket proxy) of the RollHook container."
 	case db.FailureInterrupted:
 		return db.InterruptedHint
+	case db.FailureTimeout:
+		return "The job ran past its deadline (ROLLHOOK_SYNC_TIMEOUT_MIN, else the health timeout plus 5 minutes): read the last line of the job log for the step it stopped in, fix the slow or hung step and deploy again."
+	case db.FailureDrainFailed:
+		return "The new containers are healthy and serve, but an old container would not stop: stop and remove it by hand (docker rm -f), or check the Docker daemon, then deploy again."
 	}
 	return fmt.Sprintf("This is a fault of RollHook, not of the app: report the error with the job log (rollhook logs %s).", jobID)
 }

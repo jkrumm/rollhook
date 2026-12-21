@@ -97,6 +97,9 @@ func (e *Engine) InspectContainer(ctx context.Context, id string) (ContainerDeta
 	if res.Container.Config != nil {
 		detail.Labels = res.Container.Config.Labels
 		detail.Image = res.Container.Config.Image
+		if t := res.Container.Config.StopTimeout; t != nil && *t > 0 {
+			detail.StopTimeout = time.Duration(*t) * time.Second
+		}
 	}
 	if res.Container.State != nil {
 		detail.State = string(res.Container.State.Status)

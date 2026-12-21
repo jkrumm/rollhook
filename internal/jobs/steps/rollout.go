@@ -2,12 +2,16 @@ package steps
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
+	"sort"
 	"strings"
 	"sync"
+	"syscall"
 	"time"
 
 	"go.opentelemetry.io/otel/attribute"
@@ -25,6 +29,16 @@ var (
 	newContainerPollAttempts = 10
 	healthPollInterval       = pollIntervalMS * time.Millisecond
 	rollbackTimeout          = 30 * time.Second
+
+	// composeTimeout bounds one docker compose call; composeWaitDelay is how long a call that was
+	// sent SIGTERM gets to exit before it is killed.
+	composeTimeout   = 5 * time.Minute
+	composeWaitDelay = 15 * time.Second
+
+	// A drain gets drainSlack plus the longest stop grace of the old containers (stopGraceDefault
+	// for one that sets none: the daemon's own default).
+	drainSlack       = 30 * time.Second
+	stopGraceDefault = 10 * time.Second
 )
 
 // composeRunner runs `docker compose <args...>` in dir and returns the combined output.
@@ -32,11 +46,21 @@ type composeRunner func(ctx context.Context, dir string, args ...string) ([]byte
 
 // runCompose is the production composeRunner. It passes only an allow-listed
 // environment so RollHook's own VERSION/PORT/DATA_DIR never shadow the app's .env.
+// A call lasts at most composeTimeout. When that or ctx ends it, compose gets SIGTERM
+// to stop what it started, and is killed composeWaitDelay later if it is still there.
 func runCompose(ctx context.Context, dir string, args ...string) ([]byte, error) {
-	cmd := exec.CommandContext(ctx, "docker", append([]string{"compose"}, args...)...)
+	cctx, cancel := context.WithTimeout(ctx, composeTimeout)
+	defer cancel()
+	cmd := exec.CommandContext(cctx, "docker", append([]string{"compose"}, args...)...)
 	cmd.Dir = dir
 	cmd.Env = composeEnv(os.Environ())
-	return cmd.CombinedOutput()
+	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGTERM) }
+	cmd.WaitDelay = composeWaitDelay
+	out, err := cmd.CombinedOutput()
+	if err != nil && ctx.Err() == nil && cctx.Err() != nil {
+		err = fmt.Errorf("docker compose ran past %s: %w", composeTimeout, err)
+	}
+	return out, err
 }
 
 // Rollout performs a zero-downtime rolling deploy:
@@ -92,9 +116,10 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, comp
 		}
 	}()
 
-	// From here on any failure may have left new containers behind.
+	// From here on any failure may have left new containers behind. A failed drain is the
+	// exception: the new containers are healthy and serve, so they stay.
 	defer func() {
-		if err != nil {
+		if err != nil && kindOfErr(err) != db.FailureDrainFailed {
 			cleanupNewContainers(api, project, service, oldIDs, err.Error(), logFn, report)
 		}
 	}()
@@ -156,20 +181,99 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, comp
 	}
 
 	// 5. All new containers healthy — drain old containers.
-	for id := range oldIDs {
-		short := id[:min(12, len(id))]
-		logFn(fmt.Sprintf("[rollout] Draining old container %s", short))
-		if err := dockerpkg.StopContainer(drainCtx, api, id); err != nil {
-			logFn(fmt.Sprintf("[rollout] Warning stopping %s: %s", short, err))
-		}
-		if err := dockerpkg.RemoveContainer(drainCtx, api, id); err != nil {
-			logFn(fmt.Sprintf("[rollout] Warning removing %s: %s", short, err))
-		}
+	err = drainOld(drainCtx, api, oldIDs, logFn)
+	telemetry.EndSpan(drainSpan, err)
+	if err != nil {
+		return err
 	}
-	drainSpan.End()
 
 	logFn(fmt.Sprintf("[rollout] Service %s rolled out successfully", service))
 	return nil
+}
+
+// kindOfErr is the failure kind err carries, "" for an error of no kind.
+func kindOfErr(err error) db.FailureKind {
+	var fe *FailError
+	if errors.As(err, &fe) {
+		return fe.Kind
+	}
+	return ""
+}
+
+// drainOld stops and removes the old containers in parallel, so the drain takes as long as
+// the slowest one. It runs on a context of its own, drainSlack plus the longest stop grace
+// of the containers: a deadline or a shutdown that cut the job off must not leave half the
+// old replicas serving beside the new ones. ctx only parents the span of each stop.
+//
+// A container that could not be stopped fails the drain (drain_failed); one that was
+// stopped but not removed is a warning, the next deploy removes it as stale.
+func drainOld(ctx context.Context, api dockerpkg.API, oldIDs map[string]struct{}, logFn func(string)) error {
+	if len(oldIDs) == 0 {
+		return nil
+	}
+	ids := make([]string, 0, len(oldIDs))
+	for id := range oldIDs {
+		ids = append(ids, id)
+	}
+	sort.Strings(ids)
+
+	dctx, cancel := context.WithTimeout(context.Background(), drainSlack+longestStopGrace(api, ids))
+	defer cancel()
+
+	var (
+		wg      sync.WaitGroup
+		mu      sync.Mutex
+		stopErr []string
+	)
+	for _, id := range ids {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			short := id[:min(12, len(id))]
+			logFn(fmt.Sprintf("[rollout] Draining old container %s", short))
+			_, span := telemetry.StartSpan(ctx, "drain container", attribute.String("container.id", short))
+			if err := dockerpkg.StopContainer(dctx, api, id); err != nil && !errors.Is(err, dockerpkg.ErrNotFound) {
+				telemetry.EndSpan(span, err)
+				logFn(fmt.Sprintf("[rollout] Could not stop %s: %s", short, err))
+				mu.Lock()
+				stopErr = append(stopErr, short)
+				mu.Unlock()
+				return
+			}
+			span.End()
+			if err := dockerpkg.RemoveContainer(dctx, api, id); err != nil {
+				logFn(fmt.Sprintf("[rollout] Warning removing %s: %s", short, err))
+			}
+		}()
+	}
+	wg.Wait()
+
+	if len(stopErr) == 0 {
+		return nil
+	}
+	sort.Strings(stopErr)
+	return fail(db.FailureDrainFailed, fmt.Errorf("could not stop the old container(s) %s; the new containers are healthy and stay", strings.Join(stopErr, ", ")))
+}
+
+// longestStopGrace is the longest stop grace among ids as the daemon reports it,
+// stopGraceDefault for a container that sets none or cannot be inspected.
+func longestStopGrace(api dockerpkg.API, ids []string) time.Duration {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
+	defer cancel()
+	graces := make([]time.Duration, len(ids))
+	var wg sync.WaitGroup
+	for i, id := range ids {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			graces[i] = stopGraceDefault
+			if detail, err := dockerpkg.InspectContainer(ctx, api, id); err == nil && detail.StopTimeout > 0 {
+				graces[i] = detail.StopTimeout
+			}
+		}()
+	}
+	wg.Wait()
+	return slices.Max(graces)
 }
 
 // removeStale best-effort removes a leftover non-running container.

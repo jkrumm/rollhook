@@ -218,6 +218,8 @@
               "exited",
               "docker_unreachable",
               "interrupted",
+              "timeout",
+              "drain_failed",
               "internal"
             ],
             "type": "string"
