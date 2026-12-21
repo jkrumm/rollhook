@@ -99,6 +99,7 @@ rollhook validate compose.yml       # the same checks on a local file, no server
 rollhook jobs --app web --status failed --limit 5
 rollhook logs 7c1e0b2a --follow     # a job ID prefix of 4 or more characters works
 rollhook verify web --sha 9f2c1ab ; echo $?
+rollhook verify web --sha 9f2c1ab --wait   # after a push: wait for its deploy, up to 5 minutes
 ```
 
 | Verb                                                   | Needs   | Does                                                                                                                                                                                                                      |
@@ -110,7 +111,7 @@ rollhook verify web --sha 9f2c1ab ; echo $?
 | `validate <compose.yml> [--service <s>]`               | none    | The checks of a deploy on a local file, every problem at once. Without `--service` it checks each service whose image references `IMAGE_TAG` or that has a rollhook label, and reports a file with none. Needs no server. |
 | `jobs [--app --status --limit]`                        | read    | Recent deploy jobs, newest first.                                                                                                                                                                                         |
 | `logs <job-id> [--follow]`                             | read    | The job's log. Without `--follow`, a job that has not finished prints what exists and exits 10.                                                                                                                           |
-| `verify <service> --sha <sha>`                         | read    | Exit 0 when every replica is healthy on a tag that starts with the sha or the other way round (7 characters at least); 10 when a deploy of it is queued or running; 1 otherwise, naming what runs.                        |
+| `verify <service> --sha <sha> [--wait [--timeout 5m]]` | read    | Exit 0 when every replica is healthy on a tag that starts with the sha or the other way round (7 characters at least); 10 when a deploy is queued or running; 1 otherwise, naming what runs. When the newest deploy job failed on that sha, exit 1 with `deploy of <sha> failed (<kind>): <hint>` and the command that shows its log (`--container` when the rollout kept the new container's output). `--wait` follows a queued or running job without printing its log, and while no deploy of the sha exists looks again every 5 s; it ends at `--timeout` with exit 10, or at once on a failed deploy of the sha. |
 | `version`                                              | none    | This binary's version.                                                                                                                                                                                                    |
 
 Every verb takes `--format json|plain` (plain on a terminal, json otherwise) and `--help`, which shows one example. Data goes to stdout; an error is one line on stderr that ends with the next command to run. The user agent is `rollhook-cli/<version>`.

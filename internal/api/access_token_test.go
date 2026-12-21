@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -31,9 +32,22 @@ func fullServer(t *testing.T) (http.Handler, *db.Store, *dockertest.Fake) {
 }
 
 // fullServerApps is fullServer with ROLLHOOK_APPS_DIR set to appsDir.
+// dataDirs is the data directory of the server fullServerApps built for a test.
+var dataDirs sync.Map
+
+func dataDirOf(t *testing.T) string {
+	t.Helper()
+	dir, ok := dataDirs.Load(t)
+	if !ok {
+		t.Fatal("no server was built for this test")
+	}
+	return dir.(string)
+}
+
 func fullServerApps(t *testing.T, appsDir string) (http.Handler, *db.Store, *dockertest.Fake) {
 	t.Helper()
 	dataDir := t.TempDir()
+	dataDirs.Store(t, dataDir)
 	sqlDB, err := db.Open(dataDir)
 	if err != nil {
 		t.Fatalf("open db: %v", err)
@@ -62,7 +76,7 @@ func fullServerApps(t *testing.T, appsDir string) (http.Handler, *db.Store, *doc
 	api.RegisterRollback(humaAPI, exec, store, cli, cfg.SyncTimeout())
 	api.RegisterAuthToken(humaAPI, testSecret, "", cli, appsDir)
 	api.RegisterJobsAPI(humaAPI, store, dataDir)
-	api.RegisterServices(humaAPI, cli, store, appsDir, exec)
+	api.RegisterServices(humaAPI, cli, store, appsDir, dataDir, exec)
 	r.With(middleware.ChiAuth(testSecret, nil, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir, exec.Logs()))
 	rc, err := receiver.New(receiver.Config{Dir: t.TempDir(), Secret: testSecret, Loader: cli})
 	if err != nil {

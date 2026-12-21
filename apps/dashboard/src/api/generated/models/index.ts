@@ -27,6 +27,8 @@ export * from './rollbackInputBody';
 export * from './rollbackOutputBody';
 export * from './service';
 export * from './serviceJob';
+export * from './serviceJobFailure';
+export * from './serviceJobFailureKind';
 export * from './serviceJobStatus';
 export * from './serviceState';
 export * from './tokenInputBody';

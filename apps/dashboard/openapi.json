@@ -556,10 +556,18 @@
       "ServiceJob": {
         "additionalProperties": false,
         "properties": {
+          "failure": {
+            "$ref": "#/components/schemas/ServiceJobFailure",
+            "description": "Why the job failed; present only when status is failed"
+          },
           "finished_at": {
             "description": "When the job ended; absent while queued or running",
             "format": "date-time",
             "type": "string"
+          },
+          "has_container_log": {
+            "description": "True when the saved output of the container a failed rollout rolled back exists: GET /jobs/{id}/container-logs",
+            "type": "boolean"
           },
           "id": {
             "description": "Job UUID, as GET /jobs/{id} takes it",
@@ -582,7 +590,41 @@
         "required": [
           "id",
           "status",
-          "image_tag"
+          "image_tag",
+          "has_container_log"
+        ],
+        "type": "object"
+      },
+      "ServiceJobFailure": {
+        "additionalProperties": false,
+        "properties": {
+          "hint": {
+            "description": "One sentence naming the fix",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "service_not_found",
+              "service_ambiguous",
+              "compose_invalid",
+              "image_missing",
+              "pull_failed",
+              "compose_up_failed",
+              "unhealthy",
+              "health_timeout",
+              "exited",
+              "docker_unreachable",
+              "interrupted",
+              "timeout",
+              "drain_failed",
+              "internal"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "hint"
         ],
         "type": "object"
       },

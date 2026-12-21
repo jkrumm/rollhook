@@ -6,28 +6,55 @@ import (
 	"fmt"
 	"path"
 	"strings"
+	"time"
 )
 
 // minSHALen is the shortest commit prefix verify accepts, and the shortest tag it compares.
 const minSHALen = 7
 
+// defaultVerifyTimeout is how long verify --wait waits for the deploy of a commit.
+const defaultVerifyTimeout = 5 * time.Minute
+
+// defaultVerifyPoll is how long verify --wait waits before it looks again when no job runs.
+const defaultVerifyPoll = 5 * time.Second
+
 // verifyResult is what verify reports on stdout in json.
 type verifyResult struct {
-	Project         string `json:"project"`
-	Service         string `json:"service"`
-	SHA             string `json:"sha"`
-	Version         string `json:"version"`
-	State           string `json:"state"`
-	Replicas        int    `json:"replicas"`
-	ReplicasHealthy int    `json:"replicas_healthy"`
-	Verified        bool   `json:"verified"`
-	Reason          string `json:"reason,omitempty"`
+	Project         string         `json:"project"`
+	Service         string         `json:"service"`
+	SHA             string         `json:"sha"`
+	Version         string         `json:"version"`
+	State           string         `json:"state"`
+	Replicas        int            `json:"replicas"`
+	ReplicasHealthy int            `json:"replicas_healthy"`
+	Verified        bool           `json:"verified"`
+	Reason          string         `json:"reason,omitempty"`
+	Failure         *verifyFailure `json:"failure,omitempty"`
+}
+
+// verifyFailure is the failed deploy of the sha, when there is one.
+type verifyFailure struct {
+	JobID string `json:"job_id"`
+	Kind  string `json:"kind,omitempty"`
+	Hint  string `json:"hint,omitempty"`
+}
+
+// verdict is what one look at a service says about the sha.
+type verdict struct {
+	res  verifyResult
+	next string // the command that shows more
+	code int    // ExitOK, ExitFailed, or ExitPending while a job of the service is queued or running
+	job  *ServiceJob
 }
 
 func runVerify(ctx context.Context, env *Env, args []string) error {
 	var sha string
-	p, err := env.parse("verify", "verify <service> --sha <sha> [--format json|plain]", "rollhook verify api --sha b7710fe", args, func(fs *flag.FlagSet) {
+	var wait bool
+	timeout := defaultVerifyTimeout
+	p, err := env.parse("verify", "verify <service> --sha <sha> [--wait [--timeout 5m]] [--format json|plain]", "rollhook verify api --sha b7710fe --wait", args, func(fs *flag.FlagSet) {
 		fs.StringVar(&sha, "sha", "", "commit the service must run: at least 7 hex characters, a prefix of the tag or the other way round")
+		fs.BoolVar(&wait, "wait", false, "wait for the deploy of the sha: follow a queued or running job, look again every 5 s while there is none; exit 10 at --timeout")
+		fs.DurationVar(&timeout, "timeout", defaultVerifyTimeout, "how long --wait waits, for example 90s or 5m")
 	})
 	if err != nil {
 		return err
@@ -39,67 +66,155 @@ func runVerify(ctx context.Context, env *Env, args []string) error {
 	if len(sha) < minSHALen || strings.Trim(sha, "0123456789abcdef") != "" {
 		return fail(ExitUsage, "rollhook verify --help", "--sha must be at least %d hex characters, got %q", minSHALen, sha)
 	}
+	if timeout <= 0 {
+		return fail(ExitUsage, "rollhook verify --help", "--timeout must be positive, got %s", timeout)
+	}
 	c, err := env.client()
 	if err != nil {
 		return err
 	}
-	all, err := c.services(ctx, p.args[0])
-	if err != nil {
-		return env.servicesError(err)
+
+	waitCtx := ctx
+	if wait {
+		var cancel context.CancelFunc
+		waitCtx, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
 	}
-	found := matchServices(all, p.args[0])
+	poll := env.VerifyPoll
+	if poll <= 0 {
+		poll = defaultVerifyPoll
+	}
+
+	var last verdict
+	for {
+		svc, err := lookupService(waitCtx, env, c, p.args[0], sha)
+		if err != nil {
+			if wait && ctx.Err() == nil && waitCtx.Err() != nil {
+				return verifyTimeout(env, p.format, last, p.args[0], sha, timeout)
+			}
+			return err
+		}
+		last = judge(svc, sha)
+		if last.code == ExitOK {
+			return printVerified(env, p.format, last.res)
+		}
+		// Only a failed deploy of the sha ends a wait early: anything else is a deploy that has not come yet.
+		if !wait || last.res.Failure != nil {
+			return refuse(env, p.format, last)
+		}
+		if last.job != nil && (last.job.Status == "queued" || last.job.Status == "running") {
+			job, err := env.follow(waitCtx, c, last.job.ID, func(string) {})
+			if err != nil && waitCtx.Err() == nil {
+				return err
+			}
+			if job.finished() {
+				continue
+			}
+		}
+		select {
+		case <-waitCtx.Done():
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			return verifyTimeout(env, p.format, last, p.args[0], sha, timeout)
+		case <-time.After(poll):
+		}
+	}
+}
+
+// lookupService reads the one service name stands for.
+func lookupService(ctx context.Context, env *Env, c *Client, name, sha string) (Service, error) {
+	all, err := c.services(ctx, name)
+	if err != nil {
+		if ctx.Err() != nil {
+			return Service{}, ctx.Err()
+		}
+		return Service{}, env.servicesError(err)
+	}
+	found := matchServices(all, name)
 	switch len(found) {
 	case 0:
-		return fail(ExitNotFound, "rollhook status", "no service %q", p.args[0])
+		return Service{}, fail(ExitNotFound, "rollhook status", "no service %q", name)
 	case 1:
-	default:
-		return fail(ExitUsage, "rollhook verify "+found[0].Project+"/"+found[0].Service+" --sha "+sha, "service %q exists in %d projects", p.args[0], len(found))
+		return found[0], nil
 	}
-	svc := found[0]
+	return Service{}, fail(ExitUsage, "rollhook verify "+found[0].Project+"/"+found[0].Service+" --sha "+sha, "service %q exists in %d projects", name, len(found))
+}
 
-	res := verifyResult{Project: svc.Project, Service: svc.Service, SHA: sha, Version: svc.Version, State: svc.State, Replicas: len(svc.Replicas)}
+// judge says what one look at svc means for the sha.
+func judge(svc Service, sha string) verdict {
+	v := verdict{job: svc.LastJob, next: "rollhook jobs --app " + path.Base(svc.Image)}
+	res := &v.res
+	*res = verifyResult{Project: svc.Project, Service: svc.Service, SHA: sha, Version: svc.Version, State: svc.State, Replicas: len(svc.Replicas)}
 	for _, r := range svc.Replicas {
 		if r.Health == "healthy" {
 			res.ReplicasHealthy++
 		}
 	}
-	// A reason ends verify with exit 1; the result is still data on stdout in json.
-	refuse := func(next, format string, args ...any) error {
-		res.Reason = fmt.Sprintf(format, args...)
-		if p.format == formatJSON {
-			if err := printJSON(env.Stdout, res); err != nil {
-				return err
-			}
-		}
-		return fail(ExitFailed, next, "%s", res.Reason)
-	}
+	v.code = ExitFailed
 
-	if j := svc.LastJob; j != nil && (j.Status == "queued" || j.Status == "running") {
-		res.Reason = fmt.Sprintf("a deploy of %s is %s (job %s)", svc.Service, j.Status, short(j.ID, shortIDLen))
-		if p.format == formatJSON {
-			if err := printJSON(env.Stdout, res); err != nil {
-				return err
-			}
-		}
-		return fail(ExitPending, "rollhook logs "+j.ID+" --follow", "%s", res.Reason)
-	}
-
-	jobs := "rollhook jobs --app " + path.Base(svc.Image)
+	j := svc.LastJob
 	switch {
+	case j != nil && (j.Status == "queued" || j.Status == "running"):
+		res.Reason = fmt.Sprintf("a deploy of %s is %s (job %s)", svc.Service, j.Status, short(j.ID, shortIDLen))
+		v.next, v.code = "rollhook logs "+j.ID+" --follow", ExitPending
+	case j != nil && j.Status == "failed" && shaMatches(imageTag(j.ImageTag), sha):
+		res.Failure = &verifyFailure{JobID: j.ID}
+		res.Reason = fmt.Sprintf("deploy of %s failed", sha)
+		if f := j.Failure; f != nil {
+			res.Failure.Kind, res.Failure.Hint = f.Kind, f.Hint
+			res.Reason += " (" + f.Kind + ")"
+			if f.Hint != "" {
+				res.Reason += ": " + f.Hint
+			}
+		}
+		v.next = "rollhook logs " + j.ID
+		if j.HasContainerLog {
+			v.next += " --container"
+		}
 	case len(svc.Replicas) == 0:
-		return refuse(jobs, "%s is %s: no replica runs", svc.Service, svc.State)
+		res.Reason = fmt.Sprintf("%s is %s: no replica runs", svc.Service, svc.State)
 	case !shaMatches(svc.Version, sha):
-		return refuse(jobs, "%s runs %s, not %s", svc.Service, serviceVersion(svc), sha)
+		res.Reason = fmt.Sprintf("%s runs %s, not %s", svc.Service, serviceVersion(svc), sha)
 	case res.ReplicasHealthy != res.Replicas:
-		return refuse("rollhook status "+svc.Service, "%s runs %s but %d of %d replicas are not healthy (%s)",
+		res.Reason = fmt.Sprintf("%s runs %s but %d of %d replicas are not healthy (%s)",
 			svc.Service, svc.Version, res.Replicas-res.ReplicasHealthy, res.Replicas, svc.State)
+		v.next = "rollhook status " + svc.Service
+	default:
+		v.code = ExitOK
+		res.Verified = true
 	}
-	res.Verified = true
-	if p.format == formatJSON {
+	return v
+}
+
+func printVerified(env *Env, format string, res verifyResult) error {
+	if format == formatJSON {
 		return printJSON(env.Stdout, res)
 	}
-	fmt.Fprintf(env.Stdout, "%s runs %s, %d of %d replicas healthy\n", svc.Service, svc.Version, res.ReplicasHealthy, res.Replicas)
+	fmt.Fprintf(env.Stdout, "%s runs %s, %d of %d replicas healthy\n", res.Service, res.Version, res.ReplicasHealthy, res.Replicas)
 	return nil
+}
+
+// refuse ends verify with the verdict's exit code; the result is still data on stdout in json.
+func refuse(env *Env, format string, v verdict) error {
+	if format == formatJSON {
+		if err := printJSON(env.Stdout, v.res); err != nil {
+			return err
+		}
+	}
+	return fail(v.code, v.next, "%s", v.res.Reason)
+}
+
+// verifyTimeout ends verify --wait when the deploy of the sha did not show up in time.
+func verifyTimeout(env *Env, format string, last verdict, name, sha string, timeout time.Duration) error {
+	if last.res.Service == "" { // not one look finished
+		last.res.Service, last.res.SHA = name, sha
+		last.res.Reason = "no answer from the server"
+		last.next = "rollhook status " + name
+	}
+	last.res.Reason = fmt.Sprintf("no deploy of %s finished healthy within %s: %s", sha, timeout, last.res.Reason)
+	last.code = ExitPending
+	return refuse(env, format, last)
 }
 
 // shaMatches reports whether an image tag stands for the commit sha: one starts with the other, and

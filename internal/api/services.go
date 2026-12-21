@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -54,6 +55,15 @@ type ServiceJob struct {
 	Status     string     `json:"status" enum:"queued,running,success,failed"`
 	ImageTag   string     `json:"image_tag" doc:"Full image reference the job deployed"`
 	FinishedAt *time.Time `json:"finished_at,omitempty" doc:"When the job ended; absent while queued or running"`
+	Failure    *ServiceJobFailure `json:"failure,omitempty" doc:"Why the job failed; present only when status is failed"`
+	// HasContainerLog is read from the logs directory when the listing is built, so a job whose retention ran reads false.
+	HasContainerLog bool `json:"has_container_log" doc:"True when the saved output of the container a failed rollout rolled back exists: GET /jobs/{id}/container-logs"`
+}
+
+// ServiceJobFailure is the kind and the fix of a failed job: all a caller needs to branch, without the job read.
+type ServiceJobFailure struct {
+	Kind db.FailureKind `json:"kind" enum:"service_not_found,service_ambiguous,compose_invalid,image_missing,pull_failed,compose_up_failed,unhealthy,health_timeout,exited,docker_unreachable,interrupted,timeout,drain_failed,internal"`
+	Hint string         `json:"hint" doc:"One sentence naming the fix"`
 }
 
 // Service is one Compose service RollHook can deploy.
@@ -86,8 +96,9 @@ const describeConcurrency = 4
 
 // RegisterServices registers GET /services.
 // appsDir is ROLLHOOK_APPS_DIR: its compose files list as not_deployed until a first deploy.
+// dataDir is ROLLHOOK_DATA_DIR: last_job.has_container_log reads its logs directory.
 // exec, when set, clears the cached listing each time a job finishes.
-func RegisterServices(humaAPI huma.API, cli dockerpkg.API, store *db.Store, appsDir string, exec *jobspkg.Executor) {
+func RegisterServices(humaAPI huma.API, cli dockerpkg.API, store *db.Store, appsDir, dataDir string, exec *jobspkg.Executor) {
 	cache := &serviceCache{}
 	if exec != nil {
 		exec.OnFinish(cache.clear)
@@ -106,10 +117,10 @@ func RegisterServices(humaAPI huma.API, cli dockerpkg.API, store *db.Store, apps
 		var err error
 		if filter.empty() {
 			services, err = cache.get(ctx, func(ctx context.Context) ([]Service, error) {
-				return listServices(ctx, cli, store, appsDir, filter)
+				return listServicesWithLogs(ctx, cli, store, appsDir, dataDir, filter)
 			})
 		} else {
-			services, err = listServices(ctx, cli, store, appsDir, filter)
+			services, err = listServicesWithLogs(ctx, cli, store, appsDir, dataDir, filter)
 			if err == nil && len(services) == 0 {
 				return nil, unknownService(ctx, cli, appsDir, filter)
 			}
@@ -119,6 +130,21 @@ func RegisterServices(humaAPI huma.API, cli dockerpkg.API, store *db.Store, apps
 		}
 		return &listServicesOutput{Body: services}, nil
 	})
+}
+
+// listServicesWithLogs is listServices plus has_container_log on each failed last job.
+func listServicesWithLogs(ctx context.Context, cli dockerpkg.API, store *db.Store, appsDir, dataDir string, f serviceFilter) ([]Service, error) {
+	services, err := listServices(ctx, cli, store, appsDir, f)
+	if err != nil || dataDir == "" {
+		return services, err
+	}
+	for _, s := range services {
+		if j := s.LastJob; j != nil && j.Status == string(db.StatusFailed) {
+			_, statErr := os.Stat(db.ContainerLogPath(dataDir, j.ID))
+			j.HasContainerLog = statErr == nil
+		}
+	}
+	return services, nil
 }
 
 // servicesFailure is the response for a failed read of the daemon.
@@ -469,6 +495,9 @@ func addJobHistory(ctx context.Context, cli dockerpkg.API, store *db.Store, imag
 	}
 	last := jobs[0]
 	svc.LastJob = &ServiceJob{ID: last.ID, Status: string(last.Status), ImageTag: last.ImageTag}
+	if last.Status == db.StatusFailed && last.Failure != nil {
+		svc.LastJob.Failure = &ServiceJobFailure{Kind: last.Failure.Kind, Hint: last.Failure.Hint}
+	}
 	if isTerminal(last.Status) {
 		finished := last.UpdatedAt.UTC()
 		svc.LastJob.FinishedAt = &finished

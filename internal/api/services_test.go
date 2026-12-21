@@ -139,6 +139,50 @@ func TestServices_DescribesWhatRuns(t *testing.T) {
 	}
 }
 
+func TestServices_FailedLastJobCarriesItsFailureAndContainerLog(t *testing.T) {
+	srv, store, cli := fullServer(t)
+	compose := writeCompose(t, "web", "${IMAGE_TAG}")
+	cli.AddContainer(composeContainer("aaaaaaaaaaaa", "shop", "web", compose, appRepo+":v1", "sha256:img-v1", "running", 100, nil))
+	cli.SetHealth("aaaaaaaaaaaa", "healthy")
+	base := time.Now().UTC().Truncate(time.Second).Add(-time.Hour)
+	addDeployJob(t, store, "j-ok", appRepo+":v1", compose, "web", db.StatusSuccess, base)
+	addDeployJob(t, store, "j-bad", appRepo+":v2", compose, "web", db.StatusFailed, base.Add(time.Minute))
+	if err := store.UpdateOutcome("j-bad", db.StatusFailed, nil, &db.Failure{Kind: db.FailureUnhealthy, Message: "container unhealthy", Hint: "Fix the healthcheck."}); err != nil {
+		t.Fatal(err)
+	}
+
+	last := func() *api.ServiceJob {
+		t.Helper()
+		got := getServices(t, srv, authHeader())
+		if len(got) != 1 || got[0].LastJob == nil {
+			t.Fatalf("services: %+v", got)
+		}
+		return got[0].LastJob
+	}
+	j := last()
+	if j.ID != "j-bad" || j.Failure == nil || j.Failure.Kind != db.FailureUnhealthy || j.Failure.Hint != "Fix the healthcheck." || j.HasContainerLog {
+		t.Errorf("failed job without a container log: %+v", j)
+	}
+
+	// The filtered read is fresh, and sees the container log the rollout saved.
+	if err := os.WriteFile(db.ContainerLogPath(dataDirOf(t), "j-bad"), []byte("boom\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	w := doRequest(t, srv, http.MethodGet, "/services?service=web", "", authHeader())
+	var got []api.Service
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || len(got) != 1 || got[0].LastJob == nil || !got[0].LastJob.HasContainerLog {
+		t.Errorf("filtered read %s: %v", w.Body.String(), err)
+	}
+
+	addDeployJob(t, store, "j-v3", appRepo+":v3", compose, "web", db.StatusSuccess, base.Add(2*time.Minute))
+	// The cached listing may be up to 2 s old, so read it filtered.
+	w = doRequest(t, srv, http.MethodGet, "/services?service=web", "", authHeader())
+	got = nil
+	if err := json.Unmarshal(w.Body.Bytes(), &got); err != nil || got[0].LastJob.Failure != nil || got[0].LastJob.HasContainerLog {
+		t.Errorf("a successful job has neither: %s", w.Body.String())
+	}
+}
+
 func TestServices_StateIsTheWorstReplica(t *testing.T) {
 	cases := []struct {
 		name   string
