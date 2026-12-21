@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'The metrics, trace and log exports no longer fail when the collector has closed an idle connection: the export is sent again on a new one.'
-time: 2026-12-21T16:21:49.062615+01:00

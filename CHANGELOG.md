@@ -2,6 +2,11 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.28.4 - 2026-12-21
+
+### Fixed
+
+* The metrics, trace and log exports no longer fail when the collector has closed an idle connection: the export is sent again on a new one.
 ## 1.28.3 - 2026-12-20
 
 ### Changed
