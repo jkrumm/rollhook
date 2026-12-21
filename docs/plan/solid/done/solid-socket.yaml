@@ -1,7 +1,9 @@
 title: "No DOCKER_GID: the server finds the socket group itself and still runs unprivileged"
 prio: 60
 after: ["solid-image"]
-seat: {role: lead, moveUp: true}
+seat: { role: lead, moveUp: true }
+issue: 9180
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-21, on running as root to drop DOCKER_GID: "Isnt 1 a security thread". So the server stays non-root and the variable goes another way. Today a wrong or missing DOCKER_GID is a first-run failure: /ready answers 503.

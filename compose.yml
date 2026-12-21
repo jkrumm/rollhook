@@ -4,7 +4,7 @@
 # 2. Point the DNS name in ROLLHOOK_HOST at the server
 # 3. Run: docker compose up -d
 #
-# Your apps live in their own compose files below COMPOSE_DIR and join the "proxy" network.
+# Your apps live in their own compose files below /srv/rollhook/apps and join the "proxy" network.
 # Supported reverse proxies: Traefik (used here), HAProxy, Nginx (nginx-proxy).
 # Caddy requires the caddy-docker-proxy community plugin.
 
@@ -42,21 +42,17 @@ services:
       DATA_DIR: /data
       # Where RollHook finds an app that has no container at all yet, so the first deploy needs no manual
       # `docker compose up`: the compose files in this directory and one level below. Mounted below at the same path.
-      ROLLHOOK_APPS_DIR: ${COMPOSE_DIR}
-    # RollHook runs as a non-root user. Add the group that owns the Docker socket, or the
-    # socket is unreadable and /ready returns 503. Set DOCKER_GID in your .env:
-    #   echo "DOCKER_GID=$(stat -c %g /var/run/docker.sock)" >> .env
-    # Alternative: docker-socket-proxy — set DOCKER_HOST=tcp://<proxy>:2375, drop the
-    # socket mount and this group_add.
-    group_add:
-      - '${DOCKER_GID:?set DOCKER_GID to the group id of /var/run/docker.sock}'
+      ROLLHOOK_APPS_DIR: /srv/rollhook/apps
+    # No user: and no group_add: the image starts as root, the server reads the group of the Docker socket, takes it
+    # as its only extra group and runs as uid 999 from then on (/proc/1/status shows it). Alternative:
+    # docker-socket-proxy — set DOCKER_HOST=tcp://<proxy>:2375 and drop the socket mount; the server still drops to 999.
     volumes:
       # RollHook needs read-write socket access to manage container lifecycle.
       # To limit socket exposure, replace with: github.com/Tecnativa/docker-socket-proxy
       - /var/run/docker.sock:/var/run/docker.sock
       # RollHook runs `docker compose up --scale` during deploys — your apps' compose files
       # must be readable inside the container at the same path as on the host.
-      - ${COMPOSE_DIR}:${COMPOSE_DIR}:ro
+      - /srv/rollhook/apps:/srv/rollhook/apps:ro
       - rollhook-data:/data
     # Required: RollHook's shutdown is sized to it (the constants of internal/server/server.go add up to
     # under 180 s). A longer grace period is harmless; a shorter one SIGKILLs a rollout in the middle and

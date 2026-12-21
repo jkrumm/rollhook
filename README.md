@@ -19,13 +19,11 @@ cat > .env <<EOF
 ROLLHOOK_HOST=rollhook.example.com
 ROLLHOOK_SECRET=$(openssl rand -hex 32)
 ACME_EMAIL=you@example.com
-COMPOSE_DIR=$PWD
-DOCKER_GID=$(stat -c %g /var/run/docker.sock)
 EOF
 docker compose up -d
 ```
 
-**2. Describe your app** in `$COMPOSE_DIR/my-api/compose.yml`. RollHook reads it for the first deploy, so no container needs to be started by hand:
+**2. Describe your app** in `/srv/rollhook/apps/my-api/compose.yml` (the directory `compose.yml` mounts and RollHook reads). RollHook reads it for the first deploy, so no container needs to be started by hand:
 
 ```yaml
 services:

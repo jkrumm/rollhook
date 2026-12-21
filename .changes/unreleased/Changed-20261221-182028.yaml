@@ -1,0 +1,3 @@
+kind: Changed
+body: The server image starts as root and rollhook serve reads the group of the Docker socket itself, then runs as uid 999, so compose.yml needs no group_add and no DOCKER_GID, and its apps directory is /srv/rollhook/apps.
+time: 2026-12-21T18:20:28.652284+01:00

@@ -27,6 +27,10 @@ const (
 // Run starts RollHook from its environment and serves until SIGINT or SIGTERM, then returns
 // once the shutdown is complete. Only a failure to start, or of the listener, is an error.
 func Run(ctx context.Context) error {
+	// Before anything is opened: a file or a socket opened as root would stay readable by root alone.
+	if err := dropPrivileges(); err != nil {
+		return err
+	}
 	secret, err := config.Secret()
 	if err != nil {
 		return err

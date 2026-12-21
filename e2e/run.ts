@@ -34,6 +34,7 @@ const FILE_SECONDS: Record<string, number> = {
   'tests/services.test.ts': 20,
   'tests/cli.test.ts': 20,
   'tests/telemetry.test.ts': 6,
+  'tests/socket.test.ts': 12,
 }
 const DEFAULT_SECONDS = 10
 // zero-downtime.test.ts measures dropped requests against the default drain window, so its stack keeps the default.
@@ -85,7 +86,7 @@ function buildServerImage(image: string): void {
 
 // A daemon in a VM (Colima, Docker Desktop) mounts a path it does not share as an empty directory instead of
 // failing, so the stack's containers would start without their files.
-// The server image holds no shell and no coreutils, so the two probes below run in a small throw-away image.
+// The server image holds no shell and no coreutils, so the probe below runs in a small throw-away image.
 const PROBE_IMAGE = 'alpine:3.24'
 
 function assertCheckoutVisibleToDocker(): void {
@@ -113,29 +114,6 @@ function assertCheckoutVisibleToDocker(): void {
       { cause: err },
     )
   }
-}
-
-// Group that owns the Docker socket as seen from inside a container. Asking a container (instead of stat-ing the
-// host path) gives the right answer on Linux and on Docker Desktop. Returns an env that runs RollHook as its non-root
-// user with that group, or root when the gid cannot be resolved.
-function resolveSocketEnv(): Record<string, string> {
-  try {
-    const gid = docker([
-      'run',
-      '--rm',
-      '--entrypoint',
-      'stat',
-      '-v',
-      '/var/run/docker.sock:/var/run/docker.sock',
-      PROBE_IMAGE,
-      '-c',
-      '%g',
-      '/var/run/docker.sock',
-    ]).trim()
-    if (/^\d+$/.test(gid)) return { DOCKER_GID: gid }
-  } catch {}
-  console.warn('Could not resolve the Docker socket gid; running RollHook as root in E2E')
-  return { E2E_USER: 'root' }
 }
 
 // The three hello-world images are built once, under the first stack's repository name and tagged for the others:
@@ -189,12 +167,7 @@ function prefixLines(
   })
 }
 
-function runVitest(
-  stack: StackConfig,
-  label: string,
-  files: string[],
-  env: Record<string, string>,
-): Promise<number> {
+function runVitest(stack: StackConfig, label: string, files: string[]): Promise<number> {
   const junitDir = process.env.FACTORY_JUNIT_DIR
   const junit = junitDir
     ? [
@@ -206,7 +179,7 @@ function runVitest(
   return new Promise((resolve) => {
     const child = spawn('bun', ['run', 'vitest', 'run', ...files, ...junit], {
       cwd: E2E_DIR,
-      env: { ...process.env, ...env, E2E_STACK_CONFIG: JSON.stringify(stack) },
+      env: { ...process.env, E2E_STACK_CONFIG: JSON.stringify(stack) },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     children.push(child)
@@ -244,7 +217,6 @@ async function main(): Promise<number> {
 
   buildServerImage(serverImage)
   assertCheckoutVisibleToDocker()
-  const socketEnv = resolveSocketEnv()
   await buildHelloImages(ids)
 
   const stacks: StackConfig[] = []
@@ -265,9 +237,7 @@ async function main(): Promise<number> {
   )
   console.log(`Images ready in ${Math.round((Date.now() - started) / 1000)} s`)
 
-  const codes = await Promise.all(
-    stacks.map((s, i) => runVitest(s, letters[i]!, groups[i]!, socketEnv)),
-  )
+  const codes = await Promise.all(stacks.map((s, i) => runVitest(s, letters[i]!, groups[i]!)))
   console.log(`E2E finished in ${Math.round((Date.now() - started) / 1000)} s`)
   return codes.find((c) => c !== 0) ?? 0
 }

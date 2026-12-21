@@ -73,8 +73,9 @@ FROM scratch AS runner
 COPY --from=rootfs /rootfs/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
 COPY --from=rootfs /rootfs/bin/docker-compose /usr/local/bin/docker-compose
 COPY --from=go-builder /rollhook /usr/local/bin/rollhook
-# uid and gid are 999: hosts give that gid read access to their .env files. A directory is created owned by it, so a
-# named volume mounted at /data inherits that ownership on first use; the compose stack mounts its volume there.
+# uid and gid 999 are the user the server drops to (internal/server/privdrop.go): hosts give that gid read access to their
+# .env files. A directory is created owned by it, so a named volume mounted at /data inherits that ownership on first use;
+# the compose stack mounts its volume there.
 # /data holds the SQLite DB, job logs and the receiver's blob cache; /tmp is for Compose and the rollout's env file.
 COPY --from=rootfs --chown=999:999 /rootfs/data /data
 COPY --from=rootfs --chown=999:999 /rootfs/tmp /tmp
@@ -101,5 +102,8 @@ HEALTHCHECK --interval=10s --timeout=5s --start-period=15s --retries=5 \
 
 WORKDIR /app
 EXPOSE 7700
-USER 999:999
+# The image starts as root for one thing: "rollhook serve" reads the group of the Docker socket, sets it as its only
+# supplementary group, switches to 999:999 and only then opens anything. A compose file that sets user: runs as that user
+# and the server changes nothing.
+USER 0:0
 CMD ["/usr/local/bin/rollhook", "serve"]
