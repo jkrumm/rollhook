@@ -6,6 +6,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/jkrumm/rollhook/internal/token"
 )
 
 // authResult is the outcome of checking a request's credentials.
@@ -49,14 +51,14 @@ func (rc *Receiver) authenticate(r *http.Request, repository string) authResult 
 	if subtle.ConstantTimeCompare([]byte(cred), []byte(rc.secret)) == 1 {
 		return authOK
 	}
-	bound, expiry, ok := parseToken(rc.secret, cred)
-	if !ok || rc.now().After(expiry) {
+	claims, ok := token.Parse(rc.secret, token.Registry, cred, rc.now())
+	if !ok {
 		return authMissing
 	}
 	if repository == "" {
 		return authOK
 	}
-	if bound != repository {
+	if claims.Repo != repository {
 		return authForbidden
 	}
 	return authOK
@@ -69,6 +71,18 @@ func (rc *Receiver) host(r *http.Request) string {
 		return rc.publicHost
 	}
 	return r.Host
+}
+
+// Repository is the scope of a registry token for the repository path as it is
+// pushed to this server: the host of ROLLHOOK_URL (publicURL) or, when that is
+// unset, the host of the request (requestHost), then "/" and the path. It is the
+// repository token.Mint takes for a Registry token.
+func Repository(publicURL, requestHost, path string) string {
+	host := hostOfURL(publicURL)
+	if host == "" {
+		host = requestHost
+	}
+	return host + "/" + path
 }
 
 // hostOfURL returns the host (with port) of a base URL, or "" when there is none.

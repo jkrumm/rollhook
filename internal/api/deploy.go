@@ -9,14 +9,13 @@ import (
 	"time"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/jkrumm/rollhook/internal/accesstoken"
 	"github.com/jkrumm/rollhook/internal/db"
-	"github.com/jkrumm/rollhook/internal/deploytoken"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 	jobspkg "github.com/jkrumm/rollhook/internal/jobs"
 	"github.com/jkrumm/rollhook/internal/jobs/steps"
 	oidcpkg "github.com/jkrumm/rollhook/internal/oidc"
 	"github.com/jkrumm/rollhook/internal/state"
+	"github.com/jkrumm/rollhook/internal/token"
 )
 
 type DeployInput struct {
@@ -104,7 +103,7 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 		// must already be there, and the job does not pull, so a registry cannot
 		// substitute other content under the tag.
 		var imageProblem *steps.Problem
-		if claims, ok := accesstoken.ClaimsFromContext(ctx); ok && claims.Scope == accesstoken.Operate {
+		if claims, ok := token.AccessFromContext(ctx); ok && claims.Scope == token.Operate {
 			if _, err := cli.InspectImage(ctx, input.Body.ImageTag); err != nil {
 				if !errors.Is(err, dockerpkg.ErrNotFound) {
 					return nil, discoverError(cli, err)
@@ -121,7 +120,7 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 		// Deploy-token callers (minted by POST /auth/token) may only deploy the
 		// exact image repository — registry host included — to the service the
 		// token was issued for.
-		if scope, scoped := deploytoken.ScopeFromContext(ctx); scoped {
+		if scope, scoped := token.DeployFromContext(ctx); scoped {
 			if repo := steps.ExtractImageName(input.Body.ImageTag); repo != scope.Repo {
 				return nil, huma.NewError(http.StatusForbidden, fmt.Sprintf("deploy token is scoped to repository %q, not %q", scope.Repo, repo))
 			}

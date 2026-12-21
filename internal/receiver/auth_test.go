@@ -6,7 +6,19 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/jkrumm/rollhook/internal/token"
 )
+
+// registryToken mints a push credential for repo that expires at expiry.
+func registryToken(secret, repo string, expiry time.Time) string {
+	return token.Mint(secret, token.Registry, token.Claims{Repo: repo}, time.Until(expiry))
+}
+
+// freshRegistryToken mints a push credential valid for its full lifetime.
+func freshRegistryToken(secret, repo string) string {
+	return token.Mint(secret, token.Registry, token.Claims{Repo: repo}, token.RegistryTTL)
+}
 
 func TestPingNeedsCredentials(t *testing.T) {
 	env := newEnv(t)
@@ -41,7 +53,7 @@ func TestBearerAndBasicAreAccepted(t *testing.T) {
 func TestScopedTokenIsBoundToHostAndRepository(t *testing.T) {
 	env := newEnv(t)
 	c := env.client(t)
-	tok := MintRegistryToken(testSecret, "good.example/team/app")
+	tok := freshRegistryToken(testSecret, "good.example/team/app")
 
 	// The request's Host is the token's host: allowed for its repository only.
 	scoped := c.with(tok, "good.example")
@@ -60,13 +72,13 @@ func TestScopedTokenIsBoundToHostAndRepository(t *testing.T) {
 func TestPublicURLHostWinsOverTheHostHeader(t *testing.T) {
 	env := newEnv(t, func(cfg *Config) { cfg.PublicURL = "https://good.example:8443/" })
 	c := env.client(t)
-	tok := MintRegistryToken(testSecret, "good.example:8443/team/app")
+	tok := freshRegistryToken(testSecret, "good.example:8443/team/app")
 
 	// Whatever Host a client sends, the reference is named under the configured host.
 	for _, host := range []string{"good.example:8443", "evil.example", ""} {
 		expect(t, c.with(tok, host).do("POST", "/v2/team/app/blobs/uploads/", nil), 202)
 	}
-	expect(t, c.with(MintRegistryToken(testSecret, "evil.example/team/app"), "evil.example").
+	expect(t, c.with(freshRegistryToken(testSecret, "evil.example/team/app"), "evil.example").
 		do("POST", "/v2/team/app/blobs/uploads/", nil), 403)
 }
 
@@ -75,22 +87,22 @@ func TestScopedTokenRejections(t *testing.T) {
 	c := env.client(t)
 	repo := strings.TrimPrefix(env.srv.URL, "http://") + "/app"
 
-	expired := mintToken(testSecret, repo, env.clock.Now().Add(-time.Hour))
-	other := MintRegistryToken("another-secret", repo)
+	expired := registryToken(testSecret, repo, env.clock.Now().Add(-time.Hour))
+	other := freshRegistryToken("another-secret", repo)
 	expect(t, c.with(expired, "").do("POST", "/v2/app/blobs/uploads/", nil), 401)
 	expect(t, c.with(other, "").do("POST", "/v2/app/blobs/uploads/", nil), 401)
 
 	// A token is checked against the receiver's clock, so it expires on it.
-	fresh := mintToken(testSecret, repo, env.clock.Now())
+	fresh := registryToken(testSecret, repo, env.clock.Now().Add(token.RegistryTTL))
 	expect(t, c.with(fresh, "").do("POST", "/v2/app/blobs/uploads/", nil), 202)
-	env.clock.Advance(registryTokenTTL + time.Minute)
+	env.clock.Advance(token.RegistryTTL + time.Minute)
 	expect(t, c.with(fresh, "").do("POST", "/v2/app/blobs/uploads/", nil), 401)
 }
 
 func TestScopedTokenIsNotAcceptedOffRoute(t *testing.T) {
 	env := newEnv(t)
 	c := env.client(t)
-	tok := MintRegistryToken(testSecret, "good.example/app")
+	tok := freshRegistryToken(testSecret, "good.example/app")
 	expect(t, c.with(tok, "good.example").do("GET", "/v2/_catalog", nil), 403)
 	expect(t, c.do("GET", "/v2/_catalog", nil), 404)
 }

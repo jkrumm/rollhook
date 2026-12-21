@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jkrumm/rollhook/internal/accesstoken"
 	"github.com/jkrumm/rollhook/internal/db"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 	"github.com/jkrumm/rollhook/internal/docker/dockertest"
+	"github.com/jkrumm/rollhook/internal/token"
 )
 
 // rollbackFixture is a service "web" that runs v2 after deploys of v0, v1 and v2,
@@ -151,7 +151,7 @@ func TestRollback_Tokens(t *testing.T) {
 	srv, store, _ := rollbackFixture(t)
 	before := jobCount(t, store)
 
-	postRollback(t, srv, `{"service":"web"}`, accessHeader(accesstoken.Read), http.StatusForbidden)
+	postRollback(t, srv, `{"service":"web"}`, accessHeader(token.Read), http.StatusForbidden)
 	if jobCount(t, store) != before {
 		t.Errorf("a read token created a job")
 	}
@@ -159,7 +159,7 @@ func TestRollback_Tokens(t *testing.T) {
 	postRollback(t, srv, `{"service":"web"}`, "Bearer rhd_forged", http.StatusForbidden)
 	postRollback(t, srv, `{"service":"web"}`, "", http.StatusUnauthorized)
 
-	out, _ := postRollback(t, srv, `{"service":"web"}`, accessHeader(accesstoken.Operate), http.StatusOK)
+	out, _ := postRollback(t, srv, `{"service":"web"}`, accessHeader(token.Operate), http.StatusOK)
 	if out.ImageTag != appRepo+":v1" {
 		t.Errorf("operate token rollback deployed %q", out.ImageTag)
 	}
@@ -277,7 +277,7 @@ func TestDryRun_OperateTokenNeedsTheImageOnTheHost(t *testing.T) {
 	compose := writeHealthyCompose(t, "web")
 	cli.AddContainer(composeContainer("aaaaaaaaaaaaaaaa", "shop", "web", compose, appRepo+":v1", "sha256:img-v1", "running", 200, nil))
 
-	out, raw := dryRun(t, srv, accessHeader(accesstoken.Operate))
+	out, raw := dryRun(t, srv, accessHeader(token.Operate))
 	if out.OK == nil || *out.OK || len(out.Problems) != 1 || out.Problems[0].Kind != "image_not_on_host" {
 		t.Errorf("unexpected dry run: %s", raw)
 	}

@@ -178,7 +178,7 @@ func routes(p Params, exec *jobs.Executor, rc *receiver.Receiver) http.Handler {
 	api.RegisterServices(humaAPI, p.Docker, p.Store, cfg.AppsDir)
 
 	// The SSE log stream is registered on Chi to bypass huma's response wrapping.
-	r.With(middleware.RequireAuthAllowScoped(p.Secret, "stream-job-logs")).
+	r.With(middleware.ChiAuth(p.Secret, p.OIDC, "stream-job-logs")).
 		Get("/jobs/{id}/logs", api.StreamLogsHandler(p.Store, cfg.DataDir, exec.Logs()))
 
 	// OCI distribution routes: the push receiver loads a pushed image straight into Docker.

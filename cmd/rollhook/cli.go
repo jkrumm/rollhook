@@ -12,9 +12,9 @@ import (
 	"syscall"
 	"unicode"
 
-	"github.com/jkrumm/rollhook/internal/accesstoken"
 	"github.com/jkrumm/rollhook/internal/cli"
 	"github.com/jkrumm/rollhook/internal/config"
+	"github.com/jkrumm/rollhook/internal/token"
 )
 
 const maxNameLen = 64
@@ -76,7 +76,7 @@ func runToken(args []string, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "unexpected argument %q\n", fs.Arg(0))
 		return 2
 	}
-	scope, ok := accesstoken.ParseScope(*scopeFlag)
+	scope, ok := token.ParseScope(*scopeFlag)
 	if !ok {
 		fmt.Fprintf(stderr, "--scope must be read or operate, got %q\n", *scopeFlag)
 		return 2
@@ -91,10 +91,10 @@ func runToken(args []string, stdout, stderr io.Writer) int {
 		return 1
 	}
 
-	token := accesstoken.Mint(secret, accesstoken.Claims{Scope: scope, Name: *name})
-	fmt.Fprintf(stdout, "%s\n", token)
+	minted := token.Mint(secret, token.Access, token.Claims{Scope: scope, Name: *name}, 0)
+	fmt.Fprintf(stdout, "%s\n", minted)
 	if url := strings.TrimRight(os.Getenv("ROLLHOOK_URL"), "/"); url != "" {
-		fmt.Fprintf(stderr, "%s/#token=%s\n", url, token)
+		fmt.Fprintf(stderr, "%s/#token=%s\n", url, minted)
 	}
 	return 0
 }

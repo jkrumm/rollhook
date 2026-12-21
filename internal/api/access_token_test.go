@@ -12,7 +12,6 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/danielgtaylor/huma/v2/adapters/humachi"
 	"github.com/go-chi/chi/v5"
-	"github.com/jkrumm/rollhook/internal/accesstoken"
 	"github.com/jkrumm/rollhook/internal/api"
 	"github.com/jkrumm/rollhook/internal/config"
 	"github.com/jkrumm/rollhook/internal/db"
@@ -21,6 +20,7 @@ import (
 	"github.com/jkrumm/rollhook/internal/jobs"
 	"github.com/jkrumm/rollhook/internal/middleware"
 	"github.com/jkrumm/rollhook/internal/receiver"
+	"github.com/jkrumm/rollhook/internal/token"
 )
 
 // fullServer wires every route that takes a bearer token the way cmd/rollhook
@@ -63,7 +63,7 @@ func fullServerApps(t *testing.T, appsDir string) (http.Handler, *db.Store, *doc
 	api.RegisterAuthToken(humaAPI, testSecret, "", cli, appsDir)
 	api.RegisterJobsAPI(humaAPI, store, dataDir)
 	api.RegisterServices(humaAPI, cli, store, appsDir)
-	r.With(middleware.RequireAuthAllowScoped(testSecret, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir, exec.Logs()))
+	r.With(middleware.ChiAuth(testSecret, nil, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir, exec.Logs()))
 	rc, err := receiver.New(receiver.Config{Dir: t.TempDir(), Secret: testSecret, Loader: cli})
 	if err != nil {
 		t.Fatalf("receiver: %v", err)
@@ -73,8 +73,8 @@ func fullServerApps(t *testing.T, appsDir string) (http.Handler, *db.Store, *doc
 	return r, store, cli
 }
 
-func accessHeader(scope accesstoken.Scope) string {
-	return "Bearer " + accesstoken.Mint(testSecret, accesstoken.Claims{Scope: scope, Name: "test"})
+func accessHeader(scope token.Scope) string {
+	return "Bearer " + token.Mint(testSecret, token.Access, token.Claims{Scope: scope, Name: "test"}, 0)
 }
 
 // Every route, every scope: what a token may do and what it is refused, 403
@@ -102,9 +102,9 @@ func TestAccessTokens_EveryRouteEveryScope(t *testing.T) {
 	}
 	for _, rt := range routes {
 		for _, c := range []struct {
-			scope accesstoken.Scope
+			scope token.Scope
 			want  int
-		}{{accesstoken.Read, rt.read}, {accesstoken.Operate, rt.operate}} {
+		}{{token.Read, rt.read}, {token.Operate, rt.operate}} {
 			w := doRequest(t, srv, rt.method, rt.path, rt.body, accessHeader(c.scope))
 			if c.want == 0 {
 				if w.Code != http.StatusOK {
@@ -122,7 +122,7 @@ func TestAccessTokens_EveryRouteEveryScope(t *testing.T) {
 func TestAccessTokens_ForgedOrMissingAreRefused(t *testing.T) {
 	srv, store, _ := fullServer(t)
 	insertJob(t, store, "job-1", "ghcr.io/org/myapp:v1")
-	forged := "Bearer " + accesstoken.Mint("not-the-secret", accesstoken.Claims{Scope: accesstoken.Operate})
+	forged := "Bearer " + token.Mint("not-the-secret", token.Access, token.Claims{Scope: token.Operate}, 0)
 
 	for _, path := range []string{"/services", "/jobs", "/jobs/job-1", "/jobs/job-1/logs"} {
 		if w := doRequest(t, srv, http.MethodGet, path, "", forged); w.Code != http.StatusForbidden {
@@ -138,9 +138,9 @@ func TestAccessTokens_ForgedOrMissingAreRefused(t *testing.T) {
 // docker login.
 func TestAccessTokens_NoRegistryAccess(t *testing.T) {
 	srv, _, _ := fullServer(t)
-	token := strings.TrimPrefix(accessHeader(accesstoken.Operate), "Bearer ")
-	basic := "Basic " + btoa("rollhook:"+token)
-	for _, auth := range []string{"Bearer " + token, basic} {
+	bearer := strings.TrimPrefix(accessHeader(token.Operate), "Bearer ")
+	basic := "Basic " + btoa("rollhook:"+bearer)
+	for _, auth := range []string{"Bearer " + bearer, basic} {
 		for _, path := range []string{"/v2/", "/v2/org/myapp/blobs/uploads/"} {
 			if w := doRequest(t, srv, http.MethodGet, path, "", auth); w.Code != http.StatusUnauthorized {
 				t.Errorf("%.12s on %s: expected 401, got %d", auth, path, w.Code)
@@ -153,7 +153,7 @@ func TestAccessTokens_OperateDeploysOnlyWhatIsOnTheHost(t *testing.T) {
 	srv, store, cli := fullServer(t)
 	body := `{"image_tag":"ghcr.io/org/myapp:v2"}`
 
-	w := doRequest(t, srv, http.MethodPost, "/deploy?async=true", body, accessHeader(accesstoken.Operate))
+	w := doRequest(t, srv, http.MethodPost, "/deploy?async=true", body, accessHeader(token.Operate))
 	if w.Code != http.StatusConflict {
 		t.Fatalf("image not on the host: expected 409, got %d: %s", w.Code, w.Body.String())
 	}
@@ -162,7 +162,7 @@ func TestAccessTokens_OperateDeploysOnlyWhatIsOnTheHost(t *testing.T) {
 	}
 
 	cli.AddImage(dockerpkg.Image{ID: "sha256:aaa", RepoTags: []string{"ghcr.io/org/myapp:v2"}})
-	w = doRequest(t, srv, http.MethodPost, "/deploy?async=true", body, accessHeader(accesstoken.Operate))
+	w = doRequest(t, srv, http.MethodPost, "/deploy?async=true", body, accessHeader(token.Operate))
 	if w.Code != http.StatusOK {
 		t.Fatalf("image on the host: expected 200, got %d: %s", w.Code, w.Body.String())
 	}
@@ -178,7 +178,7 @@ func TestAccessTokens_OperateDeploysOnlyWhatIsOnTheHost(t *testing.T) {
 func TestAccessTokens_ReadTokenCannotDeploy(t *testing.T) {
 	srv, store, cli := fullServer(t)
 	cli.AddImage(dockerpkg.Image{ID: "sha256:aaa", RepoTags: []string{"ghcr.io/org/myapp:v2"}})
-	w := doRequest(t, srv, http.MethodPost, "/deploy?async=true", `{"image_tag":"ghcr.io/org/myapp:v2"}`, accessHeader(accesstoken.Read))
+	w := doRequest(t, srv, http.MethodPost, "/deploy?async=true", `{"image_tag":"ghcr.io/org/myapp:v2"}`, accessHeader(token.Read))
 	if w.Code != http.StatusForbidden {
 		t.Errorf("expected 403, got %d: %s", w.Code, w.Body.String())
 	}
@@ -199,9 +199,9 @@ func TestAccessTokens_UnlistedRouteIsDenied(t *testing.T) {
 		OperationID: "get-unlisted", Method: http.MethodGet, Path: "/unlisted",
 		Security: []map[string][]string{{"bearer": {}}},
 	}, func(context.Context, *struct{}) (*struct{}, error) { return &struct{}{}, nil })
-	r.With(middleware.RequireAuthAllowScoped(testSecret, "get-unlisted")).Get("/unlisted-chi", func(w http.ResponseWriter, _ *http.Request) {})
+	r.With(middleware.ChiAuth(testSecret, nil, "get-unlisted")).Get("/unlisted-chi", func(w http.ResponseWriter, _ *http.Request) {})
 
-	for _, scope := range []accesstoken.Scope{accesstoken.Read, accesstoken.Operate} {
+	for _, scope := range []token.Scope{token.Read, token.Operate} {
 		for _, path := range []string{"/unlisted", "/unlisted-chi"} {
 			if w := doRequest(t, r, http.MethodGet, path, "", accessHeader(scope)); w.Code != http.StatusForbidden {
 				t.Errorf("%s token on %s: expected 403, got %d", scope, path, w.Code)
