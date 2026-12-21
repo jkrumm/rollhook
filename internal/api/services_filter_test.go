@@ -151,12 +151,14 @@ func TestServices_FinishedJobClearsTheCache(t *testing.T) {
 		}
 		time.Sleep(10 * time.Millisecond)
 	}
-	// The job's status is stored just before the cache is cleared.
+	// The job's status is stored just before the cache is cleared. The cache TTL is 2 s,
+	// so the listing must be fresh within 500 ms: only the clear can make it so.
+	clearBy := time.Now().Add(500 * time.Millisecond)
 	for {
 		if got := getServices(t, srv, authHeader()); len(got[0].Replicas) == 2 {
 			return
 		}
-		if time.Now().After(deadline) {
+		if time.Now().After(clearBy) {
 			t.Fatal("a finished job did not clear the cached listing")
 		}
 		time.Sleep(10 * time.Millisecond)
