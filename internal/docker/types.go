@@ -79,6 +79,9 @@ type ContainerDetail struct {
 	// HealthOutput is the output of the container's last healthcheck run; empty
 	// when it ran none.
 	HealthOutput string
+	// StopTimeout is the container's own stop grace (compose's stop_grace_period); zero when
+	// the container sets none and the daemon's default applies.
+	StopTimeout time.Duration
 }
 
 // Image is one entry of the daemon's image list.

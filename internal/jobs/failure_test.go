@@ -39,12 +39,15 @@ func stepError(t *testing.T, kind db.FailureKind) error {
 		cli := dockertest.New()
 		cli.PullErr = errors.New("manifest unknown")
 		return steps.Pull(ctx, cli, "ghcr.io/org/myapp:v1", func(string) {})
-	case db.FailureComposeUpFailed, db.FailureUnhealthy, db.FailureHealthTimeout, db.FailureExited:
+	case db.FailureComposeUpFailed, db.FailureUnhealthy, db.FailureHealthTimeout, db.FailureExited, db.FailureDrainFailed:
 		return &steps.FailError{Kind: kind, Err: errors.New("rollout failed")}
 	case db.FailureDockerUnreachable:
 		return fmt.Errorf("discover: listing running containers: %w", dockerpkg.ErrDaemonUnreachable)
 	case db.FailureInterrupted:
 		return fmt.Errorf("rolling deploy failed: %w", context.Canceled)
+	case db.FailureTimeout:
+		// What a step returns when the job's deadline ended its compose call.
+		return &steps.FailError{Kind: db.FailureComposeUpFailed, Err: errors.New("docker compose up --scale failed: signal: terminated")}
 	case db.FailureInternal:
 		return errors.New("something nobody classified")
 	}
@@ -55,7 +58,18 @@ func stepError(t *testing.T, kind db.FailureKind) error {
 var allFailureKinds = []db.FailureKind{
 	db.FailureServiceNotFound, db.FailureServiceAmbiguous, db.FailureComposeInvalid, db.FailureImageMissing,
 	db.FailurePullFailed, db.FailureComposeUpFailed, db.FailureUnhealthy, db.FailureHealthTimeout,
-	db.FailureExited, db.FailureDockerUnreachable, db.FailureInterrupted, db.FailureInternal,
+	db.FailureExited, db.FailureDockerUnreachable, db.FailureInterrupted, db.FailureTimeout, db.FailureDrainFailed, db.FailureInternal,
+}
+
+// ctxFor is the job context a step of kind failed under: a timeout is a context whose deadline ran out.
+func ctxFor(kind db.FailureKind) context.Context {
+	if kind != db.FailureTimeout {
+		return context.Background()
+	}
+	ctx, cancel := context.WithTimeoutCause(context.Background(), time.Nanosecond, errJobDeadline)
+	defer cancel()
+	<-ctx.Done()
+	return ctx
 }
 
 func TestClassify_OneCasePerKind(t *testing.T) {
@@ -65,7 +79,7 @@ func TestClassify_OneCasePerKind(t *testing.T) {
 			if err == nil {
 				t.Fatal("the step did not fail")
 			}
-			f := classify(context.Background(), "job-1", err)
+			f := classify(ctxFor(kind), "job-1", err)
 			if f.Kind != kind {
 				t.Errorf("kind = %q, want %q (error: %v)", f.Kind, kind, err)
 			}

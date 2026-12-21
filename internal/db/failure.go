@@ -22,6 +22,8 @@ const (
 	FailureExited            FailureKind = "exited"
 	FailureDockerUnreachable FailureKind = "docker_unreachable"
 	FailureInterrupted       FailureKind = "interrupted"
+	FailureTimeout           FailureKind = "timeout"
+	FailureDrainFailed       FailureKind = "drain_failed"
 	FailureInternal          FailureKind = "internal"
 )
 
@@ -40,7 +42,7 @@ type ContainerFailure struct {
 // Failure is why a job failed: a kind to branch on, the message, one sentence
 // naming the fix, and, for a rollout, the container that failed.
 type Failure struct {
-	Kind      FailureKind       `json:"kind" enum:"service_not_found,service_ambiguous,compose_invalid,image_missing,pull_failed,compose_up_failed,unhealthy,health_timeout,exited,docker_unreachable,interrupted,internal"`
+	Kind      FailureKind       `json:"kind" enum:"service_not_found,service_ambiguous,compose_invalid,image_missing,pull_failed,compose_up_failed,unhealthy,health_timeout,exited,docker_unreachable,interrupted,timeout,drain_failed,internal"`
 	Message   string            `json:"message"`
 	Hint      string            `json:"hint" doc:"One sentence naming the fix"`
 	Container *ContainerFailure `json:"container,omitempty"`

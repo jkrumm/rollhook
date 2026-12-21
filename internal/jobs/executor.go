@@ -41,6 +41,16 @@ type Executor struct {
 	notify func(context.Context, notifier.Config, db.Job)
 	// rollout overrides steps.Rollout, which runs docker compose; nil means the real one.
 	rollout rolloutFunc
+	// timeout overrides the job deadline, cfg.SyncTimeout(); tests shrink it.
+	timeout time.Duration
+}
+
+// deadline is how long one job may run, from the moment it starts.
+func (e *Executor) deadline() time.Duration {
+	if e.timeout > 0 {
+		return e.timeout
+	}
+	return e.cfg.SyncTimeout()
 }
 
 // NewExecutor creates an Executor with a started internal queue.
@@ -176,17 +186,25 @@ func (e *Executor) run(ctx context.Context, job db.Job, parent trace.SpanContext
 		slog.Error("set job running failed", "job", job.ID, "err", err)
 	}
 
+	// One deadline over the whole job: a Docker call that never returns must not hold the
+	// single worker, and every job queued behind it, for ever.
+	jobCtx, cancelDeadline := context.WithTimeoutCause(ctx, e.deadline(), errJobDeadline)
+	defer cancelDeadline()
+
 	finalStatus := db.StatusSuccess
 	var finalErr *string
 	var failure *db.Failure
-	if err := e.execute(ctx, job, log); err != nil {
+	if err := e.execute(jobCtx, job, log); err != nil {
 		finalStatus = db.StatusFailed
 		msg := err.Error()
-		if ctx.Err() != nil {
+		failure = classify(jobCtx, job.ID, err)
+		switch {
+		case failure.Kind == db.FailureTimeout:
+			msg = fmt.Sprintf("timeout: the job ran past its deadline of %s: %s", e.deadline(), msg)
+		case ctx.Err() != nil:
 			msg = "interrupted: server shut down while the job was running: " + msg
 		}
 		finalErr = &msg
-		failure = classify(ctx, job.ID, err)
 		log(fmt.Sprintf("[executor] ERROR: %s", msg))
 		log(fmt.Sprintf("[executor] FAILED (%s): %s", failure.Kind, failure.Hint))
 	} else {

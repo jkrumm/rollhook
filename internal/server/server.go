@@ -34,16 +34,21 @@ import (
 
 // The shutdown fits the reference stack's `stop_grace_period: 3m` (compose.yml): Docker
 // SIGKILLs the process when it runs past that, and a kill in the middle of a rollout
-// leaves the old and the new containers running. 3 + 140 + 20 + 10 + 5 = 178 s of 180 s.
+// leaves the old and the new containers running. 3 + 120 + 40 + 10 + 5 = 178 s of 180 s.
+// These constants are the one place the budget is written down; TestShutdownFitsTheGracePeriod
+// holds their sum under the grace period.
 const (
 	// shutdownProxyWait is how long the proxy gets to see /health turn 503 and stop routing here.
 	shutdownProxyWait = 3 * time.Second
 	// shutdownDrain is how long the running deploy and the queued ones, and the uploads in flight,
 	// get to finish. New uploads and new jobs are refused (503, Retry-After) from its start.
-	shutdownDrain = 140 * time.Second
+	shutdownDrain = 120 * time.Second
 	// shutdownCancelWait is how long the rollout gets to clean up after it was cancelled: it stops its new
-	// containers in parallel, so Docker's 10 s stop grace, not the replica count, sets the time it needs.
-	shutdownCancelWait = 20 * time.Second
+	// containers, or the old ones of a drain it is in, in parallel, so one container's stop (the
+	// rollout's 30 s plus its stop grace), not the replica count, sets the time it needs. 40 s is
+	// that for the daemon's default 10 s stop grace: a service with a longer stop_grace_period can
+	// outlast it, and a drain still running when the process exits leaves its old replicas up.
+	shutdownCancelWait = 40 * time.Second
 	// shutdownHTTP is how long the HTTP server gets to finish its open responses.
 	shutdownHTTP = 10 * time.Second
 	// shutdownTelemetry is how long the exporters get to flush the last spans, metrics and logs.

@@ -24,6 +24,10 @@ type Fake struct {
 	LogsErr  error // returned by ContainerLogs
 	LogsHang bool  // ContainerLogs blocks until its context ends
 
+	// OnStop, when set, runs inside StopContainer before the stop is recorded; its error is
+	// StopContainer's. A test blocks, counts or fails a stop with it.
+	OnStop func(ctx context.Context, id string) error
+
 	// InspectErrs maps a container ID to the error InspectContainer returns for it.
 	InspectErrs map[string]error
 
@@ -35,6 +39,7 @@ type Fake struct {
 	logs          map[string]string
 	images        []docker.Image
 	stopped       []string
+	stopTimeouts  map[string]time.Duration
 	removed       []string
 	removedImages []string
 }
@@ -82,6 +87,16 @@ func (f *Fake) SetConfigImage(id, ref string) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.configImages[id] = ref
+}
+
+// SetStopTimeout sets the stop grace an inspect of id reports.
+func (f *Fake) SetStopTimeout(id string, d time.Duration) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.stopTimeouts == nil {
+		f.stopTimeouts = map[string]time.Duration{}
+	}
+	f.stopTimeouts[id] = d
 }
 
 // SetLogs sets the output ContainerLogs returns for id.
@@ -162,7 +177,7 @@ func (f *Fake) InspectContainer(_ context.Context, id string) (docker.ContainerD
 	if !ok {
 		status = "starting"
 	}
-	detail := docker.ContainerDetail{ID: id, Health: status, Image: f.configImages[id]}
+	detail := docker.ContainerDetail{ID: id, Health: status, Image: f.configImages[id], StopTimeout: f.stopTimeouts[id]}
 	if set, ok := f.details[id]; ok {
 		detail.State, detail.ExitCode, detail.HealthOutput = set.State, set.ExitCode, set.HealthOutput
 	}
@@ -196,7 +211,12 @@ func (f *Fake) ContainerLogs(ctx context.Context, id string, tail int) ([]byte, 
 	return []byte(strings.Join(lines, "")), nil
 }
 
-func (f *Fake) StopContainer(_ context.Context, id string) error {
+func (f *Fake) StopContainer(ctx context.Context, id string) error {
+	if f.OnStop != nil {
+		if err := f.OnStop(ctx, id); err != nil {
+			return err
+		}
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.stopped = append(f.stopped, id)

@@ -87,7 +87,7 @@ services:
       - '${DOCKER_GID:-0}'
     labels:
       rollhook.e2e.stack: ${E2E_STACK}
-    # Mirror production: the shutdown budget (cmd/rollhook/main.go) is sized to this.
+    # Mirror production: the shutdown budget (internal/server/server.go) is sized to this.
     stop_grace_period: 3m
     ports:
       - '${E2E_ROLLHOOK_PORT}:7700'

@@ -21,5 +21,7 @@ export const FailureKind = {
   exited: 'exited',
   docker_unreachable: 'docker_unreachable',
   interrupted: 'interrupted',
+  timeout: 'timeout',
+  drain_failed: 'drain_failed',
   internal: 'internal',
 } as const;
