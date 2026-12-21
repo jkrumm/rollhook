@@ -51,7 +51,7 @@ Interactive docs at `/openapi` on your running instance. Key routes:
 | `GET`  | `/services/{project}/{service}/logs` | bearer | What the running replicas print: `?tail=N` lines of each (default 200, at most 10000), 64 KB per replica at most (`truncated` says so). The output is the app's own: read or operate token or the secret, never a deploy token |
 | `GET`  | `/jobs/{id}`      | bearer       | Job status + metadata; `{id}` may be a prefix of 4 or more characters (409 names both when two match) |
 | `GET`  | `/jobs/{id}/logs` | bearer       | SSE log stream                                                        |
-| `GET`  | `/jobs`           | bearer       | History (`?app=&service=&status=&limit=`, at most 200, default 50; `app` is the image name, `service` the Compose service)             |
+| `GET`  | `/jobs`           | bearer       | History (`?app=&service=&compose_path=&status=&limit=`, at most 200, default 50; `app` is the image name, `service` the Compose service, `compose_path` the compose file discovery recorded, which tells apart a service name two projects share)             |
 | `GET`  | `/health`         | none         | Liveness — `{ status, version }`                                      |
 | `GET`  | `/ready`          | none         | Readiness — `{ status, docker }`                                      |
 | `*`    | `/v2/*`           | bearer/basic | OCI push target (push only; other requests answer 404)                |

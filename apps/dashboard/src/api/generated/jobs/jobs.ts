@@ -55,7 +55,7 @@ export const getGetJobsUrl = (params?: GetJobsParams,) => {
 }
 
 /**
- * Returns deployment jobs ordered newest-first. Supports optional filters by app name (the image name), Compose service and status. Default limit is 50, at most 200.
+ * Returns deployment jobs ordered newest-first. Supports optional filters by app name (the image name), Compose service, compose file and status. Default limit is 50, at most 200.
  * @summary List deployment jobs
  */
 export const getJobs = async (params?: GetJobsParams, options?: Parameters<typeof customInstance>[1]): Promise<getJobsResponse> => {

@@ -994,7 +994,7 @@
     },
     "/jobs": {
       "get": {
-        "description": "Returns deployment jobs ordered newest-first. Supports optional filters by app name (the image name), Compose service and status. Default limit is 50, at most 200.",
+        "description": "Returns deployment jobs ordered newest-first. Supports optional filters by app name (the image name), Compose service, compose file and status. Default limit is 50, at most 200.",
         "operationId": "get-jobs",
         "parameters": [
           {
@@ -1014,6 +1014,16 @@
             "name": "service",
             "schema": {
               "description": "Filter by Compose service (the com.docker.compose.service label discovery recorded on the job)",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by the compose file discovery recorded on the job: with service, one service of one project",
+            "explode": false,
+            "in": "query",
+            "name": "compose_path",
+            "schema": {
+              "description": "Filter by the compose file discovery recorded on the job: with service, one service of one project",
               "type": "string"
             }
           },

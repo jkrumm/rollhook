@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"net/url"
 	"strings"
 	"testing"
 	"time"
@@ -165,6 +166,14 @@ func TestListJobs_FiltersByComposeService(t *testing.T) {
 	w = doRequest(t, srv, http.MethodGet, "/jobs?service=b&status=failed", "", authHeader())
 	if strings.TrimSpace(w.Body.String()) != "[]" {
 		t.Errorf("service=b has no failed job: %s", w.Body.String())
+	}
+	w = doRequest(t, srv, http.MethodGet, "/jobs?service=a&compose_path="+url.QueryEscape(compose), "", authHeader())
+	if err := json.Unmarshal(w.Body.Bytes(), &jobs); err != nil || len(jobs) != 1 || jobs[0].ID != "j-a-failed" {
+		t.Errorf("service=a in this compose file lists its one job, got %d: %s", len(jobs), w.Body.String())
+	}
+	w = doRequest(t, srv, http.MethodGet, "/jobs?service=a&compose_path=%2Fother.yml", "", authHeader())
+	if strings.TrimSpace(w.Body.String()) != "[]" {
+		t.Errorf("another compose file has no job of service a: %s", w.Body.String())
 	}
 	w = doRequest(t, srv, http.MethodGet, "/jobs?service=a", "", authHeader())
 	if err := json.Unmarshal(w.Body.Bytes(), &jobs); err != nil || len(jobs) != 2 {

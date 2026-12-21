@@ -12,7 +12,8 @@ const rolloutOutput = "=== container abc\nstate: exited\n--- output (last lines)
 // failedApi is a fake whose api service has a failed latest job (idB), its log, and the container output the rollout saved.
 func failedApi() *fake {
 	f := newFake()
-	f.jobs[idB].Service = sp("api")
+	f.jobs[idB].Service, f.jobs[idB].ComposePath = sp("api"), sp("/apps/shop/compose.yml")
+	f.jobs[idA].Service, f.jobs[idA].ComposePath = sp("web"), sp("/apps/shop/compose.yml")
 	f.jobs[idB].Failure = unhealthyFailure()
 	f.jobs[idB].Trigger = "deploy"
 	var lines []string
@@ -133,7 +134,7 @@ func TestWhy_NoFailedJobSaysSoAndExitsZero(t *testing.T) {
 func TestWhy_AsksOnlyForTheServicesFailedJobs(t *testing.T) {
 	f := failedApi()
 	call(t, serve(t, f), "why", "api")
-	if f.query["service"] != "api" || f.query["status"] != "failed" || f.query["limit"] != "1" {
+	if f.query["service"] != "api" || f.query["compose_path"] != "/apps/shop/compose.yml" || f.query["status"] != "failed" || f.query["limit"] != "1" {
 		t.Errorf("GET /jobs query %v", f.query)
 	}
 }
@@ -273,5 +274,24 @@ func TestJobs_ServiceFilter(t *testing.T) {
 	var got []Job
 	if err := json.Unmarshal([]byte(res.out), &got); err != nil || len(got) != 2 || f.query["service"] != "api" {
 		t.Errorf("%v %+v query=%v", err, got, f.query)
+	}
+}
+
+// A service name two projects share must not answer with the other project's failed job.
+func TestWhy_IgnoresAFailedJobOfTheSameServiceNameInAnotherProject(t *testing.T) {
+	f := failedApi()
+	f.services = append(f.services, Service{Project: "blog", Service: "api", State: "running", Replicas: []Replica{}, RollbackTo: []string{},
+		LastJob: &ServiceJob{ID: idA, Status: "success", ImageTag: "ghcr.io/acme/api:1"}})
+	f.jobs[idA].ComposePath = sp("/apps/blog/compose.yml") // blog/api's newest job succeeded; shop/api's (idB) failed
+	f.jobs[idA].Service = sp("api")
+
+	res := call(t, serve(t, f), "why", "blog/api", "--format", "json")
+	var got WhyResult
+	if err := json.Unmarshal([]byte(res.out), &got); err != nil || got.Failed || got.Job != nil {
+		t.Errorf("blog/api has no failed job: %v %s", err, res.out)
+	}
+	res = call(t, serve(t, f), "why", "shop/api", "--format", "json")
+	if err := json.Unmarshal([]byte(res.out), &got); err != nil || !got.Failed || got.Job.ID != idB {
+		t.Errorf("shop/api failed in %s: %v %s", idB, err, res.out)
 	}
 }

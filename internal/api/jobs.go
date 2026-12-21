@@ -107,10 +107,11 @@ func jobLookupError(id string, job *db.Job, err error) error {
 }
 
 type listJobsInput struct {
-	App     string `query:"app" doc:"Filter by app name (the image name)"`
-	Service string `query:"service" doc:"Filter by Compose service (the com.docker.compose.service label discovery recorded on the job)"`
-	Status  string `query:"status" doc:"Filter by status: queued, running, success, or failed"`
-	Limit   int    `query:"limit" doc:"Maximum results to return (default 50, at most 200)"`
+	App         string `query:"app" doc:"Filter by app name (the image name)"`
+	Service     string `query:"service" doc:"Filter by Compose service (the com.docker.compose.service label discovery recorded on the job)"`
+	ComposePath string `query:"compose_path" doc:"Filter by the compose file discovery recorded on the job: with service, one service of one project"`
+	Status      string `query:"status" doc:"Filter by status: queued, running, success, or failed"`
+	Limit       int    `query:"limit" doc:"Maximum results to return (default 50, at most 200)"`
 }
 
 type listJobsOutput struct {
@@ -149,7 +150,7 @@ func RegisterJobsAPI(humaAPI huma.API, store *db.Store, dataDir string) {
 		Method:      http.MethodGet,
 		Path:        "/jobs",
 		Summary:     "List deployment jobs",
-		Description: "Returns deployment jobs ordered newest-first. Supports optional filters by app name (the image name), Compose service and status. Default limit is 50, at most 200.",
+		Description: "Returns deployment jobs ordered newest-first. Supports optional filters by app name (the image name), Compose service, compose file and status. Default limit is 50, at most 200.",
 		Tags:        []string{"Jobs"},
 		Security:    []map[string][]string{{"bearer": {}}},
 	}, func(_ context.Context, input *listJobsInput) (*listJobsOutput, error) {
@@ -157,7 +158,7 @@ func RegisterJobsAPI(humaAPI huma.API, store *db.Store, dataDir string) {
 			return nil, huma.NewError(http.StatusBadRequest,
 				fmt.Sprintf("invalid status %q: must be one of queued, running, success, failed", input.Status))
 		}
-		jobs, err := store.ListFiltered(db.JobFilter{App: input.App, Service: input.Service, Status: input.Status}, input.Limit)
+		jobs, err := store.ListFiltered(db.JobFilter{App: input.App, Service: input.Service, ComposePath: input.ComposePath, Status: input.Status}, input.Limit)
 		if err != nil {
 			return nil, huma.NewError(http.StatusInternalServerError, err.Error())
 		}

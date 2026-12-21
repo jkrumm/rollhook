@@ -277,8 +277,8 @@ func (c *Client) services(ctx context.Context, name string) ([]Service, error) {
 
 // jobsQuery is what GET /jobs filters by; an empty field keeps everything.
 type jobsQuery struct {
-	app, service, status string
-	limit                int
+	app, service, composePath, status string
+	limit                             int
 }
 
 func (c *Client) jobs(ctx context.Context, f jobsQuery) ([]Job, error) {
@@ -288,6 +288,9 @@ func (c *Client) jobs(ctx context.Context, f jobsQuery) ([]Job, error) {
 	}
 	if f.service != "" {
 		q.Set("service", f.service)
+	}
+	if f.composePath != "" {
+		q.Set("compose_path", f.composePath)
 	}
 	status, limit := f.status, f.limit
 	if status != "" {
