@@ -5,11 +5,13 @@ import (
 	"flag"
 	"fmt"
 	"strings"
+	"time"
 )
 
 func runStatus(ctx context.Context, env *Env, args []string) error {
-	var check bool
-	p, err := env.parse("status", "status [service] [--check] [--format json|plain]", "rollhook status web --check", args, func(fs *flag.FlagSet) {
+	var check, full bool
+	p, err := env.parse("status", "status [service] [--check] [--full] [--format json|plain]", "rollhook status web --check", args, func(fs *flag.FlagSet) {
+		fs.BoolVar(&full, "full", false, "every field of every service, as `status <service>` shows it")
 		fs.BoolVar(&check, "check", false, "exit 1 when a service does not run healthy or its last deploy failed")
 	})
 	if err != nil {
@@ -31,15 +33,16 @@ func runStatus(ctx context.Context, env *Env, args []string) error {
 		return env.servicesError(err)
 	}
 	if name != "" {
-		services = matchServices(services, name) // a server that predates the filter answered every service
+		all := services
+		services = matchServices(all, name) // a server that predates the filter answered every service
 		if len(services) == 0 {
-			return fail(ExitNotFound, "rollhook status", "no service %q", p.args[0])
+			return noService(p.args[0], all)
 		}
 	}
 	if services == nil {
 		services = []Service{}
 	}
-	if err := env.printStatus(p.format, services); err != nil {
+	if err := env.printStatus(p.format, services, full || name != ""); err != nil {
 		return err
 	}
 	if checked := checkServices(services); check && checked.faults() != "" {
@@ -48,16 +51,92 @@ func runStatus(ctx context.Context, env *Env, args []string) error {
 	return nil
 }
 
-func (e *Env) printStatus(format string, services []Service) error {
-	if format == formatJSON {
-		return printJSON(e.Stdout, services)
-	}
-	rows := [][]string{{"SERVICE", "STATE", "VERSION", "REPLICAS", "LAST DEPLOY"}}
+// statusLine is one service of `status` without a name and without --full: what answers "is it fine, and since when".
+type statusLine struct {
+	Name            string     `json:"name"` // "service", or "project/service" when two projects share the name
+	Version         string     `json:"version"`
+	State           string     `json:"state"`
+	Replicas        int        `json:"replicas"`
+	ReplicasHealthy int        `json:"replicas_healthy"`
+	LastJob         *statusJob `json:"last_job,omitempty"`
+}
+
+type statusJob struct {
+	ID         string     `json:"id"`
+	Status     string     `json:"status"`
+	FinishedAt *time.Time `json:"finished_at,omitempty"`
+}
+
+func slimStatus(services []Service) []statusLine {
+	out := make([]statusLine, 0, len(services))
 	for _, s := range services {
-		rows = append(rows, []string{serviceLabel(services, s), s.State, serviceVersion(s), fmt.Sprint(len(s.Replicas)), lastDeploy(e, s)})
+		line := statusLine{Name: serviceLabel(services, s), Version: s.Version, State: s.State, Replicas: len(s.Replicas), ReplicasHealthy: healthyReplicas(s)}
+		if j := s.LastJob; j != nil {
+			line.LastJob = &statusJob{ID: j.ID, Status: j.Status, FinishedAt: j.FinishedAt}
+		}
+		out = append(out, line)
+	}
+	return out
+}
+
+func healthyReplicas(s Service) int {
+	n := 0
+	for _, r := range s.Replicas {
+		if r.Health == "healthy" {
+			n++
+		}
+	}
+	return n
+}
+
+// printStatus writes the services: slim by default, every field with full.
+func (e *Env) printStatus(format string, services []Service, full bool) error {
+	if format == formatJSON {
+		if full {
+			return printJSON(e.Stdout, services)
+		}
+		return printJSON(e.Stdout, slimStatus(services))
+	}
+	header := []string{"SERVICE", "STATE", "VERSION", "REPLICAS", "LAST DEPLOY"}
+	if full {
+		header = append(header, "IMAGE", "DIGEST", "STARTED", "ROLLBACK TO")
+	}
+	rows := [][]string{header}
+	for _, s := range services {
+		row := []string{serviceLabel(services, s), s.State, serviceVersion(s), fmt.Sprintf("%d/%d", healthyReplicas(s), len(s.Replicas)), lastDeploy(e, s)}
+		if full {
+			row = append(row, orDash(s.Image), orDash(short(strings.TrimPrefix(s.Digest, "sha256:"), 12)), newestStart(e, s), orDash(strings.Join(s.RollbackTo, ", ")))
+		}
+		rows = append(rows, row)
 	}
 	table(e.Stdout, rows)
 	return nil
+}
+
+// newestStart is the age of the replica that started last.
+func newestStart(env *Env, s Service) string {
+	var newest time.Time
+	for _, r := range s.Replicas {
+		if r.StartedAt != nil && r.StartedAt.After(newest) {
+			newest = *r.StartedAt
+		}
+	}
+	if newest.IsZero() {
+		return "-"
+	}
+	return age(env.Now(), newest)
+}
+
+// noService is the not-found answer for name, with the names all holds.
+func noService(name string, all []Service) *cliError {
+	if len(all) == 0 {
+		return fail(ExitNotFound, "rollhook status", "no service %q: RollHook lists none", name)
+	}
+	names := make([]string, len(all))
+	for i, s := range all {
+		names[i] = s.Project + "/" + s.Service
+	}
+	return fail(ExitNotFound, "rollhook status", "no service %q; services (project/service): %s", name, strings.Join(names, ", "))
 }
 
 // matchServices returns the services named by name: "service" in any project, or "project/service".

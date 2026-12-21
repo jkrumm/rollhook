@@ -259,6 +259,24 @@ type result struct {
 	out, errOut string
 }
 
+// plainError writes the JSON error line at the end of errOut as the plain one, so a test of what a failure says
+// reads the same in both formats; output_test.go pins the JSON bytes.
+func plainError(errOut string) string {
+	lines := strings.SplitAfter(errOut, "\n")
+	for i, l := range lines {
+		var e errorLine
+		if !strings.HasPrefix(l, `{"error":`) || json.Unmarshal([]byte(l), &e) != nil {
+			continue
+		}
+		lines[i] = "rollhook: " + e.Error
+		if e.Next != "" {
+			lines[i] += ": " + e.Next
+		}
+		lines[i] += "\n"
+	}
+	return strings.Join(lines, "")
+}
+
 // call runs one verb against url as the binary does, with the token "tok".
 func call(t *testing.T, url string, args ...string) result {
 	t.Helper()
@@ -272,7 +290,7 @@ func callAs(t *testing.T, env Env, args ...string) result {
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
 	code := Run(ctx, args[0], args[1:], env)
-	return result{code, out.String(), errOut.String()}
+	return result{code, out.String(), plainError(errOut.String())}
 }
 
 func serve(t *testing.T, f *fake) string {
@@ -470,8 +488,8 @@ func TestStatus(t *testing.T) {
 	url := serve(t, newFake())
 	res := call(t, url, "status", "--format", "plain")
 	want := `SERVICE  STATE    VERSION  REPLICAS  LAST DEPLOY
-api      running  41d07e3  2         failed 1h ago
-web      running  9f2c1ab  1         success 12m ago
+api      running  41d07e3  2/2       failed 1h ago
+web      running  9f2c1ab  1/1       success 12m ago
 `
 	if res.code != 0 || res.out != want || res.errOut != "" {
 		t.Errorf("plain: code %d\n%q\nwant\n%q\nstderr %q", res.code, res.out, want, res.errOut)
@@ -646,7 +664,7 @@ func TestLogs(t *testing.T) {
 		t.Errorf("plain: %+v", res)
 	}
 	res = call(t, url, "logs", idA, "--format", "json")
-	if res.code != 0 || !strings.Contains(res.out, `"line": "[pull] not pulling"`) {
+	if res.code != 0 || !strings.Contains(res.out, `{"step":"pull","msg":"not pulling"}`) {
 		t.Errorf("json: %+v", res)
 	}
 	// A prefix of the ID the tables show.
@@ -673,7 +691,7 @@ func TestLogs_RunningJob(t *testing.T) {
 		if res.code != ExitPending {
 			t.Errorf("%s: exit code = %d, want %d (%+v)", format, res.code, ExitPending, res)
 		}
-		if !strings.Contains(res.out, "[rollout] web healthy") {
+		if !strings.Contains(res.out, "web healthy") {
 			t.Errorf("%s: the lines so far are data: %q", format, res.out)
 		}
 		if !strings.HasSuffix(res.errOut, "rollhook logs "+idC+" --follow\n") {

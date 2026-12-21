@@ -63,10 +63,8 @@ func RegisterRollback(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store,
 			return nil, huma.NewError(http.StatusInternalServerError, "listing services failed: "+err.Error())
 		}
 		switch {
-		case len(matches) == 0 && project != "":
-			return nil, huma.NewError(http.StatusNotFound, fmt.Sprintf("no deployable service %q in project %q: GET /services lists them", name, project))
 		case len(matches) == 0:
-			return nil, huma.NewError(http.StatusNotFound, fmt.Sprintf("no deployable service %q: GET /services lists them", name))
+			return nil, unknownService(ctx, cli, "", serviceFilter{service: name, project: project})
 		case len(matches) > 1:
 			projects := make([]string, len(matches))
 			for i, m := range matches {

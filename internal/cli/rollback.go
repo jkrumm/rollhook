@@ -2,8 +2,10 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"net/http"
 )
 
 func runRollback(ctx context.Context, env *Env, args []string) error {
@@ -27,7 +29,12 @@ func runRollback(ctx context.Context, env *Env, args []string) error {
 	}
 	res, err := c.rollback(ctx, rollbackRequest{Service: p.args[0], Project: project, To: to})
 	if err != nil {
-		return env.fromError(err, "rollhook status "+p.args[0])
+		next := "rollhook status " + p.args[0]
+		var ae *apiError
+		if errors.As(err, &ae) && ae.status == http.StatusNotFound {
+			next = "rollhook status" // the name is unknown: asking for it again fails the same way
+		}
+		return env.fromError(err, next)
 	}
 	if !wait {
 		if p.format == formatJSON {

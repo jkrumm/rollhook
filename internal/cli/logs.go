@@ -6,6 +6,7 @@ import (
 	"flag"
 	"fmt"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -13,6 +14,26 @@ import (
 // idleCut is how long a log without --follow waits for a line of a job that has not finished before
 // it takes the lines so far for all there is: the server holds the stream of a running job open.
 const idleCut = 600 * time.Millisecond
+
+// logLine is one line of `logs --format json`. A job log line carries when and which step wrote it;
+// container output is the app's own text and stays whole in msg.
+type logLine struct {
+	Replica string `json:"replica,omitempty"`
+	TS      string `json:"ts,omitempty"`
+	Step    string `json:"step,omitempty"`
+	Msg     string `json:"msg"`
+}
+
+// jobLogPattern is a line of a job's log as the server writes it: "[<RFC 3339>] [<step>] <message>".
+var jobLogPattern = regexp.MustCompile(`^(?:\[(\d{4}-\d\d-\d\dT[0-9:.+Z-]+)\] )?(?:\[([a-z][a-z-]*)\] )?(.*)$`)
+
+func parseLogLine(line string) logLine {
+	m := jobLogPattern.FindStringSubmatch(line)
+	if m == nil {
+		return logLine{Msg: line}
+	}
+	return logLine{TS: m[1], Step: m[2], Msg: m[3]}
+}
 
 // printContainerLogs writes the saved output of the containers a failed rollout rolled back. A job
 // without one (it succeeded, it failed before a container started, retention removed it) is not found.
@@ -30,7 +51,7 @@ func printContainerLogs(ctx context.Context, env *Env, c *Client, id, format str
 	}
 	if format == formatJSON {
 		for _, line := range strings.Split(strings.TrimRight(text, "\n"), "\n") {
-			if err := printJSON(env.Stdout, map[string]string{"line": line}); err != nil {
+			if err := printLine(env.Stdout, logLine{Msg: line}); err != nil {
 				return err
 			}
 		}
@@ -90,7 +111,7 @@ func runLogs(ctx context.Context, env *Env, args []string) error {
 
 	emit := func(line string) {
 		if p.format == formatJSON {
-			_ = printJSON(env.Stdout, map[string]string{"line": line})
+			_ = printLine(env.Stdout, parseLogLine(line))
 			return
 		}
 		fmt.Fprintf(env.Stdout, "%s\n", line)
@@ -140,7 +161,7 @@ func resolveService(ctx context.Context, env *Env, c *Client, cmd, name string) 
 	found := matchServices(all, name)
 	switch len(found) {
 	case 0:
-		return Service{}, fail(ExitNotFound, "rollhook status", "no service %q", name)
+		return Service{}, noService(name, all)
 	case 1:
 		return found[0], nil
 	}
@@ -170,7 +191,7 @@ func printServiceLogs(ctx context.Context, env *Env, c *Client, name string, tai
 		for _, line := range r.Lines {
 			switch {
 			case format == formatJSON:
-				if err := printJSON(env.Stdout, map[string]string{"replica": r.ID, "line": line}); err != nil {
+				if err := printLine(env.Stdout, logLine{Replica: r.ID, Msg: line}); err != nil {
 					return err
 				}
 			case len(logs.Replicas) > 1:

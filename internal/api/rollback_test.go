@@ -130,7 +130,9 @@ func TestRollback_NothingToGoBackTo(t *testing.T) {
 func TestRollback_UnknownService(t *testing.T) {
 	srv, store, _ := rollbackFixture(t)
 	before := jobCount(t, store)
-	postRollback(t, srv, `{"service":"nope"}`, authHeader(), http.StatusNotFound)
+	if _, body := postRollback(t, srv, `{"service":"nope"}`, authHeader(), http.StatusNotFound); !strings.Contains(body, "shop/web") {
+		t.Errorf("the 404 should name the services, got %s", body)
+	}
 	postRollback(t, srv, `{"service":"web","project":"other"}`, authHeader(), http.StatusNotFound)
 	if jobCount(t, store) != before {
 		t.Errorf("a refused rollback created a job")

@@ -2,8 +2,8 @@
 // jobs, logs, why, verify and version. All but validate talk to a RollHook server over its HTTP API.
 //
 // A verb reads ROLLHOOK_URL and ROLLHOOK_TOKEN from Env, never from a file. It writes its data to
-// Stdout (json, or plain text on a terminal), and on failure one line to Stderr that ends with the
-// next command to run. The exit code says how it ended: see the Exit constants.
+// Stdout (json, or plain text on a terminal), and on failure one line to Stderr that names the
+// next command to run: {error, code, next} in json. The exit code says how it ended: see the Exit constants.
 package cli
 
 import (
@@ -37,8 +37,9 @@ type Env struct {
 }
 
 // Usage lists the verbs, for the binary's own usage text.
-const Usage = `  rollhook status [service] [--check]                 what runs: version, state, replicas, last deploy
+const Usage = `  rollhook status [service] [--check] [--full]       what runs: version, state, replicas, last deploy
                                                       --check: exit 1 when a service is not healthy or its last deploy failed
+                                                      --full: digest, image, start time and rollback tags too, as with a service
   rollhook doctor                                     is production fine: versions, token scope, Docker, services; exit 1 when not
   rollhook deploy <image> [--wait] [--project --service]
                                                       deploy an image; prints the job id, --wait follows it
@@ -46,16 +47,22 @@ const Usage = `  rollhook status [service] [--check]                 what runs: 
   rollhook rollback <service> [--to <tag>] [--wait] [--project]
                                                       go back to an earlier version still on the host
   rollhook validate <compose.yml> [--service <s>]     check a local compose file for a deploy; needs no server
-  rollhook jobs [--app --service --status --limit]    recent deploy jobs
-  rollhook logs <job-id> [--follow | --container [--tail <n>]]
+  rollhook jobs [--app --service --status] [--limit <n>] [--full]
+                                                      recent deploy jobs, 10 unless --limit says otherwise
+                                                      --full: compose_path and trace_id too
+  rollhook logs <job-id> [--follow | --container [--tail <n>]] [--format json|plain]
                                                       a job's log, or the output of the container a failed rollout rolled back
-  rollhook logs --service <name> [--tail <n>]         what the running replicas of a service print
+                                                      --follow: read until the job ends
+                                                      --container: that container's output; --tail: its last n lines only
+  rollhook logs --service <name> [--tail <n>] [--format json|plain]
+                                                      what the running replicas of a service print; --tail: n lines (200)
   rollhook why <service>                              why the last deploy of a service failed: kind, hint, job log, container output
   rollhook verify <service> --sha <sha> [--wait [--timeout 5m]]
                                                       exit 0 when that commit runs healthy; --wait waits for its deploy
   rollhook version, rollhook --version                this binary's version
 
-  Every verb takes --format json|plain (plain on a terminal, json otherwise) and --help.
+  Every verb takes --format json|plain (plain on a terminal, json otherwise) and --help, which names the JSON fields.
+  In json an error is one object on stderr: {error, code, next}.
   ROLLHOOK_URL and ROLLHOOK_TOKEN say where the server is and who asks.
   Exit: 0 ok, 1 failed, 2 usage, 3 not authorised, 4 not found, 5 conflict, 6 confirmation needed,
         7 network, 8 rate limited, 9 server too old or new, 10 pending`
@@ -84,8 +91,7 @@ func Run(ctx context.Context, name string, args []string, env Env) int {
 	}
 	v, ok := verbs[name]
 	if !ok {
-		fmt.Fprintf(env.Stderr, "rollhook: unknown command %q: rollhook --help\n", name)
-		return ExitUsage
+		return env.report(args, fail(ExitUsage, "rollhook --help", "unknown command %q", name))
 	}
 	if env.Now == nil {
 		env.Now = time.Now
@@ -96,12 +102,20 @@ func Run(ctx context.Context, name string, args []string, env Env) int {
 		return ExitOK
 	}
 	var ce *cliError
-	if errors.As(err, &ce) {
-		fmt.Fprintf(env.Stderr, "rollhook: %s\n", ce.Error())
+	if !errors.As(err, &ce) {
+		ce = fail(ExitFailed, "", "%v", err)
+	}
+	return env.report(args, ce)
+}
+
+// report writes a failed verb's one line to Stderr and returns its exit code.
+func (e *Env) report(args []string, ce *cliError) int {
+	if jsonErrors(args, e.Terminal) {
+		_ = printLine(e.Stderr, errorLine{Error: ce.msg, Code: ce.code, Next: ce.next})
 		return ce.code
 	}
-	fmt.Fprintf(env.Stderr, "rollhook: %v\n", err)
-	return ExitFailed
+	fmt.Fprintf(e.Stderr, "rollhook: %s\n", ce.Error())
+	return ce.code
 }
 
 // parsed is a verb's command line after flag parsing.
@@ -124,7 +138,8 @@ func (e *Env) parse(name, synopsis, example string, args []string, setup func(fs
 	for {
 		if err := fs.Parse(rest); err != nil {
 			if errors.Is(err, flag.ErrHelp) {
-				fmt.Fprintf(e.Stdout, "Usage: rollhook %s\n\nExample:\n  %s\n\nFlags:\n", synopsis, example)
+				fmt.Fprintf(e.Stdout, "Usage: rollhook %s\n\nExample:\n  %s\n\n", synopsis, example)
+				fmt.Fprintf(e.Stdout, "Output (json): %s\n\nFlags:\n", outputs[name])
 				fs.SetOutput(e.Stdout)
 				fs.PrintDefaults()
 				return parsed{}, flag.ErrHelp

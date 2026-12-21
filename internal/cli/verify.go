@@ -134,7 +134,7 @@ func lookupService(ctx context.Context, env *Env, c *Client, name, sha string) (
 	found := matchServices(all, name)
 	switch len(found) {
 	case 0:
-		return Service{}, fail(ExitNotFound, "rollhook status", "no service %q", name)
+		return Service{}, noService(name, all)
 	case 1:
 		return found[0], nil
 	}
@@ -146,11 +146,7 @@ func judge(svc Service, sha string) verdict {
 	v := verdict{job: svc.LastJob, next: "rollhook jobs --app " + path.Base(svc.Image)}
 	res := &v.res
 	*res = verifyResult{Project: svc.Project, Service: svc.Service, SHA: sha, Version: svc.Version, State: svc.State, Replicas: len(svc.Replicas)}
-	for _, r := range svc.Replicas {
-		if r.Health == "healthy" {
-			res.ReplicasHealthy++
-		}
-	}
+	res.ReplicasHealthy = healthyReplicas(svc)
 	v.code = ExitFailed
 
 	j := svc.LastJob
