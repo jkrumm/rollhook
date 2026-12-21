@@ -172,7 +172,7 @@ Notification failures are written to the job log — they never affect job statu
 RollHook bounds disk growth on three fronts, all on by default and all configurable via env var:
 
 - `ROLLHOOK_IMAGE_KEEP_COUNT` (default `5`) — after each successful deploy, RollHook prunes Docker images for the deployed app on the host, keeping the `N` most recent plus the just-deployed image. Images backing any container — running or stopped — are never removed. Set to `0` to disable image pruning. This only applies to images that still carry a repo tag: apps deployed with a unique/immutable tag per build (the recommended pattern) are pruned as described above, but apps that reuse a moving tag like `:latest` leave the predecessor's layers untagged (`<none>:<none>`) on every pull, which RollHook's reference-filtered prune structurally cannot see. Run `docker image prune` yourself for those.
-- `ROLLHOOK_LOG_RETENTION_DAYS` (default `30`) — a finished job older than `N` days is deleted on a daily sweep, row and log files together. Set to `0` to keep everything.
+- `ROLLHOOK_LOG_RETENTION_DAYS` (default `30`) — a finished job older than `N` days is deleted on a daily sweep, row and log files together, except the newest successful job of each tag a service still has a rollback to (the `ROLLHOOK_IMAGE_KEEP_COUNT` newest tags), which stays so `rollback_to` holds. Set to `0` to keep everything.
 
 Pruning is best-effort: failures are logged but never fail a deploy.
 

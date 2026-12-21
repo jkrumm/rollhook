@@ -186,10 +186,10 @@ func TestPruneJobs(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if n, err := store.PruneJobs(dataDir, 0); err != nil || n != 0 {
+	if n, err := store.PruneJobs(dataDir, 0, 5); err != nil || n != 0 {
 		t.Fatalf("retention 0 removed %d (%v), want 0", n, err)
 	}
-	if n, err := store.PruneJobs(dataDir, 1); err != nil || n != 2 {
+	if n, err := store.PruneJobs(dataDir, 1, 5); err != nil || n != 2 {
 		t.Fatalf("removed %d (%v), want 2", n, err)
 	}
 	for id, wantRow := range map[string]bool{"old-ok": false, "old-failed": false, "old-running": true, "fresh-ok": true} {
@@ -204,5 +204,45 @@ func TestPruneJobs(t *testing.T) {
 	}
 	if _, err := os.Stat(ContainerLogPath(dataDir, "old-failed")); !os.IsNotExist(err) {
 		t.Errorf("the container log of a removed job is still there (%v)", err)
+	}
+}
+
+// The newest successful job of each of a service's keepTags newest tags is a rollback target and stays.
+func TestPruneJobs_KeepsTheRollbackTargets(t *testing.T) {
+	store := newTestStore(t)
+	dataDir := t.TempDir()
+	if err := EnsureLogDir(dataDir); err != nil {
+		t.Fatal(err)
+	}
+	base := time.Now().UTC().Add(-90 * 24 * time.Hour)
+	// v1 twice (the older one is no target), v2, v3, then a failed job of v3.
+	for i, j := range []struct {
+		id, tag string
+		status  JobStatus
+	}{
+		{"v1-old", "app:v1", StatusSuccess}, {"v1-new", "app:v1", StatusSuccess}, {"v2", "app:v2", StatusSuccess},
+		{"v3", "app:v3", StatusSuccess}, {"v3-failed", "app:v3", StatusFailed},
+	} {
+		job := makeJob(j.id, "app", j.tag)
+		job.CreatedAt = base.Add(time.Duration(i) * time.Hour)
+		job.UpdatedAt = job.CreatedAt
+		if err := store.Insert(job); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.UpdateDiscovery(j.id, "/apps/app/compose.yml", "web"); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.UpdateStatus(j.id, j.status, nil); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if n, err := store.PruneJobs(dataDir, 30, 2); err != nil || n != 3 {
+		t.Fatalf("removed %d (%v), want 3", n, err)
+	}
+	for id, want := range map[string]bool{"v1-old": false, "v1-new": false, "v2": true, "v3": true, "v3-failed": false} {
+		if got, _ := store.Get(id); (got != nil) != want {
+			t.Errorf("row %s present = %v, want %v", id, got != nil, want)
+		}
 	}
 }
