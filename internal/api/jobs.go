@@ -41,10 +41,74 @@ func redactForCaller(ctx context.Context, job db.Job) db.Job {
 	return job
 }
 
+// ambiguousJobError means a job ID prefix matched more than one job.
+type ambiguousJobError struct {
+	prefix string
+	ids    []string
+}
+
+func (e *ambiguousJobError) Error() string {
+	return fmt.Sprintf("%d jobs start with %q (%s): give more characters", len(e.ids), e.prefix, strings.Join(e.ids, ", "))
+}
+
+// resolveJob finds the job id names: an exact ID, else a prefix of db.MinIDPrefix or more
+// characters that exactly one job visible to the caller starts with. It returns nil for no
+// match and an *ambiguousJobError for several, so a deploy token never learns of a job outside its scope.
+func resolveJob(ctx context.Context, store *db.Store, id string) (*db.Job, error) {
+	job, err := store.Get(id)
+	if err != nil {
+		return nil, err
+	}
+	if job != nil {
+		if jobVisible(ctx, job) {
+			return job, nil
+		}
+		return nil, nil
+	}
+	if len(id) < db.MinIDPrefix {
+		return nil, nil
+	}
+	matches, err := store.ByPrefix(id, 20)
+	if err != nil {
+		return nil, err
+	}
+	var visible []db.Job
+	for _, m := range matches {
+		if jobVisible(ctx, &m) {
+			visible = append(visible, m)
+		}
+	}
+	switch len(visible) {
+	case 0:
+		return nil, nil
+	case 1:
+		return &visible[0], nil
+	}
+	ids := make([]string, len(visible))
+	for i, m := range visible {
+		ids[i] = m.ID
+	}
+	return nil, &ambiguousJobError{prefix: strings.ToLower(id), ids: ids}
+}
+
+// jobLookupError turns a failed or empty resolveJob into the problem a huma handler returns.
+func jobLookupError(id string, job *db.Job, err error) error {
+	var amb *ambiguousJobError
+	switch {
+	case errors.As(err, &amb):
+		return huma.NewError(http.StatusConflict, amb.Error())
+	case err != nil:
+		return huma.NewError(http.StatusInternalServerError, err.Error())
+	case job == nil:
+		return huma.NewError(http.StatusNotFound, fmt.Sprintf("job %q not found", id))
+	}
+	return nil
+}
+
 type listJobsInput struct {
 	App    string `query:"app" doc:"Filter by app name"`
 	Status string `query:"status" doc:"Filter by status: queued, running, success, or failed"`
-	Limit  int    `query:"limit" doc:"Maximum results to return (default 50)"`
+	Limit  int    `query:"limit" doc:"Maximum results to return (default 50, at most 200)"`
 }
 
 type listJobsOutput struct {
@@ -52,7 +116,7 @@ type listJobsOutput struct {
 }
 
 type getJobInput struct {
-	ID string `path:"id" doc:"Job UUID returned by POST /deploy"`
+	ID string `path:"id" doc:"Job UUID returned by POST /deploy, or a prefix of 4 or more characters that one job starts with"`
 }
 
 type getJobOutput struct {
@@ -60,7 +124,7 @@ type getJobOutput struct {
 }
 
 type getContainerLogsInput struct {
-	ID string `path:"id" doc:"Job UUID returned by POST /deploy"`
+	ID string `path:"id" doc:"Job UUID returned by POST /deploy, or a prefix of 4 or more characters that one job starts with"`
 }
 
 type getContainerLogsOutput struct {
@@ -83,7 +147,7 @@ func RegisterJobsAPI(humaAPI huma.API, store *db.Store, dataDir string) {
 		Method:      http.MethodGet,
 		Path:        "/jobs",
 		Summary:     "List deployment jobs",
-		Description: "Returns deployment jobs ordered newest-first. Supports optional filters by app name and status. Default limit is 50.",
+		Description: "Returns deployment jobs ordered newest-first. Supports optional filters by app name and status. Default limit is 50, at most 200.",
 		Tags:        []string{"Jobs"},
 		Security:    []map[string][]string{{"bearer": {}}},
 	}, func(_ context.Context, input *listJobsInput) (*listJobsOutput, error) {
@@ -118,13 +182,10 @@ func RegisterJobsAPI(humaAPI huma.API, store *db.Store, dataDir string) {
 				Content:     map[string]*huma.MediaType{"text/plain": {Schema: &huma.Schema{Type: "string"}}},
 			},
 		},
-	}, func(_ context.Context, input *getContainerLogsInput) (*getContainerLogsOutput, error) {
-		job, err := store.Get(input.ID)
-		if err != nil {
-			return nil, huma.NewError(http.StatusInternalServerError, err.Error())
-		}
-		if job == nil {
-			return nil, huma.NewError(http.StatusNotFound, fmt.Sprintf("job %q not found", input.ID))
+	}, func(ctx context.Context, input *getContainerLogsInput) (*getContainerLogsOutput, error) {
+		job, err := resolveJob(ctx, store, input.ID)
+		if lookupErr := jobLookupError(input.ID, job, err); lookupErr != nil {
+			return nil, lookupErr
 		}
 		raw, err := os.ReadFile(db.ContainerLogPath(dataDir, job.ID))
 		if err != nil {
@@ -144,17 +205,14 @@ func RegisterJobsAPI(humaAPI huma.API, store *db.Store, dataDir string) {
 		Method:      http.MethodGet,
 		Path:        "/jobs/{id}",
 		Summary:     "Get job by ID",
-		Description: "Returns a single deployment job by ID. Returns 404 if not found. compose_path and service are populated after discovery completes; error and failure are set only when status is failed; a deploy token does not receive failure.container.health_output.",
+		Description: "Returns a single deployment job by ID, or by a prefix of 4 or more characters: one match answers, several answer 409 naming each, none 404. compose_path and service are populated after discovery completes; error and failure are set only when status is failed; a deploy token does not receive failure.container.health_output.",
 		Tags:        []string{"Jobs"},
 		Security:    []map[string][]string{{"bearer": {}}},
 	}, func(ctx context.Context, input *getJobInput) (*getJobOutput, error) {
-		job, err := store.Get(input.ID)
-		if err != nil {
-			return nil, huma.NewError(http.StatusInternalServerError, err.Error())
-		}
 		// Out-of-scope jobs are reported as missing so their existence does not leak.
-		if job == nil || !jobVisible(ctx, job) {
-			return nil, huma.NewError(http.StatusNotFound, fmt.Sprintf("job %q not found", input.ID))
+		job, err := resolveJob(ctx, store, input.ID)
+		if lookupErr := jobLookupError(input.ID, job, err); lookupErr != nil {
+			return nil, lookupErr
 		}
 		out := &getJobOutput{}
 		out.Body = redactForCaller(ctx, *job)
@@ -179,16 +237,23 @@ type LogFeed interface {
 // more or finished. A finished job is read once and ends with [DONE].
 func StreamLogsHandler(store *db.Store, dataDir string, feed LogFeed) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
-		id := chi.URLParam(r, "id")
-
-		// Subscribed before the job is read, so a job that finishes in between wakes the loop below.
-		wake, unsubscribe := feed.Subscribe(id)
-		defer unsubscribe()
-
-		job, err := store.Get(id)
-		if err != nil || job == nil || !jobVisible(r.Context(), job) {
+		job, err := resolveJob(r.Context(), store, chi.URLParam(r, "id"))
+		var amb *ambiguousJobError
+		if errors.As(err, &amb) {
+			http.Error(w, amb.Error(), http.StatusConflict)
+			return
+		}
+		if err != nil || job == nil {
 			http.NotFound(w, r)
 			return
+		}
+		id := job.ID
+
+		// Subscribed before the job is read again, so a job that finishes in between wakes the loop below.
+		wake, unsubscribe := feed.Subscribe(id)
+		defer unsubscribe()
+		if current, getErr := store.Get(id); getErr == nil && current != nil {
+			job = current
 		}
 
 		flusher, ok := w.(http.Flusher)

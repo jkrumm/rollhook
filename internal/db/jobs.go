@@ -93,12 +93,20 @@ func (s *Store) Get(id string) (*Job, error) {
 	return scanRow(row)
 }
 
+// Job list sizes: List returns DefaultListLimit rows when asked for none and never more than MaxListLimit.
+const (
+	DefaultListLimit = 50
+	MaxListLimit     = 200
+)
+
 // List returns jobs matching optional filters, ordered newest-first.
-// Zero/empty values mean no filter; limit <= 0 defaults to 50.
+// Zero/empty values mean no filter; limit <= 0 defaults to DefaultListLimit and
+// a larger one is cut to MaxListLimit.
 func (s *Store) List(app, status string, limit int) ([]Job, error) {
 	if limit <= 0 {
-		limit = 50
+		limit = DefaultListLimit
 	}
+	limit = min(limit, MaxListLimit)
 
 	query := `SELECT ` + jobColumns + ` FROM jobs`
 	var conditions []string
@@ -135,12 +143,41 @@ func (s *Store) List(app, status string, limit int) ([]Job, error) {
 	return jobs, rows.Err()
 }
 
+// MinIDPrefix is the shortest job ID prefix ByPrefix resolves.
+const MinIDPrefix = 4
+
+// ByPrefix returns the jobs whose ID starts with prefix, at most limit of them, in ID order.
+// A prefix shorter than MinIDPrefix matches nothing.
+func (s *Store) ByPrefix(prefix string, limit int) ([]Job, error) {
+	prefix = strings.ToLower(prefix)
+	if len(prefix) < MinIDPrefix {
+		return nil, nil
+	}
+	rows, err := s.db.QueryContext(context.Background(),
+		`SELECT `+jobColumns+`
+		 FROM jobs WHERE substr(id, 1, ?) = ? ORDER BY id LIMIT ?`, len(prefix), prefix, limit)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var jobs []Job
+	for rows.Next() {
+		job, err := scanRows(rows)
+		if err != nil {
+			return nil, err
+		}
+		jobs = append(jobs, *job)
+	}
+	return jobs, rows.Err()
+}
+
 // ListForService returns the jobs that deployed one Compose service, identified
 // by the compose file and service name discovery recorded on the job, newest
-// first. limit <= 0 defaults to 50.
+// first. limit <= 0 defaults to DefaultListLimit.
 func (s *Store) ListForService(composePath, service string, limit int) ([]Job, error) {
 	if limit <= 0 {
-		limit = 50
+		limit = DefaultListLimit
 	}
 	rows, err := s.db.QueryContext(context.Background(),
 		`SELECT `+jobColumns+`
@@ -339,8 +376,8 @@ func AppendLog(logPath, line string) error {
 // PruneLogs removes *.log files under $DATA_DIR/logs whose ModTime is older
 // than maxAgeDays. maxAgeDays <= 0 is a no-op. A missing logs dir is not an
 // error — nothing to prune. Per-file errors are logged and skipped rather
-// than aborting the sweep. The SQLite jobs table is untouched — rows are
-// tiny and out of scope for this reaper.
+// than aborting the sweep. It leaves the jobs table to PruneJobs and only
+// catches files whose row is already gone.
 func PruneLogs(dataDir string, maxAgeDays int) (removed int, err error) {
 	if maxAgeDays <= 0 {
 		return 0, nil
@@ -375,4 +412,58 @@ func PruneLogs(dataDir string, maxAgeDays int) (removed int, err error) {
 		removed++
 	}
 	return removed, nil
+}
+
+// PruneJobs deletes the finished jobs created more than maxAgeDays ago together with their log
+// files, and returns how many rows it removed. maxAgeDays <= 0 keeps everything. A job whose log
+// file cannot be removed keeps its row, so the next sweep tries again; a missing file is fine.
+func (s *Store) PruneJobs(dataDir string, maxAgeDays int) (removed int, err error) {
+	if maxAgeDays <= 0 {
+		return 0, nil
+	}
+	cutoff := time.Now().UTC().Add(-time.Duration(maxAgeDays) * 24 * time.Hour).Format("2006-01-02 15:04:05")
+	rows, err := s.db.QueryContext(context.Background(),
+		`SELECT id FROM jobs WHERE status IN (?, ?) AND datetime(created_at) < ?`, StatusSuccess, StatusFailed, cutoff)
+	if err != nil {
+		return 0, fmt.Errorf("select expired jobs: %w", err)
+	}
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		ids = append(ids, id)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return 0, err
+	}
+	// The cursor holds the only connection until it is closed.
+	if err := rows.Close(); err != nil {
+		return 0, err
+	}
+
+	for _, id := range ids {
+		if rmErr := removeJobFiles(dataDir, id); rmErr != nil {
+			slog.Warn("prune jobs: remove log failed", "job", id, "err", rmErr)
+			continue
+		}
+		if _, delErr := s.db.ExecContext(context.Background(), "DELETE FROM jobs WHERE id = ?", id); delErr != nil {
+			return removed, fmt.Errorf("delete job %s: %w", id, delErr)
+		}
+		removed++
+	}
+	return removed, nil
+}
+
+// removeJobFiles removes a job's log and container log; a file that is not there is not an error.
+func removeJobFiles(dataDir, id string) error {
+	for _, path := range []string{LogPath(dataDir, id), ContainerLogPath(dataDir, id)} {
+		if err := os.Remove(path); err != nil && !os.IsNotExist(err) {
+			return err
+		}
+	}
+	return nil
 }

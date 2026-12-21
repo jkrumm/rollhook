@@ -53,11 +53,23 @@ func Open(dataDir string) (*sql.DB, error) {
 	return database, nil
 }
 
-// migrate creates the jobs table and applies idempotent column additions.
-// Matches the TypeScript PRAGMA table_info approach for backward compatibility.
+// schemaVersion is the PRAGMA user_version of the current schema.
+const schemaVersion = 1
+
+// migrate brings the database to schemaVersion. A database without a version is either new
+// (CREATE TABLE builds the whole table) or one from before versions existed, which may lack
+// columns the table later gained: upgradeLegacyJobs adds them.
 func migrate(db *sql.DB) error {
 	ctx := context.Background()
-	_, err := db.ExecContext(ctx, `
+	var version int
+	if err := db.QueryRowContext(ctx, "PRAGMA user_version").Scan(&version); err != nil {
+		return fmt.Errorf("read user_version: %w", err)
+	}
+	if version >= schemaVersion {
+		return nil
+	}
+
+	if _, err := db.ExecContext(ctx, `
 		CREATE TABLE IF NOT EXISTS jobs (
 			id           TEXT PRIMARY KEY,
 			app          TEXT NOT NULL,
@@ -72,19 +84,41 @@ func migrate(db *sql.DB) error {
 			created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			updated_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 		)
-	`)
-	if err != nil {
+	`); err != nil {
 		return fmt.Errorf("create jobs table: %w", err)
 	}
+	if err := upgradeLegacyJobs(ctx, db); err != nil {
+		return err
+	}
+	if _, err := db.ExecContext(ctx,
+		"CREATE INDEX IF NOT EXISTS jobs_service_history ON jobs (compose_path, service, created_at)"); err != nil {
+		return fmt.Errorf("create jobs index: %w", err)
+	}
+	// PRAGMA takes no bind parameter; schemaVersion is a constant.
+	if _, err := db.ExecContext(ctx, fmt.Sprintf("PRAGMA user_version = %d", schemaVersion)); err != nil {
+		return fmt.Errorf("set user_version: %w", err)
+	}
+	return nil
+}
 
-	// Idempotent column additions for databases created before compose_path/service existed.
+// legacyColumns are the columns a jobs table created before user_version may lack, with their definitions.
+var legacyColumns = []struct{ name, def string }{
+	{"compose_path", "TEXT"},
+	{"service", "TEXT"},
+	{"trigger", "TEXT NOT NULL DEFAULT 'deploy'"},
+	{"failure", "TEXT"},
+	{"trace_id", "TEXT"},
+}
+
+// upgradeLegacyJobs adds the columns of legacyColumns that the jobs table lacks.
+func upgradeLegacyJobs(ctx context.Context, db *sql.DB) error {
 	rows, err := db.QueryContext(ctx, "PRAGMA table_info(jobs)")
 	if err != nil {
 		return fmt.Errorf("PRAGMA table_info: %w", err)
 	}
 	defer rows.Close()
 
-	cols := map[string]bool{}
+	have := map[string]bool{}
 	for rows.Next() {
 		var (
 			cid     int
@@ -97,37 +131,23 @@ func migrate(db *sql.DB) error {
 		if err := rows.Scan(&cid, &name, &colType, &notNull, &dflt, &pk); err != nil {
 			return err
 		}
-		cols[name] = true
+		have[name] = true
 	}
 	if err := rows.Err(); err != nil {
 		return err
 	}
-
-	if !cols["compose_path"] {
-		if _, err := db.ExecContext(ctx, "ALTER TABLE jobs ADD COLUMN compose_path TEXT"); err != nil {
-			return fmt.Errorf("add compose_path column: %w", err)
-		}
-	}
-	if !cols["service"] {
-		if _, err := db.ExecContext(ctx, "ALTER TABLE jobs ADD COLUMN service TEXT"); err != nil {
-			return fmt.Errorf("add service column: %w", err)
-		}
-	}
-	if !cols["trigger"] {
-		if _, err := db.ExecContext(ctx, "ALTER TABLE jobs ADD COLUMN trigger TEXT NOT NULL DEFAULT 'deploy'"); err != nil {
-			return fmt.Errorf("add trigger column: %w", err)
-		}
-	}
-	if !cols["failure"] {
-		if _, err := db.ExecContext(ctx, "ALTER TABLE jobs ADD COLUMN failure TEXT"); err != nil {
-			return fmt.Errorf("add failure column: %w", err)
-		}
-	}
-	if !cols["trace_id"] {
-		if _, err := db.ExecContext(ctx, "ALTER TABLE jobs ADD COLUMN trace_id TEXT"); err != nil {
-			return fmt.Errorf("add trace_id column: %w", err)
-		}
+	// The cursor holds the only connection until it is closed.
+	if err := rows.Close(); err != nil {
+		return err
 	}
 
+	for _, col := range legacyColumns {
+		if have[col.name] {
+			continue
+		}
+		if _, err := db.ExecContext(ctx, "ALTER TABLE jobs ADD COLUMN "+col.name+" "+col.def); err != nil {
+			return fmt.Errorf("add %s column: %w", col.name, err)
+		}
+	}
 	return nil
 }

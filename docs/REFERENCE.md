@@ -55,9 +55,9 @@ Interactive docs at `/openapi` on your running instance. Key routes:
 | `POST` | `/deploy`         | bearer       | Trigger deploy (`?async=true` to not block, `?dry_run=true` to check) |
 | `POST` | `/rollback`       | bearer       | Redeploy an earlier version still on the host (`?async=true`)         |
 | `GET`  | `/services`       | bearer       | Deployable services: what runs, last job, versions to roll back to    |
-| `GET`  | `/jobs/{id}`      | bearer       | Job status + metadata                                                 |
+| `GET`  | `/jobs/{id}`      | bearer       | Job status + metadata; `{id}` may be a prefix of 4 or more characters (409 names both when two match) |
 | `GET`  | `/jobs/{id}/logs` | bearer       | SSE log stream                                                        |
-| `GET`  | `/jobs`           | bearer       | History (`?app=&status=&limit=`)                                      |
+| `GET`  | `/jobs`           | bearer       | History (`?app=&status=&limit=`, at most 200, default 50)             |
 | `GET`  | `/health`         | none         | Liveness — `{ status, version }`                                      |
 | `GET`  | `/ready`          | none         | Readiness — `{ status, docker }`                                      |
 | `*`    | `/v2/*`           | bearer/basic | OCI push target (push only; other requests answer 404)                |
@@ -172,7 +172,7 @@ Notification failures are written to the job log — they never affect job statu
 RollHook bounds disk growth on three fronts, all on by default and all configurable via env var:
 
 - `ROLLHOOK_IMAGE_KEEP_COUNT` (default `5`) — after each successful deploy, RollHook prunes Docker images for the deployed app on the host, keeping the `N` most recent plus the just-deployed image. Images backing any container — running or stopped — are never removed. Set to `0` to disable image pruning. This only applies to images that still carry a repo tag: apps deployed with a unique/immutable tag per build (the recommended pattern) are pruned as described above, but apps that reuse a moving tag like `:latest` leave the predecessor's layers untagged (`<none>:<none>`) on every pull, which RollHook's reference-filtered prune structurally cannot see. Run `docker image prune` yourself for those.
-- `ROLLHOOK_LOG_RETENTION_DAYS` (default `30`) — job log files older than `N` days are deleted on a daily sweep. Set to `0` to disable log pruning.
+- `ROLLHOOK_LOG_RETENTION_DAYS` (default `30`) — a finished job older than `N` days is deleted on a daily sweep, row and log files together. Set to `0` to keep everything.
 
 Pruning is best-effort: failures are logged but never fail a deploy.
 

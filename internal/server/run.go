@@ -53,8 +53,8 @@ func Run(ctx context.Context) error {
 	store := db.NewStore(sqlDB)
 	store.MarkInterruptedJobsFailed()
 
-	pruneLogs(cfg.DataDir, cfg.LogRetentionDays)
-	go every(ctx, logPruneInterval, func() { pruneLogs(cfg.DataDir, cfg.LogRetentionDays) })
+	pruneLogs(store, cfg.DataDir, cfg.LogRetentionDays)
+	go every(ctx, logPruneInterval, func() { pruneLogs(store, cfg.DataDir, cfg.LogRetentionDays) })
 
 	cli, err := dockerpkg.NewClient()
 	if err != nil {
@@ -128,8 +128,15 @@ func newVerifier(ctx context.Context, publicURL string) oidcpkg.Verifiable {
 	return v
 }
 
-// pruneLogs removes the job logs older than the retention.
-func pruneLogs(dataDir string, retentionDays int) {
+// pruneLogs removes the finished jobs older than the retention with their logs, then the
+// log files no job row owns.
+func pruneLogs(store *db.Store, dataDir string, retentionDays int) {
+	jobs, err := store.PruneJobs(dataDir, retentionDays)
+	if err != nil {
+		slog.Warn("log retention: job prune failed", "error", err)
+	} else if jobs > 0 {
+		slog.Info("log retention: pruned old jobs", "removed", jobs)
+	}
 	removed, err := db.PruneLogs(dataDir, retentionDays)
 	if err != nil {
 		slog.Warn("log retention: prune failed", "error", err)

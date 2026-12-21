@@ -74,31 +74,16 @@ const shortIDLen = 8
 // minIDPrefix is the shortest job ID prefix logs resolves.
 const minIDPrefix = 4
 
-// resolveJobID turns what the user typed into a job ID: a full ID as it is, a prefix of one
-// through the job list.
-func resolveJobID(ctx context.Context, env *Env, c *Client, arg string) (string, error) {
+// resolveJob turns what the user typed into the job: the server answers a full ID or a prefix of
+// one (GET /jobs/{id}), so a prefix costs one request.
+func resolveJob(ctx context.Context, env *Env, c *Client, arg string) (Job, error) {
 	arg = strings.ToLower(strings.TrimSpace(arg))
-	if len(arg) >= 36 {
-		return arg, nil
-	}
 	if len(arg) < minIDPrefix {
-		return "", fail(ExitUsage, "rollhook jobs", "job ID %q is too short: give at least %d characters", arg, minIDPrefix)
+		return Job{}, fail(ExitUsage, "rollhook jobs", "job ID %q is too short: give at least %d characters", arg, minIDPrefix)
 	}
-	jobs, err := c.jobs(ctx, "", "", 1000)
+	job, err := c.job(ctx, arg)
 	if err != nil {
-		return "", env.fromError(err, "rollhook jobs")
+		return Job{}, env.fromError(err, "rollhook jobs")
 	}
-	var found []string
-	for _, j := range jobs {
-		if strings.HasPrefix(strings.ToLower(j.ID), arg) {
-			found = append(found, j.ID)
-		}
-	}
-	switch len(found) {
-	case 0:
-		return "", fail(ExitNotFound, "rollhook jobs", "no job starts with %q", arg)
-	case 1:
-		return found[0], nil
-	}
-	return "", fail(ExitConflict, "rollhook jobs", "%d jobs start with %q: give more characters", len(found), arg)
+	return job, nil
 }

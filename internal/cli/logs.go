@@ -56,16 +56,13 @@ func runLogs(ctx context.Context, env *Env, args []string) error {
 	if err != nil {
 		return err
 	}
-	id, err := resolveJobID(ctx, env, c, p.args[0])
+	job, err := resolveJob(ctx, env, c, p.args[0])
 	if err != nil {
 		return err
 	}
+	id := job.ID
 	if container {
 		return printContainerLogs(ctx, env, c, id, p.format)
-	}
-	job, err := c.job(ctx, id)
-	if err != nil {
-		return env.fromError(err, "rollhook jobs")
 	}
 
 	emit := func(line string) {
