@@ -1,6 +1,8 @@
 title: "A 33 MB image for amd64 and arm64 with no Docker CLI, no curl and no shell"
 prio: 88
-seat: {role: lead, moveUp: true}
+seat: { role: lead, moveUp: true }
+issue: 9110
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". The image is 60.6 MB compressed: Docker CLI 20.3, Compose 21.7, binary 10.9, Alpine and curl 6.6. The CLI only dispatches to Compose, curl only serves the healthcheck, and the image is built for amd64 alone although the README offers an arm64 CLI.
