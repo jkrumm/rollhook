@@ -31,15 +31,11 @@ See [`e2e/hello-world/`](../e2e/hello-world/) for a complete reference app.
 
 ## Data and the Docker socket
 
-**Data.** The image sets `DATA_DIR=/data`, owned by uid and gid 999, the image's non-root user. [`compose.yml`](../compose.yml) mounts the `rollhook-data` volume there, so the database and job logs survive container recreation (images live in Docker on the host). If you mount your own volume or bind mount, mount it at `/data` (or change `DATA_DIR`) and make it writable for uid 999.
+**Data.** The image sets `DATA_DIR=/data`, owned by uid and gid 999, the user the server runs as. [`compose.yml`](../compose.yml) mounts the `rollhook-data` volume there, so the database and job logs survive container recreation (images live in Docker on the host). If you mount your own volume or bind mount, mount it at `/data` (or change `DATA_DIR`) and make it writable for uid 999.
 
-**Socket.** RollHook runs as a non-root user without the `docker` group, so a bind-mounted `/var/run/docker.sock` (`root:docker`, mode `0660`) is unreadable and `/ready` returns `503`. Grant the socket's group with `group_add`, and put the host's gid in your `.env`:
+**Socket.** The image starts as root and `rollhook serve` drops root before it opens anything: it reads the group of the Docker socket (the path of a `unix://` `DOCKER_HOST`, else `/var/run/docker.sock`), makes it the only supplementary group, sets gid and uid to 999 and logs one line with the ids. A bind-mounted socket (`root:docker`, mode `0660`) therefore needs no `group_add` and no host gid in your `.env`. If the socket is missing the server still drops to 999 and `/ready` returns `503`; if the drop fails the server exits instead of running as root. A compose file that sets `user:` (with `group_add` for the socket's group) runs as that user and the server changes nothing.
 
-```bash
-echo "DOCKER_GID=$(stat -c %g /var/run/docker.sock)" >> .env
-```
-
-The alternative is [docker-socket-proxy](https://github.com/Tecnativa/docker-socket-proxy): point `DOCKER_HOST` at the proxy (for example `tcp://socket-proxy:2375`) and drop the socket mount and `group_add`. RollHook's deploys need container, image, network and compose-related endpoints, so the proxy must allow them with write access.
+The alternative is [docker-socket-proxy](https://github.com/Tecnativa/docker-socket-proxy): point `DOCKER_HOST` at the proxy (for example `tcp://socket-proxy:2375`) and drop the socket mount. The server still drops to 999, with no extra group. RollHook's deploys need container, image, network and compose-related endpoints, so the proxy must allow them with write access.
 
 ---
 
