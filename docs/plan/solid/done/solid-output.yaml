@@ -1,7 +1,9 @@
 title: "Short default output and errors that name the valid values"
 prio: 60
-after: ["solid-doctor"]
-seat: {role: lead, moveUp: true}
+after: [ "solid-doctor" ]
+seat: { role: lead, moveUp: true }
+issue: 9279
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". status prints 7,985 bytes for nine services and jobs 23.9 KB by default. logs --format json is not parseable as one document. A mistyped service name answers with no list of names, and rollback's next command is one that fails the same way.
