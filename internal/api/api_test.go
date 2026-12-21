@@ -74,7 +74,7 @@ func newTestServerExec(t *testing.T) (http.Handler, *db.Store, string, *jobs.Exe
 
 	api.RegisterDeploy(humaAPI, exec, store, cli, cfg.SyncTimeout(), "")
 	api.RegisterJobsAPI(humaAPI, store, dataDir)
-	r.With(middleware.RequireAuthAllowScoped(testSecret, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir, exec.Logs()))
+	r.With(middleware.ChiAuth(testSecret, nil, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir, exec.Logs()))
 
 	return r, store, dataDir, exec
 }
@@ -295,7 +295,7 @@ func TestStreamLogs_TerminalJob(t *testing.T) {
 
 	// Build a minimal chi server for the SSE handler.
 	r := chi.NewRouter()
-	r.With(middleware.RequireAuthAllowScoped(testSecret, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir, &jobs.LogFeed{}))
+	r.With(middleware.ChiAuth(testSecret, nil, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir, &jobs.LogFeed{}))
 
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/jobs/log-job/logs", nil)
 	req.Header.Set("Authorization", authHeader())
@@ -359,7 +359,7 @@ func TestStreamLogs_TerminalJobLogReaped(t *testing.T) {
 	_ = store.Insert(j)
 
 	r := chi.NewRouter()
-	r.With(middleware.RequireAuthAllowScoped(testSecret, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir, &jobs.LogFeed{}))
+	r.With(middleware.ChiAuth(testSecret, nil, "stream-job-logs")).Get("/jobs/{id}/logs", api.StreamLogsHandler(store, dataDir, &jobs.LogFeed{}))
 
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/jobs/reaped-job/logs", nil)
 	req.Header.Set("Authorization", authHeader())

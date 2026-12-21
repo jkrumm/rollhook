@@ -4,8 +4,9 @@ import (
 	"bytes"
 	"strings"
 	"testing"
+	"time"
 
-	"github.com/jkrumm/rollhook/internal/accesstoken"
+	"github.com/jkrumm/rollhook/internal/token"
 )
 
 func runCLI(t *testing.T, args ...string) (code int, stdout, stderr string) {
@@ -49,12 +50,12 @@ func TestRun_ClientVerbsAreRouted(t *testing.T) {
 func TestTokenCreate_PrintsAVerifiableToken(t *testing.T) {
 	t.Setenv("ROLLHOOK_SECRET", "cli-test-secret")
 	t.Setenv("ROLLHOOK_URL", "")
-	for _, scope := range []accesstoken.Scope{accesstoken.Read, accesstoken.Operate} {
+	for _, scope := range []token.Scope{token.Read, token.Operate} {
 		code, stdout, stderr := runCLI(t, "token", "create", "--scope", string(scope), "--name", "ci agent")
 		if code != 0 {
 			t.Fatalf("%s: exit code = %d, stderr = %q", scope, code, stderr)
 		}
-		claims, ok := accesstoken.Parse("cli-test-secret", strings.TrimSpace(stdout))
+		claims, ok := token.Parse("cli-test-secret", token.Access, strings.TrimSpace(stdout), time.Now())
 		if !ok || claims.Scope != scope || claims.Name != "ci agent" {
 			t.Errorf("%s: printed token parses to %+v, %v", scope, claims, ok)
 		}

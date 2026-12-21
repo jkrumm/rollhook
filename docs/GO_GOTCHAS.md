@@ -78,7 +78,7 @@ Set `DocsPath = ""` to disable default SwaggerUI.
 ### SSE endpoints cannot go through huma
 huma has no SSE support. Register SSE handlers directly on the chi router after calling huma.NewAPI (`routes` in `internal/server/server.go`). Send the headers and flush before the first line, or a client of a job that has written nothing yet waits for response headers.
 huma routes and chi direct routes coexist on the same underlying chi router — chi's radix tree treats them as distinct routes.
-**Auth:** SSE handler must use `middleware.RequireAuthAllowScoped(secret, "stream-job-logs")` explicitly (chi middleware; plain `RequireAuth` refuses deploy tokens), not huma's security middleware.
+**Auth:** SSE handler must use `middleware.ChiAuth(secret, verifier, "stream-job-logs")` explicitly (chi middleware), not huma's security middleware. Both adapters call `authenticate` in `internal/middleware/auth.go`, so the order of checks lives there once.
 
 ### A log stream waits for the job, it does not poll
 `GET /jobs/{id}/logs` subscribes to `jobs.LogFeed` before it reads the job; the executor notifies after every log line and after the job's outcome is stored. The stream reads the status before the file, so a job that is finished at that moment has written every line it will write, and a finished job is read once. Notifications coalesce into one pending wake per reader.

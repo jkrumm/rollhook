@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/jkrumm/rollhook/internal/db"
-	"github.com/jkrumm/rollhook/internal/deploytoken"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
+	"github.com/jkrumm/rollhook/internal/token"
 )
 
 const (
@@ -22,7 +22,7 @@ const (
 // issued for — never the admin surface that ROLLHOOK_SECRET unlocks.
 
 func deployTokenHeader() string {
-	return "Bearer " + deploytoken.Mint(testSecret, deploytoken.Scope{Repo: myRepo, Project: "proj", Service: "web"})
+	return "Bearer " + token.Mint(testSecret, token.Deploy, token.Claims{Repo: myRepo, Project: "proj", Service: "web"}, token.DeployTTL)
 }
 
 func doRequest(t *testing.T, srv http.Handler, method, path, body, auth string) *httptest.ResponseRecorder {
@@ -60,7 +60,7 @@ func TestDeployToken_RejectedOnListJobs(t *testing.T) {
 func TestDeployToken_InvalidRejected(t *testing.T) {
 	srv, store, _ := newTestServer(t)
 	insertJob(t, store, "job-1", myRepo+":v1")
-	forged := "Bearer " + deploytoken.Mint("not-the-secret", deploytoken.Scope{Repo: myRepo, Project: "proj", Service: "web"})
+	forged := "Bearer " + token.Mint("not-the-secret", token.Deploy, token.Claims{Repo: myRepo, Project: "proj", Service: "web"}, token.DeployTTL)
 	w := doRequest(t, srv, http.MethodGet, "/jobs/job-1", "", forged)
 	if w.Code != http.StatusForbidden {
 		t.Errorf("expected 403, got %d: %s", w.Code, w.Body.String())

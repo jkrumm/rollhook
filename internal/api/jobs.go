@@ -13,15 +13,15 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/go-chi/chi/v5"
 	"github.com/jkrumm/rollhook/internal/db"
-	"github.com/jkrumm/rollhook/internal/deploytoken"
 	"github.com/jkrumm/rollhook/internal/jobs/steps"
+	"github.com/jkrumm/rollhook/internal/token"
 )
 
 // jobVisible reports whether the caller may read job. Static-secret callers see
 // every job; deploy-token callers only see jobs whose image repository is the
 // one they are scoped to — the same binding POST /deploy enforces.
 func jobVisible(ctx context.Context, job *db.Job) bool {
-	scope, scoped := deploytoken.ScopeFromContext(ctx)
+	scope, scoped := token.DeployFromContext(ctx)
 	return !scoped || steps.ExtractImageName(job.ImageTag) == scope.Repo
 }
 
@@ -30,7 +30,7 @@ func jobVisible(ctx context.Context, job *db.Job) bool {
 // container is the app's own output, which can hold secrets: the token sees the kind, message,
 // hint, container ID and exit code, never the output (see GET /jobs/{id}/container-logs).
 func redactForCaller(ctx context.Context, job db.Job) db.Job {
-	if _, scoped := deploytoken.ScopeFromContext(ctx); !scoped || job.Failure == nil || job.Failure.Container == nil {
+	if _, scoped := token.DeployFromContext(ctx); !scoped || job.Failure == nil || job.Failure.Container == nil {
 		return job
 	}
 	failure := *job.Failure

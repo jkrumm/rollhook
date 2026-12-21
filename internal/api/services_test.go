@@ -9,10 +9,10 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jkrumm/rollhook/internal/accesstoken"
 	"github.com/jkrumm/rollhook/internal/api"
 	"github.com/jkrumm/rollhook/internal/db"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
+	"github.com/jkrumm/rollhook/internal/token"
 )
 
 const appRepo = "registry.example.com/org/myapp"
@@ -84,7 +84,7 @@ func TestServices_ListsDeployableServicesOnly(t *testing.T) {
 	cli.AddContainer(dockerpkg.Container{ID: "plain1", Image: "nginx", State: "running", Labels: map[string]string{}})
 	cli.AddImage(dockerpkg.Image{ID: "sha256:web", RepoTags: []string{appRepo + ":v1"}})
 
-	got := getServices(t, srv, accessHeader(accesstoken.Read))
+	got := getServices(t, srv, accessHeader(token.Read))
 	if len(got) != 2 {
 		t.Fatalf("expected 2 services (web, worker), got %d: %+v", len(got), got)
 	}

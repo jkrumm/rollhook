@@ -9,11 +9,11 @@ import (
 	"strings"
 
 	"github.com/danielgtaylor/huma/v2"
-	"github.com/jkrumm/rollhook/internal/deploytoken"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 	"github.com/jkrumm/rollhook/internal/jobs/steps"
 	oidcpkg "github.com/jkrumm/rollhook/internal/oidc"
 	"github.com/jkrumm/rollhook/internal/receiver"
+	"github.com/jkrumm/rollhook/internal/token"
 )
 
 type TokenInput struct {
@@ -91,13 +91,13 @@ func RegisterAuthToken(humaAPI huma.API, secret, publicURL string, cli dockerpkg
 		// never to the caller's image_name: the registry token to its /v2/ path on this host,
 		// the deploy token to the full repository and that service (and read
 		// access to that repository's jobs).
-		out.Body.Token = receiver.MintRegistryToken(secret,
-			receiver.Repository(publicURL, input.host, dockerpkg.RegistryPath(disc.Image)))
-		out.Body.Secret = deploytoken.Mint(secret, deploytoken.Scope{
+		out.Body.Token = token.Mint(secret, token.Registry,
+			token.Claims{Repo: receiver.Repository(publicURL, input.host, dockerpkg.RegistryPath(disc.Image))}, token.RegistryTTL)
+		out.Body.Secret = token.Mint(secret, token.Deploy, token.Claims{
 			Repo:    disc.Image,
 			Project: disc.Project,
 			Service: disc.Service,
-		})
+		}, token.DeployTTL)
 		return out, nil
 	})
 }

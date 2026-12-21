@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jkrumm/rollhook/internal/accesstoken"
 	"github.com/jkrumm/rollhook/internal/db"
+	"github.com/jkrumm/rollhook/internal/token"
 )
 
 const crashOutput = "FATAL: cannot open /run/secrets/db-password (token=hunter2)"
@@ -38,8 +38,8 @@ func TestContainerLogs_SecretAndReadAndOperateTokens(t *testing.T) {
 
 	for name, auth := range map[string]string{
 		"secret":  authHeader(),
-		"read":    accessHeader(accesstoken.Read),
-		"operate": accessHeader(accesstoken.Operate),
+		"read":    accessHeader(token.Read),
+		"operate": accessHeader(token.Operate),
 	} {
 		w := doRequest(t, srv, http.MethodGet, "/jobs/job-1/container-logs", "", auth)
 		if w.Code != http.StatusOK {
@@ -92,7 +92,7 @@ func TestGetJob_DeployTokenDoesNotSeeHealthOutput(t *testing.T) {
 	if !strings.Contains(scoped.Body.String(), `"kind":"unhealthy"`) || !strings.Contains(scoped.Body.String(), `"id":"abc"`) {
 		t.Errorf("deploy token must still see kind and container ID: %s", scoped.Body.String())
 	}
-	for name, auth := range map[string]string{"secret": authHeader(), "read": accessHeader(accesstoken.Read)} {
+	for name, auth := range map[string]string{"secret": authHeader(), "read": accessHeader(token.Read)} {
 		w := doRequest(t, srv, http.MethodGet, "/jobs/job-1", "", auth)
 		if !strings.Contains(w.Body.String(), "hunter2") {
 			t.Errorf("%s must see the health output: %s", name, w.Body.String())

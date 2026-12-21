@@ -3,7 +3,7 @@ package middleware
 import (
 	"testing"
 
-	"github.com/jkrumm/rollhook/internal/accesstoken"
+	"github.com/jkrumm/rollhook/internal/token"
 )
 
 // The table is default deny: what it does not list is closed to every access token, and a
@@ -26,8 +26,8 @@ func TestAccessAllowed_ScopeTable(t *testing.T) {
 		{"", false, false},
 	}
 	for _, tc := range tests {
-		for scope, want := range map[accesstoken.Scope]bool{accesstoken.Read: tc.read, accesstoken.Operate: tc.operate} {
-			if got := accessAllowed(accesstoken.Claims{Scope: scope}, tc.operation); got != want {
+		for scope, want := range map[token.Scope]bool{token.Read: tc.read, token.Operate: tc.operate} {
+			if got := accessAllowed(token.Claims{Scope: scope}, tc.operation); got != want {
 				t.Errorf("accessAllowed(%s, %q) = %v, want %v", scope, tc.operation, got, want)
 			}
 		}
@@ -35,20 +35,7 @@ func TestAccessAllowed_ScopeTable(t *testing.T) {
 }
 
 func TestAccessAllowed_UnknownScopeIsRefused(t *testing.T) {
-	if accessAllowed(accesstoken.Claims{Scope: "admin"}, "get-jobs") {
+	if accessAllowed(token.Claims{Scope: "admin"}, "get-jobs") {
 		t.Error("a scope the table does not know was allowed")
-	}
-}
-
-func TestHasVerifier(t *testing.T) {
-	if hasVerifier(nil) {
-		t.Error("a nil interface is no verifier")
-	}
-	var typedNil *fakeVerifier
-	if hasVerifier(typedNil) {
-		t.Error("a typed nil pointer is no verifier")
-	}
-	if !hasVerifier(&fakeVerifier{}) {
-		t.Error("a live verifier was not recognised")
 	}
 }
