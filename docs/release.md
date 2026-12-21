@@ -1,5 +1,4 @@
 # Release notes and the release workflow
 
-Summary: root `AGENTS.md` §Deploy. Split ledger: `docs/agents-md-split.md`.
-
+Summary: root `AGENTS.md` §Deploy.
 **Release notes come from changie fragments, not commit subjects.** `scripts/release-notes.mjs` is the semantic-release notes step (`.releaserc.json`): it prints `changie batch <version>` (pinned in `package.json`) as the GitHub Release body, then consumes `.changes/unreleased/`, writes `.changes/<version>.md` and rebuilds `CHANGELOG.md` with `changie merge` (never edit it by hand). `.changes/` and `CHANGELOG.md` go into the release commit (`[skip ci]`). A real release with no fragment is refused; a dry run (`dry_run: true`) prints the notes and changes nothing. A minor or major release opens with a lead of one to three sentences, written from the fragments only as `.changes/unreleased/lead.md` and committed before the workflow runs (passed to `changie batch --header-path`). Its first line `# <title>` is stripped and appended to the version heading and, through `releaseNameTemplate`, to the Release name (`## 1.24.0 - 2026-12-02 — <title>`, `v1.24.0 — <title>`); a patch has no title; a lead of only a title adds no lead text. Releases are not reserved for the owner: the lead of a change that shipped fragments may cut one.
