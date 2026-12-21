@@ -53,20 +53,14 @@ func RegisterRollback(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store,
 		}
 		project := strings.TrimSpace(input.Body.Project)
 
-		// No apps dir: a service with no container has nothing to roll back to.
-		services, err := listServices(ctx, cli, store, "")
+		// No apps dir: a service with no container has nothing to roll back to. Only this service is described, read fresh.
+		matches, err := listServices(ctx, cli, store, "", serviceFilter{service: name, project: project})
 		if err != nil {
 			if errors.Is(err, dockerpkg.ErrDaemonUnreachable) {
 				slog.Error("docker daemon unreachable during rollback", "docker_host", cli.DaemonHost(), "error", err)
 				return nil, huma.NewError(http.StatusServiceUnavailable, "RollHook cannot reach the Docker daemon at "+cli.DaemonHost())
 			}
 			return nil, huma.NewError(http.StatusInternalServerError, "listing services failed: "+err.Error())
-		}
-		var matches []Service
-		for _, svc := range services {
-			if svc.Service == name && (project == "" || svc.Project == project) {
-				matches = append(matches, svc)
-			}
 		}
 		switch {
 		case len(matches) == 0 && project != "":

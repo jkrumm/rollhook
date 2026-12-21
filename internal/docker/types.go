@@ -28,7 +28,7 @@ type API interface {
 	RemoveContainer(ctx context.Context, id string) error
 
 	InspectImage(ctx context.Context, ref string) (ImageDetail, error)
-	// ListImages returns every local image carrying a tag of repository repo.
+	// ListImages returns every local image carrying a tag of repository repo, or every local image when repo is empty.
 	ListImages(ctx context.Context, repo string) ([]Image, error)
 	// RemoveImage never forces: an image in use returns ErrConflict.
 	RemoveImage(ctx context.Context, id string) error

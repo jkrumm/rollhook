@@ -173,7 +173,11 @@ func (e *Engine) InspectImage(ctx context.Context, ref string) (ImageDetail, err
 }
 
 func (e *Engine) ListImages(ctx context.Context, repo string) ([]Image, error) {
-	res, err := e.cli.ImageList(ctx, client.ImageListOptions{All: true, Filters: client.Filters{}.Add("reference", repo)})
+	filters := client.Filters{}
+	if repo != "" {
+		filters = filters.Add("reference", repo)
+	}
+	res, err := e.cli.ImageList(ctx, client.ImageListOptions{All: true, Filters: filters})
 	if err != nil {
 		return nil, e.classify(err)
 	}

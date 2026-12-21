@@ -246,9 +246,20 @@ func errorDetail(status int, raw []byte) string {
 	return strings.ToLower(http.StatusText(status))
 }
 
-func (c *Client) services(ctx context.Context) ([]Service, error) {
+// services lists the services, or only those of name when it is set: "service", or "project/service".
+// A server that predates the filter ignores it and answers every service.
+func (c *Client) services(ctx context.Context, name string) ([]Service, error) {
+	var query url.Values
+	if name != "" {
+		query = url.Values{}
+		if project, service, ok := strings.Cut(name, "/"); ok {
+			query.Set("project", project)
+			name = service
+		}
+		query.Set("service", name)
+	}
 	var out []Service
-	if err := c.do(ctx, http.MethodGet, "/services", nil, nil, &out); err != nil {
+	if err := c.do(ctx, http.MethodGet, "/services", query, nil, &out); err != nil {
 		return nil, err
 	}
 	return out, nil

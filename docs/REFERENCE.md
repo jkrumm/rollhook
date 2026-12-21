@@ -54,7 +54,7 @@ Interactive docs at `/openapi` on your running instance. Key routes:
 | `POST` | `/auth/token`     | OIDC JWT     | Exchange OIDC token for a push credential + scoped deploy token     |
 | `POST` | `/deploy`         | bearer       | Trigger deploy (`?async=true` to not block, `?dry_run=true` to check) |
 | `POST` | `/rollback`       | bearer       | Redeploy an earlier version still on the host (`?async=true`)         |
-| `GET`  | `/services`       | bearer       | Deployable services: what runs, last job, versions to roll back to    |
+| `GET`  | `/services`       | bearer       | Deployable services: what runs, last job, versions to roll back to. `?service=<name>[&project=<name>]` describes only that service, read fresh (404 lists the names); the full list may be 2 s old |
 | `GET`  | `/jobs/{id}`      | bearer       | Job status + metadata; `{id}` may be a prefix of 4 or more characters (409 names both when two match) |
 | `GET`  | `/jobs/{id}/logs` | bearer       | SSE log stream                                                        |
 | `GET`  | `/jobs`           | bearer       | History (`?app=&status=&limit=`, at most 200, default 50)             |

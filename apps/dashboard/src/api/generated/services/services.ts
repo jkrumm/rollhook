@@ -7,6 +7,7 @@
  */
 import type {
   ErrorModel,
+  GetServicesParams,
   Service
 } from '../models';
 
@@ -38,21 +39,28 @@ export type getServicesResponseError = (getServicesResponseDefault) & {
 
 export type getServicesResponse = (getServicesResponseSuccess | getServicesResponseError)
 
-export const getGetServicesUrl = () => {
+export const getGetServicesUrl = (params?: GetServicesParams,) => {
+  const normalizedParams = new URLSearchParams();
 
+  Object.entries(params || {}).forEach(([key, value]) => {
 
+    if (value !== undefined) {
+      normalizedParams.append(key, value === null ? 'null' : String(value))
+    }
+  });
 
+  const stringifiedParams = normalizedParams.toString();
 
-  return `/services`
+  return stringifiedParams.length > 0 ? `/services?${stringifiedParams}` : `/services`
 }
 
 /**
- * Lists every Compose service on the Docker host that RollHook can deploy: one whose image references IMAGE_TAG or whose containers carry a rollhook.allowed_repos label, or one declared in a compose file under ROLLHOOK_APPS_DIR that has no container yet (state not_deployed). One entry per project and service, ordered by project then service, with what runs now (image, version, digest, state, replicas), the newest deploy job and the versions a rollback can return to. Environment variables and the labels of a container are never returned. Accepts the static ROLLHOOK_SECRET or an access token of either scope.
+ * Lists every Compose service on the Docker host that RollHook can deploy: one whose image references IMAGE_TAG or whose containers carry a rollhook.allowed_repos label, or one declared in a compose file under ROLLHOOK_APPS_DIR that has no container yet (state not_deployed). One entry per project and service, ordered by project then service, with what runs now (image, version, digest, state, replicas), the newest deploy job and the versions a rollback can return to. Environment variables and the labels of a container are never returned. Without a filter the listing may be up to 2 seconds old; a deploy that finishes discards it. ?service=<name> (and ?project=<name>) describes only the matching services, read fresh: 404 with the names of every deployable service when none matches. Accepts the static ROLLHOOK_SECRET or an access token of either scope.
  * @summary List the services RollHook can deploy
  */
-export const getServices = async ( options?: Parameters<typeof customInstance>[1]): Promise<getServicesResponse> => {
+export const getServices = async (params?: GetServicesParams, options?: Parameters<typeof customInstance>[1]): Promise<getServicesResponse> => {
 
-  return customInstance<getServicesResponse>(getGetServicesUrl(),
+  return customInstance<getServicesResponse>(getGetServicesUrl(params),
   {
     ...options,
     method: 'GET'

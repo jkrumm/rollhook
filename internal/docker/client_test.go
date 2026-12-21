@@ -158,6 +158,25 @@ func TestEngine_RemoveImageClassifiesErrors(t *testing.T) {
 	}
 }
 
+func TestEngine_ListImagesWithoutRepositoryListsEveryImage(t *testing.T) {
+	var gotFilters string
+	e := stubEngine(t, func(w http.ResponseWriter, r *http.Request) {
+		gotFilters = r.URL.Query().Get("filters")
+		_, _ = w.Write([]byte(`[{"Id":"sha256:a","RepoTags":["app:v1"]},{"Id":"sha256:b","RepoTags":["other:v1"]}]`))
+	})
+
+	got, err := e.ListImages(context.Background(), "")
+	if err != nil {
+		t.Fatalf("ListImages: %v", err)
+	}
+	if len(got) != 2 {
+		t.Errorf("want both images, got %+v", got)
+	}
+	if strings.Contains(gotFilters, "reference") {
+		t.Errorf("a reference filter was sent for no repository: %q", gotFilters)
+	}
+}
+
 func TestEngine_ListImagesFiltersByRepository(t *testing.T) {
 	var gotFilters string
 	e := stubEngine(t, func(w http.ResponseWriter, r *http.Request) {

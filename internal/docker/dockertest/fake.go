@@ -46,6 +46,24 @@ type Fake struct {
 	stopTimeouts  map[string]time.Duration
 	removed       []string
 	removedImages []string
+	calls         map[string]int
+}
+
+func (f *Fake) count(method string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.calls == nil {
+		f.calls = map[string]int{}
+	}
+	f.calls[method]++
+}
+
+// Calls returns how often method (a docker.API method name such as "InspectContainer") was called.
+// ListContainers, InspectContainer, InspectImage and ListImages are counted.
+func (f *Fake) Calls(method string) int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.calls[method]
 }
 
 var _ docker.API = (*Fake)(nil)
@@ -154,6 +172,7 @@ func (f *Fake) DaemonHost() string { return f.Host }
 func (f *Fake) Ping(context.Context) error { return f.PingErr }
 
 func (f *Fake) ListContainers(_ context.Context, opts docker.ListContainersOptions) ([]docker.Container, error) {
+	f.count("ListContainers")
 	if f.ListErr != nil {
 		return nil, f.ListErr
 	}
@@ -183,6 +202,7 @@ func hasLabels(c docker.Container, want []string) bool {
 }
 
 func (f *Fake) InspectContainer(_ context.Context, id string) (docker.ContainerDetail, error) {
+	f.count("InspectContainer")
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if err := f.InspectErrs[id]; err != nil {
@@ -252,6 +272,7 @@ func (f *Fake) RemoveContainer(_ context.Context, id string) error {
 }
 
 func (f *Fake) InspectImage(_ context.Context, ref string) (docker.ImageDetail, error) {
+	f.count("InspectImage")
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, img := range f.images {
@@ -262,11 +283,17 @@ func (f *Fake) InspectImage(_ context.Context, ref string) (docker.ImageDetail, 
 	return docker.ImageDetail{}, docker.ErrNotFound
 }
 
+// ListImages returns the images carrying a tag of repo, every image when repo is empty.
 func (f *Fake) ListImages(_ context.Context, repo string) ([]docker.Image, error) {
+	f.count("ListImages")
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var out []docker.Image
 	for _, img := range f.images {
+		if repo == "" {
+			out = append(out, img)
+			continue
+		}
 		for _, tag := range img.RepoTags {
 			if docker.RepoFromRef(tag) == repo {
 				out = append(out, img)

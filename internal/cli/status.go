@@ -18,12 +18,16 @@ func runStatus(ctx context.Context, env *Env, args []string) error {
 	if err != nil {
 		return err
 	}
-	services, err := c.services(ctx)
+	name := ""
+	if len(p.args) == 1 {
+		name = p.args[0]
+	}
+	services, err := c.services(ctx, name)
 	if err != nil {
 		return env.servicesError(err)
 	}
-	if len(p.args) == 1 {
-		services = matchServices(services, p.args[0])
+	if name != "" {
+		services = matchServices(services, name) // a server that predates the filter answered every service
 		if len(services) == 0 {
 			return fail(ExitNotFound, "rollhook status", "no service %q", p.args[0])
 		}

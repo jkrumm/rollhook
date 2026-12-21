@@ -182,10 +182,14 @@ func (e *Env) fromError(err error, next string) error {
 	return fail(ExitFailed, next, "%v", err)
 }
 
-// servicesError is fromError for GET /services, whose absence means the server predates it.
+// servicesError is fromError for GET /services. A 404 that names no service is the server's answer to a filter that
+// matches nothing; any other 404 means the server predates the route.
 func (e *Env) servicesError(err error) error {
 	var ae *apiError
 	if errors.As(err, &ae) && ae.status == http.StatusNotFound {
+		if strings.HasPrefix(ae.detail, "no service") {
+			return fail(ExitNotFound, "rollhook status", "%s", ae.detail)
+		}
 		return fail(ExitServerVersion, "curl -sS "+strings.TrimRight(e.URL, "/")+"/health", "the server has no GET /services: it is older than this CLI")
 	}
 	return e.fromError(err, "rollhook status")

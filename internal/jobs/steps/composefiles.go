@@ -6,7 +6,10 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
+	"sync"
+	"time"
 )
 
 // composeFileNames are the file names Compose looks for in a directory, in its order of preference.
@@ -99,7 +102,60 @@ func within(root, path string) bool {
 	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
 }
 
+// parsedFile is the services of one compose file as of the file's state when they were read.
+type parsedFile struct {
+	stamp    fileStamp
+	services []FileService
+}
+
+// fileStamp is what decides that a compose file must be read again: the file itself and the .env beside it,
+// which compose-go substitutes into it.
+type fileStamp struct {
+	composeMod, envMod time.Time
+	composeSize        int64
+	envSize            int64
+}
+
+func stampOf(path string) (fileStamp, bool) {
+	info, err := os.Stat(path)
+	if err != nil {
+		return fileStamp{}, false
+	}
+	stamp := fileStamp{composeMod: info.ModTime(), composeSize: info.Size()}
+	if env, err := os.Stat(filepath.Join(filepath.Dir(path), ".env")); err == nil {
+		stamp.envMod, stamp.envSize = env.ModTime(), env.Size()
+	}
+	return stamp, true
+}
+
+// parsedFiles remembers servicesOf per compose file path. A compose-go load is the dearest step of a listing, and
+// the dashboard repeats it every few seconds for files that change a few times a day.
+var parsedFiles = struct {
+	sync.Mutex
+	byPath map[string]parsedFile
+}{byPath: map[string]parsedFile{}}
+
+// servicesOf returns the deployable services of the compose file at path, parsed again only when the file or its
+// .env changed. The slice is the caller's; the Labels maps are shared and read-only.
 func servicesOf(path string) []FileService {
+	stamp, ok := stampOf(path)
+	if !ok {
+		return parseServices(path)
+	}
+	parsedFiles.Lock()
+	cached, hit := parsedFiles.byPath[path]
+	parsedFiles.Unlock()
+	if hit && cached.stamp == stamp {
+		return slices.Clone(cached.services)
+	}
+	services := parseServices(path)
+	parsedFiles.Lock()
+	parsedFiles.byPath[path] = parsedFile{stamp: stamp, services: services}
+	parsedFiles.Unlock()
+	return slices.Clone(services)
+}
+
+func parseServices(path string) []FileService {
 	project, problem := loadComposeProject(path)
 	if problem != nil {
 		slog.Warn("apps dir: compose file skipped", "path", path, "problem", problem.Message)

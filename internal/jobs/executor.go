@@ -43,6 +43,8 @@ type Executor struct {
 	rollout rolloutFunc
 	// timeout overrides the job deadline, cfg.SyncTimeout(); tests shrink it.
 	timeout time.Duration
+	// onFinish runs each time a job reaches a terminal status; nil until OnFinish sets it.
+	onFinish atomic.Pointer[func()]
 }
 
 // deadline is how long one job may run, from the moment it starts.
@@ -51,6 +53,12 @@ func (e *Executor) deadline() time.Duration {
 		return e.timeout
 	}
 	return e.cfg.SyncTimeout()
+}
+
+// OnFinish sets fn to run each time a job has finished, whatever its outcome, once its status is stored.
+// It runs on the job's goroutine, so it must not block. A later call replaces fn.
+func (e *Executor) OnFinish(fn func()) {
+	e.onFinish.Store(&fn)
 }
 
 // NewExecutor creates an Executor with a started internal queue.
@@ -237,6 +245,9 @@ func cmpOr(s, fallback string) string {
 // per finished job ("Deploy: <app> <image>", with the deploy.* attributes) inside
 // the span, so the record carries the trace and span id.
 func (e *Executor) finish(ctx context.Context, span trace.Span, job db.Job, start time.Time) {
+	if fn := e.onFinish.Load(); fn != nil {
+		(*fn)()
+	}
 	result, level, kind := "success", slog.LevelInfo, ""
 	if job.Status != db.StatusSuccess {
 		result, level = "failed", slog.LevelError
