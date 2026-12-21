@@ -185,7 +185,8 @@ func parseServices(path string) []FileService {
 // hasRepository reports whether a resolved image names a repository, as opposed to an empty string or one that
 // starts with the separator of a missing repository.
 func hasRepository(image string) bool {
-	return image != "" && !strings.HasPrefix(image, "/") && !strings.HasPrefix(image, ":") && !strings.HasPrefix(image, "@")
+	repo := ExtractImageName(image)
+	return repo != "" && !strings.HasPrefix(repo, "/") && !strings.Contains(repo, "//") && !strings.HasSuffix(repo, "/") && !strings.HasPrefix(image, ":") && !strings.HasPrefix(image, "@")
 }
 
 // FindFileService returns the service declared under appsDir whose image
