@@ -165,7 +165,7 @@ rollhook verify <service> --sha <sha>`
             <div>
               <div class="mb-3">
                 <p class="text-sm font-medium">2. Use <code class="text-xs bg-(color:--basalt-raised)/40 px-1 rounded">image: $&#123;IMAGE_TAG:-…&#125;</code> and add a healthcheck</p>
-                <p class="text-xs text-(color:--basalt-ink-muted) mt-0.5">RollHook finds the service from its running container, or from the compose file in its apps directory for the first deploy.</p>
+                <p class="text-xs text-(color:--basalt-ink-muted) mt-0.5">RollHook finds the service from its container, or from the compose file in its apps directory for the first deploy.</p>
               </div>
               <div class="rounded-(--basalt-radius-card) border border-(color:--basalt-hairline)/60 bg-(color:--basalt-raised)/20 overflow-hidden">
                 <div class="flex items-center gap-2 px-4 py-3 border-b border-(color:--basalt-hairline)/40">
@@ -251,7 +251,7 @@ rollhook verify <service> --sha <sha>`
               <span class="shrink-0 font-(family-name:--rh-font-mono) text-xs text-(color:--basalt-ink-muted)/60 pt-1 w-8">03</span>
               <div class="space-y-1">
                 <p class="font-medium text-sm">RollHook finds the service</p>
-                <p class="text-sm text-(color:--basalt-ink-muted)">It matches the image name against running Compose containers, or against the compose files in its apps directory when nothing runs yet.</p>
+                <p class="text-sm text-(color:--basalt-ink-muted)">It matches the image name against Compose containers, or against the compose files in its apps directory when no container exists yet.</p>
               </div>
             </li>
             <li class="flex gap-5">

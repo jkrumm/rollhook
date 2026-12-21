@@ -32,8 +32,8 @@ type Config struct {
 	SyncTimeoutMin  int // ROLLHOOK_SYNC_TIMEOUT_MIN (positive); 0 = derive from the health timeout
 	DrainDelayMS    int // ROLLHOOK_DRAIN_DELAY_MS; 0 = drain old containers immediately
 
-	// AppsDir is a directory of app compose files (ROLLHOOK_APPS_DIR, absolute); "" = discover running containers only.
-	// With it, an app that has no container yet is found by its compose file there, one level deep.
+	// AppsDir is a directory of app compose files (ROLLHOOK_APPS_DIR, absolute); "" = discover containers only, no compose file.
+	// With it, an app that has no container at all is found by its compose file there, one level deep.
 	AppsDir string
 
 	// Zero is a documented "disable" escape hatch for these two.

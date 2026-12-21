@@ -11,12 +11,12 @@ import (
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 )
 
-// ErrServiceNotFound is returned by Discover when no running container matches the image.
+// ErrServiceNotFound is returned by Discover when no container matches the image.
 // Callers can use errors.Is to distinguish this from infrastructure errors.
 var ErrServiceNotFound = errors.New("service not found")
 
-// ErrAmbiguousImage is returned by Discover when the image name matches running
-// Compose containers of more than one image repository, or of more than one
+// ErrAmbiguousImage is returned by Discover when the image name matches Compose
+// containers of more than one image repository, or of more than one
 // Compose service, and no Target narrows it down to one.
 var ErrAmbiguousImage = errors.New("ambiguous image name")
 
@@ -32,26 +32,28 @@ type Target struct {
 	Service string
 }
 
-// DiscoveryResult holds Compose metadata extracted from a running container.
+// DiscoveryResult holds Compose metadata extracted from a container.
 type DiscoveryResult struct {
 	ComposePath string
 	Service     string
 	Project     string
 	Labels      map[string]string // all labels from the discovered container
+	Running     bool              // the discovered container runs; false when it is stopped or declared in a file
 	Image       string            // image repository (no tag) the discovered container runs
 	ImageRef    string            // image reference the discovered container was created from; the compose file's default for a FromFile result
 	FromFile    bool              // found in a compose file under the apps directory: no container of it exists
 }
 
-// Discover finds the running Compose container whose image matches imageTag
-// (narrowed to target, if set) and extracts its Docker Compose metadata
-// (compose file path, service, project). See FindMatchingContainer for the
-// matching rules.
+// Discover finds the Compose container whose image matches imageTag (narrowed
+// to target, if set) and extracts its Docker Compose metadata (compose file
+// path, service, project). See FindMatchingContainer for the matching rules.
 //
-// When no running container matches and appsDir is set, the compose files under
-// appsDir (see ListFileServices) are searched the same way, so the first deploy
-// of an app needs no container started by hand. A running container always wins
-// over a file.
+// A running container always wins. When none runs, the newest stopped Compose
+// container of the image is used, so a service whose containers all exited is
+// deployed again. When no container matches and appsDir is set, the compose
+// files under appsDir (see ListFileServices) are searched the same way, so the
+// first deploy of an app needs no container started by hand. A container always
+// wins over a file.
 func Discover(ctx context.Context, api dockerpkg.API, imageTag string, target Target, appsDir string) (*DiscoveryResult, error) {
 	imageName := ExtractImageName(imageTag)
 
@@ -66,16 +68,30 @@ func Discover(ctx context.Context, api dockerpkg.API, imageTag string, target Ta
 	if err != nil {
 		return nil, err
 	}
+	if match == nil && resolveErr != nil {
+		return nil, resolveErr // a container that could not be read may be the one that runs it
+	}
+	running := match != nil
+	var ambiguous error // stopped containers that cannot be told apart yield to a compose file that names the service
 	if match == nil {
-		if resolveErr != nil {
-			return nil, resolveErr // a container that could not be read may be the one that runs it
+		match, err = findStopped(ctx, api, containers, imageName, target)
+		switch {
+		case errors.Is(err, ErrAmbiguousImage):
+			ambiguous = err
+		case err != nil:
+			return nil, err
 		}
+	}
+	if match == nil {
 		fileService, err := FindFileService(appsDir, imageName, target)
 		if err != nil {
 			return nil, err
 		}
+		if fileService == nil && ambiguous != nil {
+			return nil, ambiguous
+		}
 		if fileService == nil {
-			return nil, fmt.Errorf("%w: no running Compose container found matching image: %s", ErrServiceNotFound, imageName)
+			return nil, fmt.Errorf("%w: no Compose container found matching image: %s", ErrServiceNotFound, imageName)
 		}
 		return &DiscoveryResult{
 			ComposePath: fileService.ComposePath,
@@ -99,6 +115,7 @@ func Discover(ctx context.Context, api dockerpkg.API, imageTag string, target Ta
 	}
 	result.Image = ExtractImageName(match.Image)
 	result.ImageRef = match.Image
+	result.Running = running
 	return result, nil
 }
 
@@ -165,6 +182,12 @@ func ExtractImageName(imageTag string) string {
 // container wins (ties broken by ID), so the result does not depend on the
 // daemon's listing order. Returns (nil, nil) when nothing matches.
 func FindMatchingContainer(containers []dockerpkg.Container, imageName string, target Target) (*dockerpkg.Container, error) {
+	return findContainer(containers, imageName, target, "containers running")
+}
+
+// findContainer is FindMatchingContainer over containers; sources words its
+// repository ambiguity error.
+func findContainer(containers []dockerpkg.Container, imageName string, target Target, sources string) (*dockerpkg.Container, error) {
 	var candidates []candidate
 	for i := range containers {
 		c := &containers[i]
@@ -177,11 +200,41 @@ func FindMatchingContainer(containers []dockerpkg.Container, imageName string, t
 			unit: project + "/" + service, created: c.Created, id: c.ID,
 		})
 	}
-	chosen, err := selectCandidate(candidates, imageName, target, "containers running")
+	chosen, err := selectCandidate(candidates, imageName, target, sources)
 	if err != nil || chosen == nil {
 		return nil, err
 	}
 	return &containers[chosen.index], nil
+}
+
+// findStopped returns the newest Compose container that the daemon does not
+// list as running and that matches imageName by the rules of FindMatchingContainer,
+// or nil. The containers of running are never considered: findStopped runs only
+// when no running container matches, so a running one always wins.
+func findStopped(ctx context.Context, api dockerpkg.API, running []dockerpkg.Container, imageName string, target Target) (*dockerpkg.Container, error) {
+	all, err := api.ListContainers(ctx, dockerpkg.ListContainersOptions{All: true})
+	if err != nil {
+		return nil, fmt.Errorf("discover: listing containers: %w", err)
+	}
+	live := make(map[string]bool, len(running))
+	for _, c := range running {
+		live[c.ID] = true
+	}
+	var stopped []dockerpkg.Container
+	for _, c := range all {
+		if !live[c.ID] {
+			stopped = append(stopped, c)
+		}
+	}
+	resolveErr := resolveImageRefs(ctx, api, stopped, target)
+	match, err := findContainer(stopped, imageName, target, "stopped containers")
+	if err != nil {
+		return nil, err
+	}
+	if match == nil && resolveErr != nil {
+		return nil, resolveErr // as in Discover: the container that could not be read may be the one
+	}
+	return match, nil
 }
 
 // candidate is one place an image could be deployed: a running container or a

@@ -68,12 +68,12 @@ Interactive docs at `/openapi` on your running instance. Key routes:
 
 **Treat `secret` as a credential.** It deploys your service for 30 minutes and can only be invalidated early by rotating `ROLLHOOK_SECRET`. Never echo or log it; in GitHub Actions mask it before any other step can print it (`echo "::add-mask::$SECRET"`). `jkrumm/rollhook-action` must do this for the `secret` (and push `token`) it receives.
 
-**Image matching** (`image_name` on `/auth/token`, `image_tag` on `/deploy`). RollHook finds the running Compose container whose image repository matches:
+**Image matching** (`image_name` on `/auth/token`, `image_tag` on `/deploy`). RollHook finds the Compose container whose image repository matches (a running one first, else the newest stopped one; with none, a service declared in a compose file under `ROLLHOOK_APPS_DIR`):
 
 1. exactly (`ghcr.io/org/my-api` == `ghcr.io/org/my-api`), else
 2. on whole path segments from the end: `my-api` and `org/my-api` match `ghcr.io/org/my-api`; `other/my-api` and `evil.io/org/my-api` do not.
 
-A name with a host therefore only ever matches that host. A deploy with a deploy token additionally requires the `image_tag` repository (tag/digest stripped) to **equal** the repository of the running service exactly — so CI must push and deploy under the same host and path the service's compose file runs, e.g. `rollhook.example.com/my-api:<sha>` for a service running `rollhook.example.com/my-api`.
+A name with a host therefore only ever matches that host. A deploy with a deploy token additionally requires the `image_tag` repository (tag/digest stripped) to **equal** the repository of the service exactly — so CI must push and deploy under the same host and path the service's compose file runs, e.g. `rollhook.example.com/my-api:<sha>` for a service running `rollhook.example.com/my-api`.
 
 If the name matches more than one repository, or the same repository runs in more than one Compose project/service (e.g. `web` and `worker` from one image), RollHook does not pick one: `POST /auth/token` answers `409`, and a `POST /deploy` with `ROLLHOOK_SECRET` is accepted and its job fails with an error naming the candidates. Pass `project` and `service` (the `com.docker.compose.project` / `com.docker.compose.service` labels) in the request body to select the service. Containers not started by Compose are ignored.
 

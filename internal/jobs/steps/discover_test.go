@@ -3,6 +3,7 @@ package steps_test
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"testing"
 
 	"github.com/jkrumm/rollhook/internal/docker"
@@ -338,5 +339,116 @@ func TestDiscover_ContainersOutsideTargetAreNotInspected(t *testing.T) {
 	_, err := steps.Discover(context.Background(), cli, "ghcr.io/org/gateway:v2", steps.Target{Project: "elsewhere"}, "")
 	if !errors.Is(err, steps.ErrServiceNotFound) {
 		t.Fatalf("err = %v, want ErrServiceNotFound", err)
+	}
+}
+
+// stopped returns a container Compose created for project/service that is not running.
+func stopped(id, image, project, service string) docker.Container {
+	c := svc(id, image, project, service)
+	c.State = "exited"
+	c.Labels["com.docker.compose.project.config_files"] = "/apps/" + project + "/compose.yml"
+	return c
+}
+
+// A service whose containers all exited is found by its last container, so a
+// deploy starts it again.
+func TestDiscover_StoppedContainerIsFound(t *testing.T) {
+	cli := dockertest.New()
+	cli.AddContainer(stopped("aaa", "ghcr.io/org/app:v1", "shop", "web"))
+
+	got, err := steps.Discover(context.Background(), cli, "ghcr.io/org/app:v2", steps.Target{}, "")
+	if err != nil {
+		t.Fatalf("Discover: %v", err)
+	}
+	if got.Project != "shop" || got.Service != "web" || got.Image != "ghcr.io/org/app" || got.ImageRef != "ghcr.io/org/app:v1" || got.FromFile || got.Running {
+		t.Fatalf("Discover = %+v", got)
+	}
+}
+
+// A stopped container listed by its image ID is found through its inspect, as a running one is.
+func TestDiscover_StoppedContainerListedByImageID(t *testing.T) {
+	cli := dockertest.New()
+	cli.AddContainer(stopped("aaa", "8d14c3455f94", "shop", "web"))
+	cli.SetConfigImage("aaa", "ghcr.io/org/app:v1")
+
+	got, err := steps.Discover(context.Background(), cli, "ghcr.io/org/app:v2", steps.Target{}, "")
+	if err != nil || got.Service != "web" || got.Image != "ghcr.io/org/app" {
+		t.Fatalf("Discover = %+v, %v", got, err)
+	}
+}
+
+// A running container wins over a stopped one of the same image, whatever the order.
+func TestDiscover_RunningContainerWinsOverStopped(t *testing.T) {
+	cli := dockertest.New()
+	cli.AddContainer(stopped("old", "ghcr.io/org/app:v1", "shop", "worker"))
+	live := svc("new", "ghcr.io/org/app:v2", "shop", "web")
+	live.State = "running"
+	live.Labels["com.docker.compose.project.config_files"] = "/apps/shop/compose.yml"
+	cli.AddContainer(live)
+
+	got, err := steps.Discover(context.Background(), cli, "ghcr.io/org/app:v3", steps.Target{}, "")
+	if err != nil || got.Service != "web" || !got.Running {
+		t.Fatalf("Discover = %+v, %v; want the running web", got, err)
+	}
+}
+
+// Two stopped services of one image are ambiguous, as two running ones are.
+func TestDiscover_TwoStoppedServicesAreAmbiguous(t *testing.T) {
+	cli := dockertest.New()
+	cli.AddContainer(stopped("aaa", "ghcr.io/org/app:v1", "shop", "web"))
+	cli.AddContainer(stopped("bbb", "ghcr.io/org/app:v1", "shop", "worker"))
+
+	_, err := steps.Discover(context.Background(), cli, "ghcr.io/org/app:v1", steps.Target{}, "")
+	if !errors.Is(err, steps.ErrAmbiguousImage) {
+		t.Fatalf("err = %v, want ErrAmbiguousImage", err)
+	}
+	got, err := steps.Discover(context.Background(), cli, "ghcr.io/org/app:v1", steps.Target{Service: "worker"}, "")
+	if err != nil || got.Service != "worker" {
+		t.Fatalf("target should select one: %+v, %v", got, err)
+	}
+}
+
+// Replicas of one stopped service are not ambiguous: the newest one's labels apply.
+func TestDiscover_NewestStoppedReplicaWins(t *testing.T) {
+	cli := dockertest.New()
+	older := stopped("bbb", "ghcr.io/org/app:v1", "shop", "web")
+	older.Created = 100
+	older.Labels["com.docker.compose.project.config_files"] = "/apps/old/compose.yml"
+	newer := stopped("aaa", "ghcr.io/org/app:v2", "shop", "web")
+	newer.Created = 200
+	newer.Labels["com.docker.compose.project.config_files"] = "/apps/new/compose.yml"
+	cli.AddContainer(older)
+	cli.AddContainer(newer)
+
+	got, err := steps.Discover(context.Background(), cli, "ghcr.io/org/app:v3", steps.Target{}, "")
+	if err != nil || got.ComposePath != "/apps/new/compose.yml" {
+		t.Fatalf("Discover = %+v, %v; want the newer replica", got, err)
+	}
+}
+
+// A stopped container is found before the compose files, which serve only a service with no container.
+func TestDiscover_StoppedContainerWinsOverTheFile(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "shop", "compose.yml"), appCompose("ghcr.io/org/shop"))
+	cli := dockertest.New()
+	cli.AddContainer(stopped("aaa", "ghcr.io/org/shop:v1", "live", "web"))
+
+	got, err := steps.Discover(context.Background(), cli, "ghcr.io/org/shop:v2", steps.Target{}, root)
+	if err != nil || got.FromFile || got.Project != "live" {
+		t.Fatalf("Discover = %+v, %v; want the stopped container", got, err)
+	}
+}
+
+// Stopped containers that cannot be told apart yield to a compose file that names the service.
+func TestDiscover_AmbiguousStoppedYieldsToTheFile(t *testing.T) {
+	root := t.TempDir()
+	writeFile(t, filepath.Join(root, "shop", "compose.yml"), appCompose("ghcr.io/org/app"))
+	cli := dockertest.New()
+	cli.AddContainer(stopped("aaa", "ghcr.io/org/app:v1", "shop", "web"))
+	cli.AddContainer(stopped("bbb", "ghcr.io/org/app:v1", "shop", "worker"))
+
+	got, err := steps.Discover(context.Background(), cli, "ghcr.io/org/app:v2", steps.Target{}, root)
+	if err != nil || !got.FromFile || got.Project != "shop" {
+		t.Fatalf("Discover = %+v, %v; want the file service", got, err)
 	}
 }
