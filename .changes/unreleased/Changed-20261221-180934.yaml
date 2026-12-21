@@ -1,0 +1,3 @@
+kind: Changed
+body: A synchronous deploy or rollback now waits for its job on the job's log feed and reads the database after each news, instead of every 200 ms.
+time: 2026-12-21T18:09:34.21844+01:00

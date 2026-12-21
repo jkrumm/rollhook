@@ -113,7 +113,7 @@ func RegisterRollback(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store,
 			out.Body.Status = string(job.Status)
 			return out, nil
 		}
-		completed, err := awaitJob(ctx, store, job.ID, syncTimeout)
+		completed, err := awaitJob(ctx, store, exec.Logs(), job.ID, syncTimeout)
 		if err != nil {
 			return nil, err
 		}

@@ -166,7 +166,7 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 		}
 
 		// Synchronous mode: wait for the terminal state.
-		completed, err := awaitJob(ctx, store, job.ID, syncTimeout)
+		completed, err := awaitJob(ctx, store, exec.Logs(), job.ID, syncTimeout)
 		if err != nil {
 			return nil, err
 		}
@@ -179,28 +179,32 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 	})
 }
 
-// awaitJob polls the job until it reaches a terminal state. The timeout is
+// awaitSafetyTick is how often awaitJob reads the job without a wake from the feed: a backstop, not the pace.
+const awaitSafetyTick = 5 * time.Second
+
+// awaitJob returns the job once it reaches a terminal state. It waits for the feed to say the job
+// wrote or finished, and reads the store after each wake and after each safety tick. The timeout is
 // Config.SyncTimeout: ROLLHOOK_HEALTH_TIMEOUT_MS + 5 min for image pull + queue
 // wait, 10 minutes by default — well within Traefik's read timeout and long
 // enough for most deploys. ROLLHOOK_SYNC_TIMEOUT_MIN overrides it.
-func awaitJob(ctx context.Context, store *db.Store, id string, timeout time.Duration) (*db.Job, error) {
-	ticker := time.NewTicker(200 * time.Millisecond)
-	defer ticker.Stop()
+func awaitJob(ctx context.Context, store *db.Store, feed LogFeed, id string, timeout time.Duration) (*db.Job, error) {
+	// Subscribed before the first read, so a finish after that read wakes the loop.
+	wake, unsubscribe := feed.Subscribe(id)
+	defer unsubscribe()
+	safety := time.NewTicker(awaitSafetyTick)
+	defer safety.Stop()
 	deadline := time.After(timeout)
 	for {
+		if completed, err := store.Get(id); err == nil && completed != nil && isTerminal(completed.Status) {
+			return completed, nil
+		}
 		select {
 		case <-ctx.Done():
 			return nil, huma.NewError(http.StatusServiceUnavailable, "request cancelled")
 		case <-deadline:
 			return nil, huma.NewError(http.StatusInternalServerError, "deploy timed out")
-		case <-ticker.C:
-			completed, err := store.Get(id)
-			if err != nil || completed == nil {
-				continue
-			}
-			if completed.Status == db.StatusSuccess || completed.Status == db.StatusFailed {
-				return completed, nil
-			}
+		case <-wake:
+		case <-safety.C:
 		}
 	}
 }
