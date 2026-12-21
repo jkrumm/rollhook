@@ -208,7 +208,7 @@ func TestLogs_Service(t *testing.T) {
 		t.Errorf("no --tail must send none, got %q", f.serviceLogsQuery)
 	}
 	res = call(t, url, "logs", "--service", "api", "--format", "json")
-	if res.out != "{\n  \"line\": \"a\",\n  \"replica\": \"d1\"\n}\n{\n  \"line\": \"b\",\n  \"replica\": \"d2\"\n}\n" {
+	if res.out != "{\"replica\":\"d1\",\"msg\":\"a\"}\n{\"replica\":\"d2\",\"msg\":\"b\"}\n" {
 		t.Errorf("json: %q", res.out)
 	}
 }
@@ -259,7 +259,7 @@ func TestLogs_ContainerTail(t *testing.T) {
 	if res := call(t, url, "logs", idB, "--container", "--tail", "9", "--format", "plain"); res.out != "one\ntwo\nthree\n" {
 		t.Errorf("a tail longer than the output keeps it all: %q", res.out)
 	}
-	if res := call(t, url, "logs", idB, "--container", "--tail", "1", "--format", "json"); res.out != "{\n  \"line\": \"three\"\n}\n" {
+	if res := call(t, url, "logs", idB, "--container", "--tail", "1", "--format", "json"); res.out != "{\"msg\":\"three\"}\n" {
 		t.Errorf("json %q", res.out)
 	}
 }

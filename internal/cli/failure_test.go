@@ -89,7 +89,7 @@ func TestLogs_Container(t *testing.T) {
 	}
 
 	res = call(t, url, "logs", idB, "--container", "--format", "json")
-	if res.code != 0 || !strings.Contains(res.out, `"line": "listen EADDRINUSE"`) {
+	if res.code != 0 || !strings.Contains(res.out, `{"msg":"listen EADDRINUSE"}`) {
 		t.Errorf("json: %+v", res)
 	}
 

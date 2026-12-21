@@ -3,20 +3,26 @@ package cli
 import (
 	"context"
 	"flag"
+	"fmt"
 	"strings"
 )
 
 var jobStatuses = []string{"queued", "running", "success", "failed"}
 
+// defaultJobsLimit is how many jobs `jobs` lists without --limit.
+const defaultJobsLimit = 10
+
 func runJobs(ctx context.Context, env *Env, args []string) error {
 	var app, service, status string
 	var limit int
-	p, err := env.parse("jobs", "jobs [--app <app>] [--service <name>] [--status queued|running|success|failed] [--limit <n>] [--format json|plain]",
+	var full bool
+	p, err := env.parse("jobs", "jobs [--app <app>] [--service <name>] [--status queued|running|success|failed] [--limit <n>] [--full] [--format json|plain]",
 		"rollhook jobs --service web --status failed --limit 5", args, func(fs *flag.FlagSet) {
 			fs.StringVar(&app, "app", "", "only jobs of this app (the image name)")
 			fs.StringVar(&service, "service", "", "only jobs of this Compose service")
 			fs.StringVar(&status, "status", "", "only jobs with this status: "+strings.Join(jobStatuses, ", "))
-			fs.IntVar(&limit, "limit", 0, "at most this many jobs, newest first (the server's default is 50)")
+			fs.IntVar(&limit, "limit", defaultJobsLimit, "at most this many jobs, newest first (0: as many as the server gives, 50)")
+			fs.BoolVar(&full, "full", false, "compose_path and trace_id too, in json")
 		})
 	if err != nil {
 		return err
@@ -41,7 +47,21 @@ func runJobs(ctx context.Context, env *Env, args []string) error {
 	if jobs == nil {
 		jobs = []Job{}
 	}
+	if len(jobs) == 0 && (app != "" || service != "") {
+		var filters []string
+		for _, f := range [][2]string{{"--app", app}, {"--service", service}, {"--status", status}} {
+			if f[1] != "" {
+				filters = append(filters, f[0]+" "+f[1])
+			}
+		}
+		fmt.Fprintf(env.Stderr, "rollhook: no job matches %s: rollhook status\n", strings.Join(filters, " "))
+	}
 	if p.format == formatJSON {
+		if !full {
+			for i := range jobs {
+				jobs[i].ComposePath, jobs[i].TraceID = nil, ""
+			}
+		}
 		return printJSON(env.Stdout, jobs)
 	}
 	rows := [][]string{{"ID", "APP", "STATUS", "VERSION", "WHEN", "KIND", "HINT"}}
