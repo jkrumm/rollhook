@@ -107,6 +107,7 @@ func TestAccessTokens_EveryRouteEveryScope(t *testing.T) {
 		read, operate            int // 0: a response other than the refusal
 	}{
 		{"GET /services", http.MethodGet, "/services", "", 0, 0},
+		{"GET /services/{project}/{service}/logs", http.MethodGet, "/services/shop/nope/logs", "", http.StatusNotFound, http.StatusNotFound},
 		{"GET /jobs", http.MethodGet, "/jobs", "", 0, 0},
 		{"GET /jobs/{id}", http.MethodGet, "/jobs/job-1", "", 0, 0},
 		{"GET /jobs/{id}/logs", http.MethodGet, "/jobs/job-1/logs", "", 0, 0},

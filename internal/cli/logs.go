@@ -16,7 +16,7 @@ const idleCut = 600 * time.Millisecond
 
 // printContainerLogs writes the saved output of the containers a failed rollout rolled back. A job
 // without one (it succeeded, it failed before a container started, retention removed it) is not found.
-func printContainerLogs(ctx context.Context, env *Env, c *Client, id, format string) error {
+func printContainerLogs(ctx context.Context, env *Env, c *Client, id, format string, tail int) error {
 	text, err := c.containerLogs(ctx, id)
 	if err != nil {
 		var ae *apiError
@@ -24,6 +24,9 @@ func printContainerLogs(ctx context.Context, env *Env, c *Client, id, format str
 			return fail(ExitNotFound, "rollhook logs "+short(id, shortIDLen), "job %s has no container log: it did not fail in a rollout, or retention removed it", short(id, shortIDLen))
 		}
 		return env.fromError(err, "rollhook jobs")
+	}
+	if tail > 0 {
+		text = tailText(text, tail)
 	}
 	if format == formatJSON {
 		for _, line := range strings.Split(strings.TrimRight(text, "\n"), "\n") {
@@ -39,18 +42,38 @@ func printContainerLogs(ctx context.Context, env *Env, c *Client, id, format str
 
 func runLogs(ctx context.Context, env *Env, args []string) error {
 	var follow, container bool
-	p, err := env.parse("logs", "logs <job-id> [--follow | --container] [--format json|plain]", "rollhook logs 7c1e0b2a --follow", args, func(fs *flag.FlagSet) {
+	var service string
+	var tail int
+	p, err := env.parse("logs", "logs <job-id> [--follow | --container [--tail <n>]] | logs --service <name> [--tail <n>] [--format json|plain]", "rollhook logs 7c1e0b2a --follow", args, func(fs *flag.FlagSet) {
 		fs.BoolVar(&follow, "follow", false, "keep reading until the job ends")
 		fs.BoolVar(&container, "container", false, "the output of the new container a failed rollout rolled back, not the job log")
+		fs.StringVar(&service, "service", "", "the output of the running replicas of this service, not a job's log: \"service\" or \"project/service\"")
+		fs.IntVar(&tail, "tail", 0, "with --service or --container: only the last n lines (--service defaults to 200, at most 64 KB per replica)")
 	})
 	if err != nil {
 		return err
+	}
+	if tail < 0 {
+		return fail(ExitUsage, "rollhook logs --help", "--tail must not be negative, got %d", tail)
+	}
+	if service != "" {
+		if len(p.args) != 0 || follow || container {
+			return fail(ExitUsage, "rollhook logs --help", "--service takes no job ID and neither --follow nor --container: it reads a service, not a job")
+		}
+		c, err := env.client()
+		if err != nil {
+			return err
+		}
+		return printServiceLogs(ctx, env, c, service, tail, p.format)
 	}
 	if len(p.args) != 1 {
 		return fail(ExitUsage, "rollhook logs --help", "logs takes one job ID, got %d arguments", len(p.args))
 	}
 	if follow && container {
 		return fail(ExitUsage, "rollhook logs --help", "--follow and --container exclude each other: the container output is saved once, when the rollout fails")
+	}
+	if tail > 0 && !container {
+		return fail(ExitUsage, "rollhook logs --help", "--tail needs --container or --service: a job's log is read whole")
 	}
 	c, err := env.client()
 	if err != nil {
@@ -62,7 +85,7 @@ func runLogs(ctx context.Context, env *Env, args []string) error {
 	}
 	id := job.ID
 	if container {
-		return printContainerLogs(ctx, env, c, id, p.format)
+		return printContainerLogs(ctx, env, c, id, p.format, tail)
 	}
 
 	emit := func(line string) {
@@ -93,6 +116,72 @@ func runLogs(ctx context.Context, env *Env, args []string) error {
 	}
 	if !job.finished() {
 		return fail(ExitPending, "rollhook logs "+job.ID+" --follow", "job %s is still %s", short(job.ID, shortIDLen), job.Status)
+	}
+	return nil
+}
+
+// tailText is the last n lines of text, each with its newline.
+func tailText(text string, n int) string {
+	lines := strings.SplitAfter(strings.TrimRight(text, "\n")+"\n", "\n")
+	lines = lines[:len(lines)-1]
+	if len(lines) > n {
+		lines = lines[len(lines)-n:]
+	}
+	return strings.Join(lines, "")
+}
+
+// resolveService finds the one service name stands for: "service" in any project, or "project/service".
+// A name in more than one project is a usage error whose next step is cmd followed by "project/service".
+func resolveService(ctx context.Context, env *Env, c *Client, cmd, name string) (Service, error) {
+	all, err := c.services(ctx, name)
+	if err != nil {
+		return Service{}, env.servicesError(err)
+	}
+	found := matchServices(all, name)
+	switch len(found) {
+	case 0:
+		return Service{}, fail(ExitNotFound, "rollhook status", "no service %q", name)
+	case 1:
+		return found[0], nil
+	}
+	return Service{}, fail(ExitUsage, cmd+found[0].Project+"/"+found[0].Service, "service %q exists in %d projects", name, len(found))
+}
+
+// printServiceLogs writes what the running replicas of a service print. With several replicas each line says which wrote it.
+func printServiceLogs(ctx context.Context, env *Env, c *Client, name string, tail int, format string) error {
+	svc, err := resolveService(ctx, env, c, "rollhook logs --service ", name)
+	if err != nil {
+		return err
+	}
+	logs, err := c.serviceLogs(ctx, svc.Project, svc.Service, tail)
+	if err != nil {
+		return env.fromError(err, "rollhook status "+name)
+	}
+	if len(logs.Replicas) == 0 {
+		fmt.Fprintf(env.Stderr, "rollhook: service %s has no running replica: rollhook jobs --service %s --status failed\n", name, svc.Service)
+		return nil
+	}
+	var failed []string
+	for _, r := range logs.Replicas {
+		if r.Error != "" {
+			failed = append(failed, r.ID+": "+r.Error)
+			continue
+		}
+		for _, line := range r.Lines {
+			switch {
+			case format == formatJSON:
+				if err := printJSON(env.Stdout, map[string]string{"replica": r.ID, "line": line}); err != nil {
+					return err
+				}
+			case len(logs.Replicas) > 1:
+				fmt.Fprintf(env.Stdout, "[%s] %s\n", r.ID, line)
+			default:
+				fmt.Fprintf(env.Stdout, "%s\n", line)
+			}
+		}
+	}
+	if len(failed) > 0 {
+		return fail(ExitFailed, "rollhook status "+name, "could not read the output of replica %s", strings.Join(failed, "; "))
 	}
 	return nil
 }

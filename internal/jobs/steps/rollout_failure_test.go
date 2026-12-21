@@ -189,10 +189,10 @@ func TestRollout_HangingLogsDelayTheRollbackByTheBudgetAtMost(t *testing.T) {
 func TestReadContainer_KeepsTheLastBytes(t *testing.T) {
 	f := newFake()
 	add(f, "c1", "exited")
-	f.SetLogs("c1", strings.Repeat("x", containerLogMaxBytes+500)+"END\n")
+	f.SetLogs("c1", strings.Repeat("x", ContainerLogMaxBytes+500)+"END\n")
 
 	r := readContainer(context.Background(), f, "c1")
-	if len(r.Logs) != containerLogMaxBytes || !strings.HasSuffix(string(r.Logs), "END\n") {
-		t.Errorf("kept %d bytes ending %q, want the last %d", len(r.Logs), r.Logs[max(0, len(r.Logs)-6):], containerLogMaxBytes)
+	if len(r.Logs) != ContainerLogMaxBytes || !strings.HasSuffix(string(r.Logs), "END\n") {
+		t.Errorf("kept %d bytes ending %q, want the last %d", len(r.Logs), r.Logs[max(0, len(r.Logs)-6):], ContainerLogMaxBytes)
 	}
 }

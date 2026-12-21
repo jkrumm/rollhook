@@ -275,11 +275,21 @@ func (c *Client) services(ctx context.Context, name string) ([]Service, error) {
 	return out, nil
 }
 
-func (c *Client) jobs(ctx context.Context, app, status string, limit int) ([]Job, error) {
+// jobsQuery is what GET /jobs filters by; an empty field keeps everything.
+type jobsQuery struct {
+	app, service, status string
+	limit                int
+}
+
+func (c *Client) jobs(ctx context.Context, f jobsQuery) ([]Job, error) {
 	q := url.Values{}
-	if app != "" {
-		q.Set("app", app)
+	if f.app != "" {
+		q.Set("app", f.app)
 	}
+	if f.service != "" {
+		q.Set("service", f.service)
+	}
+	status, limit := f.status, f.limit
 	if status != "" {
 		q.Set("status", status)
 	}
@@ -291,6 +301,32 @@ func (c *Client) jobs(ctx context.Context, app, status string, limit int) ([]Job
 		return nil, err
 	}
 	return out, nil
+}
+
+// ReplicaLogs is the end of one replica's output, as GET /services/{project}/{service}/logs reports it.
+type ReplicaLogs struct {
+	ID        string   `json:"id"`
+	Lines     []string `json:"lines"`
+	Truncated bool     `json:"truncated,omitempty"`
+	Error     string   `json:"error,omitempty"`
+}
+
+// ServiceLogs is the body of GET /services/{project}/{service}/logs.
+type ServiceLogs struct {
+	Project  string        `json:"project"`
+	Service  string        `json:"service"`
+	Replicas []ReplicaLogs `json:"replicas"`
+}
+
+// serviceLogs reads the last tail lines of each running replica of a service.
+func (c *Client) serviceLogs(ctx context.Context, project, service string, tail int) (ServiceLogs, error) {
+	q := url.Values{}
+	if tail > 0 {
+		q.Set("tail", fmt.Sprint(tail))
+	}
+	var out ServiceLogs
+	err := c.do(ctx, http.MethodGet, "/services/"+url.PathEscape(project)+"/"+url.PathEscape(service)+"/logs", q, nil, &out)
+	return out, err
 }
 
 func (c *Client) job(ctx context.Context, id string) (Job, error) {
@@ -361,27 +397,26 @@ func (c *Client) rollback(ctx context.Context, req rollbackRequest) (RollbackRes
 	return out, err
 }
 
-// logDone is what streamLogs reports once the server ended the stream with [DONE].
+// sseDone is what the server ends a finished job's log stream with.
 const sseDone = "[DONE]"
 
-// streamLogs reads the job's log as server-sent events and calls onLine for each line. It returns
-// done=true when the server ended the stream with [DONE]; a stream that stops any other way
-// (the connection broke, ctx ended) returns done=false and the error, if there was one.
-func (c *Client) streamLogs(ctx context.Context, id string, onLine func(string)) (done bool, err error) {
+// streamLogs reads the job's log as server-sent events and calls onLine for each line until the server ends the stream
+// with [DONE]. A stream that stops any other way (the connection broke, ctx ended) returns the error, if there was one.
+func (c *Client) streamLogs(ctx context.Context, id string, onLine func(string)) error {
 	path := "/jobs/" + url.PathEscape(id) + "/logs"
 	req, err := c.newRequest(ctx, http.MethodGet, path, nil, nil)
 	if err != nil {
-		return false, err
+		return err
 	}
 	req.Header.Set("Accept", "text/event-stream")
 	res, err := c.httpc.Do(req)
 	if err != nil {
-		return false, &networkError{err}
+		return &networkError{err}
 	}
 	defer res.Body.Close()
 	if res.StatusCode < 200 || res.StatusCode > 299 {
 		raw, _ := io.ReadAll(io.LimitReader(res.Body, 1<<20))
-		return false, &apiError{status: res.StatusCode, path: path, detail: errorDetail(res.StatusCode, raw)}
+		return &apiError{status: res.StatusCode, path: path, detail: errorDetail(res.StatusCode, raw)}
 	}
 	sc := bufio.NewScanner(res.Body)
 	sc.Buffer(make([]byte, 64<<10), 4<<20)
@@ -392,12 +427,12 @@ func (c *Client) streamLogs(ctx context.Context, id string, onLine func(string))
 		}
 		data = strings.TrimPrefix(data, " ")
 		if data == sseDone {
-			return true, nil
+			return nil
 		}
 		onLine(data)
 	}
 	if err := sc.Err(); err != nil && !errors.Is(err, context.Canceled) {
-		return false, &networkError{err}
+		return &networkError{err}
 	}
-	return false, nil
+	return nil
 }

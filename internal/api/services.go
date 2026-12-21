@@ -104,6 +104,7 @@ func RegisterServices(humaAPI huma.API, cli dockerpkg.API, store *db.Store, apps
 	if exec != nil {
 		exec.OnFinish(cache.clear)
 	}
+	registerServiceLogs(humaAPI, cli, appsDir)
 	huma.Register(humaAPI, huma.Operation{
 		OperationID: "get-services",
 		Method:      http.MethodGet,

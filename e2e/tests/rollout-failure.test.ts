@@ -15,15 +15,28 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import {
   adminHeaders,
   BASE_URL,
+  createAccessToken,
   getContainerCount,
+  HELLO_PROJECT,
   REGISTRY_HOST,
   HELLO_IMAGE,
+  rollhookCli,
 } from '../setup/fixtures.ts'
 
 // Unhealthy image built in global.ts setup: starts on port 3000 but /health → 503
 const UNHEALTHY_IMAGE = `${REGISTRY_HOST}/${HELLO_IMAGE}:v-unhealthy`
 
+// What `rollhook why` prints: one object about the last failed job of a service.
+interface WhyResult {
+  failed: boolean
+  job?: { id: string; status: string }
+  failure?: { kind: string; message: string; hint: string }
+  job_log: string[]
+  container_output?: { source: string; lines: string[] }
+}
+
 let failedJob: JobResult
+let why: { code: number; stdout: string; stderr: string }
 
 beforeAll(async () => {
   // Deploy synchronously — endpoint blocks until the job reaches a terminal state.
@@ -40,6 +53,14 @@ beforeAll(async () => {
 
   const jobRes = await fetch(`${BASE_URL}/jobs/${job_id}`, { headers: adminHeaders() })
   failedJob = (await jobRes.json()) as JobResult
+
+  // Read at once: the newest failed job of the service is the one this file made.
+  why = rollhookCli(createAccessToken('read', 'e2e-why-read'), [
+    'why',
+    `${HELLO_PROJECT}/hello-world`,
+    '--format',
+    'json',
+  ])
 }, 120_000)
 
 describe('rollout health-check failure + rollback', () => {
@@ -91,6 +112,20 @@ describe('rollout health-check failure + rollback', () => {
   it('original container is still running after rollback — exactly 1 container', () => {
     // The unhealthy container must be stopped and removed; the old container survives.
     expect(getContainerCount()).toBe(1)
+  })
+
+  it('one `rollhook why` names the cause: kind, hint, job log and the app output', () => {
+    expect(why.code).toBe(0)
+    const result = JSON.parse(why.stdout) as WhyResult
+    expect(result.failed).toBe(true)
+    expect(result.job?.id).toBe(failedJob.id)
+    expect(result.failure?.kind).toBe('unhealthy')
+    expect(result.failure?.hint).toBeTruthy()
+    expect(result.job_log.join('\n')).toContain('Rollback triggered')
+    expect(result.container_output?.source).toBe('failed_rollout')
+    expect(result.container_output?.lines.join('\n')).toContain(
+      'unhealthy-fixture: /health answers 503',
+    )
   })
 
   it('failed job appears in ?status=failed list', async () => {

@@ -43,6 +43,10 @@ type fake struct {
 	afterLogs map[string]func(f *fake)
 	// containerLogs is the text GET /jobs/{id}/container-logs serves; a job without an entry has none.
 	containerLogs map[string]string
+	// serviceLogs is what GET /services/{project}/{service}/logs serves, by "project/service"; a service without an entry is unknown.
+	serviceLogs map[string]ServiceLogs
+	// serviceLogsQuery is the raw query of the last GET /services/{project}/{service}/logs.
+	serviceLogsQuery string
 
 	token, agent string
 	deployBody   deployRequest
@@ -116,6 +120,19 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		writeJSON(w, out)
+	case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/services/") && strings.HasSuffix(r.URL.Path, "/logs"):
+		key := strings.TrimSuffix(strings.TrimPrefix(r.URL.Path, "/services/"), "/logs")
+		f.mu.Lock()
+		f.serviceLogsQuery = r.URL.RawQuery
+		logs, ok := f.serviceLogs[key]
+		f.mu.Unlock()
+		if !ok {
+			w.Header().Set("Content-Type", "application/problem+json")
+			w.WriteHeader(http.StatusNotFound)
+			_ = json.NewEncoder(w).Encode(map[string]any{"detail": fmt.Sprintf("no service %q; deployable services (project/service): shop/api, shop/web", key)})
+			return
+		}
+		writeJSON(w, logs)
 	case r.Method == http.MethodGet && r.URL.Path == "/jobs":
 		f.mu.Lock()
 		for k := range r.URL.Query() {
@@ -129,6 +146,9 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 				continue
 			}
 			if st := r.URL.Query().Get("status"); st != "" && st != j.Status {
+				continue
+			}
+			if sv := r.URL.Query().Get("service"); sv != "" && (j.Service == nil || *j.Service != sv) {
 				continue
 			}
 			out = append(out, j)
@@ -286,6 +306,8 @@ var verbRuns = map[string][]string{
 	"deploy --wait": {"deploy", "ghcr.io/acme/web:9f2c1ab", "--wait"},
 	"jobs":          {"jobs"},
 	"logs":          {"logs", idA},
+	"logs service":  {"logs", "--service", "web"},
+	"why":           {"why", "web"},
 	"verify":        {"verify", "web", "--sha", "9f2c1ab"},
 	"rollback":      {"rollback", "web"},
 	"dry-run":       {"deploy", "ghcr.io/acme/web:9f2c1ab", "--dry-run"},
@@ -305,7 +327,7 @@ func TestVerbs_HTTPErrors(t *testing.T) {
 					f.fail = tc.status
 					res := call(t, serve(t, f), append(args[:len(args):len(args)], "--format", format)...)
 					want := tc.code
-					if tc.status == 404 && (args[0] == "status" || args[0] == "verify") {
+					if tc.status == 404 && (args[0] == "status" || args[0] == "verify" || args[0] == "why" || name == "logs service") {
 						want = ExitServerVersion // GET /services does not exist: the server is older than the CLI
 					}
 					if res.code != want {
