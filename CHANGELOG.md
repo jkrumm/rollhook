@@ -2,6 +2,12 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.32.1 - 2026-12-22
+
+### Fixed
+
+* The services card no longer leaves a large blank area below its message when the services fail to load.
+* On a phone, a command on the dashboard now wraps between words instead of splitting a flag or image name.
 ## 1.32.0 - 2026-12-22 — Ship with one command
 `rollhook ship my-api` builds your app, pushes it to your server and follows the deploy until it is live. It checks the setup first, so a mistake shows before the build. Install the command line with `curl -fsSL https://rollhook.com/install.sh | sh`, and see every way to ship at https://rollhook.com/docs/ship.
 
