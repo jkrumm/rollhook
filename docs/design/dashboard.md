@@ -61,4 +61,4 @@ The demo data is `src/demo/data.json`, moved to the moment the page opens: one d
 
 ## Shot rounds
 
-- 2026-12-22 shots-4: detect 100 (P0 0, P1 0); reviewer findings (P1 2)
+- 2026-12-22 shots-4: detect 100 (P0 0, P1 0); reviewer findings (P1 2), loop stopped with both open: RowList status column (issue_9737), lane hover frame not captured
