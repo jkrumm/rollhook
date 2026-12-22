@@ -5,15 +5,20 @@ description: Set up a repository to deploy with RollHook, deploy, check, debug a
 
 # RollHook
 
-RollHook runs next to Docker Compose apps on one host. `docker push` loads an image into the host's Docker, and a deploy starts
-the new container beside the old one, waits for its healthcheck, then removes the old one. Docs:
+RollHook runs next to Docker Compose apps on one host. `rollhook ship <name>` builds an image, pushes it into the host's Docker
+and deploys it: the new container starts beside the old one, and the old one is removed when the new one is healthy. Docs:
 https://rollhook.com/llms.txt (each page also as `/docs/<page>.md`).
 
 Use this skill to set up a repository, ship a version, check what runs, debug a failed deploy or roll back.
 
 ## Set up a repository
 
-Ask for the server address if you do not know it. Examples below use `rollhook.example.com` and app `my-api`.
+`rollhook.example.com`, `my-api` and `myorg/my-api` below are placeholders: never write them into the repository. Take the
+repository from `git remote`, and the server from `ROLLHOOK_URL` or an existing workflow. Ask the human once, in one message, for
+what is left: the address of the RollHook server, the domain of the app, and whether RollHook already runs. If it does not, give
+them the commands of https://rollhook.com/docs/quickstart.md, step 1.
+
+Install the CLI if `rollhook version` fails: `curl -fsSL https://rollhook.com/install.sh | sh` (to `~/.local/bin`).
 
 Steps only the human can do, so list them for them: DNS names, installing RollHook on the server, placing the compose file in
 the server's apps directory (often `/srv/rollhook/apps/my-api/`), and minting a token on the server with
@@ -49,8 +54,10 @@ jobs:
 ```
 
 The action needs no secret. Build on a runner with the server's CPU architecture. An image in another registry is passed as
-`image_tag`; the server pulls it without credentials, so it must be public. `rollhook deploy` never pulls: by hand, push the
-image to RollHook or `docker pull` it on the server first.
+`image_tag`; the server pulls it without credentials, so it must be public.
+
+Without GitHub, `rollhook ship my-api` with a push token does the same from any CI, script or git hook:
+https://rollhook.com/docs/ship.md
 
 ## Ship and check
 
@@ -58,15 +65,15 @@ The client reads `ROLLHOOK_URL` and `ROLLHOOK_TOKEN` from the environment. `roll
 `rollhook doctor` says whether the server and services are fine.
 
 ```bash
-docker login rollhook.example.com -u rollhook --password-stdin <<< "$ROLLHOOK_TOKEN"   # push token
-docker build -t rollhook.example.com/my-api:9f2c1ab . && docker push rollhook.example.com/my-api:9f2c1ab
-rollhook deploy rollhook.example.com/my-api:9f2c1ab --dry-run
-rollhook deploy rollhook.example.com/my-api:9f2c1ab --wait
-rollhook verify my-api --sha 9f2c1ab --wait
+rollhook ship my-api --dry-run   # checks Docker, token, compose file and server; changes nothing
+rollhook ship my-api             # build, push, deploy, follow; exit 0 when live; needs a push token
+rollhook ship my-api -- -f docker/Dockerfile --build-arg KEY=value   # flags after -- go to docker build
+rollhook ship my-api --image my-api:dev   # an image that is already built
+rollhook verify my-api --sha "$(git rev-parse HEAD)" --wait   # is this commit live, for a deploy CI runs
 ```
 
-Tag images with the commit SHA (7 or more hex characters), because `verify --sha` compares it with the tag. A push alone deploys
-nothing. If the image matches several services, add `--project` and `--service`.
+Commit first: the tag is the commit, which `verify --sha` compares, and a dirty tree gets a tag that is no commit. `rollhook
+deploy <image>` deploys an image already on the server and never pulls. A `docker push` alone deploys nothing. If the image matches several services, add `--project` and `--service`.
 
 ## When a deploy failed
 
@@ -81,7 +88,7 @@ serving after a failed deploy, except as noted for `drain_failed`.
 | `compose_invalid`     | compose file                                                                     |
 | `service_not_found`   | compose file in the server's apps directory, or the image name                   |
 | `service_ambiguous`   | pass `--project` and `--service`                                                 |
-| `image_missing`       | push the image, then deploy                                                      |
+| `image_missing`       | `rollhook ship`, or push the image and deploy                                    |
 | `pull_failed`         | image name and tag; a private registry image must be pushed to RollHook          |
 | `compose_up_failed`   | read the `[rollout]` log lines; compose file or host                             |
 | `docker_unreachable`  | host                                                                             |

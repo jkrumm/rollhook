@@ -1,17 +1,35 @@
 # RollHook
 
-Simple, lightweight, rolling Docker Compose deployments.
+Rolling zero-downtime Docker Compose deployments.
+
+```bash
+rollhook ship my-api
+```
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-dark.webp">
   <img src="docs/assets/dashboard-light.webp" alt="The RollHook dashboard: eight services, the deploy that runs now with its steps, and a failed deploy with its reason and the next command">
 </picture>
 
-Push an image and RollHook starts it beside the running container, waits for its healthcheck, then removes the old one. Your server keeps its compose files; your CI gets a live log and a step that fails when the deploy does. RollHook is one 24 MB container with no accounts, no registry and no config file. It runs on one Linux host behind a proxy such as Traefik.
+One command builds your image, pushes it to your own server and starts it beside the running container. The old one is removed when the new one is healthy. Your server keeps its compose files; your CI gets a live log and a step that fails when the deploy does. RollHook is one 24 MB container with no accounts, no registry and no config file. It runs on one Linux host behind a proxy such as Traefik.
 
-For your agent: read [the RollHook skill](https://rollhook.com/.well-known/agent-skills/rollhook/SKILL.md) and set this repository up for RollHook.
+Ship from wherever you work: a terminal, a [GitHub workflow without a deploy secret](https://rollhook.com/docs/github-actions), a git hook, any CI, one API request or a coding agent. [Ways to ship](https://rollhook.com/docs/ship)
 
-**[Quickstart](https://rollhook.com/docs/quickstart)** · [Docs](https://rollhook.com/docs/introduction) · [GitHub Action](https://github.com/jkrumm/rollhook-action) · [Releases](https://github.com/jkrumm/rollhook/releases)
+## Start
+
+```bash
+curl -fsSL https://rollhook.com/install.sh | sh
+```
+
+Then follow the [quickstart](https://rollhook.com/docs/quickstart), or give your agent this prompt:
+
+```text
+Set this repository up to deploy with RollHook.
+Read https://rollhook.com/.well-known/agent-skills/rollhook/SKILL.md first.
+Ask me for the address of my RollHook server and the domain of this app.
+```
+
+**[Quickstart](https://rollhook.com/docs/quickstart)** · [Docs](https://rollhook.com/docs/introduction) · [GitHub Action](https://github.com/jkrumm/rollhook-action) · [Changelog](https://rollhook.com/changelog)
 
 ## Two files
 
@@ -42,13 +60,11 @@ steps:
       image_name: my-api
 ```
 
-The [quickstart](https://rollhook.com/docs/quickstart) starts the server and ends in a live first deploy in four steps.
-
 ## Command line
 
 ```bash
+rollhook ship my-api                # build, push, deploy, follow the log
 rollhook status                     # what runs: version, state, replicas, last deploy
-rollhook deploy <image> --wait      # follow the log, exit 0 when it is live
 rollhook why my-api                 # why the last deploy failed, in one answer
 rollhook rollback my-api --wait     # back to the newest earlier version on the host
 rollhook doctor                     # is production fine? exit 0 yes, 1 no
