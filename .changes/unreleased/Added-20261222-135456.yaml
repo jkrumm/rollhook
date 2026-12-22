@@ -1,0 +1,3 @@
+kind: Added
+body: Install the command line with one line, curl -fsSL https://rollhook.com/install.sh | sh, now on Intel Macs too.
+time: 2026-12-22T13:54:56.350982+01:00

@@ -198,13 +198,13 @@ jobs:
       # The archives hold the client alone (cmd/rollhook-cli: every verb but serve and token, none of the server's
       # database, Docker client or telemetry), built as "rollhook": static builds for the machines agents run on, the
       # version linked in (the tag without its "v"), one archive per platform and a checksums.txt, on the GitHub Release.
-      - name: Build the rollhook client for darwin/arm64, linux/amd64 and linux/arm64
+      - name: Build the rollhook client for darwin and linux, amd64 and arm64
         env:
           TAG: ${{ needs.release.outputs.version }}
         run: |
           set -euo pipefail
           mkdir -p dist
-          for target in darwin/arm64 linux/amd64 linux/arm64; do
+          for target in darwin/arm64 darwin/amd64 linux/amd64 linux/arm64; do
             os="${target%/*}"
             arch="${target#*/}"
             dir="$(mktemp -d)"
@@ -219,3 +219,18 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.release.outputs.version }}
         run: gh release upload "$TAG" dist/rollhook_*.tar.gz dist/checksums.txt --clobber --repo "$GITHUB_REPOSITORY"
+
+  # The release commit carries [skip ci], so the push starts no workflow: rollhook.com/changelog is deployed from here.
+  site:
+    name: Deploy the changelog
+    needs: [release, cli]
+    if: needs.release.outputs.published == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Start Deploy Marketing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh workflow run deploy-marketing.yml --ref master --repo "$GITHUB_REPOSITORY"
