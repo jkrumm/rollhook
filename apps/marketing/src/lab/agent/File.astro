@@ -8,6 +8,9 @@ interface Props {
   class?: string
 }
 const { lines, class: place } = Astro.props
+
+/** How far a line that wraps hangs: under four spaces, under eight, from there on. */
+const deep = (text: string) => Math.min(2, Math.floor((text.length - text.trimStart().length) / 4))
 ---
 
-<pre class={place}>{lines.map(([text, mark]) => <span class={m.code} data-mark={mark}>{text === '' ? ' ' : text}{'\n'}</span>)}</pre>
+<pre class={place}>{lines.map(([text, mark]) => <span class={m.code} data-mark={mark} data-deep={deep(text)}>{text === '' ? ' ' : text}{'\n'}</span>)}</pre>

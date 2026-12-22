@@ -152,7 +152,7 @@
     margin: 0;
     font-family: var(--basalt-font-mono);
     font-size: var(--basalt-text-sm);
-    line-height: var(--basalt-text-lg-lh);
+    line-height: var(--basalt-text-sm-lh);
     white-space: pre-wrap;
     overflow-wrap: anywhere;
     color: var(--basalt-ink);
@@ -786,6 +786,8 @@
   align-items: flex-end;
 
   & p {
+    flex-direction: row;
+    align-items: baseline;
     justify-content: center;
     gap: calc(var(--basalt-space) * 2);
     padding: calc(var(--basalt-space) * 4);
@@ -844,26 +846,25 @@
   }
 }
 
+/* The exit codes, one quiet line under the error, its own in ink. */
 .codes {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-flow: row;
-  gap: calc(var(--basalt-space) * 2) calc(var(--basalt-space) * 6);
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--basalt-space) * 1) calc(var(--basalt-space) * 4);
+  font-size: var(--basalt-text-xs);
+  line-height: var(--basalt-text-xs-lh);
+  color: var(--basalt-ink-faint);
 
   & > div {
     display: flex;
-    align-items: center;
-    gap: calc(var(--basalt-space) * 3);
+    gap: calc(var(--basalt-space) * 1.5);
   }
 
   & dt {
-    flex: none;
-    inline-size: calc(var(--basalt-space) * 9);
-    block-size: calc(var(--basalt-space) * 8);
-    display: grid;
-    place-items: center;
     font-family: var(--basalt-font-mono);
-    font-size: var(--basalt-text-sm);
+  }
+
+  & [data-now='true'] {
     font-weight: var(--basalt-weight-strong);
     color: var(--basalt-ink);
   }
@@ -1047,14 +1048,14 @@
     padding-inline: calc(var(--basalt-space) * 6);
   }
 
-  .codes {
-    gap: calc(var(--basalt-space) * 2) calc(var(--basalt-space) * 8);
+  .promptText pre {
+    line-height: var(--basalt-text-lg-lh);
   }
 }
 
 @container (width >= 60rem) {
   .heroFrame {
-    padding-block: calc(var(--basalt-space) * 8) calc(var(--basalt-space) * 32);
+    padding-block: calc(var(--basalt-space) * 8) calc(var(--basalt-space) * 16);
   }
 
   .promise {
@@ -1117,6 +1118,10 @@
     display: flex;
   }
 
+  .then {
+    display: none;
+  }
+
   .ci {
     grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
     gap: calc(var(--basalt-space) * 16);
@@ -1144,7 +1149,7 @@
   }
 
   .chain {
-    grid-template-columns: minmax(0, 6fr) minmax(0, 5fr);
+    grid-template-columns: minmax(0, 7fr) minmax(0, 4fr);
     gap: calc(var(--basalt-space) * 16);
   }
 
@@ -1152,7 +1157,7 @@
     padding: calc(var(--basalt-space) * 6);
   }
   .facts {
-    grid-template-columns: minmax(0, 5fr) minmax(0, 4fr) minmax(0, 3fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: calc(var(--basalt-space) * 16);
   }
 
@@ -1178,7 +1183,7 @@
   .wire {
     position: absolute;
     inset-block-start: calc(var(--basalt-space) * 7);
-    inset-inline-start: calc((100% - var(--basalt-space) * 16) * 6 / 11);
+    inset-inline-start: calc((100% - var(--basalt-space) * 16) * 7 / 11);
     display: block;
     inline-size: calc(var(--basalt-space) * 16);
     block-size: calc(var(--basalt-space) * 30);

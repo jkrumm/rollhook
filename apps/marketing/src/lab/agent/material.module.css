@@ -179,6 +179,17 @@
   text-indent: calc(var(--basalt-space) * -6);
   color: var(--basalt-ink-faint);
 
+  /* A line that wraps goes on deeper than it began. */
+  &[data-deep='1'] {
+    padding-inline-start: calc(var(--basalt-space) * 16);
+    text-indent: calc(var(--basalt-space) * -14);
+  }
+
+  &[data-deep='2'] {
+    padding-inline-start: calc(var(--basalt-space) * 24);
+    text-indent: calc(var(--basalt-space) * -22);
+  }
+
   &[data-mark] {
     background: color-mix(in srgb, var(--basalt-brand) 15%, transparent);
     font-weight: var(--basalt-weight-medium);

@@ -74,7 +74,7 @@ const { secret } = w.CI
           <Row input={good.input} exit={good.exit} />
           <div class={s.lanes}>
             <span>{lanes.old}</span>
-            <div class={s.lane}><i class={s.bar} data-kind="old" style="--from:0;--to:88">{good.old}</i><i class={s.mark} style="--at:88">{good.drained}</i></div>
+            <div class={s.lane}><i class={s.bar} data-kind="old" style="--from:0;--to:88">{good.old}<span class={s.then}>{good.ends}</span></i><i class={s.mark} style="--at:88">{good.drained}</i></div>
             <span>{lanes.new}</span>
             <div class={s.lane}>
               <i class={s.bar} data-kind="starting" style="--from:3;--to:49">{good.starting}</i>
@@ -182,20 +182,17 @@ const { secret } = w.CI
       <Head id="agents" title={w.AGENT.title} text={w.AGENT.text} />
       <div class={s.chain}>
         <svg class={s.wire} viewBox="0 0 64 120" aria-hidden="true">
-          <path d="M0 113H22Q32 113 32 103V17Q32 7 42 7H64"></path>
+          <path d="M0 64H22Q32 64 32 54V17Q32 7 42 7H64"></path>
         </svg>
-        {w.AGENT.chain.map((link) => (
+        {w.AGENT.chain.map((link, index) => (
           <article class={`${m.slab} ${s.link}`}>
             <Row input={link.input} exit={link.exit} />
             <File lines={link.lines} class={s.code} />
+            {index === 0 && (<dl class={s.codes} aria-label={w.AGENT.codes.label}>{w.AGENT.codes.rows.map(([code, says]) => (<div data-now={code === w.AGENT.codes.now ? 'true' : undefined}><dt>{code}</dt><dd>{says}</dd></div>))}</dl>)}
           </article>
         ))}
       </div>
       <div class={s.facts}>
-        <div>
-          <h3>{w.AGENT.codes.title}</h3>
-          <dl class={s.codes}>{w.AGENT.codes.rows.map(([code, says]) => (<div><dt class={m.lit}>{code}</dt><dd>{says}</dd></div>))}</dl>
-        </div>
         <div>
           <h3>{w.AGENT.scopes.title}</h3>
           <dl class={s.scopes}>{w.AGENT.scopes.rows.map(([scope, says, reach]) => (<div><dt class={m.lit} style={`--reach:${reach}`}>{scope}</dt><dd>{says}</dd></div>))}</dl>

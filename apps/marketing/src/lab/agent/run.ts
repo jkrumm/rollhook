@@ -1,7 +1,7 @@
 /**
  * THE RUN: what a coding agent does with the prompt, step by step. The commands, exit codes, JSON fields and log lines are
- * the CLI's, the action's and the server's own (internal/cli, internal/jobs, jkrumm/rollhook-action); a commit is shown by
- * its first seven characters. The island plays it, the server renders its last step.
+ * the CLI's, the action's and the server's own (internal/cli, internal/jobs, jkrumm/rollhook-action), cut with … and without
+ * the log's timestamps; a tag is the whole commit, shown by its first seven characters. The island plays it, the server renders its last step.
  */
 
 export type ContainerState = 'starting' | 'healthy' | 'unhealthy' | 'removed' | 'stopped'
@@ -76,16 +76,12 @@ export const GROUPS: readonly Group[] = [
           lines: printed(
             [
               plain('# RollHook'),
-              plain(''),
-              plain('RollHook runs next to Docker Compose apps on one host.'),
-              plain('…'),
+              plain('RollHook runs next to Docker Compose apps on one host. …'),
               lit('## Set up a repository'),
-              plain(''),
-              plain('1. Write the compose file.'),
-              plain('2. Make the app handle `SIGTERM`.'),
-              plain('3. Run `rollhook validate compose.yml` until it exits 0.'),
-              plain('4. For GitHub, set the repository variable'),
-              plain('   `ROLLHOOK_URL` and add:'),
+              plain('1. Write the compose file. …'),
+              plain('2. Make the app handle `SIGTERM`: …'),
+              plain('3. Run `rollhook validate compose.yml` until it exits 0. …'),
+              plain('4. For GitHub, set the repository variable …'),
             ],
             1,
           ),
@@ -114,8 +110,6 @@ export const GROUPS: readonly Group[] = [
             { text: '      interval: 5s', mark: 'add', at: 1 },
             { text: '    labels:', mark: 'add', at: 2 },
             { text: '      - rollhook.allowed_repos=myorg/my-api', mark: 'add', at: 2 },
-            plain('    networks: [proxy]'),
-            plain('…'),
           ],
         },
       },
@@ -132,9 +126,7 @@ export const GROUPS: readonly Group[] = [
           lines: [
             plain('permissions:'),
             plain('  id-token: write'),
-            plain('  contents: read'),
             plain('…'),
-            plain('    steps:'),
             plain('      - uses: actions/checkout@v4'),
             { text: '      - uses: jkrumm/rollhook-action@v1', mark: 'add', at: 1 },
             { text: '        with:', mark: 'add', at: 1 },
@@ -163,9 +155,6 @@ export const GROUPS: readonly Group[] = [
               plain('      "service": "my-api",'),
               plain('      "ok": true,'),
               plain('      "problems": []'),
-              plain('    }'),
-              plain('  ]'),
-              plain('}'),
             ],
             2,
           ),
@@ -186,12 +175,10 @@ export const GROUPS: readonly Group[] = [
         paper: {
           name: 'jkrumm/rollhook-action@v1',
           lines: [
-            { text: 'Authenticating with RollHook...', at: 1 },
             { text: `Building rollhook.example.com/my-api:${FIRST}...`, at: 1 },
             { text: `Pushing rollhook.example.com/my-api:${FIRST}...`, at: 1 },
-            { text: '[discover] my-api in', at: 2 },
-            { text: '  /srv/rollhook/apps/my-api/compose.yml', at: 2 },
-            { text: '[rollout] Scaling my-api: 0→1', at: 2 },
+            { text: '[discover] my-api in /srv/rollhook/apps/my-api/compose.yml', at: 2 },
+            { text: '[rollout] Scaling my-api: 0→1 (…)', at: 2 },
             { text: '[rollout] c02f6a91be7d healthy after 6.0s', at: 3, mark: 'lit' },
             { text: '[rollout] Service my-api rolled out successfully', at: 3 },
             { text: 'Deployment succeeded', at: 3 },
@@ -208,7 +195,7 @@ export const GROUPS: readonly Group[] = [
         input: `git push && rollhook verify my-api --sha ${BROKEN} --wait`,
         result: 'exit 1',
         tone: 'bad',
-        line: `"reason": "deploy of ${BROKEN} failed (unhealthy)…"`,
+        line: `"reason": "deploy of ${BROKEN} failed (unhealthy): …"`,
         frames: [
           { host: LIVE, ms: 900 },
           { host: { ...LIVE, b: { version: BROKEN, state: 'starting' } }, ms: 2600 },
@@ -220,7 +207,7 @@ export const GROUPS: readonly Group[] = [
           name: 'jkrumm/rollhook-action@v1',
           lines: [
             { text: `Pushing rollhook.example.com/my-api:${BROKEN}...`, at: 1 },
-            { text: '[rollout] Scaling my-api: 1→2', at: 2 },
+            { text: '[rollout] Scaling my-api: 1→2 (…)', at: 2 },
             { text: '[rollout] Waiting for 7d1e90c4a2b6 (1/1)', at: 2 },
             { text: '[rollout] Rollback triggered:', at: 3, mark: 'lit' },
             { text: '  container 7d1e90c4a2b6 became unhealthy', at: 3, mark: 'lit' },
@@ -242,17 +229,15 @@ export const GROUPS: readonly Group[] = [
           name: 'rollhook why',
           lines: printed(
             [
-              plain('{'),
               plain('  "failure": {'),
               plain('    "kind": "unhealthy",'),
-              plain('    "hint": "The new container started but its'),
-              plain('      healthcheck failed: … fix the app or its'),
-              plain('      healthcheck."'),
-              plain('  },'),
+              plain('    "message": "container 7d1e90c4a2b6 became unhealthy",'),
+              plain('    "hint": "The new container started but its healthcheck …"'),
+              plain('  }, …'),
               plain('  "container_output": {'),
+              plain('    "source": "failed_rollout",'),
               plain('    "lines": ['),
               lit('      "cache: connect ECONNREFUSED 127.0.0.1:6379"'),
-              plain('    …'),
             ],
             2,
           ),
@@ -309,10 +294,8 @@ export const GROUPS: readonly Group[] = [
               plain('  "project": "my-api",'),
               plain('  "service": "my-api",'),
               plain(`  "sha": "${FIXED}",`),
-              lit(`  "version": "${FIXED}",`),
-              plain('  "state": "running",'),
-              plain('  "replicas": 1,'),
-              plain('  "replicas_healthy": 1,'),
+              lit(`  "version": "${FIXED}…",`),
+              plain('  "state": "running", …'),
               lit('  "verified": true'),
               plain('}'),
             ],

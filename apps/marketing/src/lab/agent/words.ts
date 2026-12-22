@@ -50,7 +50,7 @@ export const RUN = {
 
 export const SETUP = {
   title: 'Two files, five commands',
-  text: 'An agent gets through it alone because there is so little of it, and it fits on one screen for you too.',
+  text: 'It fits on one screen, whether your agent writes it or you do.',
   files: [
     {
       name: 'compose.yml',
@@ -75,7 +75,7 @@ export const SETUP = {
     {
       does: 'Ship it',
       input: 'rollhook deploy rollhook.example.com/my-api:e7d30f5 --wait',
-      line: 'Service my-api rolled out successfully',
+      line: '[rollout] Service my-api rolled out successfully',
     },
     {
       does: 'Check it',
@@ -85,17 +85,17 @@ export const SETUP = {
     {
       does: 'See what runs',
       input: 'rollhook status',
-      line: 'my-api  running  e7d30f5  1/1',
+      line: 'my-api  running  e7d30f5  1/1  success 2m ago',
     },
     {
       does: 'Ask why it failed',
       input: 'rollhook why my-api',
-      line: 'hint: The new container started but its healthcheck failed',
+      line: 'cache: connect ECONNREFUSED 127.0.0.1:6379',
     },
     {
       does: 'Go back',
       input: 'rollhook rollback my-api --wait',
-      line: 'Service my-api rolled out successfully',
+      line: '[rollout] Service my-api rolled out successfully',
     },
   ],
   more: { href: '/docs/cli', label: 'Every command' },
@@ -148,6 +148,7 @@ export const DEPLOY = {
     starting: 'Starting',
     healthy: 'Healthy, gets traffic',
     old: 'Serving',
+    ends: ', then stopped',
     drained: 'Stopped',
   },
   bad: {
@@ -159,7 +160,7 @@ export const DEPLOY = {
   },
   seconds: ['0 s', '5 s', '10 s'],
   proof:
-    'In the test suite no request fails during a deploy or a rollback, at one request every 50 ms.',
+    'An example of 13 s. In the test suite no request fails during a deploy or a rollback, at one request every 50 ms.',
   test: {
     href: 'https://github.com/jkrumm/rollhook/blob/master/e2e/tests/zero-downtime.test.ts',
     label: 'Read the test',
@@ -179,7 +180,7 @@ export const CI = {
     ['Building rollhook.example.com/my-api:e7d30f5...'],
     ['Pushing rollhook.example.com/my-api:e7d30f5...'],
     ['[discover] my-api in /srv/rollhook/apps/my-api/compose.yml'],
-    ['[rollout] Scaling my-api: 1→2'],
+    ['[rollout] Scaling my-api: 1→2 (…)'],
     ['[rollout] 3b4005785008 healthy after 6.0s', 'lit'],
     ['[rollout] Draining old container c02f6a91be7d'],
     ['[rollout] Service my-api rolled out successfully', 'lit'],
@@ -246,37 +247,41 @@ export const AGENT = {
       input: 'rollhook verify my-ap --sha e7d30f5',
       exit: 'exit 4',
       lines: [
-        ['{'],
-        ['  "error": "no service \\"my-ap\\"; services (project/service): my-api/my-api",'],
-        ['  "code": 4,'],
-        ['  "next": "rollhook status"', 'lit'],
-        ['}'],
+        [
+          '{"error":"no service \\"my-ap\\"; deployable services (project/service): my-api/my-api",',
+        ],
+        ['"code":4,"next":"rollhook status"}', 'lit'],
       ] as readonly FileLine[],
     },
     {
       input: 'rollhook status',
       exit: 'exit 0',
       lines: [
-        ['[{'],
-        ['  "name": "my-api", "version": "e7d30f5", "state": "running",', 'lit'],
-        ['  "replicas": 1, "replicas_healthy": 1'],
-        ['}]'],
+        ['['],
+        ['  {'],
+        ['    "name": "my-api",', 'lit'],
+        ['    "version": "e7d30f5",', 'lit'],
+        ['    "state": "running",', 'lit'],
+        ['    "replicas": 1,'],
+        ['    "replicas_healthy": 1, …'],
       ] as readonly FileLine[],
     },
   ],
+  /** Quiet, under the error it explains: the table is docs/cli. */
   codes: {
-    title: 'Exit codes',
+    label: 'Exit codes',
+    now: '4',
     rows: [
       ['0', 'OK'],
-      ['1', 'Failed'],
-      ['2', 'Wrong usage'],
-      ['3', 'Not authorised'],
-      ['4', 'Not found'],
-      ['5', 'Conflict'],
-      ['7', 'Server unreachable'],
-      ['8', 'Rate limited'],
-      ['9', 'Version mismatch'],
-      ['10', 'Still running'],
+      ['1', 'failed'],
+      ['2', 'wrong usage'],
+      ['3', 'not authorised'],
+      ['4', 'not found'],
+      ['5', 'conflict'],
+      ['7', 'unreachable'],
+      ['8', 'rate limited'],
+      ['9', 'version mismatch'],
+      ['10', 'still running'],
     ],
   },
   scopes: {

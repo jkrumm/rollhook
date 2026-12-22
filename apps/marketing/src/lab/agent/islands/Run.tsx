@@ -30,10 +30,12 @@ export default function Run() {
   const [seen, setSeen] = useState(false)
   const [reached, setReached] = useState(false)
   const [driven, setDriven] = useState(false)
+  const [awake, setAwake] = useState(false)
 
   useEffect(() => {
     const box = root.current
     if (box === null) return
+    setAwake(true)
     if (!reduced()) setMode('waiting')
     const watch = new IntersectionObserver(([entry]) => setSeen(entry?.isIntersecting ?? false), {
       threshold: 0.2,
@@ -84,7 +86,13 @@ export default function Run() {
   }
 
   return (
-    <section ref={root} className={s.run} data-rest={resting || undefined} aria-label={RUN.label}>
+    <section
+      ref={root}
+      className={s.run}
+      data-awake={awake || undefined}
+      data-rest={resting || undefined}
+      aria-label={RUN.label}
+    >
       <div
         className={s.rows}
         onPointerEnter={(event) => event.pointerType === 'mouse' && setReached(true)}
@@ -179,7 +187,9 @@ function Rows({
                 <span className={m.exit} data-tone={row.tone}>
                   {row.result}
                 </span>
-                <span className={m.line}>{row.line}</span>
+                <span className={m.line} data-line={row.id === 'why' ? 'stays' : ''}>
+                  {row.line}
+                </span>
               </button>
             </li>
           )

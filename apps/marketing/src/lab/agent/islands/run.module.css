@@ -1,7 +1,7 @@
 /*
  * The run on its slab: the rows at the start, the server and the paper at the end, on a shade of their own. From 60 rem of
  * the page the light is a plate that slides from row to row, so a row has one height there. Under that the run is one step
- * at a time: the server first, then the step, then where it stands.
+ * at a time: the step first, then the server.
  */
 
 .run {
@@ -12,7 +12,6 @@
 .rows {
   position: relative;
   isolation: isolate;
-  order: 1;
   block-size: calc(var(--basalt-space) * 32);
   padding: calc(var(--basalt-space) * 2);
 }
@@ -119,6 +118,11 @@
     stroke-width: 1.5;
     stroke-linecap: round;
     stroke-linejoin: round;
+  }
+
+  /* The buttons need the script; until it runs they keep their place unseen. */
+  .run:not([data-awake]) & {
+    visibility: hidden;
   }
 
   /* A finger's floor. */
@@ -263,10 +267,9 @@
   }
 
   .rows {
-    order: 0;
     block-size: auto;
     padding: calc(var(--basalt-space) * 1) calc(var(--basalt-space) * 3)
-      calc(var(--basalt-space) * 3);
+      calc(var(--basalt-space) * 7);
   }
 
   .plate {
@@ -275,9 +278,20 @@
     inset-block-start: calc(var(--basalt-space) * 1);
     z-index: -1;
     display: block;
-    block-size: calc(var(--basalt-space) * 11);
-    transform: translateY(calc(var(--basalt-space) * (11 * var(--row) + 8 * var(--group))));
+    block-size: calc(var(--basalt-space) * 14);
+    transform: translateY(calc(var(--basalt-space) * (10 * var(--row) + 8 * var(--group))));
     transition: transform var(--basalt-dur-slow) var(--basalt-ease);
+  }
+
+  /* Only the step in the light says its line: what stands under it makes room, by a transform, so nothing is laid out anew. */
+  .group,
+  .group li {
+    transition: translate var(--basalt-dur-slow) var(--basalt-ease);
+  }
+
+  .group:has([data-now]) + .group,
+  .group li[data-now] ~ li {
+    translate: 0 calc(var(--basalt-space) * 4);
   }
 
   .group > p {
@@ -292,22 +306,44 @@
     color: var(--basalt-ink-faint);
   }
 
+  .group li,
   .group li:not([data-now]) {
     display: block;
+    block-size: calc(var(--basalt-space) * 10);
+  }
+
+  .group li:not([data-now]) [data-line] {
+    display: none;
+  }
+
+  /* The cause of the failure is the one line that stays, beside its command. */
+  .group li:not([data-now]) .row:has([data-line='stays']) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+
+  .group li:not([data-now]) [data-line='stays'] {
+    grid-area: 1 / 2;
+    display: block;
+    white-space: nowrap;
   }
 
   .row {
     align-content: center;
+    position: relative;
     row-gap: 0;
-    block-size: calc(var(--basalt-space) * 11);
+    block-size: calc(var(--basalt-space) * 10);
     padding: 0 calc(var(--basalt-space) * 3);
 
     &:not([data-known], [data-busy]) > code {
-      opacity: 0.55;
+      color: var(--basalt-ink-faint);
+    }
+
+    &[aria-current] {
+      block-size: calc(var(--basalt-space) * 14);
     }
 
     &:hover > code {
-      opacity: 1;
+      color: var(--basalt-ink);
     }
   }
 
@@ -334,7 +370,7 @@
 
     & pre {
       overflow: hidden;
-      block-size: calc(var(--basalt-space) * 44);
+      block-size: calc(var(--basalt-space) * 36);
       margin: 0;
       margin-inline: calc(var(--basalt-space) * -2);
       padding-inline: calc(var(--basalt-space) * 2);
