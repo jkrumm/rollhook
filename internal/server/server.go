@@ -171,7 +171,7 @@ func routes(p Params, exec *jobs.Executor, rc *receiver.Receiver) http.Handler {
 	humaAPI := humachi.New(r, apiConfig)
 
 	// Operations with a Security requirement are checked; public ones (health, openapi) pass through.
-	// No Authorization header or a non-Bearer one is 401, a wrong token 403.
+	// No Authorization header or a bearer that is no token is 401, a refused token 403.
 	humaAPI.UseMiddleware(middleware.HumaAuth(humaAPI, p.Secret, p.OIDC))
 
 	r.Get("/openapi", serveScalar)
