@@ -1,0 +1,117 @@
+---
+title: Graceful shutdown
+description: Handle SIGTERM so no request is lost while RollHook removes the old container.
+group: Your app
+order: 50
+---
+
+Graceful shutdown means your app finishes its requests when Docker sends `SIGTERM` to the old container.
+
+<Steps>
+
+1. Answer `503` on `/health`, so the proxy stops routing to this container.
+2. Wait about 3 seconds, and keep serving.
+3. Stop accepting connections and finish the open requests.
+4. Exit.
+
+</Steps>
+
+<Tabs label="Language" tabs={['Bun', 'Node', 'Go']}>
+<Tab label="Bun">
+
+```ts title="server.ts"
+let shuttingDown = false
+
+const server = Bun.serve({
+  port: 3000,
+  fetch(req) {
+    if (new URL(req.url).pathname === '/health')
+      return new Response('health', { status: shuttingDown ? 503 : 200 })
+    return new Response('hello')
+  },
+})
+
+process.on('SIGTERM', async () => {
+  shuttingDown = true
+  await new Promise((resolve) => setTimeout(resolve, 3000))
+  await server.stop()
+  process.exit(0)
+})
+```
+
+</Tab>
+<Tab label="Node">
+
+```js title="server.mjs"
+import http from 'node:http'
+
+let shuttingDown = false
+
+const server = http.createServer((req, res) => {
+  if (req.url === '/health') res.statusCode = shuttingDown ? 503 : 200
+  res.end('ok')
+})
+server.listen(3000)
+
+process.on('SIGTERM', () => {
+  shuttingDown = true
+  setTimeout(() => server.close(() => process.exit(0)), 3000)
+})
+```
+
+</Tab>
+<Tab label="Go">
+
+```go title="main.go"
+package main
+
+import (
+	"context"
+	"net/http"
+	"os"
+	"os/signal"
+	"sync/atomic"
+	"syscall"
+	"time"
+)
+
+func main() {
+	var down atomic.Bool
+	mux := http.NewServeMux()
+	mux.HandleFunc("/health", func(w http.ResponseWriter, _ *http.Request) {
+		if down.Load() {
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+	})
+	srv := &http.Server{Addr: ":3000", Handler: mux}
+	go srv.ListenAndServe()
+
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, syscall.SIGTERM)
+	<-stop
+	down.Store(true)
+	time.Sleep(3 * time.Second)
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = srv.Shutdown(ctx)
+}
+```
+
+</Tab>
+</Tabs>
+
+Run your app as the container's main process, so it receives the signal. Use the exec form of `CMD`.
+
+## Timing
+
+`ROLLHOOK_DRAIN_DELAY_MS` (default 5000) is how long RollHook waits after the new containers are healthy before it stops the old ones. It gives the proxy time to find the new ones.
+
+Your wait covers the time the proxy needs to drop the old one. Make it longer than the proxy's health check interval:
+
+```yaml title="compose.yml"
+labels:
+  - traefik.http.services.my-api.loadbalancer.healthcheck.path=/health
+  - traefik.http.services.my-api.loadbalancer.healthcheck.interval=1s
+```
+
+Docker kills a container after `stop_grace_period` (default 10 s). Set it above your wait plus your longest request.

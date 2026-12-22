@@ -1,0 +1,61 @@
+---
+title: 'Run the server'
+description: 'The reference stack, the data it keeps, the Docker socket and upgrades.'
+group: Operate
+order: 110
+---
+
+The server is one container behind a reverse proxy, next to your apps on the same Docker host.
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/jkrumm/rollhook/master/compose.yml
+```
+
+Put `ROLLHOOK_HOST`, `ROLLHOOK_SECRET` and `ACME_EMAIL` in a `.env` file beside it, then run `docker compose up -d`. The [quickstart](/docs/quickstart) has every step.
+
+## What the stack holds
+
+- Traefik terminates TLS and shares the `proxy` network with your apps.
+- RollHook listens on port 7700.
+- `/srv/rollhook/apps` is mounted read-only at the same path, because Compose reads your files there.
+- `rollhook-data` is mounted at `/data`.
+
+Keep `stop_grace_period: 3m`. A shorter one can kill a rollout halfway and leave old and new containers running until the next start.
+
+## The Docker socket
+
+The image starts as root, reads the group of the socket, and drops to uid and gid 999. A `user:` line in compose turns this off, and you add the socket group yourself.
+
+A socket proxy is the alternative. Set `DOCKER_HOST=tcp://socket-proxy:2375` and remove the socket mount. The proxy must allow write access to containers, images and networks.
+
+## Other reverse proxies
+
+`compose.yml` names Traefik, HAProxy and nginx-proxy as supported, and Caddy with the caddy-docker-proxy plugin. The proxy must discover containers and balance across replicas, because apps publish no ports.
+
+## Disk
+
+RollHook keeps 5 unused images per app and 30 days of jobs. The push cache is capped at 2 GiB and drops blobs unused for 7 days. An app that stops deploying keeps its images. See [settings](/docs/settings).
+
+## Back up
+
+`/data` holds the database, job logs and push cache. Copy it with the server stopped, and keep `.env` and your compose files too.
+
+```bash
+docker compose stop rollhook
+docker compose cp rollhook:/data ./rollhook-backup
+docker compose start rollhook
+```
+
+## Upgrade
+
+```bash
+docker compose pull rollhook
+docker compose up -d
+```
+
+### From 1.24 or earlier
+
+- Take the current `compose.yml`. `group_add` and `DOCKER_GID` are no longer needed, and `ROLLHOOK_URL` is required.
+- RollHook no longer serves images. Stop other services pulling from it.
+- `DATA_DIR/registry` can be deleted.
+- Pushover and Slack settings are ignored. Use `NOTIFICATION_WEBHOOK_URL`.

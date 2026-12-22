@@ -1,0 +1,66 @@
+---
+title: Coding agents
+description: Let a coding agent set up, deploy, check and roll back your app.
+group: Agents
+order: 120
+---
+
+A coding agent can run RollHook through the CLI, which answers in JSON and never asks a question.
+
+## Paste this prompt
+
+Replace the address with yours.
+
+```text title="Prompt"
+Read https://rollhook.com/.well-known/agent-skills/rollhook/SKILL.md and set this
+repository up for RollHook at https://rollhook.example.com.
+Tell me which steps I have to do myself.
+```
+
+## Install the skill
+
+```bash
+npx skills add jkrumm/rollhook
+```
+
+## Give it a token
+
+Run this on the host, in the directory of the RollHook `compose.yml`. Give the narrowest scope that does the job.
+
+```bash
+docker compose exec rollhook rollhook token create --scope read --name agent --ttl 720h
+```
+
+| Scope     | Allows                                                   |
+| --------- | -------------------------------------------------------- |
+| `read`    | Status, jobs, logs, `why`, `verify`, `deploy --dry-run`. |
+| `operate` | Also deploy an image already on the host, and roll back. |
+| `push`    | Also `docker push`.                                      |
+
+The agent reads `ROLLHOOK_URL` and `ROLLHOOK_TOKEN`. A token without `--ttl` never expires. Changing `ROLLHOOK_SECRET` revokes all tokens.
+
+## What the CLI guarantees
+
+- Output is JSON when it does not go to a terminal. `--format` sets it.
+- An error is one line on stderr that names the next command, in JSON `{error, code, next}`.
+- Exit codes are fixed: see [command line](/docs/cli).
+
+## Addresses for machines
+
+| Address                                | Content                                                       |
+| -------------------------------------- | ------------------------------------------------------------- |
+| `https://rollhook.com/llms.txt`        | Index of the docs.                                            |
+| `https://rollhook.com/docs/<page>.md`  | A page as Markdown.                                           |
+| `https://rollhook.example.com/openapi` | API reference of your server. The spec is at `/openapi.json`. |
+
+## A typical loop
+
+```bash
+docker push rollhook.example.com/my-api:9f2c1ab
+rollhook deploy rollhook.example.com/my-api:9f2c1ab --wait
+rollhook verify my-api --sha 9f2c1ab --wait
+rollhook why my-api
+rollhook rollback my-api --wait
+```
+
+Run `why` when a deploy failed, and `rollback` when the new version is wrong. The push needs a `push` token.

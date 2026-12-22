@@ -1,0 +1,55 @@
+---
+title: 'Monitoring'
+description: 'Probes, scripted checks, notifications and OpenTelemetry.'
+group: Operate
+order: 100
+---
+
+RollHook has one probe for the proxy and one for your uptime monitor.
+
+| Probe     | Answers 503 when                                       | Use it for                       |
+| --------- | ------------------------------------------------------ | -------------------------------- |
+| `/health` | The server is shutting down.                           | Container and proxy healthchecks |
+| `/ready`  | Docker is unreachable, or the server is shutting down. | Uptime monitoring                |
+
+Point your monitor at `/ready` and expect `"docker":"ok"`. Keep the proxy on `/health`: an unhealthy container loses its route, and a Docker fault would take RollHook offline.
+
+## Check from a script
+
+Both need a read [token](/docs/tokens) and exit 1 when something is wrong.
+
+```bash
+rollhook doctor
+rollhook status --check
+```
+
+A service is fine when it runs healthy and its last deploy did not fail. A service that was never started counts as stopped.
+
+## Notifications
+
+Set `NOTIFICATION_WEBHOOK_URL` to receive each finished job as JSON, the shape of `GET /jobs/{id}`. Set `NTFY_URL`, and `NTFY_TOKEN` if the topic needs it, for [ntfy](https://ntfy.sh) messages. A failed send is logged by the server, is not retried and does not fail the deploy.
+
+## OpenTelemetry
+
+Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send traces, metrics and logs over OTLP/HTTP. gRPC is not supported.
+
+A deploy is a span `deploy my-api` with children `discover`, `validate`, `image`, `rollout` and `prune`.
+
+| Metric                         | Attributes                          |
+| ------------------------------ | ----------------------------------- |
+| `rollhook.deploy.duration`     | `service`, `result`, `failure.kind` |
+| `rollhook.image.load.duration` | `result`                            |
+| `rollhook.push.bytes`          | none                                |
+| `rollhook.queue.depth`         | none                                |
+
+Each finished job writes one log record with these attributes:
+
+| Attribute                                                              | Value                 |
+| ---------------------------------------------------------------------- | --------------------- |
+| `deploy.service`                                                       | `my-api`              |
+| `deploy.image_tag`                                                     | Full image reference  |
+| `deploy.status`                                                        | `success` or `failed` |
+| `deploy.job_id`                                                        | Job ID                |
+| `deploy.failure.kind`, `deploy.failure.message`, `deploy.failure.hint` | On failure            |
+
+Tokens, headers, environment values and container output are never recorded.

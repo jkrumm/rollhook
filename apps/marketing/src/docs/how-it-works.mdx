@@ -1,0 +1,50 @@
+---
+title: How it works
+description: What happens between docker push and the removal of the old container.
+group: Start
+order: 30
+---
+
+RollHook receives an image, then replaces a service's containers.
+
+## The push
+
+`docker push` uploads to RollHook on `/v2/*`, which loads the tagged image into the host's Docker. Pulls get `404`. A push deploys nothing by itself.
+
+## The deploy
+
+<Steps>
+
+1. **Queue.** Deploys run one at a time.
+2. **Discover.** RollHook finds the Compose service that runs the image.
+3. **Validate.** The service needs a healthcheck, and must set no `ports` and no `container_name`.
+4. **Image check.** Your RollHook images must already be on the host. Others are pulled without registry credentials.
+5. **Scale up.** Compose doubles the replicas of this service only. Dependencies are not started.
+6. **Health.** Each new container must turn healthy within `ROLLHOOK_HEALTH_TIMEOUT_MS` (default 60 s).
+7. **Drain delay.** The proxy gets `ROLLHOOK_DRAIN_DELAY_MS` (default 5 s).
+8. **Remove.** The old containers are stopped and removed.
+9. **Prune.** The newest `ROLLHOOK_IMAGE_KEEP_COUNT` unused images of the app stay (default 5).
+
+</Steps>
+
+A [rollback](/docs/rollback) or a deploy with an access token never pulls.
+
+## When the new container is not healthy
+
+If a new container turns unhealthy, exits or runs out of time, RollHook saves its output, removes it and keeps the old ones serving. Run `rollhook why my-api`.
+
+If an old container cannot be stopped, the deploy fails as `drain_failed` and the new ones stay.
+
+## A restart mid-deploy
+
+Unfinished deploys are marked `interrupted`. On the next start, RollHook removes the new containers of a half-done rollout if an old one still runs and none was being stopped. Deploy again.
+
+## How the image finds the service
+
+1. An exact repository wins. Otherwise whole path segments at the end count: `my-api` matches `rollhook.example.com/my-api`.
+2. A running container wins, then a stopped one, then a compose file under `ROLLHOOK_APPS_DIR`.
+3. If several match, the deploy fails. Choose with `--project` and `--service`.
+
+```bash
+rollhook deploy rollhook.example.com/my-api:9f2c1ab --project my-api --service my-api --wait
+```

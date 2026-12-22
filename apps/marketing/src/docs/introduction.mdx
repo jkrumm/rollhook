@@ -1,0 +1,39 @@
+---
+title: Introduction
+description: RollHook rolls out Docker Compose apps on one host, gated on their healthchecks.
+group: Start
+order: 10
+---
+
+RollHook is a small server that runs next to your Docker Compose apps on one host and replaces their containers without downtime.
+
+## What you get
+
+- `docker push` sends the image straight into the host's Docker.
+- A deploy starts the new container beside the old one. The old one is removed only after the new one is healthy.
+- The deploy log streams into your CI job.
+- `rollhook rollback` returns to an earlier version that is still on the host.
+- One dashboard shows your services and deploys.
+- A [command line](/docs/cli) with JSON output and fixed exit codes, for you and for [coding agents](/docs/agents).
+
+There are no logins and no accounts. One secret signs every token.
+
+## What you need
+
+- A Linux host with Docker.
+- A DNS name that points at it.
+- A reverse proxy on a shared Docker network, such as Traefik.
+- A healthcheck in every app you deploy.
+
+## When to use something else
+
+RollHook drives one Docker host. Use another tool if you need:
+
+- several hosts with scheduling and failover,
+- scale to zero,
+- builds on the server (you build in CI or on your machine),
+- managed databases.
+
+## Next
+
+Start with the [quickstart](/docs/quickstart). [How it works](/docs/how-it-works) explains a deploy step by step.

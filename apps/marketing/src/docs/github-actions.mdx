@@ -1,0 +1,93 @@
+---
+title: GitHub Actions
+description: Build, push and deploy from GitHub Actions without storing a deploy secret.
+group: Your app
+order: 60
+---
+
+`jkrumm/rollhook-action` builds your image, pushes it to RollHook, deploys it and streams the log into the job.
+
+## Set up
+
+<Steps>
+
+1. Add the label `rollhook.allowed_repos=myorg/my-api` to the service in [the compose file](/docs/compose-file).
+2. Set the repository variable `ROLLHOOK_URL` to `https://rollhook.example.com`, without a trailing slash. It must equal the server's own `ROLLHOOK_URL`.
+3. Add the workflow.
+
+</Steps>
+
+```yaml title=".github/workflows/deploy.yml" {5-7}
+name: Deploy
+on:
+  push:
+    branches: [main]
+permissions:
+  id-token: write
+  contents: read
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jkrumm/rollhook-action@v1
+        with:
+          url: ${{ vars.ROLLHOOK_URL }}
+          image_name: my-api
+```
+
+The image is tagged with the commit SHA. A runner builds for its own CPU, so use an arm64 runner for an arm64 host.
+
+## Who may deploy
+
+GitHub signs an OIDC token for the job. RollHook exchanges it for a push credential for this one repository and a 30-minute deploy token for this one service. No secret is stored in GitHub.
+
+`rollhook.allowed_repos` must list the repository. `rollhook.allowed_refs` defaults to `refs/heads/main` and `refs/heads/master`, and matches full refs exactly. Pull request refs are always refused.
+
+## Inputs
+
+| Input                    | Required | Default      | Meaning                                                           |
+| ------------------------ | -------- | ------------ | ----------------------------------------------------------------- |
+| `url`                    | yes      |              | RollHook address.                                                 |
+| `image_name`             | yes      |              | Image name without host or tag.                                   |
+| `image_tag`              | no       |              | Full reference of an image built elsewhere. Skips build and push. |
+| `dockerfile`             | no       | `Dockerfile` | Path to the Dockerfile.                                           |
+| `context`                | no       | `.`          | Build context.                                                    |
+| `build_args`             | no       |              | `KEY=VALUE` lines. They are baked into the image, so no secrets.  |
+| `timeout`                | no       | `600`        | Seconds to wait for the deploy.                                   |
+| `cloudflare_purge_hosts` | no       |              | Hostnames to purge after a successful deploy.                     |
+| `cloudflare_api_token`   | no       |              | Required with `cloudflare_purge_hosts`.                           |
+
+## Outputs
+
+| Output         | Meaning                                          |
+| -------------- | ------------------------------------------------ |
+| `job_id`       | The deploy job.                                  |
+| `status`       | `success` or `failed`.                           |
+| `purged_hosts` | Hostnames that were purged, separated by commas. |
+
+## An image from another registry
+
+Set `image_tag`, for example `ghcr.io/myorg/my-api:9f2c1ab`, and keep `image_name: my-api`. The service's `image` must use the same repository. RollHook pulls the image without credentials, so it must be public. For a private image, push it to RollHook.
+
+## Purge Cloudflare
+
+```yaml title=".github/workflows/deploy.yml"
+cloudflare_purge_hosts: |
+  my-api.example.com
+cloudflare_api_token: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
+```
+
+The token needs Zone Read and Cache Purge. The purge runs after a successful deploy. A failed purge fails the job, and the deploy stays live.
+
+## Another CI
+
+Store a push token as the CI secret `ROLLHOOK_TOKEN` and [install the CLI](/docs/quickstart). Then:
+
+```bash
+export ROLLHOOK_URL=https://rollhook.example.com
+docker login rollhook.example.com -u rollhook --password-stdin <<< "$ROLLHOOK_TOKEN"
+docker build -t rollhook.example.com/my-api:9f2c1ab .
+docker push rollhook.example.com/my-api:9f2c1ab
+rollhook deploy rollhook.example.com/my-api:9f2c1ab --wait
+```

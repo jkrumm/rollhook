@@ -1,0 +1,86 @@
+---
+title: 'Settings'
+description: 'Every environment variable of the server and the client, and the compose labels.'
+group: Reference
+order: 140
+---
+
+RollHook is configured by environment variables, and only `ROLLHOOK_SECRET` and `ROLLHOOK_URL` are required for the server.
+
+```bash title=".env"
+ROLLHOOK_HOST=rollhook.example.com
+ROLLHOOK_SECRET=<32 or more random characters>
+```
+
+`ROLLHOOK_HOST` is used by the reference `compose.yml` to build `ROLLHOOK_URL`, and `ACME_EMAIL` by its Traefik service.
+
+## Required
+
+| Variable          | Default | Effect                                                                                                 |
+| ----------------- | ------- | ------------------------------------------------------------------------------------------------------ |
+| `ROLLHOOK_SECRET` | none    | Signs every token. At least 7 characters; under 32 logs a warning.                                     |
+| `ROLLHOOK_URL`    | none    | Public address. Its host names pushed images; it is the OIDC audience and the base of dashboard links. |
+
+## Deploy
+
+| Variable                     | Default      | Effect                                                                                           |
+| ---------------------------- | ------------ | ------------------------------------------------------------------------------------------------ |
+| `ROLLHOOK_APPS_DIR`          | unset        | Absolute directory of compose files, searched one level deep. Finds apps that have no container. |
+| `ROLLHOOK_HEALTH_TIMEOUT_MS` | `60000`      | Time a new container has to turn healthy. A job's deadline is this plus 5 minutes.               |
+| `ROLLHOOK_DRAIN_DELAY_MS`    | `5000`       | Wait before old containers stop, so the proxy can switch. `0` means none.                        |
+| `DOCKER_HOST`                | local socket | Docker endpoint, such as a socket proxy.                                                         |
+| `DOCKER_API_VERSION`         | negotiated   | Pins the Docker API version.                                                                     |
+| `PORT`                       | `7700`       | Listen port, also used by `rollhook health`.                                                     |
+
+## Disk
+
+| Variable                      | Default                 | Effect                                                                              |
+| ----------------------------- | ----------------------- | ----------------------------------------------------------------------------------- |
+| `DATA_DIR`                    | `data` (image: `/data`) | Database, job logs, push cache.                                                     |
+| `ROLLHOOK_IMAGE_KEEP_COUNT`   | `5`                     | Unused images kept per repository after each job. `0` keeps every tagged image.     |
+| `ROLLHOOK_LOG_RETENTION_DAYS` | `30`                    | Days a finished job and its logs stay; rollback targets stay longer. `0` keeps all. |
+
+An invalid number falls back to the default with a warning.
+
+## Notifications
+
+| Variable                   | Effect                           |
+| -------------------------- | -------------------------------- |
+| `NOTIFICATION_WEBHOOK_URL` | POSTs each finished job as JSON. |
+| `NTFY_URL`                 | ntfy topic URL.                  |
+| `NTFY_TOKEN`               | Bearer token for ntfy.           |
+
+## Telemetry
+
+| Variable                                                                                                        | Effect                                                    |
+| --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
+| `OTEL_EXPORTER_OTLP_ENDPOINT`                                                                                   | Turns telemetry on.                                       |
+| `OTEL_EXPORTER_OTLP_TRACES_ENDPOINT`, `OTEL_EXPORTER_OTLP_METRICS_ENDPOINT`, `OTEL_EXPORTER_OTLP_LOGS_ENDPOINT` | Per-signal endpoint; any one also turns it on.            |
+| `OTEL_SDK_DISABLED`                                                                                             | `true` turns it off.                                      |
+| `OTEL_EXPORTER_OTLP_PROTOCOL`                                                                                   | `http/protobuf` or `http/json`.                           |
+| `OTEL_EXPORTER_OTLP_HEADERS`                                                                                    | Headers, for authentication.                              |
+| `OTEL_RESOURCE_ATTRIBUTES`                                                                                      | Extra `key=value` pairs; `service.name` stays `rollhook`. |
+| `GIT_SHA`                                                                                                       | Set by the image; reported as `service.version`.          |
+| `VERSION`                                                                                                       | Set by the image; reported by `/health`.                  |
+
+## Client
+
+| Variable                    | Effect                                  |
+| --------------------------- | --------------------------------------- |
+| `ROLLHOOK_URL`              | Server address.                         |
+| `ROLLHOOK_TOKEN`            | A [token](/docs/tokens), or the secret. |
+| `ROLLHOOK_STRICT_TOKEN`     | `1` refuses anything but a token.       |
+| `TRACEPARENT`, `TRACESTATE` | Join the server's spans to your trace.  |
+
+## Compose labels
+
+| Label                    | Effect                                                                                              |
+| ------------------------ | --------------------------------------------------------------------------------------------------- |
+| `rollhook.allowed_repos` | Comma-separated GitHub repositories that may deploy the service from CI. Without it, CI is refused. |
+| `rollhook.allowed_refs`  | Comma-separated full refs. Default: `refs/heads/main` and `refs/heads/master`.                      |
+
+```yaml title="compose.yml"
+labels:
+  - rollhook.allowed_repos=myorg/my-api
+  - rollhook.allowed_refs=refs/heads/main
+```

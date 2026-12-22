@@ -1,0 +1,59 @@
+---
+title: 'Tokens'
+description: 'What each token may call, and how to mint, share and revoke one.'
+group: Operate
+order: 90
+---
+
+A token is a credential signed with `ROLLHOOK_SECRET` that gives a person, script or agent one scope.
+
+<Steps>
+
+1. Mint one in the server container.
+
+   ```bash
+   docker compose exec rollhook rollhook token create --scope read --name my-agent
+   ```
+
+2. Use it on your machine.
+
+   ```bash
+   export ROLLHOOK_URL=https://rollhook.example.com
+   export ROLLHOOK_TOKEN=rha_...
+   ```
+
+</Steps>
+
+## Scopes
+
+| Call                                                          | read | operate | push |
+| ------------------------------------------------------------- | ---- | ------- | ---- |
+| `GET /whoami`, `/services`, `/jobs` and everything below them | yes  | yes     | yes  |
+| `POST /deploy/check`                                          | yes  | yes     | yes  |
+| `POST /deploy` (image already on the host), `POST /rollback`  | no   | yes     | yes  |
+| `/v2/*` (`docker push`)                                       | no   | no      | yes  |
+| `POST /auth/token`                                            | no   | no      | no   |
+
+A push token is also the Docker password:
+
+```bash
+docker login rollhook.example.com -u rollhook --password-stdin <<< "$ROLLHOOK_TOKEN"
+```
+
+## Lifetime and revoking
+
+A token never expires unless you mint it with `--ttl`, a Go duration such as `720h`. `--name` takes up to 64 bytes and tells your tokens apart.
+
+RollHook stores no tokens, so you cannot revoke one alone. Change `ROLLHOOK_SECRET` and restart: every token stops working.
+
+## Dashboard link
+
+With `ROLLHOOK_URL` set, `token create` also prints a link that opens the dashboard with the token. Treat it like the token.
+
+## GitHub Actions
+
+CI needs no stored token. GitHub's OIDC token is exchanged for a 15-minute push credential and a 30-minute deploy token, both for one service. The deploy token may call `POST /deploy` and read its own jobs.
+
+## The secret
+
+`ROLLHOOK_SECRET` is the signing key. The server also accepts it as a credential for everything except `POST /auth/token`, and warns in its log once a day. Use tokens.
