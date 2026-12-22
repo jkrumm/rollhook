@@ -51,8 +51,14 @@
 ## Shots
 
 ```bash
-cd apps/dashboard && bun run build:demo
-./node_modules/.bin/basalt-ui shot / --dist dist-demo --out shots-N --states rest,loading,empty,error,keys
+bun run --filter @rollhook/dashboard build:demo
+./node_modules/.bin/basalt-ui shot / --dist apps/dashboard/dist-demo --out apps/dashboard/shots-N --states rest,hover,loading,empty,error,keys
 ```
 
+Both run at the repo root: `basalt-ui doctor` reads the round's record there.
+
 The demo data is `src/demo/data.json`, moved to the moment the page opens: one deploy runs and ends live after 25 s.
+
+## Shot rounds
+
+- 2026-12-22 shots-4: detect 100 (P0 0, P1 0); reviewer findings (P1 2)
