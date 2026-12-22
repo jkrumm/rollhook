@@ -28,7 +28,7 @@ const STEP: readonly Row[] = [
   ['    image_name: my-api'],
 ]
 const GIT: readonly Row[] = [
-  ["git config alias.ship '!git push && rollhook ship my-api'"],
+  ["git config alias.ship '!git diff --stat --exit-code HEAD && git push && rollhook ship my-api'"],
   ['git ship'],
 ]
 const API: readonly Row[] = [
@@ -67,7 +67,7 @@ export const WAYS: readonly Way[] = [
     place: 'Terminal',
     rows: GIT,
     copy: lines(GIT),
-    note: 'Pushes, then ships. A hook works too.',
+    note: 'Pushes what you committed, then ships it.',
     href: `${DOCS.ship}#with-git-push`,
   },
   {
