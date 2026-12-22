@@ -2,6 +2,18 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.32.0 - 2026-12-22 — Ship with one command
+`rollhook ship my-api` builds your app, pushes it to your server and follows the deploy until it is live. It checks the setup first, so a mistake shows before the build. Install the command line with `curl -fsSL https://rollhook.com/install.sh | sh`, and see every way to ship at https://rollhook.com/docs/ship.
+
+
+### Added
+
+* rollhook ship builds a directory, pushes it to your server, deploys it and waits until it is healthy, in one command.
+* Install the command line with one line, curl -fsSL https://rollhook.com/install.sh | sh, now on Intel Macs too.
+
+### Removed
+
+* ROLLHOOK_SECRET is no longer accepted as a login, as a bearer token or as a Docker password: use a token from rollhook token create, and docker pull an image of another registry on the server before deploying it by hand; ROLLHOOK_STRICT_TOKEN is gone.
 ## 1.31.0 - 2026-12-22 — A dashboard that answers
 Open RollHook and read whether production is fine. A failed deploy shows its reason, the version that still serves and the command to run next. The docs now live at https://rollhook.com/docs.
 
