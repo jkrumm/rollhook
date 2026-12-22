@@ -332,6 +332,32 @@ func TestShip_TagFromGit(t *testing.T) {
 	}
 }
 
+// --clean ships a commit or nothing, and says so before it asks docker or the server.
+func TestShip_Clean(t *testing.T) {
+	for name, tc := range map[string]struct {
+		set  func(*shipStack)
+		want int
+	}{
+		"clean":  {func(*shipStack) {}, ExitOK},
+		"dirty":  {func(s *shipStack) { s.status = "?? new.go" }, ExitFailed},
+		"no git": {func(s *shipStack) { s.noGit = true }, ExitFailed},
+	} {
+		s := newShipStack(t)
+		tc.set(s)
+		code, _, errOut := s.run(t, t.Context(), "my-api", t.TempDir(), "--clean")
+		if code != tc.want {
+			t.Errorf("%s: code %d, want %d: %s", name, code, tc.want, errOut)
+		}
+		if tc.want != ExitOK && (s.command("version") != nil || slices.Contains(s.calls, "GET /whoami") || !strings.Contains(errOut, "git status")) {
+			t.Errorf("%s: calls %v: %s", name, s.calls, errOut)
+		}
+	}
+	s := newShipStack(t)
+	if code, _, _ := s.run(t, t.Context(), "my-api", "--image", "local:dev", "--clean"); code != ExitUsage {
+		t.Errorf("with --image: code %d", code)
+	}
+}
+
 func TestShip_Image(t *testing.T) {
 	s := newShipStack(t)
 	code, _, errOut := s.run(t, t.Context(), "my-api", "--image", "local:dev")

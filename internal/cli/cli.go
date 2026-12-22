@@ -40,7 +40,7 @@ type Env struct {
 // Usage lists the verbs, for the binary's own usage text.
 const Usage = `Ship
   rollhook ship <name> [path] [--dry-run]     build a directory, push it, deploy it, wait until it is healthy
-                [--image <ref>] [--tag <tag>] [--project --service] [-- <docker build flags>]
+                [--clean] [--image <ref>] [--tag <tag>] [--project --service] [-- <docker build flags>]
   rollhook deploy <image> [--wait | --dry-run] [--project --service]
                                               deploy an image; --wait follows it, --dry-run only checks
 Look
