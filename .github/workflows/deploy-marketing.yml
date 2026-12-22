@@ -16,6 +16,8 @@ on:
       - apps/marketing/**
       - infra/**
       - skills/**
+      - CHANGELOG.md
+      - docs/assets/**
       - package.json
       - bun.lock
       - tsconfig.json
