@@ -1,47 +1,47 @@
 import { expect, test } from 'bun:test'
-import { jobVerdict, serviceVerdict, tagOf } from './rows'
+import { createFormat } from 'basalt-ui'
+import { job } from './fixtures'
+import { durationDelta, durationText, jobRow, laneOf, secondsOf } from './rows'
 
-test('a job status maps to a verdict', () => {
-  expect(jobVerdict({ status: 'success', trigger: 'deploy' })).toEqual({
-    tone: 'good',
-    label: 'Live',
-  })
-  expect(jobVerdict({ status: 'success', trigger: 'rollback' })).toEqual({
-    tone: 'good',
-    label: 'Rolled back',
-  })
-  expect(jobVerdict({ status: 'failed', trigger: 'deploy' })).toEqual({
-    tone: 'bad',
-    label: 'Failed',
-  })
-  expect(jobVerdict({ status: 'running', trigger: 'deploy' }).tone).toBe('info')
-  expect(jobVerdict({ status: 'queued', trigger: 'deploy' }).tone).toBe('neutral')
+const f = createFormat({ locale: 'en-GB' })
+const NOW = Date.parse('2026-12-21T12:00:00Z')
+
+test('a duration reads in seconds below a minute and in words from there', () => {
+  expect(durationText(12_400, f)).toBe('12 s')
+  expect(durationText(72_000, f)).toBe('1 min 12 secs')
 })
 
-test('a service state maps to a verdict, a failed last deploy turns a running one to warn', () => {
-  const replica = { id: 'a', health: 'healthy' } as const
-  const base = { replicas: [replica], last_job: undefined }
-  expect(serviceVerdict({ ...base, state: 'running' })).toEqual({ tone: 'good', label: 'Running' })
-  expect(serviceVerdict({ ...base, state: 'starting' }).tone).toBe('info')
-  expect(serviceVerdict({ ...base, state: 'unhealthy' }).tone).toBe('bad')
-  expect(serviceVerdict({ replicas: [], last_job: undefined, state: 'not_deployed' })).toEqual({
-    tone: 'neutral',
-    label: 'Not deployed',
+test('a difference within a fifth of the usual time carries no color', () => {
+  expect(durationDelta(12_000, 15_000, f)).toEqual({
+    value: '\u22123 s',
+    polarity: 'neutral',
+    label: 'vs median 15 s',
   })
-  expect(serviceVerdict({ replicas: null, last_job: undefined, state: 'stopped' }).tone).toBe(
-    'neutral',
-  )
-  expect(serviceVerdict({ ...base, state: 'running', replicas: [replica, replica] }).label).toBe(
-    'Running, 2 replicas',
-  )
-  const failed = { id: 'j', image_tag: 'x', status: 'failed' } as const
-  expect(serviceVerdict({ ...base, state: 'running', last_job: failed }).tone).toBe('warn')
-  expect(serviceVerdict({ ...base, state: 'unhealthy', last_job: failed }).tone).toBe('bad')
+  expect(durationDelta(30_000, 15_000, f)).toMatchObject({ value: '+15 s', polarity: 'up-bad' })
+  expect(durationDelta(15_000, 15_000, f)?.value).toBe('0 s')
+  expect(durationDelta(15_000, undefined, f)).toBeUndefined()
 })
 
-test('tagOf reads the tag of an image reference', () => {
-  expect(tagOf('ghcr.io/acme/api:b7710fe')).toBe('b7710fe')
-  expect(tagOf('localhost:5000/api:1.2.3')).toBe('1.2.3')
-  expect(tagOf('ghcr.io/acme/api@sha256:abc')).toBe('')
-  expect(tagOf('api')).toBe('')
+test('a deploy that runs has no duration in its row yet', () => {
+  const opened: string[] = []
+  const row = jobRow(job({ id: 'a', status: 'running' }), f, NOW, (id) => opened.push(id))
+  expect(row).toMatchObject({ key: 'a', label: 'web', meta: 'v1', valueDetail: '1 hr ago' })
+  expect(row.value).toBeUndefined()
+  row.onClick?.()
+  expect(opened).toEqual(['a'])
+  expect(jobRow(job({}), f, NOW, () => undefined).value).toBe('20 s')
+})
+
+test('a lane has a place for every deploy and a value only for its own', () => {
+  const jobs = [job({ id: 'a' }), job({ id: 'b', status: 'failed' }), job({ id: 'c' })]
+  expect(laneOf(jobs, new Set(['b']), NOW)).toEqual([
+    { tone: 'neutral' },
+    { value: 20, tone: 'bad', label: 'v1', text: 'Failed' },
+    { tone: 'neutral' },
+  ])
+})
+
+test('a running deploy measures up to now', () => {
+  expect(secondsOf(job({ status: 'running' }), NOW)).toBe(3600)
+  expect(secondsOf(job({}), NOW)).toBe(20)
 })

@@ -26,6 +26,16 @@ test.each([401, 403])(
   },
 )
 
+test('a token a request brings itself is refused without dropping the stored one', async () => {
+  respond(401, '{"detail":"access token expired"}', 'application/problem+json')
+  const own = { headers: { Authorization: 'Bearer rha_other' } }
+  await expect(customInstance('/whoami', own)).rejects.toMatchObject({
+    status: 401,
+    message: 'access token expired',
+  })
+  expect(tokenStore.get()).toBe('rha_token')
+})
+
 test('another error keeps the token', async () => {
   respond(500, '{}', 'application/json')
   await expect(customInstance('/services')).rejects.toMatchObject({ status: 500 })
