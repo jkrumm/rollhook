@@ -62,7 +62,7 @@ var (
 type shipRequest struct {
 	name, dir, image, tag string
 	project, service      string
-	dryRun                bool
+	dryRun, clean         bool
 	buildFlags            []string
 }
 
@@ -78,6 +78,9 @@ func (r shipRequest) command() string {
 		if f[1] != "" {
 			words = append(words, f[0], f[1])
 		}
+	}
+	if r.clean {
+		words = append(words, "--clean")
 	}
 	if len(r.buildFlags) > 0 {
 		words = append(append(words, "--"), r.buildFlags...)
@@ -100,12 +103,13 @@ func parseShip(env *Env, args []string) (shipRequest, string, error) {
 	if i := slices.Index(args, "--"); i >= 0 {
 		args, req.buildFlags = args[:i], args[i+1:]
 	}
-	p, err := env.parse("ship", "ship <name> [path] [--image <local-ref>] [--tag <tag>] [--project <p>] [--service <s>] [--dry-run] [--format json|plain] [-- <docker build flags>]",
+	p, err := env.parse("ship", "ship <name> [path] [--image <local-ref>] [--tag <tag>] [--clean] [--project <p>] [--service <s>] [--dry-run] [--format json|plain] [-- <docker build flags>]",
 		"rollhook ship my-api", args, func(fs *flag.FlagSet) {
 			fs.StringVar(&req.image, "image", "", "ship this local image instead of building one")
 			fs.StringVar(&req.tag, "tag", "", "tag to ship (default: the commit of the build context; <commit>-dirty-<time> when it is dirty; a time without a commit or with --image)")
 			fs.StringVar(&req.project, "project", "", "Compose project, when the image runs in more than one")
 			fs.StringVar(&req.service, "service", "", "Compose service, when the image runs in more than one")
+			fs.BoolVar(&req.clean, "clean", false, "ship a commit or nothing: refuse a build context with uncommitted or untracked files")
 			fs.BoolVar(&req.dryRun, "dry-run", false, "check everything and print what would be built, pushed and deployed")
 		})
 	if err != nil {
@@ -124,8 +128,8 @@ func parseShip(env *Env, args []string) (shipRequest, string, error) {
 		return req, "", usage("%q is not an image tag", req.tag)
 	}
 	if req.image != "" {
-		if len(p.args) > 1 || len(req.buildFlags) > 0 {
-			return req, "", usage("--image builds nothing, so it takes no path and no build flags")
+		if len(p.args) > 1 || len(req.buildFlags) > 0 || req.clean {
+			return req, "", usage("--image builds nothing, so it takes no path, no build flags and no --clean")
 		}
 		req.dir = "."
 		return req, p.format, nil
@@ -150,6 +154,10 @@ func runShip(ctx context.Context, env *Env, args []string) error {
 		return err
 	}
 	host := registryHost(env.URL)
+
+	if req.clean && noCommitTag.MatchString(strings.ToLower(env.sourceTag(ctx, req.dir))) {
+		return fail(ExitFailed, "git status", "--clean ships a commit, and %q is not one as it stands: commit or remove what git status lists", req.dir)
+	}
 
 	env.step("checking docker")
 	if err := env.checkDocker(ctx); err != nil {
