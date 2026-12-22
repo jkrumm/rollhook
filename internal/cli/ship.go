@@ -103,7 +103,7 @@ func parseShip(env *Env, args []string) (shipRequest, string, error) {
 	p, err := env.parse("ship", "ship <name> [path] [--image <local-ref>] [--tag <tag>] [--project <p>] [--service <s>] [--dry-run] [--format json|plain] [-- <docker build flags>]",
 		"rollhook ship my-api", args, func(fs *flag.FlagSet) {
 			fs.StringVar(&req.image, "image", "", "ship this local image instead of building one")
-			fs.StringVar(&req.tag, "tag", "", "tag to ship (default: the commit of the build context; with a time when it is dirty; a time alone without a commit or with --image)")
+			fs.StringVar(&req.tag, "tag", "", "tag to ship (default: the commit of the build context; <commit>-dirty-<time> when it is dirty; a time without a commit or with --image)")
 			fs.StringVar(&req.project, "project", "", "Compose project, when the image runs in more than one")
 			fs.StringVar(&req.service, "service", "", "Compose service, when the image runs in more than one")
 			fs.BoolVar(&req.dryRun, "dry-run", false, "check everything and print what would be built, pushed and deployed")
