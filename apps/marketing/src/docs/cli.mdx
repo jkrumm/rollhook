@@ -9,41 +9,16 @@ order: 130
 
 ## Install
 
-<Tabs label="Platform" tabs={['macOS arm64', 'Linux amd64', 'Linux arm64']}>
-<Tab label="macOS arm64">
-
 ```bash
-base=https://github.com/jkrumm/rollhook/releases/latest/download
-curl -fsSLO $base/rollhook_darwin_arm64.tar.gz
-curl -fsSLO $base/checksums.txt
-grep rollhook_darwin_arm64.tar.gz checksums.txt | shasum -a 256 -c
-mkdir -p ~/.local/bin && tar -xzf rollhook_darwin_arm64.tar.gz -C ~/.local/bin rollhook
+curl -fsSL https://rollhook.com/install.sh | sh
 ```
 
-</Tab>
-<Tab label="Linux amd64">
+It puts one binary for macOS or Linux (arm64 and amd64) in `~/.local/bin` after checking its checksum. On Windows, run it in WSL. Run it again to update.
 
-```bash
-base=https://github.com/jkrumm/rollhook/releases/latest/download
-curl -fsSLO $base/rollhook_linux_amd64.tar.gz
-curl -fsSLO $base/checksums.txt
-grep rollhook_linux_amd64.tar.gz checksums.txt | sha256sum -c
-mkdir -p ~/.local/bin && tar -xzf rollhook_linux_amd64.tar.gz -C ~/.local/bin rollhook
-```
-
-</Tab>
-<Tab label="Linux arm64">
-
-```bash
-base=https://github.com/jkrumm/rollhook/releases/latest/download
-curl -fsSLO $base/rollhook_linux_arm64.tar.gz
-curl -fsSLO $base/checksums.txt
-grep rollhook_linux_arm64.tar.gz checksums.txt | sha256sum -c
-mkdir -p ~/.local/bin && tar -xzf rollhook_linux_arm64.tar.gz -C ~/.local/bin rollhook
-```
-
-</Tab>
-</Tabs>
+| Variable               | Effect                                   |
+| ---------------------- | ---------------------------------------- |
+| `ROLLHOOK_VERSION`     | Installs this release, such as `1.32.0`. |
+| `ROLLHOOK_INSTALL_DIR` | Installs into this directory.            |
 
 Then set the server and a [token](/docs/tokens):
 
@@ -59,24 +34,25 @@ Flags and arguments go in any order. Every client command takes `--format json|p
 
 <div data-wide>
 
-| Command                        | Needs   | Flags                                                 | What it does                                    |
-| ------------------------------ | ------- | ----------------------------------------------------- | ----------------------------------------------- |
-| `status [service]`             | read    | `--check`, `--full`                                   | What runs. `--check` exits 1 on a fault.        |
-| `doctor`                       | read    |                                                       | Server, Docker, token scope and service health. |
-| `deploy <image>`               | operate | `--wait`, `--project`, `--service`                    | Deploy an image; `--wait` follows it.           |
-| `deploy <image> --dry-run`     | read    | `--project`, `--service`                              | Report problems, create no job.                 |
-| `rollback <service>`           | operate | `--to`, `--project`, `--wait`                         | Return to an [earlier version](/docs/rollback). |
-| `validate <compose.yml>`       | nothing | `--service`                                           | Check a local file.                             |
-| `jobs`                         | read    | `--app`, `--service`, `--status`, `--limit`, `--full` | Recent jobs, 10 by default.                     |
-| `logs <job-id>`                | read    | `--follow`, `--container`, `--tail`                   | Job log, or the failed container's output.      |
-| `logs --service <name>`        | read    | `--tail`                                              | Output of running replicas.                     |
-| `why <service>`                | read    |                                                       | Explain the last failed deploy.                 |
-| `verify <service> --sha <sha>` | read    | `--wait`, `--timeout` (5m)                            | Check that a commit runs healthy.               |
-| `version`                      | nothing |                                                       | Also `--version`.                               |
-| `health`                       | nothing |                                                       | Probe the server on this host; uses `PORT`.     |
-| `help`                         | nothing |                                                       | List the commands.                              |
-| `serve`                        | server  |                                                       | Run the server.                                 |
-| `token create`                 | server  | `--scope`, `--name`, `--ttl`                          | Mint a token.                                   |
+| Command                        | Needs   | Flags                                                     | What it does                                                |
+| ------------------------------ | ------- | --------------------------------------------------------- | ----------------------------------------------------------- |
+| `ship <name> [path]`           | push    | `--image`, `--tag`, `--dry-run`, `--project`, `--service` | Build, push, deploy and follow. [Ways to ship](/docs/ship). |
+| `status [service]`             | read    | `--check`, `--full`                                       | What runs. `--check` exits 1 on a fault.                    |
+| `doctor`                       | read    |                                                           | Server, Docker, token scope and service health.             |
+| `deploy <image>`               | operate | `--wait`, `--project`, `--service`                        | Deploy an image; `--wait` follows it.                       |
+| `deploy <image> --dry-run`     | read    | `--project`, `--service`                                  | Report problems, create no job.                             |
+| `rollback <service>`           | operate | `--to`, `--project`, `--wait`                             | Return to an [earlier version](/docs/rollback).             |
+| `validate <compose.yml>`       | nothing | `--service`                                               | Check a local file.                                         |
+| `jobs`                         | read    | `--app`, `--service`, `--status`, `--limit`, `--full`     | Recent jobs, 10 by default.                                 |
+| `logs <job-id>`                | read    | `--follow`, `--container`, `--tail`                       | Job log, or the failed container's output.                  |
+| `logs --service <name>`        | read    | `--tail`                                                  | Output of running replicas.                                 |
+| `why <service>`                | read    |                                                           | Explain the last failed deploy.                             |
+| `verify <service> --sha <sha>` | read    | `--wait`, `--timeout` (5m)                                | Check that a commit runs healthy.                           |
+| `version`                      | nothing |                                                           | Also `--version`.                                           |
+| `health`                       | nothing |                                                           | Probe the server on this host; uses `PORT`.                 |
+| `help`                         | nothing |                                                           | List the commands.                                          |
+| `serve`                        | server  |                                                           | Run the server.                                             |
+| `token create`                 | server  | `--scope`, `--name`, `--ttl`                              | Mint a token.                                               |
 
 </div>
 
@@ -98,6 +74,8 @@ JSON is the default when output is not a terminal.
 | `status <service>`, `--full`       | `[{project, service, image, version, digest, state, replicas, last_job, rollback_to}]`           |
 | `doctor`                           | `{server_version, cli_version, scope, docker, services}`                                         |
 | `deploy`                           | `{job_id, app, status}`                                                                          |
+| `ship`                             | The finished job                                                                                 |
+| `ship --dry-run`                   | `{ok, service, compose_path, current, next, problems, image, platform, context, from}`           |
 | `rollback`                         | `{job_id, app, image_tag, status}`                                                               |
 | `deploy --wait`, `rollback --wait` | The finished job                                                                                 |
 | `deploy --dry-run`                 | `{ok, service, compose_path, current, next, problems}`                                           |

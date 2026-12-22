@@ -1,0 +1,31 @@
+---
+import { SiteChangelog } from 'basalt-ui/static'
+import Layout from '../layouts/Layout.astro'
+import { inline } from '../lib/changelog'
+import { RELEASES } from '../lib/releases'
+import { LABELS, REPO } from '../lib/site'
+
+const TITLE = 'Changelog'
+const DESCRIPTION = 'What each release of RollHook changed, newest first.'
+const OPEN = 4
+const releases = RELEASES.map(({ summary, groups, ...release }) => ({
+  ...release,
+  ...(summary !== undefined && { summary: inline(summary) }),
+  groups: groups.map(({ label, items }) => ({ label, items: items.map(inline) })),
+}))
+---
+
+<Layout
+  title={`${TITLE} | RollHook`}
+  description={DESCRIPTION}
+  breadcrumbs={[{ label: LABELS.home, href: '/' }, { label: TITLE }]}
+>
+  <div class="mx-auto flex w-full max-w-5xl flex-col gap-12 px-4 py-16">
+    <header class="flex flex-col gap-3">
+      <h1 class="font-head text-display font-semibold">{TITLE}</h1>
+      <p class="text-lg text-muted-foreground">{DESCRIPTION}</p>
+      <p class="text-md"><a class="underline underline-offset-4" href={`${REPO}/releases.atom`}>{LABELS.feed}</a></p>
+    </header>
+    <SiteChangelog releases={releases} foldAfter={OPEN} foldLabel={LABELS.changes} />
+  </div>
+</Layout>

@@ -1,105 +1,135 @@
 ---
-import { Code } from 'astro:components'
-import { basaltShiki } from 'basalt-ui/astro'
-import {
-  Prose,
-  SiteBento,
-  SiteCallToAction,
-  SiteCodeBlock,
-  SiteFeature,
-  SiteHero,
-  SiteSplit,
-  SiteTranscript,
-  SiteWindow,
-} from 'basalt-ui/static'
+import { SiteCodeBlock, SitePicture, SiteWindow } from 'basalt-ui/static'
+import dark from '../../../../docs/assets/dashboard-dark.webp'
+import light from '../../../../docs/assets/dashboard-light.webp'
+import Actions from '../home/Actions.astro'
+import Bento from '../home/Bento.astro'
+import Code from '../home/Code.astro'
+import Compare from '../home/Compare.astro'
+import Head from '../home/Head.astro'
+import Line from '../home/Line.astro'
+import Loop from '../home/Loop.astro'
+import { COMPOSE, COMPOSE_FILE, PROMPT, WORKFLOW, WORKFLOW_FILE } from '../home/code'
+import { FASTEST, MEDIAN, SECONDS, SLOWEST } from '../home/deploys'
+import { Stage } from '../home/islands/Stage'
+import { AGENT, BENTO, CLOSE, COMPARE, CTA, HERO, META, PROOF, RELEASE, SCREEN, SETUP } from '../home/words'
+import p from '../home/page.module.css'
 import Layout from '../layouts/Layout.astro'
-import { LABELS, REPO } from '../lib/site'
+import { Inline } from '../lib/changelog'
+import { RELEASES } from '../lib/releases'
 
-const DEPLOY = {
-  command: 'rollhook deploy rollhook.example.com/my-api:9f2c1ab --wait',
-  lines: [
-    'Deployment queued: my-api @ rollhook.example.com/my-api:9f2c1ab',
-    'Scaling my-api: 1→2',
-    '3b4005785008 healthy after 6.0s',
-    'Service my-api rolled out successfully',
-  ],
-  exit: { code: 0, label: 'Exit 0', note: 'live' },
-}
-
-const WORKFLOW = `permissions:
-  id-token: write
-  contents: read
-
-steps:
-  - uses: actions/checkout@v4
-  - uses: jkrumm/rollhook-action@v1
-    with:
-      url: \${{ vars.ROLLHOOK_URL }}
-      image_name: my-api`
-
-const COMPOSE = `services:
-  api:
-    image: rollhook.example.com/my-api:latest
-    healthcheck:
-      test: [CMD, curl, -f, http://localhost:3000/health]
-    labels:
-      - rollhook.allowed_repos=myorg/my-api
-    networks: [proxy]`
-
-const FEATURES = [
-  ['Push into Docker', 'docker push loads the image straight into the Docker of your host. No registry runs beside it.'],
-  ['Rolling deploys', 'A new container has to pass its healthcheck before the old one stops.'],
-  ['Live log in CI', 'Every line streams to the workflow, and the step fails when the deploy does.'],
-  ['Rollback', 'Go back to an earlier version that is still on the host.'],
-  ['Built for agents', 'JSON output, fixed exit codes and an error that names the next command.'],
-  ['One screen', 'What runs, what was deployed and why it failed.'],
-] as const
-const words = { copyLabel: LABELS.copy, copiedLabel: LABELS.copied }
+/** The chart's height in seconds: the slowest deploy and a little air. */
+const TOP = 30
+const bars = SECONDS.map((seconds, i) => `M${i + 0.2} ${TOP}V${TOP - seconds}h.6V${TOP}z`).join('')
+const latest = RELEASES.find((release) => release.title !== undefined && release.summary !== undefined)
 ---
 
-<Layout
-  title="RollHook | Rolling Docker Compose deployments"
-  description="Push an image and RollHook rolls it out beside the old container, gated on its healthcheck. One container on your host, no account, no registry."
->
-  <SiteHero
-    layout="split"
-    title="Rolling Docker Compose deployments"
-    description="Push an image. RollHook starts it beside the old container and switches once it is healthy."
-    actions={[
-      { href: '/docs/quickstart', label: 'Get started', primary: true },
-      { href: REPO, label: 'GitHub' },
-    ]}
-    note="No logins, no gateways, no accounts"
-  >
-    <SiteWindow slot="media" title="Terminal"><SiteTranscript runs={[DEPLOY]} /></SiteWindow>
-  </SiteHero>
-  <SiteSplit
-    title="One step in your workflow"
-    text="The action builds the image, pushes it, deploys it and follows the log. GitHub signs in with its own token, so there is no deploy secret."
-    action={{ href: '/docs/github-actions', label: 'GitHub Actions' }}
-  >
-    <Prose slot="media"><SiteCodeBlock {...words}>
-      <Code code={WORKFLOW} lang="yaml" meta='title="deploy.yml"' {...basaltShiki} />
-    </SiteCodeBlock></Prose>
-  </SiteSplit>
-  <SiteSplit
-    side="start"
-    title="The compose file you have"
-    text="RollHook finds the service by its image. It needs a healthcheck and one label that names the repository."
-    action={{ href: '/docs/compose-file', label: 'The compose file' }}
-  >
-    <Prose slot="media"><SiteCodeBlock {...words}>
-      <Code code={COMPOSE} lang="yaml" meta='title="compose.yml"' {...basaltShiki} />
-    </SiteCodeBlock></Prose>
-  </SiteSplit>
-  <SiteBento title="What it handles" joined>
-    {FEATURES.map(([title, description]) => <SiteFeature title={title} description={description} />)}
-  </SiteBento>
-  <SiteCallToAction
-    title="Your first rolling deploy"
-    actions={[
-      { href: '/docs/quickstart', label: 'Get started', primary: true },
-      { href: '/docs/agents', label: 'Hand it to your agent' },
-    ]}
-  />
+<Layout title={META.title} description={META.description}>
+  <div class={p.page} data-page>
+    <section class:list={[p.section, p.hero]} aria-labelledby="promise">
+      <div class={p.frame}>
+        <Stage client:idle>
+          <div class={p.promise}>
+            <h1 id="promise" class="text-display @wide:text-hero">{HERO.title.map((part) => part.includes('-') ? <span class="whitespace-nowrap">{part}</span> : part)}</h1>
+            <p>{HERO.text}</p>
+            <Actions />
+          </div>
+        </Stage>
+      </div>
+    </section>
+
+    <section class={p.section} aria-labelledby="gap" data-stream>
+      <div class={p.frame}>
+        <Head id="gap" title={COMPARE.title} line={COMPARE.line} />
+        <Compare />
+        <p class={p.more}><a href={COMPARE.more.href}>{COMPARE.more.label}</a></p>
+      </div>
+    </section>
+
+    <section class={p.section} aria-labelledby="setup" data-stream>
+      <div class={p.frame}>
+        <Head id="setup" title={SETUP.title} line={SETUP.line} />
+        <div class={p.files} data-basalt-follow>
+          <Code name=".github/workflows/deploy.yml" rows={WORKFLOW} file={WORKFLOW_FILE} copy={SETUP.copyWorkflow} />
+          <Line viewBox="0 0 56 64" d="M28 -2V66" class={p.link} />
+          <Code name="compose.yml" rows={COMPOSE} file={COMPOSE_FILE} copy={SETUP.copyCompose} />
+          <Line viewBox="0 0 96 400" d="M-3000 260H0C56 260 40 116 96 116H3000" class={p.joint} />
+        </div>
+        <p class={p.more}><span>{SETUP.joint}</span>{SETUP.more.map((link) => (<a href={link.href}>{link.label}</a>))}</p>
+      </div>
+    </section>
+
+    <section class={p.section} aria-labelledby="agents" data-stream>
+      <div class={p.frame}>
+        <div class={p.ask}>
+          <Head id="agents" title={AGENT.title} line={AGENT.line} />
+          <SiteCodeBlock copyLabel={AGENT.copy} copiedLabel={CTA.copied} action={AGENT.copy} className={p.prompt}><pre>{PROMPT}</pre></SiteCodeBlock>
+        </div>
+        <Loop />
+        <div class={p.facts}>
+          {AGENT.facts.map((fact) => (<div><h3>{fact.title}</h3><p>{fact.text}</p><code>{fact.code}</code></div>))}
+        </div>
+        <p class={p.more}><a href={AGENT.more.href}>{AGENT.more.label}</a></p>
+      </div>
+    </section>
+
+    <section class={p.section} aria-labelledby="screen">
+      <div class={p.frame}>
+        <Head id="screen" title={SCREEN.title} line={SCREEN.line} />
+        <SiteWindow title={SCREEN.address}>
+          <SitePicture alt={SCREEN.alt} light={light} dark={dark} />
+        </SiteWindow>
+      </div>
+    </section>
+
+    <section class={p.section} aria-labelledby="bento" data-stream>
+      <div class={p.frame}><Head id="bento" title={BENTO.title} line={BENTO.line} /></div>
+      <Bento />
+    </section>
+
+    <section class={p.section} aria-labelledby="proof" data-stream>
+      <div class={p.frame}>
+        <Head id="proof" title={PROOF.title} line={PROOF.line} />
+        <dl class={p.figures}>
+          <div><dt>{PROOF.median}</dt><dd class="text-headline @wide:text-masthead">{MEDIAN} <small>{PROOF.unit}</small></dd></div>
+          <div><dt>{PROOF.row}</dt><dd class="text-headline @wide:text-masthead">{SECONDS.length}</dd></div>
+          <div><dt>{PROOF.range}</dt><dd class="text-headline @wide:text-masthead">{FASTEST} <small>{PROOF.to}</small> {SLOWEST} <small>{PROOF.unit}</small></dd></div>
+        </dl>
+        <div class={p.chart} role="img" aria-label={PROOF.chart(SECONDS.length, MEDIAN, FASTEST, SLOWEST)}>
+          <svg class={p.bars} viewBox={`0 0 ${SECONDS.length} ${TOP}`} preserveAspectRatio="none"><path d={bars} /></svg>
+          <span class={p.slowest} style={{ insetInlineStart: `${((SECONDS.indexOf(SLOWEST) + 0.5) / SECONDS.length) * 100}%`, insetBlockEnd: `${(SLOWEST / TOP) * 100}%` }}>{SLOWEST} {PROOF.unit}</span>
+          <div style={{ position: 'absolute', insetInline: 0, insetBlockEnd: `${(MEDIAN / TOP) * 100}%` }}><Line class={p.median} /></div>
+        </div>
+        <p class={p.axis}><span>{PROOF.from}</span><span>{PROOF.key(MEDIAN)}</span><span>{PROOF.until}</span></p>
+        <p class={p.test}>{PROOF.test} <a href={PROOF.source.href}>{PROOF.source.label}</a></p>
+      </div>
+    </section>
+
+    {latest && (
+      <section class={p.section} aria-labelledby="release">
+        <div class:list={[p.frame, p.release]}>
+          <p>{RELEASE.title}</p>
+          <div>
+            <h2 id="release" class="text-title @wide:text-headline">{latest.title}</h2>
+            <p><Inline text={latest.summary ?? ''} /></p>
+            <p class={p.more}><span>{latest.version}</span><a href="/changelog">{RELEASE.all}</a></p>
+          </div>
+        </div>
+      </section>
+    )}
+
+    <section class:list={[p.section, p.close]} aria-labelledby="close" data-stream>
+      <h2 id="close" class="text-display @wide:text-hero">{CLOSE.title}</h2>
+      <div class={p.end}><Line /><Actions /></div>
+      <p>{CLOSE.text}</p>
+    </section>
+  </div>
+
+  <script>
+    // A section off screen rests.
+    const seen = new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting } of entries) target.toggleAttribute('data-rest', !isIntersecting)
+    })
+    for (const section of document.querySelectorAll('[data-stream]')) seen.observe(section)
+  </script>
 </Layout>

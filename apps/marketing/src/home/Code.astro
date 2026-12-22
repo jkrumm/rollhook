@@ -1,0 +1,30 @@
+---
+/** A few lines of a file with the rows that matter in ink, and a button that copies the whole file. */
+import type { Row } from './code'
+import { CTA } from './words'
+import c from './code.module.css'
+
+interface Props {
+  name: string
+  rows: readonly Row[]
+  file: string
+  copy: string
+}
+
+const { name, rows, file, copy } = Astro.props
+---
+
+<figure class:list={[c.file, 'border-light']} data-basalt-code>
+  <figcaption>
+    <code>{name}</code>
+    <pre hidden>{file}</pre>
+    <button type="button" class:list={[c.copy, 'focus-ring']} data-basalt-copy data-copied-label={CTA.copied} aria-label={copy}>
+      <svg data-glyph="copy" viewBox="0 0 16 16" aria-hidden="true"><path d="M5.5 5.5v-3h8v8h-3M2.5 5.5h8v8h-8z" /></svg>
+      <svg data-glyph="check" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 8.5 3.5 3.5L13 4.5" /></svg>
+    </button>
+    <output class="sr-only" data-basalt-copy-status></output>
+  </figcaption>
+  <div class={c.rows}>
+    {rows.map(([text, weight]) => <code data-weight={weight} style={{ '--indent': text.search(/\S/) }}>{text.trimStart()}</code>)}
+  </div>
+</figure>

@@ -9,11 +9,13 @@ A coding agent can run RollHook through the CLI, which answers in JSON and never
 
 ## Paste this prompt
 
-Replace the address with yours.
+The agent asks you for what it cannot know, such as the address of your server.
 
 ```text title="Prompt"
-Read https://rollhook.com/.well-known/agent-skills/rollhook/SKILL.md and set this
-repository up for RollHook at https://rollhook.example.com.
+Set this repository up to deploy with RollHook.
+Read https://rollhook.com/.well-known/agent-skills/rollhook/SKILL.md first.
+Ask me for the address of my RollHook server and the domain of this app.
+If RollHook does not run on my server yet, give me the commands for it.
 Tell me which steps I have to do myself.
 ```
 
@@ -35,7 +37,7 @@ docker compose exec rollhook rollhook token create --scope read --name agent --t
 | --------- | -------------------------------------------------------- |
 | `read`    | Status, jobs, logs, `why`, `verify`, `deploy --dry-run`. |
 | `operate` | Also deploy an image already on the host, and roll back. |
-| `push`    | Also `docker push`.                                      |
+| `push`    | Also `ship` and `docker push`.                           |
 
 The agent reads `ROLLHOOK_URL` and `ROLLHOOK_TOKEN`. A token without `--ttl` never expires. Changing `ROLLHOOK_SECRET` revokes all tokens.
 
@@ -56,11 +58,9 @@ The agent reads `ROLLHOOK_URL` and `ROLLHOOK_TOKEN`. A token without `--ttl` nev
 ## A typical loop
 
 ```bash
-docker push rollhook.example.com/my-api:9f2c1ab
-rollhook deploy rollhook.example.com/my-api:9f2c1ab --wait
-rollhook verify my-api --sha 9f2c1ab --wait
+rollhook ship my-api
 rollhook why my-api
 rollhook rollback my-api --wait
 ```
 
-Run `why` when a deploy failed, and `rollback` when the new version is wrong. The push needs a `push` token.
+Run `why` when a deploy failed, and `rollback` when the new version is wrong. `ship` needs a `push` token.

@@ -27,6 +27,7 @@
     "@resvg/resvg-js": "2.6.2",
     "@shadcn/lint": "0.2.5",
     "@tailwindcss/vite": "4.3.5",
+    "@types/react": "19.3.3",
     "basalt-config": "2.0.0",
     "basalt-ui": "3.41.0",
     "playwright": "1.66.1",

@@ -86,12 +86,4 @@ The token needs Zone Read and Cache Purge. The purge runs after a successful dep
 
 ## Another CI
 
-Store a push token as the CI secret `ROLLHOOK_TOKEN` and [install the CLI](/docs/quickstart). Then:
-
-```bash
-export ROLLHOOK_URL=https://rollhook.example.com
-docker login rollhook.example.com -u rollhook --password-stdin <<< "$ROLLHOOK_TOKEN"
-docker build -t rollhook.example.com/my-api:9f2c1ab .
-docker push rollhook.example.com/my-api:9f2c1ab
-rollhook deploy rollhook.example.com/my-api:9f2c1ab --wait
-```
+Store a push token as the CI secret `ROLLHOOK_TOKEN` and run `rollhook ship`. [Ways to ship](/docs/ship#another-ci) has the job.

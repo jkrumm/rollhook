@@ -1,0 +1,28 @@
+---
+/** An agent's round: push, deploy, check. A deploy that fails goes back over `why`, a good one runs out at the edge. */
+import Line from './Line.astro'
+import { AGENT } from './words'
+import l from './loop.module.css'
+
+const { loop } = AGENT
+---
+
+<div class={l.loop} role="group" aria-label={loop.label}>
+  <Line stretch viewBox="0 0 100 208" d="M-200 56H300" class={l.wide} />
+  <Line
+    stretch
+    quiet
+    viewBox="0 0 100 208"
+    d="M44.5 80V130C44.5 156 44 168 41 168H10.5C7.5 168 7 156 7 130V80"
+    class={l.wide}
+  />
+  <Line stretch viewBox="0 0 48 100" d="M24 0V100" class={l.tall} />
+  <code data-node="push">{loop.push}</code>
+  <code data-node="deploy">{loop.deploy}<small>{loop.ok}</small></code>
+  <div class={l.back}>
+    <small data-node="bad">{loop.bad}</small>
+    <code data-node="why">{loop.why}</code>
+    <span data-node="fix">{loop.fix}</span>
+  </div>
+  <code data-node="verify">{loop.verify}<small>{loop.ok}</small></code>
+</div>

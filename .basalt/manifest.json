@@ -63,10 +63,12 @@
     "1800x1200",
     "390x844"
   ],
+  "bespoke": [
+    "apps/marketing/src/home"
+  ],
   "marketing": [
     "apps/marketing/src/pages/index.astro",
-    "apps/marketing/src/pages/lab",
-    "apps/marketing/src/lab"
+    "apps/marketing/src/home"
   ],
   "harnesses": [
     "claude-code"

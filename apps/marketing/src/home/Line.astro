@@ -1,0 +1,30 @@
+---
+/**
+ * A stretch of the page's line. Without `d` it is straight and as wide as its box. `stretch` lets a path in per cent of the
+ * width follow a fluid box: the strokes keep their weight.
+ */
+import line from './line.module.css'
+
+interface Props {
+  d?: string
+  viewBox?: string
+  stretch?: boolean
+  /** The line without requests on it: a way, not traffic. */
+  quiet?: boolean
+  class?: string
+}
+
+const { d = 'M0 7H6000', viewBox, stretch = false, quiet = false, class: className } = Astro.props
+const effect = stretch ? 'non-scaling-stroke' : undefined
+---
+
+<svg
+  class:list={[line.svg, d === 'M0 7H6000' && viewBox === undefined && line.straight, className]}
+  viewBox={viewBox}
+  preserveAspectRatio={stretch ? 'none' : undefined}
+  aria-hidden="true"
+>
+  {!quiet && <path class={line.glow} d={d} vector-effect={effect} />}
+  <path class={quiet ? line.quiet : line.track} d={d} vector-effect={effect} />
+  {!quiet && <path class={line.flow} d={d} vector-effect={effect} />}
+</svg>

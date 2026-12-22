@@ -1,0 +1,119 @@
+/* The same deploy twice (Compare.astro). The drawings run past the frame on both sides: the traffic was there before. */
+.compare {
+  display: grid;
+  gap: calc(var(--basalt-space) * 14);
+}
+
+.words {
+  display: grid;
+  gap: calc(var(--basalt-space) * 1);
+  margin-block-end: calc(var(--basalt-space) * 5);
+}
+
+.words code {
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-md);
+  line-height: var(--basalt-text-md-lh);
+  color: var(--basalt-ink);
+}
+
+.words p {
+  max-inline-size: 40rem;
+  margin: 0;
+  font-size: var(--basalt-text-md);
+  line-height: var(--basalt-text-base-lh);
+  color: var(--basalt-ink-muted);
+}
+
+.wide,
+.narrow {
+  position: relative;
+}
+
+.wide {
+  display: none;
+}
+
+.wide svg,
+.narrow svg {
+  display: block;
+  inline-size: 100%;
+  overflow: visible;
+}
+
+.compare .line {
+  position: absolute;
+  inset: 0;
+}
+
+.bar {
+  fill: var(--basalt-raised);
+  stroke: var(--basalt-hairline);
+}
+
+.wait,
+.gap {
+  fill: none;
+  stroke: var(--basalt-input);
+  stroke-dasharray: 4 4;
+}
+
+.gap {
+  stroke: var(--basalt-bad);
+}
+
+.look {
+  fill: var(--basalt-good);
+}
+
+.compare text {
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-xs);
+  fill: var(--basalt-ink-muted);
+}
+
+.compare .lost {
+  font-family: var(--basalt-font-sans);
+  fill: var(--basalt-ink);
+}
+
+/* The requests that meet nobody: the same dashes as on the line, in the bad color, and no line under them. */
+.refused {
+  fill: none;
+  stroke: var(--basalt-bad);
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dasharray: 13 41 13 71 13 57;
+}
+
+@container (width >= 52rem) {
+  .wide {
+    display: block;
+  }
+
+  .narrow {
+    display: none;
+  }
+
+  .compare text {
+    font-size: var(--basalt-text-sm);
+  }
+
+  .words {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: baseline;
+    gap: calc(var(--basalt-space) * 6);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .refused {
+    animation: refuse calc(var(--basalt-dur-slow) * 4) var(--basalt-ease) infinite;
+  }
+}
+
+@keyframes refuse {
+  50% {
+    opacity: 0.35;
+  }
+}

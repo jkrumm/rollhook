@@ -1,0 +1,59 @@
+---
+/**
+ * The same deploy twice, over time from left to right: a container is a bar, the line is the traffic. Compose leaves a gap
+ * between the two bars, RollHook overlaps them. A phone gets the same drawing at its own width.
+ */
+import Line from './Line.astro'
+import { COMPARE } from './words'
+import c from './compare.module.css'
+
+const { before, after, old, next } = COMPARE
+/** The healthcheck, as the hero's containers show it: six looks. */
+const looks = [0, 1, 2, 3, 4, 5]
+const LONG = 3000
+const DRAWINGS = [
+  { name: 'wide', width: 1232, gap: [520, 800], start: 380, healthy: 800, end: 960, look: 48, dash: 40 },
+  { name: 'narrow', width: 358, gap: [112, 232], start: 92, healthy: 200, end: 262, look: 14, dash: 10 },
+] as const
+---
+
+<div class={c.compare}>
+  <div class={c.lane}>
+    <div class={c.words}><code>{before.command}</code><p>{before.text}</p></div>
+    {DRAWINGS.map(({ name, width, gap: [from, to] }) => (
+      <div class={c[name]} aria-hidden="true">
+        <svg viewBox={`0 0 ${width} 88`}>
+          <rect class={c.bar} x={-LONG} y="8" width={LONG + from} height="72" rx="14" />
+          <rect class={c.gap} x={from + 8} y="8" width={to - from - 16} height="72" rx="14" />
+          <rect class={c.bar} x={to} y="8" width={LONG} height="72" rx="14" />
+          <text x="0" y="28">{old}</text>
+          <text x={to + 16} y="28">{next}</text>
+          <text class={c.lost} x={(from + to) / 2} y="28" text-anchor="middle">{before.label}</text>
+        </svg>
+        <Line d={`M${-LONG} 44H${from}`} viewBox={`0 0 ${width} 88`} class={c.line} />
+        <svg viewBox={`0 0 ${width} 88`} class={c.line}><path class={c.refused} d={`M${from + 16} 44H${to - 8}`} /></svg>
+        <Line d={`M${to} 44H${LONG}`} viewBox={`0 0 ${width} 88`} class={c.line} />
+      </div>
+    ))}
+  </div>
+  <div class={c.lane}>
+    <div class={c.words}><code>{after.command}</code><p>{after.text}</p></div>
+    {DRAWINGS.map(({ name, width, start, healthy, end, look, dash }) => (
+      <div class={c[name]} aria-hidden="true">
+        <svg viewBox={`0 0 ${width} 176`}>
+          <rect class={c.bar} x={-LONG} y="8" width={LONG + end} height="72" rx="14" />
+          <rect class={c.wait} x={start} y="96" width={healthy - start} height="72" rx="14" />
+          <rect class={c.bar} x={healthy} y="96" width={LONG} height="72" rx="14" />
+          <text x="0" y="28">{old}</text>
+          <text x={start + 12} y="116">{next}</text>
+          {looks.map((at) => <rect class={c.look} x={healthy - 12 - (looks.length - at) * look} y="142" width={dash} height="4" rx="2" />)}
+        </svg>
+        <Line
+          d={`M${-LONG} 44H${healthy}C${(healthy + end) / 2} 44 ${(healthy + end) / 2} 132 ${end} 132H${LONG}`}
+          viewBox={`0 0 ${width} 176`}
+          class={c.line}
+        />
+      </div>
+    ))}
+  </div>
+</div>

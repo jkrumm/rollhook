@@ -2,6 +2,8 @@ import type { SiteLink, SiteLinkGroup } from 'basalt-ui/static'
 
 export const REPO = 'https://github.com/jkrumm/rollhook'
 const ACTION = 'https://github.com/jkrumm/rollhook-action'
+export const AUTHOR = { href: 'https://jkrumm.com', name: 'Johannes Krumm' } as const
+export const TAGLINE = 'Rolling zero-downtime Docker Compose deployments.'
 
 /** Marks the link to the page itself, else, on a docs page, the first link into the docs. */
 export function current(links: readonly SiteLink[], pathname: string): SiteLink[] {
@@ -16,7 +18,7 @@ export function current(links: readonly SiteLink[], pathname: string): SiteLink[
 export const NAV: readonly SiteLink[] = [
   { href: '/docs/introduction', label: 'Docs' },
   { href: '/docs/agents', label: 'Agents' },
-  { href: `${REPO}/releases`, label: 'Releases' },
+  { href: '/changelog', label: 'Changelog' },
 ]
 
 export const PRIMARY: SiteLink = { href: '/docs/quickstart', label: 'Get started' }
@@ -27,6 +29,7 @@ export const FOOTER: readonly SiteLinkGroup[] = [
     links: [
       { href: '/docs/introduction', label: 'Introduction' },
       { href: '/docs/quickstart', label: 'Quickstart' },
+      { href: '/docs/ship', label: 'Ways to ship' },
       { href: '/docs/github-actions', label: 'GitHub Actions' },
       { href: '/docs/troubleshooting', label: 'Troubleshooting' },
     ],
@@ -52,7 +55,7 @@ export const FOOTER: readonly SiteLinkGroup[] = [
     links: [
       { href: REPO, label: 'GitHub' },
       { href: ACTION, label: 'GitHub Action' },
-      { href: `${REPO}/releases`, label: 'Releases' },
+      { href: '/changelog', label: 'Changelog' },
     ],
   },
 ]
@@ -80,6 +83,8 @@ export const LABELS = {
   copy: 'Copy code',
   copied: 'Copied',
   toc: 'On this page',
+  changes: 'All changes',
+  feed: 'Follow the releases by feed',
   home: 'Home',
   docs: 'Docs',
   pages: 'Pages',

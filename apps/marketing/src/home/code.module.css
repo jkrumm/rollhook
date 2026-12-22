@@ -1,0 +1,99 @@
+/* The two files of the setup (Code.astro). Rows are 24px tall: the line of the page docks at the joint row of each. */
+.file {
+  position: relative;
+  z-index: 1;
+  min-inline-size: 0;
+  margin: 0;
+  border-radius: var(--basalt-radius-card);
+  background: var(--basalt-card-face);
+  box-shadow: var(--basalt-shadow-card);
+}
+
+.file figcaption {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  block-size: calc(var(--basalt-space) * 12);
+  padding-inline: calc(var(--basalt-space) * 5) calc(var(--basalt-space) * 2);
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-sm);
+  color: var(--basalt-ink-muted);
+}
+
+.copy {
+  display: grid;
+  place-items: center;
+  inline-size: calc(var(--basalt-space) * 8);
+  block-size: calc(var(--basalt-space) * 8);
+  border-radius: var(--basalt-radius-ctrl);
+  color: var(--basalt-ink-muted);
+  cursor: pointer;
+}
+
+.copy:hover {
+  background: var(--basalt-hover);
+  color: var(--basalt-ink);
+}
+
+.copy svg {
+  grid-area: 1 / 1;
+  inline-size: var(--basalt-icon);
+  block-size: var(--basalt-icon);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.5;
+  stroke-linejoin: round;
+}
+
+.copy svg:last-of-type,
+.copy[data-copied] svg:first-of-type {
+  visibility: hidden;
+}
+
+.copy[data-copied] svg:last-of-type {
+  visibility: visible;
+}
+
+.rows {
+  display: grid;
+  padding-block: calc(var(--basalt-space) * 2) calc(var(--basalt-space) * 5);
+  font-size: var(--basalt-text-xs);
+}
+
+.rows code {
+  display: grid;
+  grid-template-columns: calc((var(--indent) + 2) * 1ch) minmax(0, 1fr);
+  padding-inline: calc(var(--basalt-space) * 5);
+  text-indent: -2ch;
+  font-family: var(--basalt-font-mono);
+  line-height: var(--basalt-text-base-lh);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--basalt-ink);
+}
+
+/* The indent is a column: a long row wraps two letters further in than it starts, so the rest does not read as a key. */
+.rows code::before {
+  content: '';
+}
+
+.rows code[data-weight='quiet'] {
+  color: var(--basalt-ink-faint);
+}
+
+.rows code[data-weight='joint'] {
+  background: color-mix(in srgb, var(--basalt-brand) 13%, transparent);
+}
+
+@container (width >= 72rem) {
+  .rows {
+    font-size: var(--basalt-text-sm);
+  }
+}
+
+@container (width >= 52rem) {
+  .rows code {
+    white-space: pre;
+    overflow: clip;
+  }
+}

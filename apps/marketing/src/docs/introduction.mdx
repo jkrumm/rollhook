@@ -5,10 +5,11 @@ group: Start
 order: 10
 ---
 
-RollHook is a small server that runs next to your Docker Compose apps on one host and replaces their containers without downtime.
+RollHook brings rolling zero-downtime deployments to Docker Compose. It is one small server that runs next to your apps on one host.
 
 ## What you get
 
+- `rollhook ship my-api` builds, pushes and deploys in one command. A workflow step, a git hook, an API call or an agent does the same: see [ways to ship](/docs/ship).
 - `docker push` sends the image straight into the host's Docker.
 - A deploy starts the new container beside the old one. The old one is removed only after the new one is healthy.
 - The deploy log streams into your CI job.
@@ -31,7 +32,7 @@ RollHook drives one Docker host. Use another tool if you need:
 
 - several hosts with scheduling and failover,
 - scale to zero,
-- builds on the server (you build in CI or on your machine),
+- builds on the server (you build in CI or on your machine, [here is why](/docs/ship#why-rollhook-does-not-build)),
 - managed databases.
 
 ## Next
