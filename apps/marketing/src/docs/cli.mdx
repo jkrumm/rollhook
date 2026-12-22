@@ -1,0 +1,121 @@
+---
+title: 'Command line'
+description: 'Install the rollhook CLI and look up every command, flag and exit code.'
+group: Reference
+order: 130
+---
+
+`rollhook` is the client that reads and deploys through your server's API.
+
+## Install
+
+<Tabs label="Platform" tabs={['macOS arm64', 'Linux amd64', 'Linux arm64']}>
+<Tab label="macOS arm64">
+
+```bash
+base=https://github.com/jkrumm/rollhook/releases/latest/download
+curl -fsSLO $base/rollhook_darwin_arm64.tar.gz
+curl -fsSLO $base/checksums.txt
+grep rollhook_darwin_arm64.tar.gz checksums.txt | shasum -a 256 -c
+mkdir -p ~/.local/bin && tar -xzf rollhook_darwin_arm64.tar.gz -C ~/.local/bin rollhook
+```
+
+</Tab>
+<Tab label="Linux amd64">
+
+```bash
+base=https://github.com/jkrumm/rollhook/releases/latest/download
+curl -fsSLO $base/rollhook_linux_amd64.tar.gz
+curl -fsSLO $base/checksums.txt
+grep rollhook_linux_amd64.tar.gz checksums.txt | sha256sum -c
+mkdir -p ~/.local/bin && tar -xzf rollhook_linux_amd64.tar.gz -C ~/.local/bin rollhook
+```
+
+</Tab>
+<Tab label="Linux arm64">
+
+```bash
+base=https://github.com/jkrumm/rollhook/releases/latest/download
+curl -fsSLO $base/rollhook_linux_arm64.tar.gz
+curl -fsSLO $base/checksums.txt
+grep rollhook_linux_arm64.tar.gz checksums.txt | sha256sum -c
+mkdir -p ~/.local/bin && tar -xzf rollhook_linux_arm64.tar.gz -C ~/.local/bin rollhook
+```
+
+</Tab>
+</Tabs>
+
+Then set the server and a [token](/docs/tokens):
+
+```bash
+export ROLLHOOK_URL=https://rollhook.example.com
+export ROLLHOOK_TOKEN=rha_...
+rollhook doctor
+```
+
+## Commands
+
+Flags and arguments go in any order. Every client command takes `--format json|plain` and `--help`. A service is `my-api` or `project/my-api`.
+
+| Command                        | Needs   | Flags                                                 | What it does                                    |
+| ------------------------------ | ------- | ----------------------------------------------------- | ----------------------------------------------- |
+| `status [service]`             | read    | `--check`, `--full`                                   | What runs. `--check` exits 1 on a fault.        |
+| `doctor`                       | read    |                                                       | Server, Docker, token scope and service health. |
+| `deploy <image>`               | operate | `--wait`, `--project`, `--service`                    | Deploy an image; `--wait` follows it.           |
+| `deploy <image> --dry-run`     | read    | `--project`, `--service`                              | Report problems, create no job.                 |
+| `rollback <service>`           | operate | `--to`, `--project`, `--wait`                         | Return to an [earlier version](/docs/rollback). |
+| `validate <compose.yml>`       | nothing | `--service`                                           | Check a local file.                             |
+| `jobs`                         | read    | `--app`, `--service`, `--status`, `--limit`, `--full` | Recent jobs, 10 by default.                     |
+| `logs <job-id>`                | read    | `--follow`, `--container`, `--tail`                   | Job log, or the failed container's output.      |
+| `logs --service <name>`        | read    | `--tail`                                              | Output of running replicas.                     |
+| `why <service>`                | read    |                                                       | Explain the last failed deploy.                 |
+| `verify <service> --sha <sha>` | read    | `--wait`, `--timeout` (5m)                            | Check that a commit runs healthy.               |
+| `version`                      | nothing |                                                       | Also `--version`.                               |
+| `health`                       | nothing |                                                       | Probe the server on this host; uses `PORT`.     |
+| `help`                         | nothing |                                                       | List the commands.                              |
+| `serve`                        | server  |                                                       | Run the server.                                 |
+| `token create`                 | server  | `--scope`, `--name`, `--ttl`                          | Mint a token.                                   |
+
+`serve` and `token create` exist only in the server image. A job ID may be a prefix of 4 characters or more. `--sha` takes at least 7 hex characters and is compared with the image tag.
+
+```bash
+rollhook verify my-api --sha 9f2c1ab --wait
+```
+
+## JSON output
+
+JSON is the default when output is not a terminal.
+
+| Command                            | Shape                                                                                            |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `status`                           | `[{name, version, state, replicas, replicas_healthy, last_job}]`                                 |
+| `status <service>`, `--full`       | `[{project, service, image, version, digest, state, replicas, last_job, rollback_to}]`           |
+| `doctor`                           | `{server_version, cli_version, scope, docker, services}`                                         |
+| `deploy`                           | `{job_id, app, status}`                                                                          |
+| `rollback`                         | `{job_id, app, image_tag, status}`                                                               |
+| `deploy --wait`, `rollback --wait` | The finished job                                                                                 |
+| `deploy --dry-run`                 | `{ok, service, compose_path, current, next, problems}`                                           |
+| `validate`                         | `{file, ok, services}`                                                                           |
+| `jobs`                             | `[{id, app, status, image_tag, trigger, service, error, failure, created_at, updated_at}]`       |
+| `logs`                             | One object a line: `{ts, step, msg}`; container output `{msg}`; `--service` `{replica, msg}`     |
+| `why`                              | `{project, service, state, failed, summary, job, failure, job_log, container_output}`            |
+| `verify`                           | `{project, service, sha, version, state, replicas, replicas_healthy, verified, reason, failure}` |
+| `version`                          | `{version}`                                                                                      |
+
+An error is one line on stderr, `{error, code, next}`, where `next` is the command to run.
+
+## Exit codes
+
+| Code | Meaning                           |
+| ---- | --------------------------------- |
+| 0    | OK                                |
+| 1    | Failed, or a check found a fault  |
+| 2    | Wrong usage, or no `ROLLHOOK_URL` |
+| 3    | No token, 401 or 403              |
+| 4    | Not found                         |
+| 5    | Conflict (409)                    |
+| 6    | Reserved for confirmation         |
+| 7    | Server unreachable                |
+| 8    | Rate limited (429)                |
+| 9    | Server too old or new             |
+| 10   | Job still queued or running       |

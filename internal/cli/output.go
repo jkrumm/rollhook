@@ -89,7 +89,7 @@ func jsonErrors(args []string, terminal bool) bool {
 	return format == formatJSON || (format != formatPlain && !terminal)
 }
 
-// outputs is the "Output (json):" line of each verb's --help: its fields and its exit codes. docs/REFERENCE.md holds the same shapes.
+// outputs is the "Output (json):" line of each verb's --help: its fields and its exit codes. apps/marketing/src/docs/cli.mdx holds the same shapes.
 var outputs = map[string]string{
 	"status":   "[{name, version, state, replicas, replicas_healthy, last_job {id, status, finished_at}}]; with a service or --full [{project, service, image, version, digest, state, replicas [{id, health, started_at}], last_job, rollback_to}]. Exit 0 ok, 1 --check found a fault, 2 usage, 3 not authorised, 4 no such service, 7 network, 9 server version.",
 	"doctor":   "{server_version, cli_version, scope, docker, services {total, unhealthy, stopped, last_failed}}. Exit 0 fine, 1 not fine, 2 usage, 3 not authorised, 7 network, 9 server version.",

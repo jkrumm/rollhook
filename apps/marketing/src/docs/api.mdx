@@ -1,0 +1,61 @@
+---
+title: 'HTTP API'
+description: 'Authentication, every route, the deploy request, the log stream and errors.'
+group: Reference
+order: 150
+---
+
+The server's HTTP API deploys, rolls back and reports, and `/openapi` on your server documents it interactively.
+
+```bash
+curl -H "Authorization: Bearer $ROLLHOOK_TOKEN" https://rollhook.example.com/services
+```
+
+## Authentication
+
+Send a bearer [token](/docs/tokens) or `ROLLHOOK_SECRET`. A missing header or expired access token answers 401, a wrong one 403. `/v2/*` also takes the credential as a Basic password with any user name.
+
+## Routes
+
+| Method and path                          | Auth            | Purpose                                                                 |
+| ---------------------------------------- | --------------- | ----------------------------------------------------------------------- |
+| `GET /health`                            | none            | Liveness and version                                                    |
+| `GET /ready`                             | none            | Docker reachable; the secret adds `docker_host` and `detail`            |
+| `GET /openapi`, `GET /openapi.json`      | none            | API reference and schema                                                |
+| `GET /whoami`                            | read            | Kind, scope and name of the token                                       |
+| `GET /services`                          | read            | Deployable services; `?service=`, `?project=`                           |
+| `GET /services/{project}/{service}/logs` | read            | Replica output; `?tail=` 200, at most 10000                             |
+| `GET /jobs`                              | read            | `?app=`, `service`, `compose_path`, `status`, `limit` (50, at most 200) |
+| `GET /jobs/{id}`                         | read, deploy    | One job                                                                 |
+| `GET /jobs/{id}/logs`                    | read, deploy    | Log stream                                                              |
+| `GET /jobs/{id}/container-logs`          | read            | Output of removed containers, as text                                   |
+| `POST /deploy/check`                     | read            | Dry run                                                                 |
+| `POST /deploy`                           | operate, deploy | Deploy; `?async=true`, `?dry_run=true`                                  |
+| `POST /rollback`                         | operate         | `{service, project?, to?}`; `?async=true`                               |
+| `POST /auth/token`                       | GitHub OIDC     | `{image_name, project?, service?}` gives `{token, secret}`              |
+| `/v2/*`                                  | push            | Uploads for `docker push`; pulls answer 404                             |
+
+In the last route but one, `token` is the push password and `secret` is the deploy token, not your secret. A job is visible to a deploy token only if it is for its repository.
+
+## Deploy
+
+```bash
+curl -X POST "https://rollhook.example.com/deploy?async=true" \
+  -H "Authorization: Bearer $ROLLHOOK_TOKEN" \
+  -H "Content-Type: application/json" \
+  -d '{"image_tag":"rollhook.example.com/my-api:9f2c1ab"}'
+```
+
+The body takes `image_tag` and optional `project` and `service`. The answer is `{job_id, app, status}`. Without `async` the request waits and answers 500 if the job fails. Operate and push tokens deploy only images on the host.
+
+## Log stream
+
+Each line is an SSE event, `data: ...`. The stream ends with `data: [DONE]`. A quiet stream sends a keep-alive comment every 15 seconds.
+
+## Image matching
+
+An exact repository wins, otherwise whole trailing path segments: `my-api` matches `rollhook.example.com/my-api`. RollHook looks at running containers, then stopped ones, then files under the apps directory. Several matches are never guessed.
+
+## Errors
+
+API errors are JSON with `title`, `status` and `detail`. The log stream's authentication errors are `{"error": "..."}`, and `/v2/*` uses the registry's `errors` list. A 503 during shutdown carries `Retry-After` on deploys and pushes.

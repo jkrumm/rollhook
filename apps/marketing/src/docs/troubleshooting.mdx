@@ -1,0 +1,80 @@
+---
+title: 'Troubleshooting'
+description: 'Find why a deploy failed and fix the common setup errors.'
+group: Operate
+order: 80
+---
+
+Start with `why`, which reads the last failed deploy of a service: its kind, a hint, the job log and the container output.
+
+```bash
+rollhook why my-api
+```
+
+## Failure kinds
+
+| Kind                 | Meaning                                                           | What to do                                                                                   |
+| -------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `service_not_found`  | No Compose container or apps-directory file runs this image.      | Declare the service under `ROLLHOOK_APPS_DIR` or start it once, then deploy.                 |
+| `service_ambiguous`  | The image matches several repositories or services.               | Use the full image name, or pass `--project` and `--service`.                                |
+| `compose_invalid`    | The compose file or service cannot be rolled out.                 | Run `rollhook validate compose.yml`. Add a healthcheck, remove `ports` and `container_name`. |
+| `image_missing`      | An image named under the RollHook host is not on the Docker host. | `docker push` it, then deploy.                                                               |
+| `pull_failed`        | Pulling from another registry failed.                             | Check the tag. The image must be public; push a private one to RollHook.                     |
+| `compose_up_failed`  | `docker compose up` failed.                                       | Read the `[rollout]` lines of the job log.                                                   |
+| `unhealthy`          | The new container failed its healthcheck.                         | `rollhook logs <job-id> --container`                                                         |
+| `health_timeout`     | The new container was not healthy in time.                        | Fix the start, or raise `ROLLHOOK_HEALTH_TIMEOUT_MS`.                                        |
+| `exited`             | The new container exited before it was healthy.                   | `rollhook logs <job-id> --container`                                                         |
+| `docker_unreachable` | RollHook cannot reach the Docker daemon.                          | Check `DOCKER_HOST`, the socket mount or the socket proxy.                                   |
+| `interrupted`        | A shutdown or restart cut the job off.                            | Deploy again.                                                                                |
+| `timeout`            | The job ran longer than the health timeout plus 5 minutes.        | Read the last line of the job log, fix that step, deploy again.                              |
+| `drain_failed`       | The new containers serve, an old one would not stop.              | Remove it with `docker rm -f`, then check the daemon.                                        |
+| `internal`           | A fault inside RollHook.                                          | Report it with the job log.                                                                  |
+
+## Dry run and validate problems
+
+`rollhook deploy <image> --dry-run` and `rollhook validate` report problems without creating a job.
+
+| Problem                 | What to do                                                   |
+| ----------------------- | ------------------------------------------------------------ |
+| `discover`              | Declare the service, or pass `--project` and `--service`.    |
+| `image_not_on_host`     | Push the image first.                                        |
+| `compose_path`          | Give the compose file by an absolute path.                   |
+| `compose_not_found`     | Restore the file, or check the apps directory mount.         |
+| `compose_invalid`       | Run `docker compose config` next to the file.                |
+| `service_not_found`     | Use a service name the file declares.                        |
+| `ports`                 | Remove `ports` and route through the proxy.                  |
+| `container_name`        | Remove `container_name`.                                     |
+| `healthcheck`           | Add a `healthcheck`.                                         |
+| `no_deployable_service` | Add the `rollhook.allowed_repos` label, or pass `--service`. |
+
+## 401 or 403 in GitHub Actions
+
+- The workflow needs `permissions: id-token: write`.
+- The action's `url` must equal `ROLLHOOK_URL` exactly, because it is the audience of the OIDC token.
+- The service needs `rollhook.allowed_repos=myorg/my-api`.
+- Only `main` and `master` may deploy unless `rollhook.allowed_refs` says otherwise. Pull request refs are always refused.
+- A 403 `service not found` means no container or apps-directory file runs the image.
+
+See [GitHub Actions](/docs/github-actions).
+
+## 409 ambiguous
+
+Two services run the image. The action has no project or service input, so give each service its own image name.
+
+## Exit code 5
+
+The server answered 409: an operate token deploying an image that is not on the host, a rollback with nothing to return to or a service name two projects share, or a job ID prefix that matches several jobs.
+
+## A push fails
+
+| Answer                      | Cause                                                                    |
+| --------------------------- | ------------------------------------------------------------------------ |
+| 401                         | Wrong or expired token, or a scope below push.                           |
+| 403                         | The CI push credential is for another repository.                        |
+| 400 `MANIFEST_BLOB_UNKNOWN` | The image has no build for the host's platform. Build with `--platform`. |
+| 413                         | One upload is larger than the 2 GiB cache cap.                           |
+| 503                         | RollHook is shutting down or cannot reach Docker. Retry.                 |
+
+## /ready returns 503
+
+The Docker daemon is unreachable, or the server is shutting down. Send `ROLLHOOK_SECRET` as the bearer token to see `docker_host` and `detail`.

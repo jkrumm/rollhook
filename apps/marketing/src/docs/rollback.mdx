@@ -1,0 +1,59 @@
+---
+title: 'Roll back'
+description: 'Return a service to an earlier version that is still on the Docker host.'
+group: Operate
+order: 70
+---
+
+A rollback is a normal, health-checked deploy of an earlier image that is still on the host, and it never pulls.
+
+<Steps>
+
+1. See which versions you can return to.
+
+   ```bash
+   rollhook status my-api
+   ```
+
+   The `ROLLBACK TO` column lists them, newest first.
+
+2. Check the older image against the compose file. `rollback` has no dry run of its own, so use the one of `deploy`.
+
+   ```bash
+   rollhook deploy rollhook.example.com/my-api:9f2c1ab --dry-run
+   ```
+
+3. Roll back. This needs an operate or push [token](/docs/tokens).
+
+   ```bash
+   rollhook rollback my-api --wait
+   rollhook rollback my-api --to 9f2c1ab --wait
+   ```
+
+</Steps>
+
+Without `--to`, RollHook picks the newest earlier version. Add `--project` when two Compose projects have a service of that name.
+
+## Which versions are offered
+
+A tag is offered when all of these hold:
+
+- RollHook deployed it to this service with success, within the last 100 jobs of the service.
+- The image with that tag is still on the host.
+- It is not the running version.
+
+[`ROLLHOOK_IMAGE_KEEP_COUNT`](/docs/settings) (default 5) decides how many unused images of a repository stay. Give every build its own tag, such as the commit. A reused tag like `latest` leaves nothing to return to.
+
+## What a rollback leaves alone
+
+RollHook swaps the image only. The compose file and `.env` are read as they are now. Database migrations, volumes and data stay as the newer version left them.
+
+## When a rollout fails
+
+RollHook removes the new containers on its own and the old ones keep serving. It saves their output first:
+
+```bash
+rollhook why my-api
+```
+
+If an old container will not stop after the new ones are healthy, the new ones stay and the job fails with `drain_failed`.

@@ -2,7 +2,7 @@
 
 ## Validate
 
-`make check` runs the gates CI runs (`.github/workflows/ci.yml`), one make target per CI job: `make check-js` (job `js`: `bun install --frozen-lockfile`, `bun run lint` (`bun lint --no-script --type-aware`), `format:check` (`bun fmt --no-script --check`), `typecheck` (`bun check --no-script` per app), `check:basalt`, `make test-unit` (dashboard and `scripts/` `bun test`), the fragment-gate test and a changie dry run that every pending fragment parses), `make check-go` (job `go`: Go `build`, `go mod tidy -diff`, then `test` with the floor of `scripts/coverage.sh` (80 % of `internal/`, 60 % per package: hold it, do not raise it), `vet`, `golangci-lint` and the OpenAPI drift check side by side, then `deadcode -test` alone, to hold the step's memory), and `make check-fragment` (the missing-fragment check against `origin/master`; also in job `js`). `make check` needs no Docker. `make check-full` adds `make image-smoke` and `make e2e` (Docker VM; both in job `e2e`). `make vuln` is the blocking govulncheck (job `vuln`).
+`make check` runs the gates CI runs (`.github/workflows/ci.yml`), one make target per CI job: `make check-js` (job `js`: `bun install --frozen-lockfile`, `bun run lint` (`bun lint --no-script --type-aware`), `format:check` (`bun fmt --no-script --check`), `typecheck` (`bun check --no-script` per app), `check:basalt`, `make test-unit` (dashboard, marketing and `scripts/` `bun test`), the fragment-gate test and a changie dry run that every pending fragment parses), `make check-go` (job `go`: Go `build`, `go mod tidy -diff`, then `test` with the floor of `scripts/coverage.sh` (80 % of `internal/`, 60 % per package: hold it, do not raise it), `vet`, `golangci-lint` and the OpenAPI drift check side by side, then `deadcode -test` alone, to hold the step's memory), and `make check-fragment` (the missing-fragment check against `origin/master`; also in job `js`). `make check` needs no Docker. `make check-full` adds `make image-smoke` and `make e2e` (Docker VM; both in job `e2e`). `make vuln` is the blocking govulncheck (job `vuln`).
 
 **Release notes:** a `feat` or `fix` commit under `cmd/`, `internal/`, `apps/dashboard/` or `Dockerfile` adds one sentence for the user in the same commit: `bunx changie new --kind <Added|Changed|Fixed|Removed|Security> --body "<sentence>" --interactive=false`. `make check` fails without it; a commit that needs none carries the trailer `Changelog: none`. The sentence rules are those of the `repo-standards` skill (`release.md`).
 
@@ -20,7 +20,7 @@ The container suite runs on the dev host, a MacBook and GitHub, never on the pro
 
 `make deploy` ships nothing: it prints `deployed by CI on push` (plus a note that the server image goes through the manual release workflow) and exits 0.
 
-The marketing site (`rollhook.com`) is separate: a Cloudflare Worker of static assets, deployed through Alchemy (`infra/alchemy.run.ts`) by `.github/workflows/deploy-marketing.yml`: stage `prod` on a `master` push that touches the site, stage `pr-<n>` per pull request (a workers.dev preview, URL commented on the PR, destroyed on close). Headers and cache rules are `apps/marketing/public/_headers`; the server image does not contain the site. Setup, cutover and findings: `docs/ci.md` (Marketing site).
+The marketing site (`rollhook.com`) is separate: a Cloudflare Worker of static assets, deployed through Alchemy (`infra/alchemy.run.ts`) by `.github/workflows/deploy-marketing.yml`: stage `prod` on a `master` push that touches the site, stage `pr-<n>` per pull request (a workers.dev preview, URL commented on the PR, destroyed on close). Headers, cache rules and the Content-Security-Policy are `apps/marketing/public/_headers` (the build adds the hash of each inline script); the server image does not contain the site. Setup, cutover and findings: `docs/ci.md` (Marketing site).
 
 **Factory manifest:** `project.yaml` declares `deploy.mode none` (a merge deploys nothing the factory can verify) and `ship via pr` (this repo is PR-required). `make verify` is a standalone production probe; there is no `make version` (the image is not tied to a master commit).
 
@@ -67,7 +67,8 @@ The marketing site (`rollhook.com`) is separate: a Cloudflare Worker of static a
 
 - `docs/GO_GOTCHAS.md` — fixes for Go stdlib, SQLite, Docker client, huma, orval, compose-go
 - `compose.yml` — canonical production stack (Traefik + RollHook + example app service)
-- `docs/REFERENCE.md` — API, CLI verbs, telemetry, retention. The README settings table lists the variables the code reads, bar `ROLLHOOK_OIDC_ISSUER` (the end-to-end stack points the server at its mock issuer with it)
+- `apps/marketing/src/docs/*.mdx` — the user docs, served at rollhook.com/docs; the only copy. Change the page in the commit that changes a setting, verb, exit code, failure kind or route: `scripts/docs.test.ts` fails on one the pages miss
+- `skills/rollhook/SKILL.md` — the agent skill users install, published at rollhook.com/.well-known/agent-skills; it changes with the CLI too
 - `IMPROVEMENTS.md` — open backlog (test gaps)
 - `e2e/hello-world/` — reference app with healthcheck + graceful shutdown
 
@@ -77,7 +78,7 @@ The marketing site (`rollhook.com`) is separate: a Cloudflare Worker of static a
 
 If you encounter confusing code, contradictory patterns, or something that doesn't match expectations — flag it explicitly rather than silently working around it. Suggest a codebase fix over a docs fix. Check `docs/GO_GOTCHAS.md` before researching library quirks externally.
 
-<!-- basalt:begin 3.40.0 -->
+<!-- basalt:begin 3.41.0 -->
 
 ## basalt-ui (managed — do not hand-edit)
 
@@ -85,7 +86,7 @@ Refreshed by `basalt-ui sync`, profile `parts`. Edit `DESIGN.md`, not this block
 
 **Precedence** (highest wins): `DESIGN.md` > the `basalt-*` rules > the `basalt-*` skills > any other advice. Restraint over a bold aesthetic on app screens; on a path under `marketing` in `.basalt/manifest.json` the order is DESIGN.md, then the owner's verdicts, then the `basalt-*` rules.
 
-**Installed:** the `basalt-*` rules in `.claude/rules/` (Claude Code loads each by its paths; any other agent reads the one whose paths match before it edits); skills `/basalt-design`, `/basalt-charts`, `/basalt-app` in `.claude/skills/` (Claude Code); the `basalt-design-reviewer` subagent.
+**Installed:** the `basalt-*` rules in `.claude/rules/` (Claude Code loads each by its paths; any other agent reads the one whose paths match before it edits); skills `/basalt-design`, `/basalt-charts`, `/basalt-app`, `/basalt-site`, `/basalt-landing` in `.claude/skills/` (Claude Code); the `basalt-design-reviewer` subagent.
 
 A command's result is a `notify` toast, never a line in the page flow; one that must stay is inline. Action buttons take an icon (`lucide-react`).
 

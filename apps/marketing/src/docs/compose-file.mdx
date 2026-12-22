@@ -1,0 +1,80 @@
+---
+title: Compose file
+description: What your app compose.yml needs so RollHook can deploy it.
+group: Your app
+order: 40
+---
+
+Your app's `compose.yml` tells RollHook which service to replace and how to know the new one works.
+
+Put it in `/srv/rollhook/apps/my-api/compose.yml`:
+
+```yaml title="compose.yml" {3-7,9}
+services:
+  my-api:
+    image: rollhook.example.com/my-api:latest
+    healthcheck:
+      test: [CMD, curl, -f, http://localhost:3000/health]
+      interval: 5s
+      start_period: 10s
+    labels:
+      - rollhook.allowed_repos=myorg/my-api
+      - traefik.enable=true
+      - traefik.http.routers.my-api.rule=Host(`my-api.example.com`)
+      - traefik.http.routers.my-api.tls.certresolver=letsencrypt
+      - traefik.http.services.my-api.loadbalancer.server.port=3000
+    networks: [proxy]
+
+networks:
+  proxy:
+    external: true
+```
+
+| Line                     | Why                                                                                                                             |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------- |
+| `image`                  | The repository you push to. RollHook sets the tag on each deploy. `${IMAGE_TAG:-rollhook.example.com/my-api:latest}` works too. |
+| `healthcheck`            | Required in the compose file. A healthcheck in the Dockerfile alone is refused.                                                 |
+| `rollhook.allowed_repos` | GitHub repositories that may deploy this service, separated by commas.                                                          |
+| `rollhook.allowed_refs`  | Optional. Full refs, separated by commas. The default is `refs/heads/main` and `refs/heads/master`.                             |
+| `networks`               | The network your proxy shares. The reference stack creates `proxy`.                                                             |
+
+These two are all the `rollhook.*` labels. Do not set `ports` or `container_name`: a second container could not start.
+
+GitHub deploys check the labels of the running container. Changed labels count after the next deploy, which you can run with a [token](/docs/quickstart).
+
+## First deploy
+
+With `ROLLHOOK_APPS_DIR` set (the reference stack uses `/srv/rollhook/apps`), RollHook reads this file before any container exists. It looks in that directory and one level below. The file must carry `rollhook.allowed_repos` or use the `${IMAGE_TAG:-...}` form. Mount the directory into RollHook at the same path.
+
+RollHook reads the `.env` beside the file as user 999, so give that user or group read access. Start databases and other dependencies yourself.
+
+## Several replicas
+
+The first deploy starts one replica. Later deploys keep the number that runs.
+
+To change the number, write the image as `${IMAGE_TAG:-rollhook.example.com/my-api:latest}`. Then name the running version on the host:
+
+```bash
+cd /srv/rollhook/apps/my-api
+IMAGE_TAG=rollhook.example.com/my-api:9f2c1ab docker compose up -d --no-recreate --scale my-api=3 my-api
+```
+
+## Workers without HTTP
+
+A worker needs no proxy labels and no network to the proxy. It still needs a healthcheck, for example a command that checks a heartbeat file.
+
+## Check the file
+
+`rollhook validate compose.yml` runs the deploy's checks locally, with no server.
+
+| Kind                    | Refused when                                                     |
+| ----------------------- | ---------------------------------------------------------------- |
+| `compose_not_found`     | The file does not exist.                                         |
+| `compose_invalid`       | Compose cannot load the file or its `.env`.                      |
+| `service_not_found`     | `--service` names a service the file lacks.                      |
+| `ports`                 | The service sets `ports`.                                        |
+| `container_name`        | The service sets `container_name`.                               |
+| `healthcheck`           | The service has no healthcheck, or disables it.                  |
+| `no_deployable_service` | No service has `rollhook.allowed_repos` or an `IMAGE_TAG` image. |
+
+The server also reports `compose_path` when it gets a path that is not absolute.

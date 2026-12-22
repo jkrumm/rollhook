@@ -1,0 +1,47 @@
+# The landing page
+
+**Reader.** A developer with one server and a few Docker Compose apps, who deploys by ssh, by Watchtower or not at all since the platform got expensive. Often their coding agent reads first.
+**The one thing they take away.** You keep Docker Compose and get the deploys of a platform: push, the new container starts beside the old one, traffic moves when it is healthy, the log is in CI.
+**What they do next.** Open the quickstart, or paste one prompt into their agent.
+
+## The three arms
+
+Axis: who does the work on the first screen. Each is a whole page on `/lab/<arm>` with one identity from hero to close.
+
+|arm|the first screen|signature|reference|
+|-|-|-|-|
+|roll|the containers: a rolling deploy plays by itself, requests never stop, and the visitor can ship a good or a broken version|the roll: two containers and the stream of requests between them|R-01|
+|ship|your push: a commit becomes a live version on the deployment screen|the deploy line: one rule through the page, each section a step of a deploy|R-02|
+|agent|your agent: one prompt, and the run that sets the repository up, ships it, reads a failure and fixes it|the run: prompt, tool call, exit code|R-03|
+
+## Claims and their sources
+
+A sentence on the page that states a fact has a row here. Nothing else is claimed.
+
+|Claim|Source|
+|-|-|
+|Simple, lightweight, rolling Docker Compose deployments; no logins, no gateways, no accounts|the owner, 16 Dec 2026 (verdicts v1)|
+|The new container starts beside the old one and must pass its healthcheck before the old one stops|`internal/jobs/steps/rollout.go` (`waitAllHealthy`, `drainOld`)|
+|No failed request during a deploy and during a rollback, one request every 50 ms|`e2e/tests/zero-downtime.test.ts`; say "in the test suite", never "guaranteed"|
+|A version that does not get healthy is removed and the old one keeps serving|`rollout.go` (`cleanupNewContainers`); `e2e/tests/rollout-failure.test.ts`|
+|`docker push` puts the image straight into the Docker of the host; no registry runs|`internal/receiver/load.go`|
+|One container, 24 MB to download (amd64 23.9 MB, arm64 21.8 MB)|the layers of `ghcr.io/jkrumm/rollhook:1.30.0`, 22 Dec 2026|
+|CLI archive 4 MB, macOS arm64, Linux amd64 and arm64|assets of release v1.30.0 (3.6 to 4.0 MB)|
+|13 s median deploy, 200 deploys in a row without a failure, 8 to 27 s|`rollhook jobs --limit 200` on the author's server, 19 to 22 Dec 2026; the page says whose server and when|
+|Runs the author's own sites: Free Planning Poker, basalt-ui.com|`rollhook status`, 22 Dec 2026|
+|GitHub Actions without a deploy secret: the workflow's OIDC token is exchanged for a push credential and a 30-minute deploy token bound to one repository and service|`internal/api/auth.go`, `internal/token`|
+|The log streams into the workflow, and the step fails when the deploy fails|`internal/api/jobs.go` (SSE); `jkrumm/rollhook-action`|
+|Two files: a compose file with a healthcheck and one label, and a workflow with one step|`README.md` quickstart|
+|Rollback to an earlier version still on the host; five images are kept|`internal/api/rollback.go`; `ROLLHOOK_IMAGE_KEEP_COUNT`|
+|`rollhook why <service>` gives the failure, a hint, the job log and what the app printed in one object|`internal/cli/why.go`|
+|JSON away from a terminal, fixed exit codes, an error is one line that names the next command|`internal/cli/output.go`|
+|Tokens with three scopes: read, operate, push|`internal/token/token.go`|
+|OpenTelemetry: each deploy is one trace|`internal/telemetry`|
+|ntfy or webhook when a deploy ends|`internal/notifier`|
+|Open source, GPL-3.0|`LICENSE`|
+
+Never claimed: a user count, a rating, a logo wall, a testimonial, "production ready", "guaranteed zero downtime", "the only", "enterprise", a comparison with a named product that has no dated source.
+
+## Honest limits, said on the page or one click away
+
+One host. Traefik is the proxy of the reference stack; others need a healthcheck-aware setup. RollHook writes to the Docker socket. It builds nothing: CI or your machine does.

@@ -1,0 +1,82 @@
+---
+title: Quickstart
+description: Install RollHook on a host and run your first zero-downtime deploy.
+group: Start
+order: 20
+---
+
+RollHook rolls out your Compose apps on one host, and these four steps end in a live first deploy. You can also hand the setup to [your coding agent](/docs/agents).
+
+You need a Linux host with Docker, ports 80 and 443 open, and DNS names for RollHook and your app that point at the host.
+
+<Steps>
+
+1. **Start RollHook** on the host. The reference stack holds Traefik with automatic TLS and RollHook.
+
+   ```bash
+   curl -fsSLO https://raw.githubusercontent.com/jkrumm/rollhook/master/compose.yml
+   sudo mkdir -p /srv/rollhook/apps/my-api && sudo chown -R "$USER" /srv/rollhook/apps
+   cat > .env <<EOF
+   ROLLHOOK_HOST=rollhook.example.com
+   ROLLHOOK_SECRET=$(openssl rand -hex 32)
+   ACME_EMAIL=you@example.com
+   EOF
+   docker compose up -d
+   ```
+
+2. **Describe your app** in `/srv/rollhook/apps/my-api/compose.yml`. The image needs `curl` for this healthcheck. See [the compose file](/docs/compose-file).
+
+   ```yaml title="compose.yml"
+   services:
+     my-api:
+       image: rollhook.example.com/my-api:latest
+       healthcheck:
+         test: [CMD, curl, -f, http://localhost:3000/health]
+         interval: 5s
+         start_period: 10s
+       labels:
+         - rollhook.allowed_repos=myorg/my-api
+         - traefik.enable=true
+         - traefik.http.routers.my-api.rule=Host(`my-api.example.com`)
+         - traefik.http.routers.my-api.tls.certresolver=letsencrypt
+         - traefik.http.services.my-api.loadbalancer.server.port=3000
+       networks: [proxy]
+
+   networks:
+     proxy:
+       external: true
+   ```
+
+3. **Get the CLI and a token.** Install the client on your machine, with `~/.local/bin` on your `PATH`.
+
+   ```bash
+   mkdir -p ~/.local/bin
+   os=$(uname -s | tr A-Z a-z) arch=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
+   curl -fsSL https://github.com/jkrumm/rollhook/releases/latest/download/rollhook_${os}_${arch}.tar.gz | tar -xz -C ~/.local/bin rollhook
+   ```
+
+   On the host, in the directory of the RollHook `compose.yml`, create a token. It prints a token that starts with `rha_`.
+
+   ```bash
+   docker compose exec rollhook rollhook token create --scope push --name me
+   ```
+
+   On your machine, set the server and the token.
+
+   ```bash
+   export ROLLHOOK_URL=https://rollhook.example.com ROLLHOOK_TOKEN=rha_...
+   ```
+
+4. **Push an image and deploy it.** The token is also the Docker password. Build for the CPU architecture of the host.
+
+   ```bash
+   docker login rollhook.example.com -u rollhook --password-stdin <<< "$ROLLHOOK_TOKEN"
+   docker build -t rollhook.example.com/my-api:9f2c1ab .
+   docker push rollhook.example.com/my-api:9f2c1ab
+   rollhook deploy rollhook.example.com/my-api:9f2c1ab --wait
+   rollhook status
+   ```
+
+</Steps>
+
+Your app is live at `my-api.example.com`. Next, [deploy from GitHub Actions](/docs/github-actions).

@@ -1,6 +1,6 @@
 # RollHook — the reference stack: Traefik with automatic TLS in front of RollHook.
 #
-# 1. Copy this file to your server and create a .env file next to it (see the README quickstart)
+# 1. Copy this file to your server and create a .env file next to it (rollhook.com/docs/quickstart)
 # 2. Point the DNS name in ROLLHOOK_HOST at the server
 # 3. Run: docker compose up -d
 #
