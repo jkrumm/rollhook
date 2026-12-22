@@ -361,6 +361,7 @@
               "border-light",
               "chart-draw",
               "count-up",
+              "cta-shine",
               "duration-base",
               "duration-fast",
               "duration-slow",
@@ -403,6 +404,7 @@
               "site-toc-aside",
               "size-ctl",
               "size-icon",
+              "spotlight",
               "stagger",
               "tracking-head",
               "tracking-label",
@@ -1580,6 +1582,219 @@
         "react/jsx-key": [
           "error"
         ]
+      }
+    },
+    {
+      "files": [
+        "apps/marketing/src/**"
+      ],
+      "rules": {
+        "basalt/viewport-keyed": "error",
+        "basalt/dark-fork": "error",
+        "basalt/fixed-color": "error",
+        "basalt/status-fill-as-text": "error",
+        "basalt/raw-scroll": "off",
+        "basalt/tw-off-law": [
+          "error",
+          {
+            "profile": "bridge"
+          }
+        ],
+        "basalt/app-spacing": "off",
+        "basalt/motion-off-scale": "error",
+        "basalt/gradient-text": "warn",
+        "basalt/no-eyebrow": "error",
+        "basalt/logical-properties": "error",
+        "basalt/import-boundary": "off",
+        "basalt/primitive-bypass": "off",
+        "basalt/color-literal": "error",
+        "basalt/motion-literal": "error",
+        "basalt/waiver-needs-reason": "error",
+        "basalt/waiver-needs-mark": "warn",
+        "basalt/data-primitive": "off",
+        "basalt/router-search": "off",
+        "basalt/control-home": "off",
+        "basalt/untrusted-markdown": "off",
+        "basalt/page-root": "off",
+        "basalt/query-home": "off",
+        "basalt/format-home": "error",
+        "basalt/label-literal": "off",
+        "basalt/emoji-chrome": "warn",
+        "basalt/inert-control": "warn",
+        "basalt/native-title": "warn",
+        "basalt/site-copy": "error",
+        "basalt/app-copy": "off",
+        "shadcn/no-raw-colors": [
+          "error",
+          {
+            "allow": [
+              "shadow-2xs",
+              "shadow-xs",
+              "shadow-sm",
+              "shadow-md",
+              "shadow-lg",
+              "shadow-xl",
+              "shadow-2xl",
+              "shadow-inner",
+              "shadow-none",
+              "*-accent",
+              "*-selected",
+              "*-scrim",
+              "*-scrim-wash",
+              "*-border"
+            ],
+            "message": "\"{{className}}\" is a raw color. Use one theme class with no dark: variant (tokens switch per scheme): ink is text-foreground or text-muted-foreground, status text text-good or text-brand, a surface bg-background, bg-card or bg-popover, a line border-border. Token names are not classes: canvas is bg-background, raised is bg-popover, hover is bg-accent, hairline is border-border, ink is text-foreground, ink-muted is text-muted-foreground, ink-faint is text-faint. No color is added per app."
+          }
+        ],
+        "shadcn/no-arbitrary-values": [
+          "error",
+          {
+            "allow": [
+              "grid-cols-[*]",
+              "grid-rows-[*]",
+              "*:grid-cols-[*]",
+              "*:grid-rows-[*]"
+            ]
+          }
+        ],
+        "shadcn/no-unknown-classes": [
+          "error",
+          {
+            "allow": [
+              "sm:*",
+              "*:sm:*",
+              "max-sm:*",
+              "*:max-sm:*",
+              "min-sm:*",
+              "*:min-sm:*",
+              "md:*",
+              "*:md:*",
+              "max-md:*",
+              "*:max-md:*",
+              "min-md:*",
+              "*:min-md:*",
+              "lg:*",
+              "*:lg:*",
+              "max-lg:*",
+              "*:max-lg:*",
+              "min-lg:*",
+              "*:min-lg:*",
+              "xl:*",
+              "*:xl:*",
+              "max-xl:*",
+              "*:max-xl:*",
+              "min-xl:*",
+              "*:min-xl:*",
+              "2xl:*",
+              "*:2xl:*",
+              "max-2xl:*",
+              "*:max-2xl:*",
+              "min-2xl:*",
+              "*:min-2xl:*",
+              "min-[*]:*",
+              "*:min-[*]:*",
+              "max-[*]:*",
+              "*:max-[*]:*",
+              "animate-enter-card",
+              "animate-enter-item",
+              "animate-enter-overlay",
+              "border-beam",
+              "border-beam-hover",
+              "border-beam-run",
+              "border-light",
+              "chart-draw",
+              "count-up",
+              "cta-shine",
+              "duration-base",
+              "duration-fast",
+              "duration-slow",
+              "ease-enter",
+              "ease-exit",
+              "ease-standard",
+              "focus-ring",
+              "h-ctl",
+              "link",
+              "mark-dots",
+              "mark-fade",
+              "mark-hatch",
+              "marquee",
+              "max-w-narrow",
+              "max-w-regular",
+              "max-w-wide",
+              "mesh-field",
+              "min-h-ctl",
+              "min-h-row",
+              "min-w-narrow",
+              "min-w-regular",
+              "min-w-wide",
+              "reveal",
+              "rounded-*-card",
+              "rounded-*-chip",
+              "rounded-*-ctrl",
+              "rounded-*-inset",
+              "rounded-card",
+              "rounded-chip",
+              "rounded-ctrl",
+              "rounded-inset",
+              "scroll-stagger",
+              "shadow-card",
+              "site-band",
+              "site-links",
+              "site-nav-aside",
+              "site-question-items",
+              "site-story",
+              "site-toc",
+              "site-toc-aside",
+              "size-ctl",
+              "size-icon",
+              "spotlight",
+              "stagger",
+              "tracking-head",
+              "tracking-label",
+              "w-narrow",
+              "w-regular",
+              "w-wide",
+              "word-head",
+              "z-bar",
+              "z-chrome",
+              "z-overlay",
+              "z-panel",
+              "z-sticky",
+              "z-toast"
+            ]
+          }
+        ],
+        "shadcn/no-inline-styles": "error",
+        "shadcn/require-static-classes": [
+          "error",
+          {
+            "componentImports": [
+              "^basalt-ui/(?:ui/|static(?:/|$))"
+            ]
+          }
+        ],
+        "shadcn/no-restyle": [
+          "error",
+          {
+            "allow": [
+              "layout"
+            ],
+            "componentImports": [
+              "^basalt-ui/(?:ui/|static(?:/|$))"
+            ],
+            "contracts": []
+          }
+        ],
+        "no-use-before-define": "off",
+        "react/globals": "off",
+        "react/immutability": "off",
+        "react/incompatible-library": "off",
+        "react/preserve-manual-memoization": "off",
+        "react/refs": "off",
+        "react/set-state-in-effect": "off",
+        "no-constant-binary-expression": "off",
+        "react/rules-of-hooks": "off",
+        "react/jsx-key": "off"
       }
     }
   ]

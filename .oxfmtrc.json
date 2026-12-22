@@ -24,6 +24,8 @@
     ".stylelintrc.basalt.json",
     "apps/marketing/src/styles/basalt-tokens.css",
     "apps/dashboard/src/tokens.css",
-    "apps/dashboard/src/basalt.tokens.css"
+    "apps/dashboard/src/basalt.tokens.css",
+    "apps/marketing/src/tokens.css",
+    "apps/marketing/src/basalt.tokens.css"
   ]
 }
