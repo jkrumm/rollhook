@@ -10,7 +10,7 @@ import { tokenStore } from '../lib/token'
 import { checkToken } from '../queries/token'
 import { Command } from './Command'
 
-const MINT = 'docker exec rollhook rollhook token create --scope read'
+const MINT = 'docker compose exec rollhook rollhook token create --scope read'
 
 function refusal(error: Error | null): string | undefined {
   if (!error) return undefined
@@ -61,7 +61,8 @@ export function TokenEntry() {
             <Inset>
               <div className="flex flex-col items-start gap-3">
                 <p className="text-sm">
-                  Run this on the server. It also prints a link that opens this page with the token.
+                  Run this on the server, beside the compose.yml of RollHook. It also prints a link
+                  that opens this page with the token.
                 </p>
                 <Command>{MINT}</Command>
               </div>

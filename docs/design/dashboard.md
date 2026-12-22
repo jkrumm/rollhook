@@ -41,7 +41,7 @@
 
 ## Pass criteria
 
-1. The headline names the services that are not fine and agrees with `rollhook doctor`, but for a rollout that starts beside a healthy replica: it counts as healthy here.
+1. The headline names the services that are not fine and agrees with `rollhook doctor`, but for a rollout that starts beside a healthy replica: it counts as healthy here. A service that waits for its first deploy is no fault either: the headline names how many wait, doctor counts them as stopped.
 2. Every fault carries its reason and one command to copy.
 3. The latest deploy shows its seconds against the median of its service.
 4. A step under one second shows its time and no length, as the log's clock counts seconds.

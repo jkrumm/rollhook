@@ -130,6 +130,10 @@ jobs:
         with:
           version: v2.16.0
           install-only: true
+      # For scripts/docs.test.ts, which make check-go runs: a change of the Go code alone can leave the docs behind.
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
       - run: make check-go
 
   # make vuln: govulncheck over the module, blocking: a reachable advisory fails the job and with it the gate.

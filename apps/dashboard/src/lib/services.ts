@@ -13,7 +13,8 @@ const STATE_VERDICTS: Record<ServiceState, Verdict> = {
 
 export type FaultKind = 'deploy_failed' | 'unhealthy' | 'stopped'
 
-// What `rollhook doctor` calls not fine, in its order: why a deploy failed comes before what a service prints.
+// What `rollhook doctor` calls not fine, but for a service that waits for its first deploy: doctor counts it as stopped,
+// here the headline names it. Why a deploy failed comes before what a service prints.
 export function faultOf(service: Pick<Service, 'state' | 'last_job'>): FaultKind | undefined {
   if (service.last_job?.status === 'failed') return 'deploy_failed'
   if (service.state === 'unhealthy' || service.state === 'stopped') return service.state
@@ -158,7 +159,8 @@ export function headline(services: readonly Service[], faults: readonly Fault[])
     : `${up} of ${plural(deployed.length, 'service')} healthy`
   if (deployed.length === 0) return 'Nothing runs yet'
   const names = faults.map((f) => f.name).join(', ')
-  if (faults.length === 0) return serving
+  const waiting = services.length - deployed.length
+  if (faults.length === 0) return waiting ? `${serving}, ${waiting} not deployed yet` : serving
   if (allUp) return `${serving}, the last deploy of ${names} failed`
   return `${serving}, look at ${names}`
 }

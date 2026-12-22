@@ -33,6 +33,8 @@ export default defineConfig(({ mode }) => ({
       '/openapi': 'http://localhost:7700',
       '/deploy': 'http://localhost:7700',
       '/health': 'http://localhost:7700',
+      '/ready': 'http://localhost:7700',
+      '/whoami': 'http://localhost:7700',
       '/marks': 'http://127.0.0.1:7796',
     },
   },

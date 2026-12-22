@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { scriptHashes, withHashes } from './csp-hashes.ts'
+import { scriptHashes, withHashes } from '../apps/marketing/integrations/csp-hashes.ts'
 
 test('hashes the inline scripts a browser runs, and no other', () => {
   const html =
