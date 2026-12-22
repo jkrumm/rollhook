@@ -55,8 +55,9 @@ js-steps:
 	bash scripts/check-fragment.test.sh
 	node_modules/.bin/changie batch 999.0.0 --dry-run >/dev/null # every pending fragment parses, or the release fails
 
-test-unit: ## Dashboard tests and the scripts' tests (the gate, the lanes, the release notes)
+test-unit: ## Dashboard and site tests and the scripts' tests (the gate, the lanes, the release notes)
 	cd apps/dashboard && bun test $(call JUNIT_BUN,dashboard)
+	cd apps/marketing && bun test $(call JUNIT_BUN,marketing)
 	bun test scripts $(call JUNIT_BUN,scripts)
 
 # CI's job go: build first, so the steps after it share a warm build cache; test, vet, lint and drift run side by side.
