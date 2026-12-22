@@ -1,0 +1,53 @@
+---
+/**
+ * A deploy over time, drawn once from left to right and once from top to bottom for a phone. Two bars are two containers,
+ * the line is the traffic: it moves to the new bar when that one is healthy, and stays where it is when it is not.
+ */
+import Line from './Line.astro'
+import { TIME } from './words'
+import t from './timeline.module.css'
+
+interface Props {
+  broken?: boolean
+}
+
+const { broken = false } = Astro.props
+const next = broken ? TIME.bad : TIME.next
+const wide = broken
+  ? 'M-2400 44H3600'
+  : 'M-2400 44H672C752 44 752 148 832 148H3600'
+const tall = broken
+  ? 'M28 -24V540'
+  : 'M28 -24V300C28 352 100 352 100 404V540'
+/** The healthcheck, as the hero's containers show it: six looks, and a broken version gets through four. */
+const looks = [0, 1, 2, 3, 4, 5]
+const LOOKED = broken ? 4 : 6
+const look = (at: number) => (at < LOOKED ? 'yes' : 'no')
+---
+
+<div class={t.time} data-broken={broken || undefined}>
+  <div class={t.wide} aria-hidden="true">
+    <svg viewBox="0 0 1232 192">
+      {broken ? <rect class={t.bar} x="-2400" y="8" width="6000" height="72" rx="14" /> : <rect class={t.bar} x="-2400" y="8" width="3324" height="72" rx="14" />}
+      <rect class={t.wait} x="308" y="112" width="308" height="72" rx="14" />
+      {!broken && <rect class={t.bar} x="616" y="112" width="3000" height="72" rx="14" />}
+      {looks.map((at) => <rect class={t.look} data-on={look(at)} x={375 + at * 30} y="146" width="24" height="4" rx="2" />)}
+      {broken && <rect class={t.bad} x="616" y="112" width="6" height="72" rx="3" />}
+    </svg>
+    <Line d={wide} viewBox="0 0 1232 192" class={t.line} />
+    <code class={t.old}>{TIME.old}</code>
+    <code class={t.new}>{next}</code>
+    {broken && <b class={t.fate}>{TIME.broken.label}</b>}
+  </div>
+  <div class={t.tall} aria-hidden="true">
+    <svg viewBox="0 0 128 520">
+      {broken ? <rect class={t.bar} x="0" y="-24" width="56" height="568" rx="10" /> : <rect class={t.bar} x="0" y="-24" width="56" height="444" rx="10" />}
+      <rect class={t.wait} x="72" y="138" width="56" height="130" rx="10" />
+      {!broken && <rect class={t.bar} x="72" y="268" width="56" height="276" rx="10" />}
+      {looks.map((at) => <rect class={t.look} data-on={look(at)} x="98" y={161 + at * 15} width="4" height="10" rx="2" />)}
+      {broken && <rect class={t.bad} x="72" y="268" width="56" height="6" rx="3" />}
+    </svg>
+    <Line d={tall} viewBox="0 0 128 520" class={t.line} />
+  </div>
+  <slot />
+</div>

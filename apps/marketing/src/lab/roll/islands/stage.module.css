@@ -1,0 +1,449 @@
+/*
+ * The hero's stage (Stage.tsx). The containers are HTML in the places geometry.ts gives them, the line runs over their faces
+ * between their two rows of text, so it is never covered. Below 52rem the line runs from top to bottom and the containers
+ * stand on its two sides.
+ */
+.stage {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--basalt-space) * 6);
+}
+
+.picture {
+  position: relative;
+}
+
+.wide {
+  display: none;
+  position: relative;
+  z-index: 1;
+  inline-size: 100%;
+  overflow: visible;
+}
+
+.tall {
+  mask-image: linear-gradient(
+    transparent,
+    var(--basalt-ink) 8%,
+    var(--basalt-ink) 92%,
+    transparent
+  );
+  display: block;
+  position: relative;
+  z-index: 1;
+  inline-size: 100%;
+  overflow: visible;
+}
+
+.requests {
+  fill: var(--basalt-ink);
+}
+
+/* A container */
+
+.card {
+  position: absolute;
+  inset-block-start: 22.4%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  inline-size: 48%;
+  block-size: 47%;
+  padding: calc(var(--basalt-space) * 3);
+  border: 1px solid var(--basalt-hairline);
+  border-radius: var(--basalt-radius-card);
+  background: var(--basalt-raised);
+  box-shadow: var(--basalt-shadow-raised);
+  transition:
+    opacity var(--basalt-dur-slow) var(--basalt-ease),
+    translate var(--basalt-dur-slow) var(--basalt-ease),
+    border-color var(--basalt-dur-slow) var(--basalt-ease);
+}
+
+.card[data-at='0'] {
+  inset-inline-start: 0;
+  padding-inline-end: calc(var(--basalt-space) * 10);
+  --out: calc(var(--basalt-space) * -4);
+}
+
+.card[data-at='1'] {
+  inset-inline-end: 0;
+  padding-inline-start: calc(var(--basalt-space) * 10);
+  --out: calc(var(--basalt-space) * 4);
+}
+
+.card[data-state='starting'] {
+  border-style: dashed;
+  border-color: var(--basalt-input);
+  background: var(--basalt-card-face);
+  box-shadow: none;
+}
+
+.card[data-state='unhealthy'] {
+  border-color: var(--basalt-bad);
+  background: var(--basalt-card-face);
+}
+
+.card[data-state='gone'] {
+  opacity: 0;
+  translate: var(--out) 0;
+}
+
+/* A container's words stand over the line, its face under it. */
+.name,
+.state,
+.checks {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  margin: 0;
+}
+
+.name {
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--basalt-space) * 1) calc(var(--basalt-space) * 2);
+  font-size: var(--basalt-text-md);
+  line-height: var(--basalt-text-md-lh);
+  color: var(--basalt-ink);
+}
+
+.name b {
+  font-weight: var(--basalt-weight-strong);
+}
+
+.name code,
+.state code {
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-xs);
+  line-height: var(--basalt-text-xs-lh);
+}
+
+.name code {
+  flex-basis: 100%;
+  color: var(--basalt-ink-muted);
+}
+
+.dot {
+  inline-size: calc(var(--basalt-space) * 2);
+  block-size: calc(var(--basalt-space) * 2);
+  border-radius: 50%;
+  background: var(--basalt-good);
+}
+
+.card[data-state='starting'] .dot {
+  background: transparent;
+  outline: 2px solid var(--basalt-line);
+  outline-offset: -2px;
+}
+
+.card[data-state='draining'] .dot {
+  background: var(--basalt-line);
+}
+
+.card[data-state='unhealthy'] .dot,
+.card[data-state='gone'] .dot {
+  background: var(--basalt-bad);
+}
+
+.checks {
+  gap: calc(var(--basalt-space) * 1);
+}
+
+.checks i {
+  inline-size: calc(var(--basalt-space) * 3);
+  block-size: calc(var(--basalt-space) * 1);
+  border-radius: var(--basalt-radius-chip);
+  background: var(--basalt-hairline);
+  transition: background var(--basalt-dur-base) var(--basalt-ease);
+}
+
+.checks i[data-on] {
+  background: var(--basalt-good);
+}
+
+.card[data-state='starting'] .checks i[data-on] {
+  background: var(--basalt-line);
+}
+
+.card[data-state='unhealthy'] .checks i[data-on] {
+  background: var(--basalt-bad);
+}
+
+.state {
+  flex-direction: column;
+  font-size: var(--basalt-text-sm);
+  line-height: var(--basalt-text-sm-lh);
+  color: var(--basalt-ink-muted);
+}
+
+.state b {
+  font-weight: var(--basalt-weight-medium);
+  color: var(--basalt-ink);
+}
+
+.state code {
+  display: none;
+}
+
+/* The two ends of the line */
+
+.from,
+.tally {
+  z-index: 2;
+  margin: 0;
+  font-size: var(--basalt-text-sm);
+  line-height: var(--basalt-text-sm-lh);
+  color: var(--basalt-ink-muted);
+}
+
+.from {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--basalt-space) * 10);
+}
+
+.from span {
+  text-align: end;
+}
+
+.from code {
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-xs);
+}
+
+.tally {
+  position: absolute;
+  inset-block-end: 0;
+  inset-inline: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--basalt-space) * 10);
+}
+
+.tally > span {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--basalt-space) * 1.5);
+}
+
+.tally > span:first-child {
+  align-items: flex-end;
+}
+
+.tally b {
+  font-family: var(--basalt-font-head);
+  font-size: var(--basalt-text-display);
+  line-height: var(--basalt-text-display-lh);
+  font-weight: var(--basalt-weight-strong);
+  letter-spacing: var(--basalt-tracking-head);
+  font-variant-numeric: tabular-nums;
+  color: var(--basalt-ink);
+}
+
+/* The log and the buttons */
+
+.foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: calc(var(--basalt-space) * 6);
+}
+
+.log {
+  position: relative;
+  block-size: calc(var(--basalt-space) * 30);
+  margin: 0;
+  padding: 0;
+  overflow: clip;
+  list-style: none;
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-xs);
+  color: var(--basalt-ink-muted);
+  mask-image: linear-gradient(to bottom, transparent, var(--basalt-ink) 60%);
+}
+
+/* A line keeps its box and glides up by a transform: a new line shifts no layout. */
+.log li {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline: 0;
+  translate: 0 calc(100% * var(--row));
+  transition: translate var(--basalt-dur-base) var(--basalt-ease);
+  block-size: calc(var(--basalt-space) * 6);
+  line-height: var(--basalt-text-base-lh);
+  overflow: clip;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.log li:last-child {
+  color: var(--basalt-ink);
+}
+
+.log span {
+  color: var(--basalt-ink-faint);
+}
+
+.controls {
+  display: grid;
+  align-content: end;
+  gap: calc(var(--basalt-space) * 3);
+}
+
+.buttons {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--basalt-space) * 2);
+}
+
+.note {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--basalt-space) * 1);
+  margin: 0;
+  font-size: var(--basalt-text-sm);
+  line-height: var(--basalt-text-sm-lh);
+  color: var(--basalt-ink-muted);
+}
+
+@container (width >= 52rem) {
+  .wide {
+    display: block;
+  }
+
+  .tall {
+    display: none;
+  }
+
+  .card {
+    inline-size: 31.17%;
+    block-size: 37.76%;
+    padding: calc(var(--basalt-space) * 4) calc(var(--basalt-space) * 5);
+  }
+
+  .card[data-at='0'] {
+    inset: 5.1% auto auto 34.42%;
+    padding-inline: calc(var(--basalt-space) * 5);
+  }
+
+  .card[data-at='1'] {
+    inset: 57.14% auto auto 34.42%;
+    padding-inline: calc(var(--basalt-space) * 5);
+  }
+
+  .card[data-state='gone'] {
+    translate: 0 var(--out);
+  }
+
+  .name {
+    flex-wrap: nowrap;
+    font-size: var(--basalt-text-lg);
+  }
+
+  .name code {
+    flex-basis: auto;
+    margin-inline-start: auto;
+    font-size: var(--basalt-text-sm);
+  }
+
+  .checks {
+    position: absolute;
+    inset-block-start: 50%;
+    inset-inline: 0;
+    justify-content: center;
+    gap: calc(var(--basalt-space) * 1.5);
+    translate: 0 -50%;
+    opacity: 0;
+  }
+
+  .checks i {
+    inline-size: calc(var(--basalt-space) * 6);
+  }
+
+  .card[data-state='starting'] .checks,
+  .card[data-state='healthy'] .checks,
+  .card[data-state='unhealthy'] .checks {
+    opacity: 1;
+  }
+
+  .state {
+    flex-direction: row;
+    gap: calc(var(--basalt-space) * 2);
+    white-space: nowrap;
+  }
+
+  .state b {
+    min-inline-size: calc(var(--basalt-space) * 16);
+  }
+
+  .state code {
+    margin-inline-start: auto;
+    line-height: var(--basalt-text-sm-lh);
+    color: var(--basalt-ink-faint);
+  }
+
+  .from {
+    inset: 34% auto auto 0;
+    display: flex;
+    flex-direction: column;
+    gap: 0;
+  }
+
+  .from span {
+    text-align: start;
+    color: var(--basalt-ink);
+  }
+
+  .from code {
+    font-size: var(--basalt-text-sm);
+  }
+
+  .tally {
+    inset: 30% 0 auto auto;
+    display: grid;
+    grid-template-columns: auto auto;
+    gap: calc(var(--basalt-space) * 8);
+  }
+
+  .tally > span,
+  .tally > span:first-child {
+    align-items: flex-end;
+  }
+
+  .foot {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: calc(var(--basalt-space) * 16);
+  }
+}
+
+@container (width >= 72rem) {
+  .state code {
+    display: block;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card[data-fresh] {
+    animation: arrive var(--basalt-dur-slow) var(--basalt-ease-enter) backwards;
+  }
+
+  .log li:last-child {
+    animation: print var(--basalt-dur-base) var(--basalt-ease-enter) backwards;
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    translate: 0 calc(var(--basalt-space) * 4);
+  }
+}
+
+@keyframes print {
+  from {
+    opacity: 0;
+  }
+}

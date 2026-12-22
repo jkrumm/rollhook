@@ -1,0 +1,120 @@
+/* The agent's round (Loop.astro). Below 52rem three commands stand on a line that runs down, the way back under them. */
+.loop {
+  position: relative;
+  display: grid;
+  gap: calc(var(--basalt-space) * 6);
+  padding-block: calc(var(--basalt-space) * 6) 0;
+}
+
+.loop code {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-self: start;
+  gap: calc(var(--basalt-space) * 3);
+  block-size: calc(var(--basalt-space) * 12);
+  padding-inline: calc(var(--basalt-space) * 4);
+  border-radius: var(--basalt-radius-inset);
+  background: var(--basalt-raised);
+  box-shadow: var(--basalt-shadow-raised);
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-sm);
+  white-space: nowrap;
+  color: var(--basalt-ink);
+}
+
+.loop small {
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-xs);
+  color: var(--basalt-good);
+}
+
+.loop small[data-node='bad'] {
+  color: var(--basalt-bad);
+}
+
+.wide {
+  display: none;
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.tall {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: calc(var(--basalt-space) * 4);
+  inline-size: calc(var(--basalt-space) * 12);
+  mask-image: linear-gradient(
+    transparent,
+    var(--basalt-ink) 15%,
+    var(--basalt-ink) 85%,
+    transparent
+  );
+}
+
+.back {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: calc(var(--basalt-space) * 3);
+  padding-block-start: calc(var(--basalt-space) * 8);
+  font-size: var(--basalt-text-sm);
+  color: var(--basalt-ink-muted);
+}
+
+@container (width >= 52rem) {
+  .loop {
+    display: block;
+    block-size: calc(var(--basalt-space) * 52);
+    padding: 0;
+  }
+
+  .wide {
+    display: block;
+  }
+
+  .tall {
+    display: none;
+  }
+
+  .back {
+    display: contents;
+  }
+
+  .loop [data-node] {
+    position: absolute;
+    inset-block-start: calc(var(--basalt-space) * 8);
+  }
+
+  .loop [data-node='push'] {
+    inset-inline-start: 2.2%;
+  }
+
+  .loop [data-node='deploy'] {
+    inset-inline-start: 34%;
+  }
+
+  .loop [data-node='verify'] {
+    inset-inline-start: 72%;
+  }
+
+  .loop [data-node='why'] {
+    inset-block-start: calc(var(--basalt-space) * 36);
+    inset-inline-start: 19.5%;
+  }
+
+  .loop [data-node='bad'] {
+    inset-block-start: calc(var(--basalt-space) * 24);
+    inset-inline-start: 45.5%;
+  }
+
+  .loop [data-node='fix'] {
+    inset-block-start: calc(var(--basalt-space) * 24);
+    inset-inline-start: 8%;
+    font-size: var(--basalt-text-sm);
+    color: var(--basalt-ink-muted);
+  }
+}

@@ -1,0 +1,59 @@
+/*
+ * The line: one unbroken stream of requests, drawn the same way in every section. A soft band, a thin line on it and the
+ * requests that run along it. A picture sets the path; `rest` on its section stops it off screen (roll.astro's script).
+ */
+/* Without weight, so a picture's own class may place or hide its stretch. */
+:where(.svg) {
+  display: block;
+  overflow: visible;
+}
+
+:where(.straight) {
+  inline-size: 100%;
+  block-size: calc(var(--basalt-space) * 3.5);
+  overflow: hidden;
+}
+
+.glow,
+.track,
+.flow,
+.quiet {
+  fill: none;
+  stroke-linecap: round;
+}
+
+.glow {
+  stroke: color-mix(in srgb, var(--basalt-brand) 13%, transparent);
+  stroke-width: 14;
+  stroke-linecap: butt;
+}
+
+.track {
+  stroke: var(--basalt-brand);
+  stroke-width: 2;
+}
+
+.quiet {
+  stroke: var(--basalt-input);
+  stroke-width: 1.5;
+  stroke-dasharray: 2 6;
+}
+
+.flow {
+  stroke: var(--basalt-ink);
+  stroke-width: 3;
+  stroke-dasharray: 13 41 13 71 13 57;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .flow {
+    /* stylelint-disable-next-line declaration-property-value-disallowed-list -- a steady stream has no easing, and the motion scale holds no linear one */
+    animation: flow calc(var(--basalt-dur-slow) * 4) linear infinite;
+  }
+}
+
+@keyframes flow {
+  to {
+    stroke-dashoffset: -208;
+  }
+}

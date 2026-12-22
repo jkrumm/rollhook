@@ -1,0 +1,72 @@
+---
+/** What comes with a deploy: six tiles, each a small picture that works. The line bends back in the first one. */
+import { SiteBento, SiteFeature, SiteTrace } from 'basalt-ui/static'
+import Line from './Line.astro'
+import { BENTO, DOCS } from './words'
+import b from './bento.module.css'
+
+const { rollback, notify, push, why, trace, size } = BENTO
+/** The spans RollHook records for one deploy (internal/jobs), at the times of an ordinary one. */
+const SPANS = [
+  {
+    label: 'deploy my-api',
+    kind: 'agent',
+    start: 0,
+    duration: 12,
+    children: [
+      { label: 'image', start: 0.1, duration: 0.2 },
+      { label: 'scale up', start: 0.3, duration: 0.7 },
+      { label: 'wait healthy', kind: 'model', start: 1, duration: 5 },
+      { label: 'drain', start: 6, duration: 5.7 },
+      { label: 'prune', start: 11.7, duration: 0.3 },
+    ],
+  },
+] as const
+---
+
+<div class={b.bento}>
+  <SiteBento recipe="asymmetric" stagger={false}>
+    <SiteFeature title={rollback.title} description={rollback.text} span="wide" body="bleed" href={DOCS.rollback}>
+      <div class={b.back}>
+        <Line stretch viewBox="0 0 100 208" d="M-2 156H90C98.5 156 98.5 44 88 44H76C70.5 44 70 60 70 132" class={b.fill} />
+        <ol>
+          {rollback.versions.map((version, at) => <li data-live={at === 3 || undefined}><code>{version}</code></li>)}
+        </ol>
+        <code class={b.command}>{rollback.command}</code>
+      </div>
+    </SiteFeature>
+    <SiteFeature title={notify.title} description={notify.text} body="bleed" href={DOCS.monitoring}>
+      <ul class={b.sent}>
+        {notify.sent.map((one) => (
+          <li data-good={one.good || undefined}><i></i><b>{one.title}</b><code>{one.text}</code></li>
+        ))}
+      </ul>
+    </SiteFeature>
+    <SiteFeature title={push.title} description={push.text} body="bleed" href={DOCS.how}>
+      <div class={b.push}>
+        <Line stretch viewBox="0 0 100 208" d="M-2 104H60" class={b.fill} />
+        <span class={b.layers} aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <div class={b.docker}>
+          <p><b>{push.to}</b> {push.host}</p>
+          <ul>{push.images.map((image) => <li><code>{image}</code></li>)}</ul>
+        </div>
+      </div>
+    </SiteFeature>
+    <SiteFeature title={why.title} description={why.text} span="wide" body="bleed" href={DOCS.cli}>
+      <div class={b.why}>
+        <code>{why.command}</code>
+        <dl>{why.rows.map(([key, value]) => (<div><dt>{key}</dt><dd>{value}</dd></div>))}</dl>
+      </div>
+    </SiteFeature>
+    <SiteFeature title={trace.title} description={trace.text} span="wide" body="bleed" href={DOCS.monitoring}>
+      <SiteTrace label={trace.label} unit="s" total={12} spans={SPANS} />
+    </SiteFeature>
+    <SiteFeature title={size.title} description={size.text} body="bleed">
+      <dl class={b.size}>
+        {size.rows.map((row) => (
+          <div style={{ '--size': `${(row.size / 24) * 100}%` }}><dt>{row.label}</dt><dd class="text-headline">{row.value}</dd></div>
+        ))}
+      </dl>
+    </SiteFeature>
+  </SiteBento>
+</div>

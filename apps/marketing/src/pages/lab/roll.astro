@@ -1,0 +1,154 @@
+---
+import { SiteCodeBlock } from 'basalt-ui/static'
+import Layout from '../../layouts/Layout.astro'
+import Actions from '../../lab/roll/Actions.astro'
+import Bento from '../../lab/roll/Bento.astro'
+import Code from '../../lab/roll/Code.astro'
+import Head from '../../lab/roll/Head.astro'
+import Line from '../../lab/roll/Line.astro'
+import Loop from '../../lab/roll/Loop.astro'
+import Timeline from '../../lab/roll/Timeline.astro'
+import { COMPOSE, COMPOSE_FILE, PROMPT_FLOW, WORKFLOW, WORKFLOW_FILE } from '../../lab/roll/code'
+import { FASTEST, MEDIAN, SECONDS, SLOWEST } from '../../lab/roll/deploys'
+import { Stage } from '../../lab/roll/islands/Stage'
+import { RUN_LOG } from '../../lab/roll/roll'
+import { AGENT, BENTO, CI, CLOSE, CTA, HERO, LIMITS, META, PROOF, SETUP, TIME } from '../../lab/roll/words'
+import p from '../../lab/roll/page.module.css'
+import t from '../../lab/roll/timeline.module.css'
+
+const LOG = [...CI.before, ...RUN_LOG, ...CI.after].map((text) => {
+  const end = text.startsWith('[') ? text.indexOf(']') + 1 : 0
+  return { tag: text.slice(0, end), text: text.slice(end) }
+})
+/** The chart's height in seconds: the slowest deploy and a little air. */
+const TOP = 30
+const bars = SECONDS.map((seconds, i) => `M${i + 0.2} ${TOP}V${TOP - seconds}h.6V${TOP}z`).join('')
+---
+
+<Layout title={META.title} description={META.description} noindex>
+  <div class={p.page} data-page>
+    <section class:list={[p.section, p.hero]} aria-labelledby="promise">
+      <div class={p.frame}>
+        <div class={p.promise}>
+          <h1 id="promise" class="text-display @wide:text-hero">{HERO.title}</h1>
+          <p>{HERO.text}</p>
+          <Actions />
+        </div>
+        <Stage client:idle />
+      </div>
+    </section>
+
+    <section class={p.section} aria-labelledby="time" data-stream>
+      <div class={p.frame}>
+        <Head id="time" title={TIME.title} line={TIME.line} />
+        <div class={p.pair}>
+          <Timeline>
+            <ol class={t.steps}>{TIME.steps.map((step) => (<li><b>{step.title}</b><span>{step.text}</span></li>))}</ol>
+          </Timeline>
+          <div>
+            <Head id="broken" level="h3" title={TIME.broken.title} line={TIME.broken.line} />
+            <Timeline broken />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class={p.section} aria-labelledby="setup" data-stream>
+      <div class={p.frame}>
+        <Head id="setup" title={SETUP.title} line={SETUP.line} />
+        <div class={p.files} data-basalt-follow>
+          <Code name=".github/workflows/deploy.yml" rows={WORKFLOW} file={WORKFLOW_FILE} copy={SETUP.copyWorkflow} />
+          <Line viewBox="0 0 56 64" d="M28 -2V66" class={p.link} />
+          <Code name="compose.yml" rows={COMPOSE} file={COMPOSE_FILE} copy={SETUP.copyCompose} />
+          <Line viewBox="0 0 96 400" d="M-3000 260H0C56 260 40 116 96 116H3000" class={p.joint} />
+        </div>
+        <p class={p.more}><span>{SETUP.joint}</span>{SETUP.more.map((link) => (<a href={link.href}>{link.label}</a>))}</p>
+      </div>
+    </section>
+
+    <section class={p.section} aria-labelledby="ci" data-stream>
+      <div class={p.frame}>
+        <Head id="ci" title={CI.title} line={CI.line} />
+        <div class={p.ci}>
+          <div class={p.job}>
+            <p class={p.jobHead}><b>{CI.job}</b><code>{CI.repo}</code></p>
+            <Line viewBox="0 0 56 520" d="M-3000 70H8C24 70 28 78 28 94V470C28 488 34 496 52 496H4000" class={p.spine} />
+            <ol class={p.rows}>{LOG.map((row) => (<li><span>{row.tag}</span>{row.text}</li>))}</ol>
+          </div>
+          <code class={p.out} aria-hidden="true">{CI.end}</code>
+          <div class={p.secret}>
+            <h3>{CI.secret.title}</h3>
+            <p>{CI.secret.text}</p>
+            <dl class={p.token}>{CI.secret.rows.map(([key, value]) => (<div><dt>{key}</dt><dd>{value}</dd></div>))}</dl>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class={p.section} aria-labelledby="bento" data-stream>
+      <div class={p.frame}><Head id="bento" title={BENTO.title} line={BENTO.line} /></div>
+      <Bento />
+    </section>
+
+    <section class={p.section} aria-labelledby="agents" data-stream>
+      <div class={p.frame}>
+        <div class={p.ask}>
+          <Head id="agents" title={AGENT.title} line={AGENT.line} />
+          <SiteCodeBlock copyLabel={AGENT.copy} copiedLabel={CTA.copied} action={AGENT.copy} className={p.prompt}><pre>{PROMPT_FLOW}</pre></SiteCodeBlock>
+        </div>
+        <Loop />
+        <div class={p.facts}>
+          {AGENT.facts.map((fact) => (<div><h3>{fact.title}</h3><p>{fact.text}</p><code>{fact.code}</code></div>))}
+        </div>
+        <p class={p.more}><a href={AGENT.more.href}>{AGENT.more.label}</a></p>
+      </div>
+    </section>
+
+    <section class={p.section} aria-labelledby="proof" data-stream>
+      <div class={p.frame}>
+        <Head id="proof" title={PROOF.title} line={PROOF.line} />
+        <dl class={p.figures}>
+          <div><dt>{PROOF.median}</dt><dd class="text-headline @wide:text-masthead">{MEDIAN} <small>{PROOF.unit}</small></dd></div>
+          <div><dt>{PROOF.row}</dt><dd class="text-headline @wide:text-masthead">{SECONDS.length}</dd></div>
+          <div><dt>{PROOF.range}</dt><dd class="text-headline @wide:text-masthead">{FASTEST} <small>{PROOF.to}</small> {SLOWEST} <small>{PROOF.unit}</small></dd></div>
+        </dl>
+        <div class={p.chart} role="img" aria-label={PROOF.chart(SECONDS.length, MEDIAN, FASTEST, SLOWEST)}>
+          <svg class={p.bars} viewBox={`0 0 ${SECONDS.length} ${TOP}`} preserveAspectRatio="none"><path d={bars} /></svg>
+          <div style={{ position: 'absolute', insetInline: 0, insetBlockEnd: `${(MEDIAN / TOP) * 100}%` }}><Line class={p.median} /></div>
+        </div>
+        <p class={p.axis}><span>{PROOF.from}</span><span>{PROOF.key}</span><span>{PROOF.until}</span></p>
+        <p class={p.test}>{PROOF.test} <a href={PROOF.source.href}>{PROOF.source.label}</a></p>
+      </div>
+    </section>
+
+    <section class={p.section} aria-labelledby="limits" data-stream>
+      <div class={p.frame}>
+        <Head id="limits" title={LIMITS.title} line={LIMITS.line} />
+        <div class={p.host} role="img" aria-label={LIMITS.picture}>
+          <Line class={p.through} />
+          <Line stretch quiet viewBox="0 0 100 100" d="M4 75H80M80.5 72V52Q80.5 50 79 50H56.5Q55 50 55 48V28" class={p.wires} />
+          <Line stretch quiet viewBox="0 0 100 100" d="M67 84V16" class={p.wiresTall} />
+          {Object.entries(LIMITS.nodes).map(([node, name]) => <span data-node={node}>{name}</span>)}
+          <small>{LIMITS.push}</small>
+        </div>
+        <div class={p.limits}>
+          {LIMITS.items.map((item) => (<div><h3>{item.title}</h3><p>{item.text}</p></div>))}
+        </div>
+      </div>
+    </section>
+
+    <section class:list={[p.section, p.close]} aria-labelledby="close" data-stream>
+      <h2 id="close" class="text-display @wide:text-hero">{CLOSE.title}</h2>
+      <div class={p.end}><Line /><Actions /></div>
+      <p>{CLOSE.text}</p>
+    </section>
+  </div>
+
+  <script>
+    // A section off screen rests.
+    const seen = new IntersectionObserver((entries) => {
+      for (const { target, isIntersecting } of entries) target.toggleAttribute('data-rest', !isIntersecting)
+    })
+    for (const section of document.querySelectorAll('[data-stream]')) seen.observe(section)
+  </script>
+</Layout>

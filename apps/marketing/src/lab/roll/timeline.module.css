@@ -1,0 +1,142 @@
+/* Two deploys over time (Timeline.astro). The four steps stand under the moments the drawing gives them. */
+.time {
+  position: relative;
+}
+
+.wide {
+  display: none;
+  position: relative;
+}
+
+.wide svg {
+  display: block;
+  inline-size: 100%;
+  overflow: visible;
+}
+
+.line {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+}
+
+.tall {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  inline-size: calc(var(--basalt-space) * 32);
+  mask-image: linear-gradient(
+    transparent,
+    var(--basalt-ink) 6%,
+    var(--basalt-ink) 94%,
+    transparent
+  );
+}
+
+.tall svg {
+  display: block;
+  inline-size: 100%;
+  overflow: visible;
+}
+
+.bar {
+  fill: var(--basalt-raised);
+  stroke: var(--basalt-hairline);
+}
+
+.wait {
+  fill: var(--basalt-card-face);
+  stroke: var(--basalt-input);
+  stroke-dasharray: 4 4;
+}
+
+.bad {
+  fill: var(--basalt-bad);
+}
+
+.look {
+  fill: var(--basalt-good);
+}
+
+.time[data-broken] .look {
+  fill: var(--basalt-bad);
+}
+
+.time .look[data-on='no'] {
+  fill: var(--basalt-hairline);
+}
+
+.old,
+.new,
+.fate {
+  position: absolute;
+  font-size: var(--basalt-text-sm);
+  line-height: var(--basalt-text-sm-lh);
+}
+
+.old,
+.new {
+  font-family: var(--basalt-font-mono);
+  color: var(--basalt-ink-muted);
+}
+
+.fate {
+  inset-block-start: 70%;
+  inset-inline-start: 51.8%;
+  font-weight: var(--basalt-weight-medium);
+  color: var(--basalt-bad);
+}
+
+.old {
+  inset-block-start: 7%;
+  inset-inline-start: 0;
+}
+
+.new {
+  inset-block-start: 61%;
+  inset-inline-start: 26.3%;
+}
+
+.steps {
+  display: grid;
+  grid-template-rows: repeat(4, calc(var(--basalt-space) * 32.5));
+  margin: 0;
+  padding: 0;
+  padding-inline-start: calc(var(--basalt-space) * 40);
+  list-style: none;
+}
+
+.steps b {
+  display: block;
+  font-size: var(--basalt-text-md);
+  line-height: var(--basalt-text-md-lh);
+  font-weight: var(--basalt-weight-strong);
+  color: var(--basalt-ink);
+}
+
+.steps span {
+  font-size: var(--basalt-text-md);
+  line-height: var(--basalt-text-base-lh);
+  color: var(--basalt-ink-muted);
+}
+
+@container (width >= 52rem) {
+  .wide {
+    display: block;
+  }
+
+  .tall {
+    display: none;
+  }
+
+  .steps {
+    grid-template-rows: none;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin-block-start: calc(var(--basalt-space) * 5);
+    padding-inline-start: 0;
+  }
+
+  .steps li {
+    padding-inline-end: calc(var(--basalt-space) * 8);
+  }
+}
