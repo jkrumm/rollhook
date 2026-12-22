@@ -183,7 +183,6 @@ export const SCREEN = {
   title: 'One screen',
   line: 'What runs, what was deployed and why it failed.',
   alt: 'The RollHook dashboard: eight services, the deploy that runs now with its steps, and a failed deploy with its reason and the next command',
-  address: 'RollHook',
 }
 
 export const RELEASE = {

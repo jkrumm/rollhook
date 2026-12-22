@@ -13,7 +13,7 @@ rollhook ship my-api
 
 One command builds your image, pushes it to your own server and starts it beside the running container. The old one is removed when the new one is healthy. Your server keeps its compose files; your CI gets a live log and a step that fails when the deploy does. RollHook is one 24 MB container with no accounts, no registry and no config file. It runs on one Linux host behind a proxy such as Traefik.
 
-Ship from wherever you work: a terminal, a [GitHub workflow without a deploy secret](https://rollhook.com/docs/github-actions), a git hook, any CI, one API request or a coding agent. [Ways to ship](https://rollhook.com/docs/ship)
+Ship from wherever you work: a terminal, a [GitHub workflow without a deploy secret](https://rollhook.com/docs/github-actions), `git ship`, any CI, one API request or a coding agent. [Ways to ship](https://rollhook.com/docs/ship)
 
 ## Start
 

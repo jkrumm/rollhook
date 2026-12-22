@@ -17,7 +17,7 @@ A sentence on the page that states a fact has a row here. Nothing else is claime
 |Rolling zero-downtime Docker Compose deployments|the owner, 22 Dec 2026 (verdicts v6); `e2e/tests/zero-downtime.test.ts`|
 |One command builds, pushes, deploys and follows; it checks the setup before it builds|`internal/cli/ship.go`|
 |`docker compose up -d` stops the old container before the new one runs, so requests fail in between|Compose's recreate order for a changed image; no `start-first` outside Swarm|
-|A failed `pre-push` hook stops the push|git's `githooks` manual, `pre-push`|
+|An alias pushes, then ships; a hook works too|`git config alias` with `!`, and git's `githooks` manual, `pre-push`|
 |Simple, lightweight; no logins, no gateways, no accounts|the owner, 16 Dec 2026 (verdicts v1)|
 |The new container starts beside the old one and must pass its healthcheck before the old one stops|`internal/jobs/steps/rollout.go` (`waitAllHealthy`, `drainOld`)|
 |No failed request during a deploy and during a rollback, one request every 50 ms|`e2e/tests/zero-downtime.test.ts`; say "in the test suite", never "guaranteed"|
