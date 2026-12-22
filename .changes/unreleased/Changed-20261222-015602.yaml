@@ -1,0 +1,3 @@
+kind: Changed
+body: The dashboard says in one line whether production is fine, shows a running deploy live with its steps, and opens a failed one on the reason and the next command.
+time: 2026-12-22T01:56:02.347173+01:00

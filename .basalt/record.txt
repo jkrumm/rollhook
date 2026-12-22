@@ -1,2 +1,7 @@
 # Every waived rule and every seam use in this app, one line each.
 # Written by `basalt-ui lint --stats`: commit it, never edit it by hand.
+seam hand-frame apps/dashboard/src/components/FirstDeploy.tsx
+seam hand-frame apps/dashboard/src/components/LatestDeploy.tsx
+seam hand-frame apps/dashboard/src/components/Services.tsx
+seam hand-frame apps/dashboard/src/components/TokenEntry.tsx
+seam hand-frame apps/dashboard/src/components/TokenEntry.tsx

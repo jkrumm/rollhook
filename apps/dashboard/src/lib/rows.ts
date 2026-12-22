@@ -1,80 +1,72 @@
 import type { Format } from 'basalt-ui'
-import type { RowListProps } from 'basalt-ui/cards'
+import type { Delta, RowListProps } from 'basalt-ui/cards'
+import type { MiniBarPoint } from 'basalt-ui/charts'
 import type { Job } from '../api/generated/models/job'
-import type { Service } from '../api/generated/models/service'
-import type { ServiceState } from '../api/generated/models/serviceState'
+import { durationOf, isBusy, jobVerdict, nameOf, tagOf } from './deploys'
 
 type RowListItem = RowListProps['items'][number]
-type Verdict = NonNullable<RowListItem['status']>
 
-const SERVICE_VERDICTS: Record<ServiceState, Verdict> = {
-  running: { tone: 'good', label: 'Running' },
-  starting: { tone: 'info', label: 'Starting' },
-  unhealthy: { tone: 'bad', label: 'Unhealthy' },
-  stopped: { tone: 'neutral', label: 'Stopped' },
-  not_deployed: { tone: 'neutral', label: 'Not deployed' },
+const MINUS = '\u2212'
+// A deploy within a fifth of the usual time is a usual deploy: its difference carries no color.
+const NOISE = 0.2
+
+export const age = (at: string, f: Format, now: number): string =>
+  f.relative(new Date(at), now, { style: 'compact' })
+
+// The seconds of a figure below a minute, the worded duration from there on.
+export function durationFigure(ms: number, f: Format): { value: number | string; unit?: string } {
+  const seconds = Math.round(ms / 1000)
+  return seconds < 60 ? { value: seconds, unit: 's' } : { value: f.duration(ms, 'words') }
 }
 
-// The tag of an image reference: 'ghcr.io/acme/api:b7710fe' is 'b7710fe'; a reference without a tag has none.
-export function tagOf(ref: string): string {
-  const name = ref.split('@')[0] ?? ref
-  return name.slice(name.lastIndexOf('/') + 1).split(':')[1] ?? ''
+export function durationText(ms: number, f: Format): string {
+  const { value, unit } = durationFigure(ms, f)
+  return unit ? `${value} ${unit}` : String(value)
 }
 
-export function jobVerdict(job: Pick<Job, 'status' | 'trigger'>): Verdict {
-  switch (job.status) {
-    case 'success':
-      return { tone: 'good', label: job.trigger === 'rollback' ? 'Rolled back' : 'Live' }
-    case 'failed':
-      return { tone: 'bad', label: 'Failed' }
-    case 'running':
-      return { tone: 'info', label: 'Deploying' }
-    case 'queued':
-      return { tone: 'neutral', label: 'Queued' }
-    default:
-      return { tone: 'neutral', label: job.status }
-  }
-}
-
-export function serviceVerdict(service: Pick<Service, 'state' | 'replicas' | 'last_job'>): Verdict {
-  const base = SERVICE_VERDICTS[service.state]
-  const replicas = service.replicas?.length ?? 0
-  const label = replicas > 1 ? `${base.label}, ${replicas} replicas` : base.label
-  // A service that runs on while its newest deploy failed is the one thing to look at.
-  const failedDeploy = service.last_job?.status === 'failed' && base.tone === 'good'
-  return { tone: failedDeploy ? 'warn' : base.tone, label }
-}
-
-export function serviceRow(service: Service, f: Format, now: number): RowListItem {
-  const job = service.last_job
-  const at = job?.finished_at ? f.relative(new Date(job.finished_at), now) : undefined
-  const lastDeploy = {
-    failed: `last deploy failed ${at}`,
-    success: `deployed ${at}`,
-    running: 'deploying',
-    queued: 'deploy queued',
-  }[job?.status ?? 'queued']
+export function durationDelta(ms: number, usual: number | undefined, f: Format): Delta | undefined {
+  if (usual === undefined) return undefined
+  const diff = Math.round(ms / 1000) - Math.round(usual / 1000)
+  const sign = diff === 0 ? '' : diff > 0 ? '+' : MINUS
   return {
-    key: `${service.project}/${service.service}`,
-    label: service.service,
-    status: serviceVerdict(service),
-    value: service.version || undefined,
-    valueDetail: job ? lastDeploy : undefined,
+    value: `${sign}${durationText(Math.abs(diff) * 1000, f)}`,
+    polarity: Math.abs(diff) * 1000 > usual * NOISE ? 'up-bad' : 'neutral',
+    label: `vs median ${durationText(usual, f)}`,
   }
 }
+
+export const usualPill = (usual: number | undefined, f: Format): Delta | undefined =>
+  usual === undefined
+    ? undefined
+    : { value: `usually ${durationText(usual, f)}`, polarity: 'neutral' }
 
 export function jobRow(job: Job, f: Format, now: number, open: (id: string) => void): RowListItem {
   const created = new Date(job.created_at)
-  const duration = new Date(job.updated_at).getTime() - created.getTime()
   return {
     key: job.id,
-    label: job.service ?? job.app,
-    meta: tagOf(job.image_tag),
+    label: nameOf(job),
+    meta: tagOf(job.image_tag) || undefined,
     status: jobVerdict(job),
-    detail: job.failure ? `${job.failure.message} ${job.failure.hint}` : undefined,
-    value: ['queued', 'running'].includes(job.status) ? undefined : f.duration(duration, 'words'),
+    value: isBusy(job.status) ? undefined : durationText(durationOf(job), f),
     valueTooltip: f.dateTime(created),
-    valueDetail: f.relative(created, now),
+    valueDetail: age(job.created_at, f, now),
     onClick: () => open(job.id),
   }
+}
+
+export const secondsOf = (job: Job, now: number): number =>
+  (isBusy(job.status) ? Math.max(0, now - Date.parse(job.created_at)) : durationOf(job)) / 1000
+
+// One service's lane over all listed deploys, so the lanes share one order and a column is one deploy.
+export function laneOf(
+  jobs: readonly Job[],
+  mine: ReadonlySet<string>,
+  now: number,
+): MiniBarPoint[] {
+  return jobs.map((job) => {
+    // Another service's deploy keeps its place as a quiet dot.
+    if (!mine.has(job.id)) return { tone: 'neutral' }
+    const { tone, label } = jobVerdict(job)
+    return { value: secondsOf(job, now), tone, label: tagOf(job.image_tag), text: label }
+  })
 }

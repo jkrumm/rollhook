@@ -39,21 +39,35 @@ async function fetchLogs(jobId: string): Promise<string[]> {
   return lines
 }
 
-async function main() {
-  const res = await fetch(`${BASE_URL}/jobs?limit=50`, {
+async function fetchJson<T>(path: string): Promise<T> {
+  const res = await fetch(`${BASE_URL}${path}`, { headers: { Authorization: `Bearer ${TOKEN}` } })
+  if (!res.ok) throw new Error(`Failed to fetch ${path}: ${res.status}`)
+  return (await res.json()) as T
+}
+
+// The saved output of a failed rollout; undefined when the job has none (404).
+async function fetchContainerLog(jobId: string): Promise<string | undefined> {
+  const res = await fetch(`${BASE_URL}/jobs/${jobId}/container-logs`, {
     headers: { Authorization: `Bearer ${TOKEN}` },
   })
-  if (!res.ok) throw new Error(`Failed to fetch jobs: ${res.status}`)
-  const allJobs = (await res.json()) as JobResult[]
+  return res.ok ? res.text() : undefined
+}
+
+// Writes what this server answers in the shape src/demo/server.ts plays back (its DemoData). It replaces the
+// written example set of the dashboard, which is the picture on the website: export only to look at real data.
+async function main() {
+  const allJobs = await fetchJson<JobResult[]>('/jobs?limit=30')
+  const services = await fetchJson<unknown[]>('/services')
   // Exclude non-terminal jobs — queued/running at teardown time are interrupted artifacts
   // that would be marked failed on next startup. They add noise to demo data.
   const jobs = allJobs.filter((j) => j.status === 'success' || j.status === 'failed')
 
   const logs: Record<string, string[]> = {}
+  const containerLogs: Record<string, string> = {}
   for (const job of jobs) {
-    if (job.status === 'success' || job.status === 'failed') {
-      logs[job.id] = await fetchLogs(job.id)
-    }
+    logs[job.id] = await fetchLogs(job.id)
+    const output = job.failure?.container && (await fetchContainerLog(job.id))
+    if (output) containerLogs[job.id] = output
   }
 
   // Redact machine-specific paths before committing demo data.
@@ -67,8 +81,10 @@ async function main() {
 
   const data = {
     generated: new Date().toISOString(),
+    services,
     jobs: sanitizedJobs,
     logs: sanitizedLogs,
+    container_logs: containerLogs,
   }
   writeFileSync(OUTPUT, `${JSON.stringify(data, null, 2)}\n`)
   console.warn(`Exported ${jobs.length} jobs to ${OUTPUT}`)

@@ -20,8 +20,10 @@ const marksToolbar = (): Plugin => ({
   ],
 })
 
-export default defineConfig({
-  plugins: [react(), tailwindcss(), basalt({ codeLanguages: ['bash'] }), marksToolbar()],
+// `--mode demo` builds the page on the recorded data of src/demo as static files that run at any path.
+export default defineConfig(({ mode }) => ({
+  base: mode === 'demo' ? './' : '/',
+  plugins: [react(), tailwindcss(), basalt(), marksToolbar()],
   server: {
     port: 7702,
     strictPort: true,
@@ -35,7 +37,7 @@ export default defineConfig({
     },
   },
   build: {
-    outDir: resolve(__dirname, 'dist'),
+    outDir: resolve(__dirname, mode === 'demo' ? 'dist-demo' : 'dist'),
     emptyOutDir: true,
   },
-})
+}))

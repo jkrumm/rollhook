@@ -1,485 +1,844 @@
 {
-  "generated": "2026-03-17T10:35:05.342Z",
+  "generated": "2026-12-21T14:32:00Z",
+  "services": [
+    {
+      "project": "metrics",
+      "service": "charts",
+      "image": "ghcr.io/acme/charts",
+      "version": "11.2.0",
+      "digest": "sha256:54b64f831203914e30e3a480b43830f92fd9d1888d2c952b66d496ab31f3b9a7",
+      "state": "running",
+      "replicas": [
+        {
+          "id": "fd3641635c0c",
+          "health": "healthy",
+          "started_at": "2026-12-19T12:32:16Z"
+        }
+      ],
+      "rollback_to": [],
+      "last_job": {
+        "id": "ef7731e1-b804-4aad-ae64-7c2f6e7ad090",
+        "image_tag": "ghcr.io/acme/charts:11.2.0",
+        "status": "success",
+        "finished_at": "2026-12-19T12:32:31Z"
+      }
+    },
+    {
+      "project": "metrics",
+      "service": "collector",
+      "image": "ghcr.io/acme/collector",
+      "version": "0.9.2",
+      "digest": "sha256:91a054d7c307380bc675942a3539e5b26eb37b1035587e918db8c27daf01db1c",
+      "state": "running",
+      "replicas": [
+        {
+          "id": "b410c924e6ec",
+          "health": "healthy",
+          "started_at": "2026-12-18T10:32:11Z"
+        }
+      ],
+      "rollback_to": [],
+      "last_job": {
+        "id": "31e5f02e-538e-4314-a840-ba7db52bec15",
+        "image_tag": "ghcr.io/acme/collector:0.9.2",
+        "status": "success",
+        "finished_at": "2026-12-18T10:32:21Z"
+      }
+    },
+    {
+      "project": "shop",
+      "service": "mailer",
+      "image": "rollhook.example.com/mailer",
+      "version": "7710acd",
+      "digest": "sha256:73ff237267c8f74d05fd64a312bcdf730454c5d5f544c7e96dc34692839a9df3",
+      "state": "running",
+      "replicas": [
+        {
+          "id": "6ac0722c9d3e",
+          "health": "healthy",
+          "started_at": "2026-12-21T11:32:02Z"
+        }
+      ],
+      "rollback_to": ["a4470de", "d92b3c1"],
+      "last_job": {
+        "id": "c588dda2-fa3f-4e73-a495-1c3b0123b172",
+        "image_tag": "rollhook.example.com/mailer:7710acd",
+        "status": "success",
+        "finished_at": "2026-12-21T11:32:11Z"
+      }
+    },
+    {
+      "project": "shop",
+      "service": "my-api",
+      "image": "rollhook.example.com/my-api",
+      "version": "d5b17e6",
+      "digest": "sha256:34f019c58d857c83f4a68930fe721f7bd3fa77efdd275bac766c63af04df2a23",
+      "state": "running",
+      "replicas": [
+        {
+          "id": "a7208ac5e728",
+          "health": "healthy",
+          "started_at": "2026-12-21T12:57:03Z"
+        }
+      ],
+      "rollback_to": ["3c9e84f", "f6627ab", "c03fa1d"],
+      "last_job": {
+        "id": "ce8da18d-eb6f-4eb1-a99a-e4159ffa53b6",
+        "image_tag": "rollhook.example.com/my-api:d5b17e6",
+        "status": "success",
+        "finished_at": "2026-12-21T12:57:14Z"
+      }
+    },
+    {
+      "project": "shop",
+      "service": "web",
+      "image": "rollhook.example.com/web",
+      "version": "e81c5f2",
+      "digest": "sha256:8eb30638f39aabe36035e24d39919b67bdf13d253ca2255dbdf69644dbc73963",
+      "state": "starting",
+      "replicas": [
+        {
+          "id": "7b991053eb07",
+          "health": "starting",
+          "started_at": "2026-12-21T14:31:57Z"
+        },
+        {
+          "id": "ae8b3b73029c",
+          "health": "starting",
+          "started_at": "2026-12-21T14:31:57Z"
+        },
+        {
+          "id": "54604561cc48",
+          "health": "healthy",
+          "started_at": "2026-12-21T10:32:05Z"
+        },
+        {
+          "id": "a3e242b7b58b",
+          "health": "healthy",
+          "started_at": "2026-12-21T10:32:05Z"
+        }
+      ],
+      "rollback_to": ["1a6d38c", "40f7a9b", "9d25e36"],
+      "last_job": {
+        "id": "58875476-8cf0-454e-a809-124d40decd5a",
+        "image_tag": "rollhook.example.com/web:e81c5f2",
+        "status": "running"
+      }
+    },
+    {
+      "project": "shop",
+      "service": "worker",
+      "image": "rollhook.example.com/worker",
+      "version": "2b7e9d0",
+      "digest": "sha256:269a293f0db68212fbbcc16583c2e4c98277c901cecd92fbf7b81cdb213a1d54",
+      "state": "running",
+      "replicas": [
+        {
+          "id": "2b2d9d7f551c",
+          "health": "healthy",
+          "started_at": "2026-12-20T18:32:03Z"
+        }
+      ],
+      "rollback_to": ["8bc4f17"],
+      "last_job": {
+        "id": "10b8fc67-2c55-4a9a-a280-227831356a18",
+        "image_tag": "rollhook.example.com/worker:4c1d22e",
+        "status": "failed",
+        "finished_at": "2026-12-21T13:54:30Z",
+        "failure": {
+          "kind": "unhealthy",
+          "hint": "The new container started but its healthcheck failed: read its own output with rollhook logs 10b8fc67-2c55-4a9a-a280-227831356a18 --container (a deploy token cannot: use a read or operate token) and fix the app or its healthcheck."
+        },
+        "has_container_log": true
+      }
+    },
+    {
+      "project": "site",
+      "service": "docs",
+      "image": "rollhook.example.com/docs",
+      "version": "90a4d1c",
+      "digest": "sha256:a4265725ce3a8d48cfd2fb2c06b37ee749778c0628272e06b7656d8e877ab0c2",
+      "state": "running",
+      "replicas": [
+        {
+          "id": "63ec10eba232",
+          "health": "healthy",
+          "started_at": "2026-12-21T14:20:02Z"
+        }
+      ],
+      "rollback_to": ["fe03b52", "b10c7e8", "2f6d0b9"],
+      "last_job": {
+        "id": "0c53a582-cc5f-4495-ae53-6df2c10c38ff",
+        "image_tag": "rollhook.example.com/docs:90a4d1c",
+        "status": "success",
+        "finished_at": "2026-12-21T14:20:09Z"
+      }
+    },
+    {
+      "project": "site",
+      "service": "search",
+      "image": "rollhook.example.com/search",
+      "version": "6ad01f4",
+      "digest": "sha256:c5ecabd3a09cb64d84947e0026d501ef58a95987238131cd07b89407e9513ebf",
+      "state": "running",
+      "replicas": [
+        {
+          "id": "54d6d0759fc6",
+          "health": "healthy",
+          "started_at": "2026-12-20T16:32:09Z"
+        }
+      ],
+      "rollback_to": ["5e92a70"],
+      "last_job": {
+        "id": "1ba509a7-4afb-43d9-a707-ccb31c3465f6",
+        "image_tag": "rollhook.example.com/search:6ad01f4",
+        "status": "success",
+        "finished_at": "2026-12-20T16:32:40Z"
+      }
+    }
+  ],
   "jobs": [
     {
-      "id": "26c2172e-5897-4f08-8ad9-da378f901d1f",
-      "app": "rollhook-e2e-hello",
-      "status": "failed",
-      "image_tag": "localhost:7700/rollhook-e2e-hello:nonexistent",
-      "compose_path": "/workspace/rollhook/e2e/hello-world/compose.yml",
-      "service": "hello-world",
-      "error": "docker pull failed: Error response from daemon: manifest for localhost:7700/rollhook-e2e-hello:nonexistent not found: manifest unknown: manifest unknown",
-      "created_at": "2026-03-17T10:35:04Z",
-      "updated_at": "2026-03-17T10:35:04Z"
-    },
-    {
-      "id": "6eec0024-3704-4d8e-9f12-2b1e21bf265c",
-      "app": "rollhook-e2e-hello",
-      "status": "failed",
-      "image_tag": "localhost:7700/rollhook-e2e-hello:nonexistent",
-      "compose_path": "/workspace/rollhook/e2e/hello-world/compose.yml",
-      "service": "hello-world",
-      "error": "docker pull failed: Error response from daemon: manifest for localhost:7700/rollhook-e2e-hello:nonexistent not found: manifest unknown: manifest unknown",
-      "created_at": "2026-03-17T10:35:03Z",
-      "updated_at": "2026-03-17T10:35:04Z"
-    },
-    {
-      "id": "36a896b9-cb90-4921-ac1b-4141b5609db3",
-      "app": "nonexistent-image",
-      "status": "failed",
-      "image_tag": "localhost:7700/nonexistent-image:v1",
-      "error": "no running container found matching image: localhost:7700/nonexistent-image",
-      "created_at": "2026-03-17T10:35:02Z",
-      "updated_at": "2026-03-17T10:35:02Z"
-    },
-    {
-      "id": "c55b36c0-c28d-40c9-be24-8f3ecffcb661",
-      "app": "rollhook-e2e-hello",
-      "status": "failed",
-      "image_tag": "localhost:7700/rollhook-e2e-hello:no-such-tag",
-      "compose_path": "/workspace/rollhook/e2e/hello-world/compose.yml",
-      "service": "hello-world",
-      "error": "docker pull failed: Error response from daemon: manifest for localhost:7700/rollhook-e2e-hello:no-such-tag not found: manifest unknown: manifest unknown",
-      "created_at": "2026-03-17T10:35:02Z",
-      "updated_at": "2026-03-17T10:35:02Z"
-    },
-    {
-      "id": "642dde5a-9b22-4660-a8b4-a81804d8550f",
-      "app": "rollhook-e2e-hello",
-      "status": "success",
-      "image_tag": "localhost:7700/rollhook-e2e-hello:v1",
-      "compose_path": "/workspace/rollhook/e2e/hello-world/compose.yml",
-      "service": "hello-world",
-      "created_at": "2026-03-17T10:34:52Z",
-      "updated_at": "2026-03-17T10:35:02Z"
-    },
-    {
-      "id": "f2c07854-1196-40d0-920e-c778a6bd861c",
-      "app": "rollhook-e2e-hello",
-      "status": "success",
-      "image_tag": "localhost:7700/rollhook-e2e-hello:v3",
-      "compose_path": "/workspace/rollhook/e2e/hello-world/compose.yml",
-      "service": "hello-world",
-      "created_at": "2026-03-17T10:34:41Z",
-      "updated_at": "2026-03-17T10:34:51Z"
-    },
-    {
-      "id": "578c99a3-b97f-427c-b17e-eecea2564b64",
-      "app": "rollhook-e2e-hello",
-      "status": "failed",
-      "image_tag": "localhost:7700/rollhook-e2e-hello:no-such-tag",
-      "compose_path": "/workspace/rollhook/e2e/hello-world/compose.yml",
-      "service": "hello-world",
-      "error": "docker pull failed: Error response from daemon: manifest for localhost:7700/rollhook-e2e-hello:no-such-tag not found: manifest unknown: manifest unknown",
-      "created_at": "2026-03-17T10:34:27Z",
-      "updated_at": "2026-03-17T10:34:27Z"
-    },
-    {
-      "id": "12b9f5fd-0ce5-4c01-a6ac-affa9884e22e",
-      "app": "rollhook-e2e-hello",
-      "status": "success",
-      "image_tag": "localhost:7700/rollhook-e2e-hello:v1",
-      "compose_path": "/workspace/rollhook/e2e/hello-world/compose.yml",
-      "service": "hello-world",
-      "created_at": "2026-03-17T10:34:27Z",
-      "updated_at": "2026-03-17T10:34:37Z"
-    },
-    {
-      "id": "dfef3ea0-cd4e-42f1-97fd-9b36b37a0704",
-      "app": "rollhook-e2e-hello",
-      "status": "success",
-      "image_tag": "localhost:7700/rollhook-e2e-hello:v1",
-      "compose_path": "/workspace/rollhook/e2e/hello-world/compose.yml",
-      "service": "hello-world",
-      "created_at": "2026-03-17T10:34:16Z",
-      "updated_at": "2026-03-17T10:34:27Z"
-    },
-    {
-      "id": "aab97a80-a213-400e-bb98-53b3b15fb711",
-      "app": "rollhook-e2e-hello",
-      "status": "success",
-      "image_tag": "localhost:7700/rollhook-e2e-hello:v2",
-      "compose_path": "/workspace/rollhook/e2e/hello-world/compose.yml",
-      "service": "hello-world",
-      "created_at": "2026-03-17T10:34:03Z",
-      "updated_at": "2026-03-17T10:34:13Z"
-    },
-    {
-      "id": "bfaef805-efcd-4dd1-8515-ac0a850862b6",
-      "app": "rollhook-e2e-hello",
-      "status": "success",
-      "image_tag": "localhost:7700/rollhook-e2e-hello:v1",
-      "compose_path": "/workspace/rollhook/e2e/hello-world/compose.yml",
-      "service": "hello-world",
-      "created_at": "2026-03-17T10:33:53Z",
-      "updated_at": "2026-03-17T10:34:03Z"
-    },
-    {
-      "id": "ea5b93d5-dfcd-459e-a033-8ac0d0eb4814",
-      "app": "rollhook-e2e-hello",
-      "status": "success",
-      "image_tag": "localhost:7700/rollhook-e2e-hello:v1",
-      "compose_path": "/workspace/rollhook/e2e/hello-world/compose.yml",
-      "service": "hello-world",
-      "created_at": "2026-03-17T10:33:41Z",
-      "updated_at": "2026-03-17T10:33:51Z"
-    },
-    {
-      "id": "26fddeb3-c53a-497c-be82-7d2c2fbeb470",
-      "app": "rollhook-e2e-hello",
-      "status": "success",
-      "image_tag": "localhost:7700/rollhook-e2e-hello:v1",
-      "compose_path": "/workspace/rollhook/e2e/hello-world/compose.yml",
-      "service": "hello-world",
-      "created_at": "2026-03-17T10:33:20Z",
-      "updated_at": "2026-03-17T10:33:30Z"
-    },
-    {
-      "id": "e71de93c-057c-4e60-9604-e6fcaa064108",
-      "app": "rollhook-e2e-hello",
-      "status": "success",
-      "image_tag": "localhost:7700/rollhook-e2e-hello:v1",
-      "compose_path": "/workspace/rollhook/e2e/hello-world/compose.yml",
-      "service": "hello-world",
-      "created_at": "2026-03-17T10:33:20Z",
-      "updated_at": "2026-03-17T10:33:40Z"
-    },
-    {
-      "id": "43f1a3bf-1bc7-4e46-a59f-701caf0489b7",
-      "app": "rollhook-e2e-hello",
-      "status": "failed",
-      "image_tag": "localhost:7700/rollhook-e2e-hello:v-unhealthy",
-      "compose_path": "/workspace/rollhook/e2e/hello-world/compose.yml",
-      "service": "hello-world",
-      "error": "rolling deploy failed: container d8e2e416fc46 became unhealthy",
-      "created_at": "2026-03-17T10:32:37Z",
-      "updated_at": "2026-03-17T10:33:20Z"
-    },
-    {
-      "id": "9a37b8f5-771b-444e-a0be-84285ca6026f",
-      "app": "rollhook-validate-nohc",
-      "status": "failed",
-      "image_tag": "rollhook-validate-nohc:v1",
-      "compose_path": "/workspace/rollhook/e2e/fixtures/validate/no-healthcheck.yml",
+      "id": "58875476-8cf0-454e-a809-124d40decd5a",
+      "app": "web",
       "service": "web",
-      "error": "service must define healthcheck — required for zero-downtime rolling deploys",
-      "created_at": "2026-03-17T10:31:26Z",
-      "updated_at": "2026-03-17T10:31:26Z"
+      "compose_path": "/srv/rollhook/apps/shop/compose.yml",
+      "image_tag": "rollhook.example.com/web:e81c5f2",
+      "trigger": "deploy",
+      "status": "running",
+      "created_at": "2026-12-21T14:31:51Z",
+      "updated_at": "2026-12-21T14:31:52Z"
     },
     {
-      "id": "b4d0bb44-8e1b-4d82-a957-2f49f1b5639c",
-      "app": "rollhook-validate-noimgtag",
+      "id": "0c53a582-cc5f-4495-ae53-6df2c10c38ff",
+      "app": "docs",
+      "service": "docs",
+      "compose_path": "/srv/rollhook/apps/site/compose.yml",
+      "image_tag": "rollhook.example.com/docs:90a4d1c",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-21T14:20:00Z",
+      "updated_at": "2026-12-21T14:20:09Z"
+    },
+    {
+      "id": "10b8fc67-2c55-4a9a-a280-227831356a18",
+      "app": "worker",
+      "service": "worker",
+      "compose_path": "/srv/rollhook/apps/shop/compose.yml",
+      "image_tag": "rollhook.example.com/worker:4c1d22e",
+      "trigger": "deploy",
       "status": "failed",
-      "image_tag": "rollhook-validate-noimgtag:v1",
-      "compose_path": "/workspace/rollhook/e2e/fixtures/validate/hardcoded-image.yml",
+      "error": "rolling deploy failed: container 41a725c5d4e5 became unhealthy",
+      "failure": {
+        "kind": "unhealthy",
+        "message": "rolling deploy failed: container 41a725c5d4e5 became unhealthy",
+        "hint": "The new container started but its healthcheck failed: read its own output with rollhook logs 10b8fc67-2c55-4a9a-a280-227831356a18 --container (a deploy token cannot: use a read or operate token) and fix the app or its healthcheck.",
+        "container": {
+          "id": "41a725c5d4e5",
+          "health_output": "curl: (7) Failed to connect to localhost port 3000 after 0 ms: Could not connect to server"
+        }
+      },
+      "created_at": "2026-12-21T13:54:00Z",
+      "updated_at": "2026-12-21T13:54:30Z"
+    },
+    {
+      "id": "ce8da18d-eb6f-4eb1-a99a-e4159ffa53b6",
+      "app": "my-api",
+      "service": "my-api",
+      "compose_path": "/srv/rollhook/apps/shop/compose.yml",
+      "image_tag": "rollhook.example.com/my-api:d5b17e6",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-21T12:57:00Z",
+      "updated_at": "2026-12-21T12:57:14Z"
+    },
+    {
+      "id": "c588dda2-fa3f-4e73-a495-1c3b0123b172",
+      "app": "mailer",
+      "service": "mailer",
+      "compose_path": "/srv/rollhook/apps/shop/compose.yml",
+      "image_tag": "rollhook.example.com/mailer:7710acd",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-21T11:32:00Z",
+      "updated_at": "2026-12-21T11:32:11Z"
+    },
+    {
+      "id": "22ccb047-7f6e-47ee-a711-77c8a84f5b27",
+      "app": "web",
       "service": "web",
-      "error": "no service in /workspace/rollhook/e2e/fixtures/validate/hardcoded-image.yml carries a rollhook label or references IMAGE_TAG, so RollHook has nothing to deploy",
-      "created_at": "2026-03-17T10:31:26Z",
-      "updated_at": "2026-03-17T10:31:26Z"
+      "compose_path": "/srv/rollhook/apps/shop/compose.yml",
+      "image_tag": "rollhook.example.com/web:1a6d38c",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-21T10:32:00Z",
+      "updated_at": "2026-12-21T10:32:24Z"
     },
     {
-      "id": "08f62132-c3ff-4727-b49e-8d1cc9d9401a",
-      "app": "rollhook-validate-noservice",
-      "status": "failed",
-      "image_tag": "rollhook-validate-noservice:v1",
-      "compose_path": "/workspace/rollhook/e2e/fixtures/validate/no-service.yml",
-      "service": "nonexistent-service",
-      "error": "service \"nonexistent-service\" not found in /workspace/rollhook/e2e/fixtures/validate/no-service.yml",
-      "created_at": "2026-03-17T10:31:25Z",
-      "updated_at": "2026-03-17T10:31:25Z"
+      "id": "08411f71-b0b6-42ec-a678-1f80620e4f1c",
+      "app": "docs",
+      "service": "docs",
+      "compose_path": "/srv/rollhook/apps/site/compose.yml",
+      "image_tag": "rollhook.example.com/docs:fe03b52",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-21T09:02:00Z",
+      "updated_at": "2026-12-21T09:02:09Z"
     },
     {
-      "id": "e9e4dbd2-67cb-43f1-ac8e-ef48135607ad",
-      "app": "rollhook-validate-badyaml",
-      "status": "failed",
-      "image_tag": "rollhook-validate-badyaml:v1",
-      "compose_path": "/workspace/rollhook/e2e/fixtures/validate/invalid.yml",
+      "id": "81c336ab-25c4-42d0-a031-9dd36bb75509",
+      "app": "my-api",
+      "service": "my-api",
+      "compose_path": "/srv/rollhook/apps/shop/compose.yml",
+      "image_tag": "rollhook.example.com/my-api:3c9e84f",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-21T07:32:00Z",
+      "updated_at": "2026-12-21T07:32:15Z"
+    },
+    {
+      "id": "ebc74ad6-77de-4c4f-a81d-3b5cf11e86f6",
+      "app": "worker",
+      "service": "worker",
+      "compose_path": "/srv/rollhook/apps/shop/compose.yml",
+      "image_tag": "rollhook.example.com/worker:2b7e9d0",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-20T18:32:00Z",
+      "updated_at": "2026-12-20T18:32:20Z"
+    },
+    {
+      "id": "1ba509a7-4afb-43d9-a707-ccb31c3465f6",
+      "app": "search",
+      "service": "search",
+      "compose_path": "/srv/rollhook/apps/site/compose.yml",
+      "image_tag": "rollhook.example.com/search:6ad01f4",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-20T16:32:00Z",
+      "updated_at": "2026-12-20T16:32:40Z"
+    },
+    {
+      "id": "af0e0d84-68bd-4e17-ac71-25b0d3dad096",
+      "app": "web",
       "service": "web",
-      "error": "compose file invalid: yaml: while parsing a flow mapping at <unknown position>: <unknown position>: did not find expected ',' or '}'",
-      "created_at": "2026-03-17T10:31:25Z",
-      "updated_at": "2026-03-17T10:31:25Z"
+      "compose_path": "/srv/rollhook/apps/shop/compose.yml",
+      "image_tag": "rollhook.example.com/web:40f7a9b",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-20T12:32:00Z",
+      "updated_at": "2026-12-20T12:32:22Z"
     },
     {
-      "id": "36e27470-9656-4c77-8400-059bdf0c040a",
-      "app": "rollhook-validate-ports",
+      "id": "1091710c-92f6-4402-a21d-0ab637707b3a",
+      "app": "mailer",
+      "service": "mailer",
+      "compose_path": "/srv/rollhook/apps/shop/compose.yml",
+      "image_tag": "rollhook.example.com/mailer:a4470de",
+      "trigger": "rollback",
+      "status": "success",
+      "created_at": "2026-12-20T10:50:00Z",
+      "updated_at": "2026-12-20T10:50:08Z"
+    },
+    {
+      "id": "042334af-4dc5-4da5-ad47-78d5344515e5",
+      "app": "mailer",
+      "service": "mailer",
+      "compose_path": "/srv/rollhook/apps/shop/compose.yml",
+      "image_tag": "rollhook.example.com/mailer:d92b3c1",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-20T10:32:00Z",
+      "updated_at": "2026-12-20T10:32:11Z"
+    },
+    {
+      "id": "547c5426-05e9-4bc2-a0fa-ff0025d8229c",
+      "app": "my-api",
+      "service": "my-api",
+      "compose_path": "/srv/rollhook/apps/shop/compose.yml",
+      "image_tag": "rollhook.example.com/my-api:f6627ab",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-20T09:32:00Z",
+      "updated_at": "2026-12-20T09:32:14Z"
+    },
+    {
+      "id": "9606bbc3-14b2-4d0c-ad37-4642e06daa0b",
+      "app": "docs",
+      "service": "docs",
+      "compose_path": "/srv/rollhook/apps/site/compose.yml",
+      "image_tag": "rollhook.example.com/docs:b10c7e8",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-20T06:44:00Z",
+      "updated_at": "2026-12-20T06:44:09Z"
+    },
+    {
+      "id": "ec75d5d4-4192-480b-a3ee-6708bdb21d53",
+      "app": "docs",
+      "service": "docs",
+      "compose_path": "/srv/rollhook/apps/site/compose.yml",
+      "image_tag": "ghcr.io/acme/docs:b10c7e8",
+      "trigger": "deploy",
       "status": "failed",
-      "image_tag": "rollhook-validate-ports:v1",
-      "compose_path": "/workspace/rollhook/e2e/fixtures/validate/ports.yml",
+      "error": "docker pull failed: Error response from daemon: manifest for ghcr.io/acme/docs:b10c7e8 not found: manifest unknown",
+      "failure": {
+        "kind": "pull_failed",
+        "message": "docker pull failed: Error response from daemon: manifest for ghcr.io/acme/docs:b10c7e8 not found: manifest unknown",
+        "hint": "Check that the image and tag exist in the registry and that the Docker host is logged in to it (docker login)."
+      },
+      "created_at": "2026-12-20T06:32:00Z",
+      "updated_at": "2026-12-20T06:32:06Z"
+    },
+    {
+      "id": "c8574fbe-e928-4e63-aca2-12479dc14572",
+      "app": "worker",
+      "service": "worker",
+      "compose_path": "/srv/rollhook/apps/shop/compose.yml",
+      "image_tag": "rollhook.example.com/worker:8bc4f17",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-20T05:32:00Z",
+      "updated_at": "2026-12-20T05:32:21Z"
+    },
+    {
+      "id": "ef7731e1-b804-4aad-ae64-7c2f6e7ad090",
+      "app": "charts",
+      "service": "charts",
+      "compose_path": "/srv/rollhook/apps/metrics/compose.yml",
+      "image_tag": "ghcr.io/acme/charts:11.2.0",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-19T12:32:00Z",
+      "updated_at": "2026-12-19T12:32:31Z"
+    },
+    {
+      "id": "8ac579ab-797b-47e2-abcb-c103dd088959",
+      "app": "web",
       "service": "web",
-      "error": "service must not expose ports — port bindings prevent a second instance from starting",
-      "created_at": "2026-03-17T10:31:25Z",
-      "updated_at": "2026-03-17T10:31:25Z"
+      "compose_path": "/srv/rollhook/apps/shop/compose.yml",
+      "image_tag": "rollhook.example.com/web:9d25e36",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-19T11:32:00Z",
+      "updated_at": "2026-12-19T11:32:23Z"
     },
     {
-      "id": "de442506-a6c8-4d00-97e0-3e819fcf5cb5",
-      "app": "rollhook-validate-cname",
-      "status": "failed",
-      "image_tag": "rollhook-validate-cname:v1",
-      "compose_path": "/workspace/rollhook/e2e/fixtures/validate/container-name.yml",
+      "id": "e2ddc573-25ab-4b20-ab09-1a174b27d451",
+      "app": "mailer",
+      "service": "mailer",
+      "compose_path": "/srv/rollhook/apps/shop/compose.yml",
+      "image_tag": "rollhook.example.com/mailer:a4470de",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-19T08:32:00Z",
+      "updated_at": "2026-12-19T08:32:10Z"
+    },
+    {
+      "id": "e6e57b5f-0b17-4b1f-a1b7-3ee9744bc2f9",
+      "app": "search",
+      "service": "search",
+      "compose_path": "/srv/rollhook/apps/site/compose.yml",
+      "image_tag": "rollhook.example.com/search:5e92a70",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-19T07:32:00Z",
+      "updated_at": "2026-12-19T07:32:37Z"
+    },
+    {
+      "id": "d67add29-bd05-4e45-a6a4-9d25333f34ac",
+      "app": "my-api",
+      "service": "my-api",
+      "compose_path": "/srv/rollhook/apps/shop/compose.yml",
+      "image_tag": "rollhook.example.com/my-api:c03fa1d",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-18T13:20:00Z",
+      "updated_at": "2026-12-18T13:20:15Z"
+    },
+    {
+      "id": "0870c33e-ba43-484c-acf4-d3cb7018a678",
+      "app": "web",
       "service": "web",
-      "error": "service must not set container_name — a fixed name blocks rollout scale-up",
-      "created_at": "2026-03-17T10:31:25Z",
-      "updated_at": "2026-03-17T10:31:25Z"
+      "compose_path": "/srv/rollhook/apps/shop/compose.yml",
+      "image_tag": "rollhook.example.com/web:71b0ce4",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-18T13:08:00Z",
+      "updated_at": "2026-12-18T13:08:21Z"
     },
     {
-      "id": "c9343a03-64e6-4f70-9896-c0182531f950",
-      "app": "rollhook-validate-notfound",
-      "status": "failed",
-      "image_tag": "rollhook-validate-notfound:v1",
-      "compose_path": "/nonexistent/rollhook-test/compose.yml",
-      "service": "web",
-      "error": "compose file not found: /nonexistent/rollhook-test/compose.yml",
-      "created_at": "2026-03-17T10:31:24Z",
-      "updated_at": "2026-03-17T10:31:25Z"
+      "id": "31e5f02e-538e-4314-a840-ba7db52bec15",
+      "app": "collector",
+      "service": "collector",
+      "compose_path": "/srv/rollhook/apps/metrics/compose.yml",
+      "image_tag": "ghcr.io/acme/collector:0.9.2",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-18T10:32:00Z",
+      "updated_at": "2026-12-18T10:32:21Z"
     },
     {
-      "id": "71406058-1ad7-47b5-817d-b635178e0ae6",
-      "app": "rollhook-e2e-hello",
-      "status": "failed",
-      "image_tag": "localhost:7700/rollhook-e2e-hello:does-not-exist",
-      "compose_path": "/workspace/rollhook/e2e/hello-world/compose.yml",
-      "service": "hello-world",
-      "error": "docker pull failed: Error response from daemon: manifest for localhost:7700/rollhook-e2e-hello:does-not-exist not found: manifest unknown: manifest unknown",
-      "created_at": "2026-03-17T10:31:23Z",
-      "updated_at": "2026-03-17T10:31:23Z"
+      "id": "0933c59c-d3ae-41a2-a92f-1c1f494b2050",
+      "app": "docs",
+      "service": "docs",
+      "compose_path": "/srv/rollhook/apps/site/compose.yml",
+      "image_tag": "rollhook.example.com/docs:2f6d0b9",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-18T09:32:00Z",
+      "updated_at": "2026-12-18T09:32:09Z"
     }
   ],
   "logs": {
-    "26c2172e-5897-4f08-8ad9-da378f901d1f": [
-      "[2026-03-17T10:35:04Z] [queue] Deployment queued: rollhook-e2e-hello @ localhost:7700/rollhook-e2e-hello:nonexistent",
-      "[2026-03-17T10:35:04Z] [discover] hello-world in /workspace/rollhook/e2e/hello-world/compose.yml",
-      "[2026-03-17T10:35:04Z] [validate] OK",
-      "[2026-03-17T10:35:04Z] [pull] Pulling localhost:7700/rollhook-e2e-hello:nonexistent",
-      "[2026-03-17T10:35:04Z] [executor] ERROR: docker pull failed: Error response from daemon: manifest for localhost:7700/rollhook-e2e-hello:nonexistent not found: manifest unknown: manifest unknown",
-      "[DONE]"
+    "0933c59c-d3ae-41a2-a92f-1c1f494b2050": [
+      "[2026-12-18T09:32:00Z] [queue] Deployment queued: docs @ rollhook.example.com/docs:2f6d0b9",
+      "[2026-12-18T09:32:00Z] [discover] docs in /srv/rollhook/apps/site/compose.yml",
+      "[2026-12-18T09:32:00Z] [validate] OK",
+      "[2026-12-18T09:32:00Z] [image] rollhook.example.com/docs:2f6d0b9 is on this host",
+      "[2026-12-18T09:32:00Z] [rollout] Scaling docs: 1→2 (rollhook.example.com/docs:2f6d0b9)",
+      "[2026-12-18T09:32:02Z] [rollout] Waiting for 8e29c8dc2a40 (1/1)",
+      "[2026-12-18T09:32:04Z] [rollout] 8e29c8dc2a40 healthy after 2.1s",
+      "[2026-12-18T09:32:04Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-18T09:32:07Z] [rollout] Draining old container 3e7685979450",
+      "[2026-12-18T09:32:09Z] [rollout] Service docs rolled out successfully",
+      "[2026-12-18T09:32:09Z] [executor] Deployment successful: docs"
     ],
-    "6eec0024-3704-4d8e-9f12-2b1e21bf265c": [
-      "[2026-03-17T10:35:03Z] [queue] Deployment queued: rollhook-e2e-hello @ localhost:7700/rollhook-e2e-hello:nonexistent",
-      "[2026-03-17T10:35:03Z] [discover] hello-world in /workspace/rollhook/e2e/hello-world/compose.yml",
-      "[2026-03-17T10:35:03Z] [validate] OK",
-      "[2026-03-17T10:35:03Z] [pull] Pulling localhost:7700/rollhook-e2e-hello:nonexistent",
-      "[2026-03-17T10:35:04Z] [executor] ERROR: docker pull failed: Error response from daemon: manifest for localhost:7700/rollhook-e2e-hello:nonexistent not found: manifest unknown: manifest unknown",
-      "[DONE]"
+    "31e5f02e-538e-4314-a840-ba7db52bec15": [
+      "[2026-12-18T10:32:00Z] [queue] Deployment queued: collector @ ghcr.io/acme/collector:0.9.2",
+      "[2026-12-18T10:32:00Z] [discover] collector in /srv/rollhook/apps/metrics/compose.yml",
+      "[2026-12-18T10:32:00Z] [validate] OK",
+      "[2026-12-18T10:32:00Z] [pull] Pulling ghcr.io/acme/collector:0.9.2",
+      "[2026-12-18T10:32:09Z] [pull] Status: Downloaded newer image for ghcr.io/acme/collector:0.9.2",
+      "[2026-12-18T10:32:09Z] [rollout] Scaling collector: 1→2 (ghcr.io/acme/collector:0.9.2)",
+      "[2026-12-18T10:32:11Z] [rollout] Waiting for b410c924e6ec (1/1)",
+      "[2026-12-18T10:32:15Z] [rollout] b410c924e6ec healthy after 4.2s",
+      "[2026-12-18T10:32:15Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-18T10:32:18Z] [rollout] Draining old container a86e09ac4d26",
+      "[2026-12-18T10:32:21Z] [rollout] Service collector rolled out successfully",
+      "[2026-12-18T10:32:21Z] [executor] Deployment successful: collector"
     ],
-    "36a896b9-cb90-4921-ac1b-4141b5609db3": [
-      "[2026-03-17T10:35:02Z] [queue] Deployment queued: nonexistent-image @ localhost:7700/nonexistent-image:v1",
-      "[2026-03-17T10:35:02Z] [executor] ERROR: no running container found matching image: localhost:7700/nonexistent-image",
-      "[DONE]"
+    "0870c33e-ba43-484c-acf4-d3cb7018a678": [
+      "[2026-12-18T13:08:00Z] [queue] Deployment queued: web @ rollhook.example.com/web:71b0ce4",
+      "[2026-12-18T13:08:00Z] [discover] web in /srv/rollhook/apps/shop/compose.yml",
+      "[2026-12-18T13:08:00Z] [validate] OK",
+      "[2026-12-18T13:08:00Z] [image] rollhook.example.com/web:71b0ce4 is on this host",
+      "[2026-12-18T13:08:00Z] [rollout] Scaling web: 2→4 (rollhook.example.com/web:71b0ce4)",
+      "[2026-12-18T13:08:05Z] [rollout] Waiting for 0119513ee862 (1/2)",
+      "[2026-12-18T13:08:05Z] [rollout] Waiting for 8e7c824166a9 (2/2)",
+      "[2026-12-18T13:08:14Z] [rollout] 0119513ee862 healthy after 9.1s",
+      "[2026-12-18T13:08:14Z] [rollout] 8e7c824166a9 healthy after 9.0s",
+      "[2026-12-18T13:08:14Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-18T13:08:17Z] [rollout] Draining old container 0e45eadbab4a",
+      "[2026-12-18T13:08:17Z] [rollout] Draining old container d413fd628a35",
+      "[2026-12-18T13:08:21Z] [rollout] Service web rolled out successfully",
+      "[2026-12-18T13:08:21Z] [executor] Deployment successful: web"
     ],
-    "c55b36c0-c28d-40c9-be24-8f3ecffcb661": [
-      "[2026-03-17T10:35:02Z] [queue] Deployment queued: rollhook-e2e-hello @ localhost:7700/rollhook-e2e-hello:no-such-tag",
-      "[2026-03-17T10:35:02Z] [discover] hello-world in /workspace/rollhook/e2e/hello-world/compose.yml",
-      "[2026-03-17T10:35:02Z] [validate] OK",
-      "[2026-03-17T10:35:02Z] [pull] Pulling localhost:7700/rollhook-e2e-hello:no-such-tag",
-      "[2026-03-17T10:35:02Z] [executor] ERROR: docker pull failed: Error response from daemon: manifest for localhost:7700/rollhook-e2e-hello:no-such-tag not found: manifest unknown: manifest unknown",
-      "[DONE]"
+    "d67add29-bd05-4e45-a6a4-9d25333f34ac": [
+      "[2026-12-18T13:20:00Z] [queue] Deployment queued: my-api @ rollhook.example.com/my-api:c03fa1d",
+      "[2026-12-18T13:20:00Z] [discover] my-api in /srv/rollhook/apps/shop/compose.yml",
+      "[2026-12-18T13:20:00Z] [validate] OK",
+      "[2026-12-18T13:20:00Z] [image] rollhook.example.com/my-api:c03fa1d is on this host",
+      "[2026-12-18T13:20:00Z] [rollout] Scaling my-api: 1→2 (rollhook.example.com/my-api:c03fa1d)",
+      "[2026-12-18T13:20:03Z] [rollout] Waiting for c4b4dc64b60f (1/1)",
+      "[2026-12-18T13:20:09Z] [rollout] c4b4dc64b60f healthy after 6.0s",
+      "[2026-12-18T13:20:09Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-18T13:20:12Z] [rollout] Draining old container 5a5911b41ccf",
+      "[2026-12-18T13:20:15Z] [rollout] Service my-api rolled out successfully",
+      "[2026-12-18T13:20:15Z] [executor] Deployment successful: my-api"
     ],
-    "642dde5a-9b22-4660-a8b4-a81804d8550f": [
-      "[2026-03-17T10:34:52Z] [queue] Deployment queued: rollhook-e2e-hello @ localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:34:52Z] [discover] hello-world in /workspace/rollhook/e2e/hello-world/compose.yml",
-      "[2026-03-17T10:34:52Z] [validate] OK",
-      "[2026-03-17T10:34:52Z] [pull] Pulling localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:34:52Z] [pull] Status: Image is up to date for localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:34:52Z] [rollout] Scaling hello-world: 1→2 (IMAGE_TAG=localhost:7700/rollhook-e2e-hello:v1)",
-      "[2026-03-17T10:34:52Z] [rollout] Waiting for 23649bce5fb2 (1/1)",
-      "[2026-03-17T10:34:58Z] [rollout] 23649bce5fb2 healthy after 6.0s",
-      "[2026-03-17T10:34:58Z] [rollout] Draining old container 159397e7a471",
-      "[2026-03-17T10:35:02Z] [rollout] Service hello-world rolled out successfully",
-      "[2026-03-17T10:35:02Z] [executor] Deployment successful: rollhook-e2e-hello",
-      "[DONE]"
+    "e6e57b5f-0b17-4b1f-a1b7-3ee9744bc2f9": [
+      "[2026-12-19T07:32:00Z] [queue] Deployment queued: search @ rollhook.example.com/search:5e92a70",
+      "[2026-12-19T07:32:00Z] [discover] search in /srv/rollhook/apps/site/compose.yml",
+      "[2026-12-19T07:32:00Z] [validate] OK",
+      "[2026-12-19T07:32:00Z] [image] rollhook.example.com/search:5e92a70 is on this host",
+      "[2026-12-19T07:32:00Z] [rollout] Scaling search: 1→2 (rollhook.example.com/search:5e92a70)",
+      "[2026-12-19T07:32:10Z] [rollout] Waiting for 074a810bc9bd (1/1)",
+      "[2026-12-19T07:32:20Z] [rollout] Still waiting for 074a810bc9bd... (10s)",
+      "[2026-12-19T07:32:30Z] [rollout] Still waiting for 074a810bc9bd... (20s)",
+      "[2026-12-19T07:32:31Z] [rollout] 074a810bc9bd healthy after 21.7s",
+      "[2026-12-19T07:32:31Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-19T07:32:34Z] [rollout] Draining old container 929e275d5825",
+      "[2026-12-19T07:32:37Z] [rollout] Service search rolled out successfully",
+      "[2026-12-19T07:32:37Z] [executor] Deployment successful: search"
     ],
-    "f2c07854-1196-40d0-920e-c778a6bd861c": [
-      "[2026-03-17T10:34:41Z] [queue] Deployment queued: rollhook-e2e-hello @ localhost:7700/rollhook-e2e-hello:v3",
-      "[2026-03-17T10:34:41Z] [discover] hello-world in /workspace/rollhook/e2e/hello-world/compose.yml",
-      "[2026-03-17T10:34:41Z] [validate] OK",
-      "[2026-03-17T10:34:41Z] [pull] Pulling localhost:7700/rollhook-e2e-hello:v3",
-      "[2026-03-17T10:34:41Z] [pull] Status: Image is up to date for localhost:7700/rollhook-e2e-hello:v3",
-      "[2026-03-17T10:34:41Z] [rollout] Scaling hello-world: 1→2 (IMAGE_TAG=localhost:7700/rollhook-e2e-hello:v3)",
-      "[2026-03-17T10:34:42Z] [rollout] Waiting for 159397e7a471 (1/1)",
-      "[2026-03-17T10:34:48Z] [rollout] 159397e7a471 healthy after 6.0s",
-      "[2026-03-17T10:34:48Z] [rollout] Draining old container 1c0b55718ac2",
-      "[2026-03-17T10:34:51Z] [rollout] Service hello-world rolled out successfully",
-      "[2026-03-17T10:34:51Z] [executor] Deployment successful: rollhook-e2e-hello",
-      "[DONE]"
+    "e2ddc573-25ab-4b20-ab09-1a174b27d451": [
+      "[2026-12-19T08:32:00Z] [queue] Deployment queued: mailer @ rollhook.example.com/mailer:a4470de",
+      "[2026-12-19T08:32:00Z] [discover] mailer in /srv/rollhook/apps/shop/compose.yml",
+      "[2026-12-19T08:32:00Z] [validate] OK",
+      "[2026-12-19T08:32:00Z] [image] rollhook.example.com/mailer:a4470de is on this host",
+      "[2026-12-19T08:32:00Z] [rollout] Scaling mailer: 1→2 (rollhook.example.com/mailer:a4470de)",
+      "[2026-12-19T08:32:02Z] [rollout] Waiting for 34b02a5728e0 (1/1)",
+      "[2026-12-19T08:32:05Z] [rollout] 34b02a5728e0 healthy after 3.1s",
+      "[2026-12-19T08:32:05Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-19T08:32:08Z] [rollout] Draining old container 2448fe6a9942",
+      "[2026-12-19T08:32:10Z] [rollout] Service mailer rolled out successfully",
+      "[2026-12-19T08:32:10Z] [executor] Deployment successful: mailer"
     ],
-    "578c99a3-b97f-427c-b17e-eecea2564b64": [
-      "[2026-03-17T10:34:27Z] [queue] Deployment queued: rollhook-e2e-hello @ localhost:7700/rollhook-e2e-hello:no-such-tag",
-      "[2026-03-17T10:34:27Z] [discover] hello-world in /workspace/rollhook/e2e/hello-world/compose.yml",
-      "[2026-03-17T10:34:27Z] [validate] OK",
-      "[2026-03-17T10:34:27Z] [pull] Pulling localhost:7700/rollhook-e2e-hello:no-such-tag",
-      "[2026-03-17T10:34:27Z] [executor] ERROR: docker pull failed: Error response from daemon: manifest for localhost:7700/rollhook-e2e-hello:no-such-tag not found: manifest unknown: manifest unknown",
-      "[DONE]"
+    "8ac579ab-797b-47e2-abcb-c103dd088959": [
+      "[2026-12-19T11:32:00Z] [queue] Deployment queued: web @ rollhook.example.com/web:9d25e36",
+      "[2026-12-19T11:32:00Z] [discover] web in /srv/rollhook/apps/shop/compose.yml",
+      "[2026-12-19T11:32:00Z] [validate] OK",
+      "[2026-12-19T11:32:00Z] [image] rollhook.example.com/web:9d25e36 is on this host",
+      "[2026-12-19T11:32:00Z] [rollout] Scaling web: 2→4 (rollhook.example.com/web:9d25e36)",
+      "[2026-12-19T11:32:05Z] [rollout] Waiting for 622cc444465a (1/2)",
+      "[2026-12-19T11:32:05Z] [rollout] Waiting for 10fe06a02043 (2/2)",
+      "[2026-12-19T11:32:15Z] [rollout] Still waiting for 622cc444465a... (10s)",
+      "[2026-12-19T11:32:16Z] [rollout] 622cc444465a healthy after 11.6s",
+      "[2026-12-19T11:32:16Z] [rollout] 10fe06a02043 healthy after 11.4s",
+      "[2026-12-19T11:32:16Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-19T11:32:19Z] [rollout] Draining old container 0119513ee862",
+      "[2026-12-19T11:32:19Z] [rollout] Draining old container 8e7c824166a9",
+      "[2026-12-19T11:32:23Z] [rollout] Service web rolled out successfully",
+      "[2026-12-19T11:32:23Z] [executor] Deployment successful: web"
     ],
-    "12b9f5fd-0ce5-4c01-a6ac-affa9884e22e": [
-      "[2026-03-17T10:34:27Z] [queue] Deployment queued: rollhook-e2e-hello @ localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:34:27Z] [discover] hello-world in /workspace/rollhook/e2e/hello-world/compose.yml",
-      "[2026-03-17T10:34:27Z] [validate] OK",
-      "[2026-03-17T10:34:27Z] [pull] Pulling localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:34:28Z] [pull] Status: Image is up to date for localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:34:28Z] [rollout] Scaling hello-world: 1→2 (IMAGE_TAG=localhost:7700/rollhook-e2e-hello:v1)",
-      "[2026-03-17T10:34:28Z] [rollout] Waiting for 1c0b55718ac2 (1/1)",
-      "[2026-03-17T10:34:34Z] [rollout] 1c0b55718ac2 healthy after 6.0s",
-      "[2026-03-17T10:34:34Z] [rollout] Draining old container cc04968c3682",
-      "[2026-03-17T10:34:37Z] [rollout] Service hello-world rolled out successfully",
-      "[2026-03-17T10:34:37Z] [executor] Deployment successful: rollhook-e2e-hello",
-      "[DONE]"
+    "ef7731e1-b804-4aad-ae64-7c2f6e7ad090": [
+      "[2026-12-19T12:32:00Z] [queue] Deployment queued: charts @ ghcr.io/acme/charts:11.2.0",
+      "[2026-12-19T12:32:00Z] [discover] charts in /srv/rollhook/apps/metrics/compose.yml",
+      "[2026-12-19T12:32:00Z] [validate] OK",
+      "[2026-12-19T12:32:00Z] [pull] Pulling ghcr.io/acme/charts:11.2.0",
+      "[2026-12-19T12:32:14Z] [pull] Status: Downloaded newer image for ghcr.io/acme/charts:11.2.0",
+      "[2026-12-19T12:32:14Z] [rollout] Scaling charts: 1→2 (ghcr.io/acme/charts:11.2.0)",
+      "[2026-12-19T12:32:16Z] [rollout] Waiting for fd3641635c0c (1/1)",
+      "[2026-12-19T12:32:25Z] [rollout] fd3641635c0c healthy after 9.9s",
+      "[2026-12-19T12:32:25Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-19T12:32:28Z] [rollout] Draining old container 4c3e9d4f8ffe",
+      "[2026-12-19T12:32:31Z] [rollout] Service charts rolled out successfully",
+      "[2026-12-19T12:32:31Z] [executor] Deployment successful: charts"
     ],
-    "dfef3ea0-cd4e-42f1-97fd-9b36b37a0704": [
-      "[2026-03-17T10:34:16Z] [queue] Deployment queued: rollhook-e2e-hello @ localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:34:16Z] [discover] hello-world in /workspace/rollhook/e2e/hello-world/compose.yml",
-      "[2026-03-17T10:34:16Z] [validate] OK",
-      "[2026-03-17T10:34:16Z] [pull] Pulling localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:34:17Z] [pull] Status: Image is up to date for localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:34:17Z] [rollout] Scaling hello-world: 1→2 (IMAGE_TAG=localhost:7700/rollhook-e2e-hello:v1)",
-      "[2026-03-17T10:34:17Z] [rollout] Waiting for cc04968c3682 (1/1)",
-      "[2026-03-17T10:34:23Z] [rollout] cc04968c3682 healthy after 6.0s",
-      "[2026-03-17T10:34:23Z] [rollout] Draining old container 6134e13b00b4",
-      "[2026-03-17T10:34:27Z] [rollout] Service hello-world rolled out successfully",
-      "[2026-03-17T10:34:27Z] [executor] Deployment successful: rollhook-e2e-hello",
-      "[DONE]"
+    "c8574fbe-e928-4e63-aca2-12479dc14572": [
+      "[2026-12-20T05:32:00Z] [queue] Deployment queued: worker @ rollhook.example.com/worker:8bc4f17",
+      "[2026-12-20T05:32:00Z] [discover] worker in /srv/rollhook/apps/shop/compose.yml",
+      "[2026-12-20T05:32:00Z] [validate] OK",
+      "[2026-12-20T05:32:00Z] [image] rollhook.example.com/worker:8bc4f17 is on this host",
+      "[2026-12-20T05:32:00Z] [rollout] Scaling worker: 1→2 (rollhook.example.com/worker:8bc4f17)",
+      "[2026-12-20T05:32:03Z] [rollout] Waiting for 1af15f6596f8 (1/1)",
+      "[2026-12-20T05:32:11Z] [rollout] 1af15f6596f8 healthy after 8.9s",
+      "[2026-12-20T05:32:11Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-20T05:32:14Z] [rollout] Draining old container 41347239d220",
+      "[2026-12-20T05:32:21Z] [rollout] Service worker rolled out successfully",
+      "[2026-12-20T05:32:21Z] [executor] Deployment successful: worker"
     ],
-    "aab97a80-a213-400e-bb98-53b3b15fb711": [
-      "[2026-03-17T10:34:03Z] [queue] Deployment queued: rollhook-e2e-hello @ localhost:7700/rollhook-e2e-hello:v2",
-      "[2026-03-17T10:34:03Z] [discover] hello-world in /workspace/rollhook/e2e/hello-world/compose.yml",
-      "[2026-03-17T10:34:03Z] [validate] OK",
-      "[2026-03-17T10:34:03Z] [pull] Pulling localhost:7700/rollhook-e2e-hello:v2",
-      "[2026-03-17T10:34:03Z] [pull] Status: Image is up to date for localhost:7700/rollhook-e2e-hello:v2",
-      "[2026-03-17T10:34:03Z] [rollout] Scaling hello-world: 1→2 (IMAGE_TAG=localhost:7700/rollhook-e2e-hello:v2)",
-      "[2026-03-17T10:34:04Z] [rollout] Waiting for 6134e13b00b4 (1/1)",
-      "[2026-03-17T10:34:10Z] [rollout] 6134e13b00b4 healthy after 6.0s",
-      "[2026-03-17T10:34:10Z] [rollout] Draining old container e378f30ee38a",
-      "[2026-03-17T10:34:13Z] [rollout] Service hello-world rolled out successfully",
-      "[2026-03-17T10:34:13Z] [executor] Deployment successful: rollhook-e2e-hello",
-      "[DONE]"
+    "ec75d5d4-4192-480b-a3ee-6708bdb21d53": [
+      "[2026-12-20T06:32:00Z] [queue] Deployment queued: docs @ ghcr.io/acme/docs:b10c7e8",
+      "[2026-12-20T06:32:00Z] [discover] docs in /srv/rollhook/apps/site/compose.yml",
+      "[2026-12-20T06:32:00Z] [validate] OK",
+      "[2026-12-20T06:32:00Z] [pull] Pulling ghcr.io/acme/docs:b10c7e8",
+      "[2026-12-20T06:32:00Z] [pull] Transient failure, retrying in 2s: Error response from daemon: Get \"https://ghcr.io/v2/\": net/http: TLS handshake timeout",
+      "[2026-12-20T06:32:06Z] [executor] ERROR: docker pull failed: Error response from daemon: manifest for ghcr.io/acme/docs:b10c7e8 not found: manifest unknown",
+      "[2026-12-20T06:32:06Z] [executor] FAILED (pull_failed): Check that the image and tag exist in the registry and that the Docker host is logged in to it (docker login)."
     ],
-    "bfaef805-efcd-4dd1-8515-ac0a850862b6": [
-      "[2026-03-17T10:33:53Z] [queue] Deployment queued: rollhook-e2e-hello @ localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:33:53Z] [discover] hello-world in /workspace/rollhook/e2e/hello-world/compose.yml",
-      "[2026-03-17T10:33:53Z] [validate] OK",
-      "[2026-03-17T10:33:53Z] [pull] Pulling localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:33:53Z] [pull] Status: Image is up to date for localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:33:53Z] [rollout] Scaling hello-world: 1→2 (IMAGE_TAG=localhost:7700/rollhook-e2e-hello:v1)",
-      "[2026-03-17T10:33:53Z] [rollout] Waiting for e378f30ee38a (1/1)",
-      "[2026-03-17T10:33:59Z] [rollout] e378f30ee38a healthy after 6.0s",
-      "[2026-03-17T10:33:59Z] [rollout] Draining old container daffed1e7c4a",
-      "[2026-03-17T10:34:03Z] [rollout] Service hello-world rolled out successfully",
-      "[2026-03-17T10:34:03Z] [executor] Deployment successful: rollhook-e2e-hello",
-      "[DONE]"
+    "9606bbc3-14b2-4d0c-ad37-4642e06daa0b": [
+      "[2026-12-20T06:44:00Z] [queue] Deployment queued: docs @ rollhook.example.com/docs:b10c7e8",
+      "[2026-12-20T06:44:00Z] [discover] docs in /srv/rollhook/apps/site/compose.yml",
+      "[2026-12-20T06:44:00Z] [validate] OK",
+      "[2026-12-20T06:44:00Z] [image] rollhook.example.com/docs:b10c7e8 is on this host",
+      "[2026-12-20T06:44:00Z] [rollout] Scaling docs: 1→2 (rollhook.example.com/docs:b10c7e8)",
+      "[2026-12-20T06:44:02Z] [rollout] Waiting for cb5885989ab4 (1/1)",
+      "[2026-12-20T06:44:04Z] [rollout] cb5885989ab4 healthy after 2.3s",
+      "[2026-12-20T06:44:04Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-20T06:44:07Z] [rollout] Draining old container 8e29c8dc2a40",
+      "[2026-12-20T06:44:09Z] [rollout] Service docs rolled out successfully",
+      "[2026-12-20T06:44:09Z] [executor] Deployment successful: docs"
     ],
-    "ea5b93d5-dfcd-459e-a033-8ac0d0eb4814": [
-      "[2026-03-17T10:33:41Z] [queue] Deployment queued: rollhook-e2e-hello @ localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:33:41Z] [discover] hello-world in /workspace/rollhook/e2e/hello-world/compose.yml",
-      "[2026-03-17T10:33:41Z] [validate] OK",
-      "[2026-03-17T10:33:41Z] [pull] Pulling localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:33:42Z] [pull] Status: Image is up to date for localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:33:42Z] [rollout] Scaling hello-world: 1→2 (IMAGE_TAG=localhost:7700/rollhook-e2e-hello:v1)",
-      "[2026-03-17T10:33:42Z] [rollout] Waiting for daffed1e7c4a (1/1)",
-      "[2026-03-17T10:33:48Z] [rollout] daffed1e7c4a healthy after 6.0s",
-      "[2026-03-17T10:33:48Z] [rollout] Draining old container f10c7e7fd1d9",
-      "[2026-03-17T10:33:51Z] [rollout] Service hello-world rolled out successfully",
-      "[2026-03-17T10:33:51Z] [executor] Deployment successful: rollhook-e2e-hello",
-      "[DONE]"
+    "547c5426-05e9-4bc2-a0fa-ff0025d8229c": [
+      "[2026-12-20T09:32:00Z] [queue] Deployment queued: my-api @ rollhook.example.com/my-api:f6627ab",
+      "[2026-12-20T09:32:00Z] [discover] my-api in /srv/rollhook/apps/shop/compose.yml",
+      "[2026-12-20T09:32:00Z] [validate] OK",
+      "[2026-12-20T09:32:00Z] [image] rollhook.example.com/my-api:f6627ab is on this host",
+      "[2026-12-20T09:32:00Z] [rollout] Scaling my-api: 1→2 (rollhook.example.com/my-api:f6627ab)",
+      "[2026-12-20T09:32:03Z] [rollout] Waiting for 9328c788460f (1/1)",
+      "[2026-12-20T09:32:08Z] [rollout] 9328c788460f healthy after 5.2s",
+      "[2026-12-20T09:32:08Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-20T09:32:11Z] [rollout] Draining old container c4b4dc64b60f",
+      "[2026-12-20T09:32:14Z] [rollout] Service my-api rolled out successfully",
+      "[2026-12-20T09:32:14Z] [executor] Deployment successful: my-api"
     ],
-    "26fddeb3-c53a-497c-be82-7d2c2fbeb470": [
-      "[2026-03-17T10:33:20Z] [queue] Deployment queued: rollhook-e2e-hello @ localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:33:20Z] [discover] hello-world in /workspace/rollhook/e2e/hello-world/compose.yml",
-      "[2026-03-17T10:33:20Z] [validate] OK",
-      "[2026-03-17T10:33:20Z] [pull] Pulling localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:33:20Z] [pull] Status: Image is up to date for localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:33:20Z] [rollout] Scaling hello-world: 1→2 (IMAGE_TAG=localhost:7700/rollhook-e2e-hello:v1)",
-      "[2026-03-17T10:33:21Z] [rollout] Waiting for f2b8001758a4 (1/1)",
-      "[2026-03-17T10:33:27Z] [rollout] f2b8001758a4 healthy after 6.0s",
-      "[2026-03-17T10:33:27Z] [rollout] Draining old container 4bf6d6ac69ec",
-      "[2026-03-17T10:33:30Z] [rollout] Service hello-world rolled out successfully",
-      "[2026-03-17T10:33:30Z] [executor] Deployment successful: rollhook-e2e-hello",
-      "[DONE]"
+    "042334af-4dc5-4da5-ad47-78d5344515e5": [
+      "[2026-12-20T10:32:00Z] [queue] Deployment queued: mailer @ rollhook.example.com/mailer:d92b3c1",
+      "[2026-12-20T10:32:00Z] [discover] mailer in /srv/rollhook/apps/shop/compose.yml",
+      "[2026-12-20T10:32:00Z] [validate] OK",
+      "[2026-12-20T10:32:00Z] [image] rollhook.example.com/mailer:d92b3c1 is on this host",
+      "[2026-12-20T10:32:00Z] [rollout] Scaling mailer: 1→2 (rollhook.example.com/mailer:d92b3c1)",
+      "[2026-12-20T10:32:02Z] [rollout] Waiting for fd425117243e (1/1)",
+      "[2026-12-20T10:32:06Z] [rollout] fd425117243e healthy after 4.9s",
+      "[2026-12-20T10:32:06Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-20T10:32:09Z] [rollout] Draining old container 34b02a5728e0",
+      "[2026-12-20T10:32:11Z] [rollout] Service mailer rolled out successfully",
+      "[2026-12-20T10:32:11Z] [executor] Deployment successful: mailer"
     ],
-    "e71de93c-057c-4e60-9604-e6fcaa064108": [
-      "[2026-03-17T10:33:20Z] [queue] Deployment queued: rollhook-e2e-hello @ localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:33:30Z] [discover] hello-world in /workspace/rollhook/e2e/hello-world/compose.yml",
-      "[2026-03-17T10:33:30Z] [validate] OK",
-      "[2026-03-17T10:33:30Z] [pull] Pulling localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:33:30Z] [pull] Status: Image is up to date for localhost:7700/rollhook-e2e-hello:v1",
-      "[2026-03-17T10:33:31Z] [rollout] Scaling hello-world: 1→2 (IMAGE_TAG=localhost:7700/rollhook-e2e-hello:v1)",
-      "[2026-03-17T10:33:31Z] [rollout] Waiting for f10c7e7fd1d9 (1/1)",
-      "[2026-03-17T10:33:37Z] [rollout] f10c7e7fd1d9 healthy after 6.0s",
-      "[2026-03-17T10:33:37Z] [rollout] Draining old container f2b8001758a4",
-      "[2026-03-17T10:33:40Z] [rollout] Service hello-world rolled out successfully",
-      "[2026-03-17T10:33:40Z] [executor] Deployment successful: rollhook-e2e-hello",
-      "[DONE]"
+    "1091710c-92f6-4402-a21d-0ab637707b3a": [
+      "[2026-12-20T10:50:00Z] [queue] Rollback queued: mailer @ rollhook.example.com/mailer:a4470de",
+      "[2026-12-20T10:50:00Z] [discover] mailer in /srv/rollhook/apps/shop/compose.yml",
+      "[2026-12-20T10:50:00Z] [validate] OK",
+      "[2026-12-20T10:50:00Z] [pull] rollhook.example.com/mailer:a4470de is already on the host, not pulling",
+      "[2026-12-20T10:50:00Z] [rollout] Scaling mailer: 1→2 (rollhook.example.com/mailer:a4470de)",
+      "[2026-12-20T10:50:01Z] [rollout] Waiting for b659e921050b (1/1)",
+      "[2026-12-20T10:50:04Z] [rollout] b659e921050b healthy after 3.3s",
+      "[2026-12-20T10:50:04Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-20T10:50:07Z] [rollout] Draining old container fd425117243e",
+      "[2026-12-20T10:50:08Z] [rollout] Service mailer rolled out successfully",
+      "[2026-12-20T10:50:08Z] [executor] Deployment successful: mailer"
     ],
-    "43f1a3bf-1bc7-4e46-a59f-701caf0489b7": [
-      "[2026-03-17T10:32:37Z] [queue] Deployment queued: rollhook-e2e-hello @ localhost:7700/rollhook-e2e-hello:v-unhealthy",
-      "[2026-03-17T10:32:37Z] [discover] hello-world in /workspace/rollhook/e2e/hello-world/compose.yml",
-      "[2026-03-17T10:32:37Z] [validate] OK",
-      "[2026-03-17T10:32:37Z] [pull] Pulling localhost:7700/rollhook-e2e-hello:v-unhealthy",
-      "[2026-03-17T10:32:38Z] [pull] Status: Image is up to date for localhost:7700/rollhook-e2e-hello:v-unhealthy",
-      "[2026-03-17T10:32:38Z] [rollout] Scaling hello-world: 1→2 (IMAGE_TAG=localhost:7700/rollhook-e2e-hello:v-unhealthy)",
-      "[2026-03-17T10:32:38Z] [rollout] Waiting for d8e2e416fc46 (1/1)",
-      "[2026-03-17T10:32:49Z] [rollout] Still waiting for d8e2e416fc46... (10s)",
-      "[2026-03-17T10:32:59Z] [rollout] Still waiting for d8e2e416fc46... (20s)",
-      "[2026-03-17T10:33:09Z] [rollout] Still waiting for d8e2e416fc46... (30s)",
-      "[2026-03-17T10:33:10Z] [rollout] Rollback triggered: container d8e2e416fc46 became unhealthy",
-      "[2026-03-17T10:33:10Z] [rollout] Rollback: stopping new container d8e2e416fc46",
-      "[2026-03-17T10:33:20Z] [executor] ERROR: rolling deploy failed: container d8e2e416fc46 became unhealthy",
-      "[DONE]"
+    "af0e0d84-68bd-4e17-ac71-25b0d3dad096": [
+      "[2026-12-20T12:32:00Z] [queue] Deployment queued: web @ rollhook.example.com/web:40f7a9b",
+      "[2026-12-20T12:32:00Z] [discover] web in /srv/rollhook/apps/shop/compose.yml",
+      "[2026-12-20T12:32:00Z] [validate] OK",
+      "[2026-12-20T12:32:00Z] [image] rollhook.example.com/web:40f7a9b is on this host",
+      "[2026-12-20T12:32:00Z] [rollout] Scaling web: 2→4 (rollhook.example.com/web:40f7a9b)",
+      "[2026-12-20T12:32:05Z] [rollout] Waiting for 5852d88f1b2f (1/2)",
+      "[2026-12-20T12:32:05Z] [rollout] Waiting for 4564ee68de9d (2/2)",
+      "[2026-12-20T12:32:15Z] [rollout] 5852d88f1b2f healthy after 10.3s",
+      "[2026-12-20T12:32:15Z] [rollout] 4564ee68de9d healthy after 10.4s",
+      "[2026-12-20T12:32:15Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-20T12:32:18Z] [rollout] Draining old container 622cc444465a",
+      "[2026-12-20T12:32:18Z] [rollout] Draining old container 10fe06a02043",
+      "[2026-12-20T12:32:22Z] [rollout] Service web rolled out successfully",
+      "[2026-12-20T12:32:22Z] [executor] Deployment successful: web"
     ],
-    "9a37b8f5-771b-444e-a0be-84285ca6026f": [
-      "[2026-03-17T10:31:26Z] [queue] Deployment queued: rollhook-validate-nohc @ rollhook-validate-nohc:v1",
-      "[2026-03-17T10:31:26Z] [discover] web in /workspace/rollhook/e2e/fixtures/validate/no-healthcheck.yml",
-      "[2026-03-17T10:31:26Z] [validate] FAILED",
-      "[2026-03-17T10:31:26Z] [executor] ERROR: service must define healthcheck — required for zero-downtime rolling deploys",
-      "[DONE]"
+    "1ba509a7-4afb-43d9-a707-ccb31c3465f6": [
+      "[2026-12-20T16:32:00Z] [queue] Deployment queued: search @ rollhook.example.com/search:6ad01f4",
+      "[2026-12-20T16:32:00Z] [discover] search in /srv/rollhook/apps/site/compose.yml",
+      "[2026-12-20T16:32:00Z] [validate] OK",
+      "[2026-12-20T16:32:00Z] [image] rollhook.example.com/search:6ad01f4 is on this host",
+      "[2026-12-20T16:32:00Z] [rollout] Scaling search: 1→2 (rollhook.example.com/search:6ad01f4)",
+      "[2026-12-20T16:32:09Z] [rollout] Waiting for 54d6d0759fc6 (1/1)",
+      "[2026-12-20T16:32:19Z] [rollout] Still waiting for 54d6d0759fc6... (10s)",
+      "[2026-12-20T16:32:29Z] [rollout] Still waiting for 54d6d0759fc6... (20s)",
+      "[2026-12-20T16:32:33Z] [rollout] 54d6d0759fc6 healthy after 24.4s",
+      "[2026-12-20T16:32:33Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-20T16:32:36Z] [rollout] Draining old container 074a810bc9bd",
+      "[2026-12-20T16:32:40Z] [rollout] Service search rolled out successfully",
+      "[2026-12-20T16:32:40Z] [executor] Deployment successful: search"
     ],
-    "b4d0bb44-8e1b-4d82-a957-2f49f1b5639c": [
-      "[2026-03-17T10:31:26Z] [queue] Deployment queued: rollhook-validate-noimgtag @ rollhook-validate-noimgtag:v1",
-      "[2026-03-17T10:31:26Z] [discover] web in /workspace/rollhook/e2e/fixtures/validate/hardcoded-image.yml",
-      "[2026-03-17T10:31:26Z] [validate] FAILED",
-      "[2026-03-17T10:31:26Z] [executor] ERROR: no service in /workspace/rollhook/e2e/fixtures/validate/hardcoded-image.yml carries a rollhook label or references IMAGE_TAG, so RollHook has nothing to deploy",
-      "[DONE]"
+    "ebc74ad6-77de-4c4f-a81d-3b5cf11e86f6": [
+      "[2026-12-20T18:32:00Z] [queue] Deployment queued: worker @ rollhook.example.com/worker:2b7e9d0",
+      "[2026-12-20T18:32:00Z] [discover] worker in /srv/rollhook/apps/shop/compose.yml",
+      "[2026-12-20T18:32:00Z] [validate] OK",
+      "[2026-12-20T18:32:00Z] [image] rollhook.example.com/worker:2b7e9d0 is on this host",
+      "[2026-12-20T18:32:00Z] [rollout] Scaling worker: 1→2 (rollhook.example.com/worker:2b7e9d0)",
+      "[2026-12-20T18:32:03Z] [rollout] Waiting for 2b2d9d7f551c (1/1)",
+      "[2026-12-20T18:32:10Z] [rollout] 2b2d9d7f551c healthy after 7.0s",
+      "[2026-12-20T18:32:10Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-20T18:32:13Z] [rollout] Draining old container 1af15f6596f8",
+      "[2026-12-20T18:32:20Z] [rollout] Service worker rolled out successfully",
+      "[2026-12-20T18:32:20Z] [executor] Deployment successful: worker"
     ],
-    "08f62132-c3ff-4727-b49e-8d1cc9d9401a": [
-      "[2026-03-17T10:31:25Z] [queue] Deployment queued: rollhook-validate-noservice @ rollhook-validate-noservice:v1",
-      "[2026-03-17T10:31:25Z] [discover] nonexistent-service in /workspace/rollhook/e2e/fixtures/validate/no-service.yml",
-      "[2026-03-17T10:31:25Z] [validate] FAILED",
-      "[2026-03-17T10:31:25Z] [executor] ERROR: service \"nonexistent-service\" not found in /workspace/rollhook/e2e/fixtures/validate/no-service.yml",
-      "[DONE]"
+    "81c336ab-25c4-42d0-a031-9dd36bb75509": [
+      "[2026-12-21T07:32:00Z] [queue] Deployment queued: my-api @ rollhook.example.com/my-api:3c9e84f",
+      "[2026-12-21T07:32:00Z] [discover] my-api in /srv/rollhook/apps/shop/compose.yml",
+      "[2026-12-21T07:32:00Z] [validate] OK",
+      "[2026-12-21T07:32:00Z] [image] rollhook.example.com/my-api:3c9e84f is on this host",
+      "[2026-12-21T07:32:00Z] [rollout] Scaling my-api: 1→2 (rollhook.example.com/my-api:3c9e84f)",
+      "[2026-12-21T07:32:03Z] [rollout] Waiting for 96c908b84020 (1/1)",
+      "[2026-12-21T07:32:09Z] [rollout] 96c908b84020 healthy after 6.7s",
+      "[2026-12-21T07:32:09Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-21T07:32:12Z] [rollout] Draining old container 9328c788460f",
+      "[2026-12-21T07:32:15Z] [rollout] Service my-api rolled out successfully",
+      "[2026-12-21T07:32:15Z] [executor] Deployment successful: my-api"
     ],
-    "e9e4dbd2-67cb-43f1-ac8e-ef48135607ad": [
-      "[2026-03-17T10:31:25Z] [queue] Deployment queued: rollhook-validate-badyaml @ rollhook-validate-badyaml:v1",
-      "[2026-03-17T10:31:25Z] [discover] web in /workspace/rollhook/e2e/fixtures/validate/invalid.yml",
-      "[2026-03-17T10:31:25Z] [validate] FAILED",
-      "[2026-03-17T10:31:25Z] [executor] ERROR: compose file invalid: yaml: while parsing a flow mapping at <unknown position>: <unknown position>: did not find expected ',' or '}'",
-      "[DONE]"
+    "08411f71-b0b6-42ec-a678-1f80620e4f1c": [
+      "[2026-12-21T09:02:00Z] [queue] Deployment queued: docs @ rollhook.example.com/docs:fe03b52",
+      "[2026-12-21T09:02:00Z] [discover] docs in /srv/rollhook/apps/site/compose.yml",
+      "[2026-12-21T09:02:00Z] [validate] OK",
+      "[2026-12-21T09:02:00Z] [image] rollhook.example.com/docs:fe03b52 is on this host",
+      "[2026-12-21T09:02:00Z] [rollout] Scaling docs: 1→2 (rollhook.example.com/docs:fe03b52)",
+      "[2026-12-21T09:02:02Z] [rollout] Waiting for 10719181da7c (1/1)",
+      "[2026-12-21T09:02:04Z] [rollout] 10719181da7c healthy after 2.9s",
+      "[2026-12-21T09:02:04Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-21T09:02:07Z] [rollout] Draining old container cb5885989ab4",
+      "[2026-12-21T09:02:09Z] [rollout] Service docs rolled out successfully",
+      "[2026-12-21T09:02:09Z] [executor] Deployment successful: docs"
     ],
-    "36e27470-9656-4c77-8400-059bdf0c040a": [
-      "[2026-03-17T10:31:25Z] [queue] Deployment queued: rollhook-validate-ports @ rollhook-validate-ports:v1",
-      "[2026-03-17T10:31:25Z] [discover] web in /workspace/rollhook/e2e/fixtures/validate/ports.yml",
-      "[2026-03-17T10:31:25Z] [validate] FAILED",
-      "[2026-03-17T10:31:25Z] [executor] ERROR: service must not expose ports — port bindings prevent a second instance from starting",
-      "[DONE]"
+    "22ccb047-7f6e-47ee-a711-77c8a84f5b27": [
+      "[2026-12-21T10:32:00Z] [queue] Deployment queued: web @ rollhook.example.com/web:1a6d38c",
+      "[2026-12-21T10:32:00Z] [discover] web in /srv/rollhook/apps/shop/compose.yml",
+      "[2026-12-21T10:32:00Z] [validate] OK",
+      "[2026-12-21T10:32:00Z] [image] rollhook.example.com/web:1a6d38c is on this host",
+      "[2026-12-21T10:32:00Z] [rollout] Scaling web: 2→4 (rollhook.example.com/web:1a6d38c)",
+      "[2026-12-21T10:32:05Z] [rollout] Waiting for 54604561cc48 (1/2)",
+      "[2026-12-21T10:32:05Z] [rollout] Waiting for a3e242b7b58b (2/2)",
+      "[2026-12-21T10:32:15Z] [rollout] Still waiting for 54604561cc48... (10s)",
+      "[2026-12-21T10:32:17Z] [rollout] 54604561cc48 healthy after 12.5s",
+      "[2026-12-21T10:32:17Z] [rollout] a3e242b7b58b healthy after 12.9s",
+      "[2026-12-21T10:32:17Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-21T10:32:20Z] [rollout] Draining old container 5852d88f1b2f",
+      "[2026-12-21T10:32:20Z] [rollout] Draining old container 4564ee68de9d",
+      "[2026-12-21T10:32:24Z] [rollout] Service web rolled out successfully",
+      "[2026-12-21T10:32:24Z] [executor] Deployment successful: web"
     ],
-    "de442506-a6c8-4d00-97e0-3e819fcf5cb5": [
-      "[2026-03-17T10:31:25Z] [queue] Deployment queued: rollhook-validate-cname @ rollhook-validate-cname:v1",
-      "[2026-03-17T10:31:25Z] [discover] web in /workspace/rollhook/e2e/fixtures/validate/container-name.yml",
-      "[2026-03-17T10:31:25Z] [validate] FAILED",
-      "[2026-03-17T10:31:25Z] [executor] ERROR: service must not set container_name — a fixed name blocks rollout scale-up",
-      "[DONE]"
+    "c588dda2-fa3f-4e73-a495-1c3b0123b172": [
+      "[2026-12-21T11:32:00Z] [queue] Deployment queued: mailer @ rollhook.example.com/mailer:7710acd",
+      "[2026-12-21T11:32:00Z] [discover] mailer in /srv/rollhook/apps/shop/compose.yml",
+      "[2026-12-21T11:32:00Z] [validate] OK",
+      "[2026-12-21T11:32:00Z] [image] rollhook.example.com/mailer:7710acd is on this host",
+      "[2026-12-21T11:32:00Z] [rollout] Scaling mailer: 1→2 (rollhook.example.com/mailer:7710acd)",
+      "[2026-12-21T11:32:02Z] [rollout] Waiting for 6ac0722c9d3e (1/1)",
+      "[2026-12-21T11:32:06Z] [rollout] 6ac0722c9d3e healthy after 4.0s",
+      "[2026-12-21T11:32:06Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-21T11:32:09Z] [rollout] Draining old container b659e921050b",
+      "[2026-12-21T11:32:11Z] [rollout] Service mailer rolled out successfully",
+      "[2026-12-21T11:32:11Z] [executor] Deployment successful: mailer"
     ],
-    "c9343a03-64e6-4f70-9896-c0182531f950": [
-      "[2026-03-17T10:31:25Z] [queue] Deployment queued: rollhook-validate-notfound @ rollhook-validate-notfound:v1",
-      "[2026-03-17T10:31:25Z] [discover] web in /nonexistent/rollhook-test/compose.yml",
-      "[2026-03-17T10:31:25Z] [validate] FAILED",
-      "[2026-03-17T10:31:25Z] [executor] ERROR: compose file not found: /nonexistent/rollhook-test/compose.yml",
-      "[DONE]"
+    "ce8da18d-eb6f-4eb1-a99a-e4159ffa53b6": [
+      "[2026-12-21T12:57:00Z] [queue] Deployment queued: my-api @ rollhook.example.com/my-api:d5b17e6",
+      "[2026-12-21T12:57:00Z] [discover] my-api in /srv/rollhook/apps/shop/compose.yml",
+      "[2026-12-21T12:57:00Z] [validate] OK",
+      "[2026-12-21T12:57:00Z] [image] rollhook.example.com/my-api:d5b17e6 is on this host",
+      "[2026-12-21T12:57:00Z] [rollout] Scaling my-api: 1→2 (rollhook.example.com/my-api:d5b17e6)",
+      "[2026-12-21T12:57:03Z] [rollout] Waiting for a7208ac5e728 (1/1)",
+      "[2026-12-21T12:57:08Z] [rollout] a7208ac5e728 healthy after 5.2s",
+      "[2026-12-21T12:57:08Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-21T12:57:11Z] [rollout] Draining old container 96c908b84020",
+      "[2026-12-21T12:57:14Z] [rollout] Service my-api rolled out successfully",
+      "[2026-12-21T12:57:14Z] [executor] Deployment successful: my-api"
     ],
-    "71406058-1ad7-47b5-817d-b635178e0ae6": [
-      "[2026-03-17T10:31:23Z] [queue] Deployment queued: rollhook-e2e-hello @ localhost:7700/rollhook-e2e-hello:does-not-exist",
-      "[2026-03-17T10:31:23Z] [discover] hello-world in /workspace/rollhook/e2e/hello-world/compose.yml",
-      "[2026-03-17T10:31:23Z] [validate] OK",
-      "[2026-03-17T10:31:23Z] [pull] Pulling localhost:7700/rollhook-e2e-hello:does-not-exist",
-      "[2026-03-17T10:31:23Z] [executor] ERROR: docker pull failed: Error response from daemon: manifest for localhost:7700/rollhook-e2e-hello:does-not-exist not found: manifest unknown: manifest unknown",
-      "[DONE]"
+    "10b8fc67-2c55-4a9a-a280-227831356a18": [
+      "[2026-12-21T13:54:00Z] [queue] Deployment queued: worker @ rollhook.example.com/worker:4c1d22e",
+      "[2026-12-21T13:54:00Z] [discover] worker in /srv/rollhook/apps/shop/compose.yml",
+      "[2026-12-21T13:54:00Z] [validate] OK",
+      "[2026-12-21T13:54:00Z] [image] rollhook.example.com/worker:4c1d22e is on this host",
+      "[2026-12-21T13:54:00Z] [rollout] Scaling worker: 1→2 (rollhook.example.com/worker:4c1d22e)",
+      "[2026-12-21T13:54:03Z] [rollout] Waiting for 41a725c5d4e5 (1/1)",
+      "[2026-12-21T13:54:13Z] [rollout] Still waiting for 41a725c5d4e5... (10s)",
+      "[2026-12-21T13:54:23Z] [rollout] Still waiting for 41a725c5d4e5... (20s)",
+      "[2026-12-21T13:54:27Z] [rollout] Rollback triggered: rolling deploy failed: container 41a725c5d4e5 became unhealthy",
+      "[2026-12-21T13:54:27Z] [rollout] Rollback: stopping new container 41a725c5d4e5",
+      "[2026-12-21T13:54:30Z] [executor] ERROR: rolling deploy failed: container 41a725c5d4e5 became unhealthy",
+      "[2026-12-21T13:54:30Z] [executor] FAILED (unhealthy): The new container started but its healthcheck failed: read its own output with rollhook logs 10b8fc67-2c55-4a9a-a280-227831356a18 --container (a deploy token cannot: use a read or operate token) and fix the app or its healthcheck."
+    ],
+    "0c53a582-cc5f-4495-ae53-6df2c10c38ff": [
+      "[2026-12-21T14:20:00Z] [queue] Deployment queued: docs @ rollhook.example.com/docs:90a4d1c",
+      "[2026-12-21T14:20:00Z] [discover] docs in /srv/rollhook/apps/site/compose.yml",
+      "[2026-12-21T14:20:00Z] [validate] OK",
+      "[2026-12-21T14:20:00Z] [image] rollhook.example.com/docs:90a4d1c is on this host",
+      "[2026-12-21T14:20:00Z] [rollout] Scaling docs: 1→2 (rollhook.example.com/docs:90a4d1c)",
+      "[2026-12-21T14:20:02Z] [rollout] Waiting for 63ec10eba232 (1/1)",
+      "[2026-12-21T14:20:04Z] [rollout] 63ec10eba232 healthy after 2.6s",
+      "[2026-12-21T14:20:04Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-21T14:20:07Z] [rollout] Draining old container 10719181da7c",
+      "[2026-12-21T14:20:09Z] [rollout] Service docs rolled out successfully",
+      "[2026-12-21T14:20:09Z] [executor] Deployment successful: docs"
+    ],
+    "58875476-8cf0-454e-a809-124d40decd5a": [
+      "[2026-12-21T14:31:51Z] [queue] Deployment queued: web @ rollhook.example.com/web:e81c5f2",
+      "[2026-12-21T14:31:52Z] [discover] web in /srv/rollhook/apps/shop/compose.yml",
+      "[2026-12-21T14:31:52Z] [validate] OK",
+      "[2026-12-21T14:31:52Z] [image] rollhook.example.com/web:e81c5f2 is on this host",
+      "[2026-12-21T14:31:52Z] [rollout] Scaling web: 2→4 (rollhook.example.com/web:e81c5f2)",
+      "[2026-12-21T14:31:57Z] [rollout] Waiting for 7b991053eb07 (1/2)",
+      "[2026-12-21T14:31:57Z] [rollout] Waiting for ae8b3b73029c (2/2)",
+      "[2026-12-21T14:32:07Z] [rollout] Still waiting for 7b991053eb07... (10s)",
+      "[2026-12-21T14:32:09Z] [rollout] 7b991053eb07 healthy after 12.3s",
+      "[2026-12-21T14:32:09Z] [rollout] ae8b3b73029c healthy after 12.1s",
+      "[2026-12-21T14:32:09Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-21T14:32:12Z] [rollout] Draining old container 54604561cc48",
+      "[2026-12-21T14:32:12Z] [rollout] Draining old container a3e242b7b58b",
+      "[2026-12-21T14:32:16Z] [rollout] Service web rolled out successfully",
+      "[2026-12-21T14:32:16Z] [executor] Deployment successful: web"
     ]
+  },
+  "container_logs": {
+    "10b8fc67-2c55-4a9a-a280-227831356a18": "=== container 41a725c5d4e5\nstate: running\nlast health check output: curl: (7) Failed to connect to localhost port 3000 after 0 ms: Could not connect to server\n--- output (last lines) ---\n> worker@2.14.0 start\n> bun run src/index.ts\n\nINFO  loading configuration\nINFO  connecting to redis://queue:6379\nERROR NOAUTH Authentication required: set REDIS_PASSWORD\nINFO  retrying in 5 s (attempt 1 of 5)\nERROR NOAUTH Authentication required: set REDIS_PASSWORD\nINFO  retrying in 5 s (attempt 2 of 5)\n=== saved 2026-12-21T13:54:30Z\n"
   }
 }

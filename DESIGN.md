@@ -16,7 +16,7 @@ the flags recorded in `.basalt/manifest.json`, so this region names no value. Si
 
 ## Direction
 
-One read-only screen for the person who just deployed or whose deploy failed: what runs, what was deployed, why it failed. Restraint over decoration: services above deploys, the log on a click, no chart, no shell, no controls that operate (the CLI does that).
+One read-only screen for the person who just deployed or whose deploy failed: is production fine, and if not, what to do. The answer is one sentence on top, a fault carries its reason and the next command, the deploy that runs is live with its steps. Restraint over decoration: no shell, no navigation, no controls that operate (the CLI does that), no axis chart; the one drawing is a lane of deploys per service, in the status tones. The plan of the screen is `docs/design/dashboard.md`.
 
 ## Series
 
