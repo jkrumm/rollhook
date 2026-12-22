@@ -159,8 +159,9 @@ export function headline(services: readonly Service[], faults: readonly Fault[])
     : `${up} of ${plural(deployed.length, 'service')} healthy`
   if (deployed.length === 0) return 'Nothing runs yet'
   const names = faults.map((f) => f.name).join(', ')
-  const waiting = services.length - deployed.length
-  if (faults.length === 0) return waiting ? `${serving}, ${waiting} not deployed yet` : serving
-  if (allUp) return `${serving}, the last deploy of ${names} failed`
-  return `${serving}, look at ${names}`
+  const count = services.length - deployed.length
+  const waiting = count > 0 ? `, ${count} not deployed yet` : ''
+  if (faults.length === 0) return `${serving}${waiting}`
+  if (allUp) return `${serving}, the last deploy of ${names} failed${waiting}`
+  return `${serving}, look at ${names}${waiting}`
 }

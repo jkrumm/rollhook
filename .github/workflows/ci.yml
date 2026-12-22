@@ -107,7 +107,7 @@ jobs:
       - run: make check-js
       - run: make check-fragment
 
-  # make check-go: build, then test, vet, golangci-lint and the OpenAPI drift check side by side, then deadcode.
+  # make check-go: build, then test, vet, golangci-lint, the OpenAPI drift check and the docs test side by side, then deadcode.
   go:
     needs: lanes
     if: ${{ !cancelled() && needs.lanes.result == 'success' && needs.lanes.outputs.go == 'true' }}
