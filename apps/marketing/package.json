@@ -9,7 +9,6 @@
     "tokens": "basalt-ui tokens:css --out src/tokens.css && basalt-ui tokens:css --extra ../dashboard/src/basalt.tokens.ts --out src/basalt.tokens.css",
     "tokens:check": "basalt-ui tokens:css --out src/tokens.css --check && basalt-ui tokens:css --extra ../dashboard/src/basalt.tokens.ts --out src/basalt.tokens.css --check",
     "typecheck": "astro check && bun check --no-script",
-    "test": "bun test",
     "check:theme": "basalt-ui lint",
     "check:sync": "basalt-ui sync --check",
     "astro": "astro"

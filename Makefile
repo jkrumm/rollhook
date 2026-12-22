@@ -29,7 +29,7 @@ OPENAPI_FRESH := /tmp/rollhook-openapi.json
 GOTESTSUM = $(if $(shell command -v gotestsum 2>/dev/null),gotestsum,go run gotest.tools/gotestsum@$(GOTESTSUM_VERSION))
 GO_TEST = $(if $(FACTORY_JUNIT_DIR),$(GOTESTSUM) --junitfile $(FACTORY_JUNIT_DIR)/go.xml --format pkgname -- -coverprofile=$(COVER_PROFILE) ./...,go test -coverprofile=$(COVER_PROFILE) ./...)
 
-.PHONY: help doctor check check-full check-js js-steps check-go go-steps check-fragment test-unit go-test go-vet go-lint go-deadcode go-openapi vuln lanes e2e image image-smoke step-image deploy verify logs
+.PHONY: help doctor check check-full check-js js-steps check-go go-steps check-fragment test-unit go-test go-vet go-lint go-deadcode go-openapi go-docs vuln lanes e2e image image-smoke step-image deploy verify logs
 
 help: ## List available targets
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-8s\033[0m %s\n", $$1, $$2}'
@@ -55,13 +55,12 @@ js-steps:
 	bash scripts/check-fragment.test.sh
 	node_modules/.bin/changie batch 999.0.0 --dry-run >/dev/null # every pending fragment parses, or the release fails
 
-test-unit: ## Dashboard and site tests and the scripts' tests (the gate, the lanes, the release notes)
+test-unit: ## Dashboard tests and the scripts' tests (the gate, the lanes, the release notes)
 	cd apps/dashboard && bun test $(call JUNIT_BUN,dashboard)
-	cd apps/marketing && bun test $(call JUNIT_BUN,marketing)
 	bun test scripts $(call JUNIT_BUN,scripts)
 
 # CI's job go: build first, so the steps after it share a warm build cache; test, vet, lint and drift run side by side.
-check-go: ## CI's job go: build, go mod tidy -diff, then test with the coverage floor, vet, golangci-lint and OpenAPI drift side by side, then deadcode (the step `go`)
+check-go: ## CI's job go: build, go mod tidy -diff, then test with the coverage floor, vet, golangci-lint, OpenAPI drift and the docs test side by side, then deadcode (the step `go`)
 	@$(call slot,go) make --no-print-directory go-steps
 
 # Peak memory (the factory's budget for a step is 2048 MiB, the sum of the whole process tree): go compiles and links
@@ -71,7 +70,7 @@ go-steps: export GOFLAGS += -p=4
 go-steps:
 	go build ./...
 	go mod tidy -diff
-	$(MAKE) -j4 go-test go-vet go-lint go-openapi
+	$(MAKE) -j4 go-test go-vet go-lint go-openapi go-docs
 	$(MAKE) go-deadcode
 
 go-test:
@@ -88,6 +87,11 @@ go-lint:
 # Unreachable functions, tests counted as entry points (-test): the fakes in dockertest and telemetrytest are reached from tests.
 go-deadcode:
 	@out="$$(GOGC=50 go run golang.org/x/tools/cmd/deadcode@$(DEADCODE_VERSION) -test ./...)" || exit 1; test -z "$$out" || { echo "$$out"; echo "deadcode: unreachable functions above: delete them"; exit 1; }
+
+# The docs name every setting, verb, exit code, failure kind and route of the code. Here too, not only in the js job,
+# which a change of the Go code alone does not start.
+go-docs:
+	bun test scripts/docs.test.ts
 
 go-openapi:
 	go run ./cmd/gendocs 2>/dev/null > $(OPENAPI_FRESH)

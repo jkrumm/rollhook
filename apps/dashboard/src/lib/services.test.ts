@@ -40,7 +40,7 @@ test('a service state maps to a verdict, a deploy that runs or failed speaks bef
   expect(serviceVerdict(service({ last_job: running, state: 'starting' })).label).toBe('Deploying')
 })
 
-test('what is not fine follows rollhook doctor', () => {
+test('what is not fine follows rollhook doctor, a service waiting for its first deploy is no fault', () => {
   expect(faultOf(service({}))).toBeUndefined()
   expect(faultOf(service({ state: 'starting' }))).toBeUndefined()
   expect(faultOf(service({ state: 'not_deployed' }))).toBeUndefined()
@@ -158,4 +158,10 @@ test('replicas read as a count, or as how many are ready', () => {
     ],
   })
   expect(replicasText(replicas)).toBe('1 of 2 ready')
+})
+
+test('the headline names the services that wait for their first deploy', () => {
+  const waiting = service({ service: 'new', state: 'not_deployed', replicas: [] })
+  const up = service({ replicas: [{ id: 'a', health: 'healthy' }] })
+  expect(headline([up, waiting], [])).toBe('1 service healthy, 1 not deployed yet')
 })
