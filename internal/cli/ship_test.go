@@ -320,6 +320,7 @@ func TestShip_TagFromGit(t *testing.T) {
 			t.Fatalf("git %v: %v: %s", args, err, out)
 		}
 	}
+	t.Setenv("GIT_DIR", filepath.Join(t.TempDir(), "gone")) // as a git hook sets it, for its own repository
 	if got := env.sourceTag(t.Context(), dir); len(got) != 40 {
 		t.Errorf("clean: %q", got)
 	}
@@ -337,8 +338,13 @@ func TestShip_Image(t *testing.T) {
 	if code != ExitOK {
 		t.Fatalf("code %d: %s", code, errOut)
 	}
-	if got := s.command("tag"); !slices.Equal(got, []string{"docker", "tag", "local:dev", s.host() + "/my-api:" + testSHA}) {
-		t.Errorf("tag = %v", got)
+	// The image was not built from this checkout, so its tag is a time, which verify takes for no commit.
+	got := s.command("tag")
+	if len(got) != 4 || got[2] != "local:dev" || !strings.HasPrefix(got[3], s.host()+"/my-api:") {
+		t.Fatalf("tag = %v", got)
+	}
+	if tag := imageTag(got[3]); !noCommitTag.MatchString(strings.ToLower(tag)) {
+		t.Errorf("tag %q reads as a commit", tag)
 	}
 	if s.command("build") != nil {
 		t.Errorf("built: %v", s.calls)

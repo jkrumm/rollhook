@@ -34,6 +34,12 @@ type Command struct {
 func execCommand(ctx context.Context, c Command) error {
 	cmd := exec.CommandContext(ctx, c.Args[0], c.Args[1:]...)
 	cmd.Env = append(os.Environ(), c.Env...)
+	if c.Args[0] == "git" {
+		// A git hook hands its own repository down in these; git -C has to find that of the build context.
+		cmd.Env = slices.DeleteFunc(cmd.Env, func(kv string) bool {
+			return strings.HasPrefix(kv, "GIT_DIR=") || strings.HasPrefix(kv, "GIT_WORK_TREE=") || strings.HasPrefix(kv, "GIT_INDEX_FILE=")
+		})
+	}
 	cmd.Stdout, cmd.Stderr = c.Stdout, c.Stderr
 	cmd.Cancel = func() error { return cmd.Process.Signal(syscall.SIGINT) }
 	cmd.WaitDelay = 10 * time.Second
@@ -97,7 +103,7 @@ func parseShip(env *Env, args []string) (shipRequest, string, error) {
 	p, err := env.parse("ship", "ship <name> [path] [--image <local-ref>] [--tag <tag>] [--project <p>] [--service <s>] [--dry-run] [--format json|plain] [-- <docker build flags>]",
 		"rollhook ship my-api", args, func(fs *flag.FlagSet) {
 			fs.StringVar(&req.image, "image", "", "ship this local image instead of building one")
-			fs.StringVar(&req.tag, "tag", "", "tag to ship (default: the commit of the build context; a time when it has none or is dirty)")
+			fs.StringVar(&req.tag, "tag", "", "tag to ship (default: the commit of the build context; with a time when it is dirty; a time alone without a commit or with --image)")
 			fs.StringVar(&req.project, "project", "", "Compose project, when the image runs in more than one")
 			fs.StringVar(&req.service, "service", "", "Compose service, when the image runs in more than one")
 			fs.BoolVar(&req.dryRun, "dry-run", false, "check everything and print what would be built, pushed and deployed")
@@ -169,7 +175,11 @@ func runShip(ctx context.Context, env *Env, args []string) error {
 	}
 
 	tag := req.tag
-	if tag == "" {
+	switch {
+	case tag != "":
+	case req.image != "":
+		tag = env.stamp() // nothing says which commit a given image was built from
+	default:
 		tag = env.sourceTag(ctx, req.dir)
 	}
 	ref := host + "/" + req.name + ":" + tag
@@ -255,10 +265,13 @@ func (e *Env) checkDocker(ctx context.Context) error {
 	return fail(ExitFailed, "start Docker (Docker Desktop, OrbStack or colima start), then: docker info", "the Docker daemon does not answer: %s", reason)
 }
 
+// stamp is the tag of an image that stands for no commit.
+func (e *Env) stamp() string { return e.Now().UTC().Format(stampFormat) }
+
 // sourceTag is the tag of what dir holds: its commit, the same tag jkrumm/rollhook-action gives it, when the tree is
 // clean; a tag that says so when it is not; a time when dir has no commit.
 func (e *Env) sourceTag(ctx context.Context, dir string) string {
-	stamp := e.Now().UTC().Format(stampFormat)
+	stamp := e.stamp()
 	git := func(args ...string) (string, error) {
 		var out bytes.Buffer
 		err := e.Exec(ctx, Command{Args: append([]string{"git", "-C", dir}, args...), Stdout: &out, Stderr: io.Discard})
