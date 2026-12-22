@@ -16,12 +16,18 @@ ROLLHOOK_SECRET=<32 or more random characters>
 
 ## Required
 
+<div data-wide>
+
 | Variable          | Default | Effect                                                                                                 |
 | ----------------- | ------- | ------------------------------------------------------------------------------------------------------ |
 | `ROLLHOOK_SECRET` | none    | Signs every token. At least 7 characters; under 32 logs a warning.                                     |
 | `ROLLHOOK_URL`    | none    | Public address. Its host names pushed images; it is the OIDC audience and the base of dashboard links. |
 
+</div>
+
 ## Deploy
+
+<div data-wide>
 
 | Variable                     | Default      | Effect                                                                                           |
 | ---------------------------- | ------------ | ------------------------------------------------------------------------------------------------ |
@@ -32,13 +38,19 @@ ROLLHOOK_SECRET=<32 or more random characters>
 | `DOCKER_API_VERSION`         | negotiated   | Pins the Docker API version.                                                                     |
 | `PORT`                       | `7700`       | Listen port, also used by `rollhook health`.                                                     |
 
+</div>
+
 ## Disk
+
+<div data-wide>
 
 | Variable                      | Default                 | Effect                                                                              |
 | ----------------------------- | ----------------------- | ----------------------------------------------------------------------------------- |
 | `DATA_DIR`                    | `data` (image: `/data`) | Database, job logs, push cache.                                                     |
 | `ROLLHOOK_IMAGE_KEEP_COUNT`   | `5`                     | Unused images kept per repository after each job. `0` keeps every tagged image.     |
 | `ROLLHOOK_LOG_RETENTION_DAYS` | `30`                    | Days a finished job and its logs stay; rollback targets stay longer. `0` keeps all. |
+
+</div>
 
 An invalid number falls back to the default with a warning.
 
@@ -52,6 +64,8 @@ An invalid number falls back to the default with a warning.
 
 ## Telemetry
 
+<div data-wide>
+
 | Variable                                                                                                        | Effect                                                    |
 | --------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
 | `OTEL_EXPORTER_OTLP_ENDPOINT`                                                                                   | Turns telemetry on.                                       |
@@ -62,6 +76,8 @@ An invalid number falls back to the default with a warning.
 | `OTEL_RESOURCE_ATTRIBUTES`                                                                                      | Extra `key=value` pairs; `service.name` stays `rollhook`. |
 | `GIT_SHA`                                                                                                       | Set by the image; reported as `service.version`.          |
 | `VERSION`                                                                                                       | Set by the image; reported by `/health`.                  |
+
+</div>
 
 ## Client
 
@@ -74,10 +90,14 @@ An invalid number falls back to the default with a warning.
 
 ## Compose labels
 
+<div data-wide>
+
 | Label                    | Effect                                                                                              |
 | ------------------------ | --------------------------------------------------------------------------------------------------- |
 | `rollhook.allowed_repos` | Comma-separated GitHub repositories that may deploy the service from CI. Without it, CI is refused. |
 | `rollhook.allowed_refs`  | Comma-separated full refs. Default: `refs/heads/main` and `refs/heads/master`.                      |
+
+</div>
 
 ```yaml title="compose.yml"
 labels:

@@ -2,6 +2,7 @@
 import { Code } from 'astro:components'
 import { basaltShiki } from 'basalt-ui/astro'
 import {
+  Prose,
   SiteBento,
   SiteCallToAction,
   SiteCodeBlock,
@@ -77,9 +78,9 @@ const words = { copyLabel: LABELS.copy, copiedLabel: LABELS.copied }
     text="The action builds the image, pushes it, deploys it and follows the log. GitHub signs in with its own token, so there is no deploy secret."
     action={{ href: '/docs/github-actions', label: 'GitHub Actions' }}
   >
-    <SiteCodeBlock slot="media" title=".github/workflows/deploy.yml" {...words}>
+    <Prose slot="media"><SiteCodeBlock title=".github/workflows/deploy.yml" {...words}>
       <Code code={WORKFLOW} lang="yaml" {...basaltShiki} />
-    </SiteCodeBlock>
+    </SiteCodeBlock></Prose>
   </SiteSplit>
   <SiteSplit
     side="start"
@@ -87,9 +88,9 @@ const words = { copyLabel: LABELS.copy, copiedLabel: LABELS.copied }
     text="RollHook finds the service by its image. It needs a healthcheck and one label that names the repository."
     action={{ href: '/docs/compose-file', label: 'The compose file' }}
   >
-    <SiteCodeBlock slot="media" title="compose.yml" {...words}>
+    <Prose slot="media"><SiteCodeBlock title="compose.yml" {...words}>
       <Code code={COMPOSE} lang="yaml" {...basaltShiki} />
-    </SiteCodeBlock>
+    </SiteCodeBlock></Prose>
   </SiteSplit>
   <SiteBento title="What it handles" joined>
     {FEATURES.map(([title, description]) => <SiteFeature title={title} description={description} />)}
