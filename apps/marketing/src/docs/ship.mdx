@@ -62,24 +62,23 @@ rollhook ship my-api --dry-run
 
 ## With git push
 
-An alias pushes the branch you are on and then ships it. It stops at uncommitted changes, and a push that fails ships nothing.
+An alias pushes the branch you are on and then ships it. A push that fails ships nothing.
 
 ```bash
-git config alias.ship '!git diff --stat --exit-code HEAD && git push && rollhook ship my-api'
+git config alias.ship '!git push && rollhook ship my-api --clean'
 git ship
 ```
 
-Git has no hook that runs after a push. A hook before it ships first, and a failed deploy stops the push. `rollhook ship` builds the files that are checked out, so this hook refuses to push `main` when they are not what you push. Save it as `.git/hooks/pre-push` and make it executable with `chmod +x`.
+`--clean` ships a commit or nothing: it refuses uncommitted and untracked files, so what runs is what you pushed.
+
+Git has no hook that runs after a push. A hook before it ships first, and a failed deploy stops the push. It ships only when the commit you push to `main` is the one checked out. Save it as `.git/hooks/pre-push` and make it executable with `chmod +x`.
 
 ```sh title=".git/hooks/pre-push"
 #!/bin/sh
 while read -r _ sha ref _; do
   [ "$ref" = refs/heads/main ] || continue
-  if [ "$sha" != "$(git rev-parse HEAD)" ] || [ -n "$(git status --porcelain)" ]; then
-    echo "check out main and commit first" >&2
-    exit 1
-  fi
-  exec rollhook ship my-api
+  [ "$sha" = "$(git rev-parse HEAD)" ] || { echo "check out main first" >&2; exit 1; }
+  exec rollhook ship my-api --clean
 done
 ```
 

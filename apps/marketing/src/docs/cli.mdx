@@ -34,25 +34,25 @@ Flags and arguments go in any order. Every client command takes `--format json|p
 
 <div data-wide>
 
-| Command                        | Needs   | Flags                                                     | What it does                                                |
-| ------------------------------ | ------- | --------------------------------------------------------- | ----------------------------------------------------------- |
-| `ship <name> [path]`           | push    | `--image`, `--tag`, `--dry-run`, `--project`, `--service` | Build, push, deploy and follow. [Ways to ship](/docs/ship). |
-| `status [service]`             | read    | `--check`, `--full`                                       | What runs. `--check` exits 1 on a fault.                    |
-| `doctor`                       | read    |                                                           | Server, Docker, token scope and service health.             |
-| `deploy <image>`               | operate | `--wait`, `--project`, `--service`                        | Deploy an image; `--wait` follows it.                       |
-| `deploy <image> --dry-run`     | read    | `--project`, `--service`                                  | Report problems, create no job.                             |
-| `rollback <service>`           | operate | `--to`, `--project`, `--wait`                             | Return to an [earlier version](/docs/rollback).             |
-| `validate <compose.yml>`       | nothing | `--service`                                               | Check a local file.                                         |
-| `jobs`                         | read    | `--app`, `--service`, `--status`, `--limit`, `--full`     | Recent jobs, 10 by default.                                 |
-| `logs <job-id>`                | read    | `--follow`, `--container`, `--tail`                       | Job log, or the failed container's output.                  |
-| `logs --service <name>`        | read    | `--tail`                                                  | Output of running replicas.                                 |
-| `why <service>`                | read    |                                                           | Explain the last failed deploy.                             |
-| `verify <service> --sha <sha>` | read    | `--wait`, `--timeout` (5m)                                | Check that a commit runs healthy.                           |
-| `version`                      | nothing |                                                           | Also `--version`.                                           |
-| `health`                       | nothing |                                                           | Probe the server on this host; uses `PORT`.                 |
-| `help`                         | nothing |                                                           | List the commands.                                          |
-| `serve`                        | server  |                                                           | Run the server.                                             |
-| `token create`                 | server  | `--scope`, `--name`, `--ttl`                              | Mint a token.                                               |
+| Command                        | Needs   | Flags                                                                | What it does                                                |
+| ------------------------------ | ------- | -------------------------------------------------------------------- | ----------------------------------------------------------- |
+| `ship <name> [path]`           | push    | `--clean`, `--image`, `--tag`, `--dry-run`, `--project`, `--service` | Build, push, deploy and follow. [Ways to ship](/docs/ship). |
+| `status [service]`             | read    | `--check`, `--full`                                                  | What runs. `--check` exits 1 on a fault.                    |
+| `doctor`                       | read    |                                                                      | Server, Docker, token scope and service health.             |
+| `deploy <image>`               | operate | `--wait`, `--project`, `--service`                                   | Deploy an image; `--wait` follows it.                       |
+| `deploy <image> --dry-run`     | read    | `--project`, `--service`                                             | Report problems, create no job.                             |
+| `rollback <service>`           | operate | `--to`, `--project`, `--wait`                                        | Return to an [earlier version](/docs/rollback).             |
+| `validate <compose.yml>`       | nothing | `--service`                                                          | Check a local file.                                         |
+| `jobs`                         | read    | `--app`, `--service`, `--status`, `--limit`, `--full`                | Recent jobs, 10 by default.                                 |
+| `logs <job-id>`                | read    | `--follow`, `--container`, `--tail`                                  | Job log, or the failed container's output.                  |
+| `logs --service <name>`        | read    | `--tail`                                                             | Output of running replicas.                                 |
+| `why <service>`                | read    |                                                                      | Explain the last failed deploy.                             |
+| `verify <service> --sha <sha>` | read    | `--wait`, `--timeout` (5m)                                           | Check that a commit runs healthy.                           |
+| `version`                      | nothing |                                                                      | Also `--version`.                                           |
+| `health`                       | nothing |                                                                      | Probe the server on this host; uses `PORT`.                 |
+| `help`                         | nothing |                                                                      | List the commands.                                          |
+| `serve`                        | server  |                                                                      | Run the server.                                             |
+| `token create`                 | server  | `--scope`, `--name`, `--ttl`                                         | Mint a token.                                               |
 
 </div>
 

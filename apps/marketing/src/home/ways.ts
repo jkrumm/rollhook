@@ -28,7 +28,7 @@ const STEP: readonly Row[] = [
   ['    image_name: my-api'],
 ]
 const GIT: readonly Row[] = [
-  ["git config alias.ship '!git diff --stat --exit-code HEAD && git push && rollhook ship my-api'"],
+  ["git config alias.ship '!git push && rollhook ship my-api --clean'"],
   ['git ship'],
 ]
 const API: readonly Row[] = [
