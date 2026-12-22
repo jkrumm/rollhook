@@ -45,7 +45,7 @@ func RegisterAuthToken(humaAPI huma.API, secret, publicURL string, cli dockerpkg
 		Tags:        []string{"Auth"},
 		Security:    []map[string][]string{{"bearer": {}}},
 	}, func(ctx context.Context, input *TokenInput) (*TokenOutput, error) {
-		// Require OIDC — static ROLLHOOK_SECRET callers have no claims injected.
+		// Require OIDC — a caller without a verified JWT has no claims injected.
 		claims, ok := oidcpkg.ClaimsFromContext(ctx)
 		if !ok {
 			return nil, huma.NewError(http.StatusForbidden, "OIDC token required for registry credential exchange")

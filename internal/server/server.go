@@ -86,7 +86,7 @@ func cmpOr(d, fallback time.Duration) time.Duration {
 // Params is everything the server is built from.
 type Params struct {
 	Config config.Config
-	// Secret signs and is the static credential of every token.
+	// Secret signs every token; no caller presents it.
 	Secret string
 	// PublicURL is ROLLHOOK_URL: the address clients reach the server at ("" when unset).
 	PublicURL string
@@ -160,7 +160,6 @@ func (s *Server) Handler() http.Handler { return s.http.Handler }
 func routes(p Params, exec *jobs.Executor, rc *receiver.Receiver) http.Handler {
 	r := chi.NewRouter()
 	r.Use(telemetry.RoutePattern)
-	r.Use(middleware.WarnSecretUse(p.Secret, time.Now))
 
 	apiConfig := huma.DefaultConfig("RollHook API", "0.1.0")
 	apiConfig.Info.Description = "Webhook-driven rolling deployment orchestrator for Docker Compose stacks"

@@ -97,7 +97,7 @@ func RegisterReady(api huma.API, cli dockerpkg.API, secret string) {
 	}, func(ctx context.Context, input *readyInput) (*readyOutput, error) {
 		out := &readyOutput{}
 		out.Status = http.StatusOK
-		trusted := middleware.MatchesSecret(input.Authorization, secret)
+		trusted := middleware.HoldsReadToken(input.Authorization, secret)
 
 		if state.IsShuttingDown() {
 			out.Status = http.StatusServiceUnavailable

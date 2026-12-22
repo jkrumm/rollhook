@@ -40,13 +40,24 @@ func TestPingNeedsCredentials(t *testing.T) {
 func TestBearerAndBasicAreAccepted(t *testing.T) {
 	env := newEnv(t)
 	c := env.client(t)
-	expect(t, c.with("", "").do("GET", "/v2/", nil, "Authorization", "Bearer "+testSecret), 200)
+	expect(t, c.with("", "").do("GET", "/v2/", nil, "Authorization", "Bearer "+pushToken), 200)
 	for _, user := range []string{"", "rollhook", "anyone"} {
-		basic := "Basic " + base64.StdEncoding.EncodeToString([]byte(user+":"+testSecret))
+		basic := "Basic " + base64.StdEncoding.EncodeToString([]byte(user+":"+pushToken))
 		expect(t, c.with("", "").do("GET", "/v2/", nil, "Authorization", basic), 200)
 	}
 	for _, bad := range []string{"Bearer ", "Basic !!!", "Basic " + base64.StdEncoding.EncodeToString([]byte("nocolon")), "Basic " + base64.StdEncoding.EncodeToString([]byte("user:")), "Token x"} {
 		expect(t, c.with("", "").do("GET", "/v2/", nil, "Authorization", bad), 401)
+	}
+}
+
+// ROLLHOOK_SECRET signs tokens and is no login: not as a Bearer token, not as a Docker password.
+func TestSecretIsNoCredential(t *testing.T) {
+	env := newEnv(t)
+	c := env.client(t).with("", "")
+	basic := "Basic " + base64.StdEncoding.EncodeToString([]byte("rollhook:"+testSecret))
+	for _, header := range []string{"Bearer " + testSecret, basic} {
+		expect(t, c.do("GET", "/v2/", nil, "Authorization", header), 401)
+		expect(t, c.do("POST", "/v2/team/app/blobs/uploads/", nil, "Authorization", header), 401)
 	}
 }
 

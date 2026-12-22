@@ -100,7 +100,7 @@ func RegisterDeployCheck(humaAPI huma.API, cli dockerpkg.API, appsDir string) {
 		Method:      http.MethodPost,
 		Path:        "/deploy/check",
 		Summary:     "Check a deployment without running it",
-		Description: "Runs discover, validate and the image check of POST /deploy without creating a job or touching a container, and returns {ok, service, compose_path, current, next, problems}. ok is false when problems stand in the way. Accepts the static ROLLHOOK_SECRET or an access token of any scope; an access token is told when the image is not on the host, because an operate token deploys only an image that is already there.",
+		Description: "Runs discover, validate and the image check of POST /deploy without creating a job or touching a container, and returns {ok, service, compose_path, current, next, problems}. ok is false when problems stand in the way. Accepts an access token of any scope, which is told when the image is not on the host, because an operate token deploys only an image that is already there.",
 		Tags:        []string{"Deploy"},
 		Security:    []map[string][]string{{"bearer": {}}},
 	}, func(ctx context.Context, input *DeployCheckInput) (*DeployOutput, error) {
@@ -113,7 +113,7 @@ func RegisterDeployCheck(humaAPI huma.API, cli dockerpkg.API, appsDir string) {
 		if claims, ok := token.AccessFromContext(ctx); ok {
 			hint := "push the image to RollHook first, then an operate token deploys it"
 			if claims.Scope.Includes(token.Operate) {
-				hint = "push the image to RollHook first, or deploy with the master secret"
+				hint = "push the image to RollHook first, or docker pull it on the server"
 			}
 			p, err := imageOnHostProblem(ctx, cli, input.Body.ImageTag, hint)
 			if err != nil {
@@ -147,7 +147,7 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 		Method:      http.MethodPost,
 		Path:        "/deploy",
 		Summary:     "Trigger a rolling deployment",
-		Description: "With ?dry_run=true it runs discover, validate and the image check without creating a job and returns {ok, service, compose_path, current, next, problems}. Otherwise enqueues a zero-downtime rolling deploy for the service matching image_tag: the running one, else the newest stopped one, else the one declared in a compose file under ROLLHOOK_APPS_DIR, which the first rollout starts as a single replica (removed again when it does not become healthy). If the image matches more than one repository or Compose service and project and service do not select one, the job fails and its error names the candidates; it never picks one. By default blocks until the job reaches a terminal state and returns the result. Pass ?async=true to return immediately with status=queued. The app name is derived from the last path segment of image_tag before the colon (e.g. ghcr.io/org/my-api:sha → my-api). Returns 500 with an error field if the deploy fails. Accepts the static ROLLHOOK_SECRET, an operate or push access token or a deploy token from POST /auth/token; an operate or push token deploys only an image that is already on the host (409 otherwise) and never pulls it; a deploy token is only valid when the image_tag repository (registry host + path, tag/digest stripped) equals the repository the token was issued for, and only for that service.",
+		Description: "With ?dry_run=true it runs discover, validate and the image check without creating a job and returns {ok, service, compose_path, current, next, problems}. Otherwise enqueues a zero-downtime rolling deploy for the service matching image_tag: the running one, else the newest stopped one, else the one declared in a compose file under ROLLHOOK_APPS_DIR, which the first rollout starts as a single replica (removed again when it does not become healthy). If the image matches more than one repository or Compose service and project and service do not select one, the job fails and its error names the candidates; it never picks one. By default blocks until the job reaches a terminal state and returns the result. Pass ?async=true to return immediately with status=queued. The app name is derived from the last path segment of image_tag before the colon (e.g. ghcr.io/org/my-api:sha → my-api). Returns 500 with an error field if the deploy fails. Requires an operate or push access token or a deploy token from POST /auth/token; an operate or push token deploys only an image that is already on the host (409 otherwise) and never pulls it; a deploy token is only valid when the image_tag repository (registry host + path, tag/digest stripped) equals the repository the token was issued for, and only for that service.",
 		Tags:        []string{"Deploy"},
 		Security:    []map[string][]string{{"bearer": {}}},
 	}, func(ctx context.Context, input *DeployInput) (*DeployOutput, error) {
@@ -163,7 +163,7 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 		// substitute other content under the tag.
 		var imageProblem *composecheck.Problem
 		if claims, ok := token.AccessFromContext(ctx); ok && claims.Scope.Includes(token.Operate) {
-			p, err := imageOnHostProblem(ctx, cli, input.Body.ImageTag, "push the image to RollHook first, or deploy with the master secret")
+			p, err := imageOnHostProblem(ctx, cli, input.Body.ImageTag, "push the image to RollHook first, or docker pull it on the server")
 			if err != nil {
 				return nil, err
 			}

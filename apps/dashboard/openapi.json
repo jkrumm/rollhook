@@ -795,10 +795,9 @@
             "type": "string"
           },
           "kind": {
-            "description": "access: an access token; secret: ROLLHOOK_SECRET itself",
+            "description": "access: an access token",
             "enum": [
-              "access",
-              "secret"
+              "access"
             ],
             "type": "string"
           },
@@ -807,7 +806,7 @@
             "type": "string"
           },
           "scope": {
-            "description": "What the caller may do: the access token's scope (read, operate or push), or full for the secret",
+            "description": "What the caller may do: the access token's scope (read, operate or push)",
             "type": "string"
           }
         },
@@ -881,7 +880,7 @@
     },
     "/deploy": {
       "post": {
-        "description": "With ?dry_run=true it runs discover, validate and the image check without creating a job and returns {ok, service, compose_path, current, next, problems}. Otherwise enqueues a zero-downtime rolling deploy for the service matching image_tag: the running one, else the newest stopped one, else the one declared in a compose file under ROLLHOOK_APPS_DIR, which the first rollout starts as a single replica (removed again when it does not become healthy). If the image matches more than one repository or Compose service and project and service do not select one, the job fails and its error names the candidates; it never picks one. By default blocks until the job reaches a terminal state and returns the result. Pass ?async=true to return immediately with status=queued. The app name is derived from the last path segment of image_tag before the colon (e.g. ghcr.io/org/my-api:sha → my-api). Returns 500 with an error field if the deploy fails. Accepts the static ROLLHOOK_SECRET, an operate or push access token or a deploy token from POST /auth/token; an operate or push token deploys only an image that is already on the host (409 otherwise) and never pulls it; a deploy token is only valid when the image_tag repository (registry host + path, tag/digest stripped) equals the repository the token was issued for, and only for that service.",
+        "description": "With ?dry_run=true it runs discover, validate and the image check without creating a job and returns {ok, service, compose_path, current, next, problems}. Otherwise enqueues a zero-downtime rolling deploy for the service matching image_tag: the running one, else the newest stopped one, else the one declared in a compose file under ROLLHOOK_APPS_DIR, which the first rollout starts as a single replica (removed again when it does not become healthy). If the image matches more than one repository or Compose service and project and service do not select one, the job fails and its error names the candidates; it never picks one. By default blocks until the job reaches a terminal state and returns the result. Pass ?async=true to return immediately with status=queued. The app name is derived from the last path segment of image_tag before the colon (e.g. ghcr.io/org/my-api:sha → my-api). Returns 500 with an error field if the deploy fails. Requires an operate or push access token or a deploy token from POST /auth/token; an operate or push token deploys only an image that is already on the host (409 otherwise) and never pulls it; a deploy token is only valid when the image_tag repository (registry host + path, tag/digest stripped) equals the repository the token was issued for, and only for that service.",
         "operationId": "post-deploy",
         "parameters": [
           {
@@ -950,7 +949,7 @@
     },
     "/deploy/check": {
       "post": {
-        "description": "Runs discover, validate and the image check of POST /deploy without creating a job or touching a container, and returns {ok, service, compose_path, current, next, problems}. ok is false when problems stand in the way. Accepts the static ROLLHOOK_SECRET or an access token of any scope; an access token is told when the image is not on the host, because an operate token deploys only an image that is already there.",
+        "description": "Runs discover, validate and the image check of POST /deploy without creating a job or touching a container, and returns {ok, service, compose_path, current, next, problems}. ok is false when problems stand in the way. Accepts an access token of any scope, which is told when the image is not on the host, because an operate token deploys only an image that is already there.",
         "operationId": "post-deploy-check",
         "requestBody": {
           "content": {
@@ -1174,7 +1173,7 @@
     },
     "/jobs/{id}/container-logs": {
       "get": {
-        "description": "Returns plain text: for each new container the rollout removed, its state, exit code, last healthcheck output and last log lines (at most 200 lines, 64 KB), saved before the rollback removed it. 404 when the job has none: it succeeded, it failed before a container started, or log retention removed the file. Requires ROLLHOOK_SECRET or an access token; deploy tokens get 403, because an app's crash output can hold secrets. The output is never part of GET /jobs/{id}/logs.",
+        "description": "Returns plain text: for each new container the rollout removed, its state, exit code, last healthcheck output and last log lines (at most 200 lines, 64 KB), saved before the rollback removed it. 404 when the job has none: it succeeded, it failed before a container started, or log retention removed the file. Requires an access token; deploy tokens get 403, because an app's crash output can hold secrets. The output is never part of GET /jobs/{id}/logs.",
         "operationId": "get-job-container-logs",
         "parameters": [
           {
@@ -1311,7 +1310,7 @@
     },
     "/rollback": {
       "post": {
-        "description": "Deploys an earlier version of a service that is still on the Docker host: a normal deploy job of that image with trigger rollback, rolled out and health-checked like any other, never pulled. `to` is one of the service's rollback_to tags from GET /services; without it the newest one. By default blocks until the job reaches a terminal state; pass ?async=true to return at once with status=queued. 404 when no deployable service has that name, 409 when the image is not on the host (the answer lists the tags that are) or the service name is ambiguous. Returns 500 with an error field if the rollout fails. Accepts the static ROLLHOOK_SECRET or an operate access token.",
+        "description": "Deploys an earlier version of a service that is still on the Docker host: a normal deploy job of that image with trigger rollback, rolled out and health-checked like any other, never pulled. `to` is one of the service's rollback_to tags from GET /services; without it the newest one. By default blocks until the job reaches a terminal state; pass ?async=true to return at once with status=queued. 404 when no deployable service has that name, 409 when the image is not on the host (the answer lists the tags that are) or the service name is ambiguous. Returns 500 with an error field if the rollout fails. Requires an operate or push access token.",
         "operationId": "post-rollback",
         "parameters": [
           {
@@ -1370,7 +1369,7 @@
     },
     "/services": {
       "get": {
-        "description": "Lists every Compose service on the Docker host that RollHook can deploy: one whose image references IMAGE_TAG or whose containers carry a rollhook.allowed_repos label, or one declared in a compose file under ROLLHOOK_APPS_DIR that has no container yet (state not_deployed). One entry per project and service, ordered by project then service, with what runs now (image, version, digest, state, replicas), the newest deploy job and the versions a rollback can return to. Environment variables and the labels of a container are never returned. Without a filter the listing may be up to 2 seconds old; a deploy that finishes discards it. ?service=\u003cname\u003e (and ?project=\u003cname\u003e) describes only the matching services, read fresh: 404 with the names of every deployable service when none matches. Accepts the static ROLLHOOK_SECRET or an access token of any scope.",
+        "description": "Lists every Compose service on the Docker host that RollHook can deploy: one whose image references IMAGE_TAG or whose containers carry a rollhook.allowed_repos label, or one declared in a compose file under ROLLHOOK_APPS_DIR that has no container yet (state not_deployed). One entry per project and service, ordered by project then service, with what runs now (image, version, digest, state, replicas), the newest deploy job and the versions a rollback can return to. Environment variables and the labels of a container are never returned. Without a filter the listing may be up to 2 seconds old; a deploy that finishes discards it. ?service=\u003cname\u003e (and ?project=\u003cname\u003e) describes only the matching services, read fresh: 404 with the names of every deployable service when none matches. Requires an access token of any scope.",
         "operationId": "get-services",
         "parameters": [
           {
@@ -1435,7 +1434,7 @@
     },
     "/services/{project}/{service}/logs": {
       "get": {
-        "description": "Returns the last ?tail lines (default 200) of the output of each running replica of a deployable service, newest replica first, at most 64 KB each (truncated says so). 404 with the names of every deployable service when none matches, as GET /services does. A service with no running replica answers an empty replicas list: a failed rollout's own container output is GET /jobs/{id}/container-logs. The output is the app's own and can hold secrets: requires ROLLHOOK_SECRET or an access token; deploy tokens get 403. Environment variables and labels are never returned.",
+        "description": "Returns the last ?tail lines (default 200) of the output of each running replica of a deployable service, newest replica first, at most 64 KB each (truncated says so). 404 with the names of every deployable service when none matches, as GET /services does. A service with no running replica answers an empty replicas list: a failed rollout's own container output is GET /jobs/{id}/container-logs. The output is the app's own and can hold secrets: requires an access token; deploy tokens get 403. Environment variables and labels are never returned.",
         "operationId": "get-service-logs",
         "parameters": [
           {
@@ -1508,7 +1507,7 @@
     },
     "/whoami": {
       "get": {
-        "description": "Returns the kind, scope and name of the bearer token. Accepts the static ROLLHOOK_SECRET or an access token of any scope; a deploy token is refused.",
+        "description": "Returns the kind, scope and name of the bearer token. Requires an access token of any scope; a deploy token is refused.",
         "operationId": "get-whoami",
         "responses": {
           "200": {

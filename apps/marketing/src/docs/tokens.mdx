@@ -56,4 +56,4 @@ CI needs no stored token. GitHub's OIDC token is exchanged for a 15-minute push 
 
 ## The secret
 
-`ROLLHOOK_SECRET` is the signing key. The server also accepts it as a credential for everything except `POST /auth/token`, and warns in its log once a day. Use tokens.
+`ROLLHOOK_SECRET` is the signing key and nothing else. The server refuses it as a login with 401, as a bearer token and as a Docker password. Mint a token instead.

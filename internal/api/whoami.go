@@ -8,17 +8,13 @@ import (
 	"github.com/jkrumm/rollhook/internal/token"
 )
 
-// What GET /whoami says about the static secret: it is no access token and no scope limits it.
-const (
-	kindSecret = "secret"
-	kindAccess = "access"
-	scopeFull  = "full"
-)
+// kindAccess is the one kind GET /whoami answers: only access tokens may call it.
+const kindAccess = "access"
 
 type whoamiOutput struct {
 	Body struct {
-		Kind  string `json:"kind" enum:"access,secret" doc:"access: an access token; secret: ROLLHOOK_SECRET itself"`
-		Scope string `json:"scope" doc:"What the caller may do: the access token's scope (read, operate or push), or full for the secret"`
+		Kind  string `json:"kind" enum:"access" doc:"access: an access token"`
+		Scope string `json:"scope" doc:"What the caller may do: the access token's scope (read, operate or push)"`
 		Name  string `json:"name,omitempty" doc:"The name the access token was created with"`
 	}
 }
@@ -30,16 +26,13 @@ func RegisterWhoami(api huma.API) {
 		Method:      http.MethodGet,
 		Path:        "/whoami",
 		Summary:     "Say what the caller's token is",
-		Description: "Returns the kind, scope and name of the bearer token. Accepts the static ROLLHOOK_SECRET or an access token of any scope; a deploy token is refused.",
+		Description: "Returns the kind, scope and name of the bearer token. Requires an access token of any scope; a deploy token is refused.",
 		Tags:        []string{"Auth"},
 		Security:    []map[string][]string{{"bearer": {}}},
 	}, func(ctx context.Context, _ *struct{}) (*whoamiOutput, error) {
 		out := &whoamiOutput{}
-		if claims, ok := token.AccessFromContext(ctx); ok {
-			out.Body.Kind, out.Body.Scope, out.Body.Name = kindAccess, string(claims.Scope), claims.Name
-		} else {
-			out.Body.Kind, out.Body.Scope = kindSecret, scopeFull
-		}
+		claims, _ := token.AccessFromContext(ctx) // only an access token reaches this handler
+		out.Body.Kind, out.Body.Scope, out.Body.Name = kindAccess, string(claims.Scope), claims.Name
 		return out, nil
 	})
 }

@@ -10,10 +10,10 @@ import type { WhoamiOutputBodyKind } from './whoamiOutputBodyKind.ts';
 export interface WhoamiOutputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
-  /** access: an access token; secret: ROLLHOOK_SECRET itself */
+  /** access: an access token */
   kind: WhoamiOutputBodyKind;
   /** The name the access token was created with */
   name?: string;
-  /** What the caller may do: the access token's scope (read, operate or push), or full for the secret */
+  /** What the caller may do: the access token's scope (read, operate or push) */
   scope: string;
 }

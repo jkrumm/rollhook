@@ -1,0 +1,3 @@
+kind: Removed
+body: 'ROLLHOOK_SECRET is no longer accepted as a login, as a bearer token or as a Docker password: use a token from rollhook token create, and docker pull an image of another registry on the server before deploying it by hand; ROLLHOOK_STRICT_TOKEN is gone.'
+time: 2026-12-22T07:09:26.576952+01:00

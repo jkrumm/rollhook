@@ -11,6 +11,7 @@ import {
   pushMultiPlatformImage,
   REGISTRY_HOST,
   PUSH_TOKEN,
+  ROLLHOOK_SECRET,
   secretHeaders,
   HELLO_IMAGE,
   STACK_ID,
@@ -58,9 +59,12 @@ describe('push receiver — auth', () => {
     expect(res.status).toBe(200)
   })
 
-  it('/v2/ still accepts ROLLHOOK_SECRET as Bearer', async () => {
-    const res = await fetch(`${BASE_URL}/v2/`, { headers: secretHeaders() })
-    expect(res.status).toBe(200)
+  it('ROLLHOOK_SECRET is no login, as Bearer or as Docker password', async () => {
+    const basic = Buffer.from(`rollhook:${ROLLHOOK_SECRET}`).toString('base64')
+    for (const headers of [secretHeaders(), { Authorization: `Basic ${basic}` }]) {
+      const res = await fetch(`${BASE_URL}/v2/`, { headers })
+      expect(res.status).toBe(401)
+    }
   })
 
   it('/v2/ with wrong secret returns 401', async () => {

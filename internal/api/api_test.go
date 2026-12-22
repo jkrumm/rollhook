@@ -18,16 +18,18 @@ import (
 	"github.com/jkrumm/rollhook/internal/api"
 	"github.com/jkrumm/rollhook/internal/config"
 	"github.com/jkrumm/rollhook/internal/db"
+	"github.com/jkrumm/rollhook/internal/docker"
 	"github.com/jkrumm/rollhook/internal/docker/dockertest"
 	"github.com/jkrumm/rollhook/internal/jobs"
 	"github.com/jkrumm/rollhook/internal/middleware"
 	"github.com/jkrumm/rollhook/internal/state"
+	"github.com/jkrumm/rollhook/internal/token"
 )
 
 const testSecret = "test-secret-8"
 
 // newTestServer creates a test server with real in-memory store and executor.
-// The executor's docker daemon is an empty fake, so actual deploys fail, but Submit (enqueue)
+// The executor's docker daemon holds images and no container, so actual deploys fail, but Submit (enqueue)
 // works fine — the async worker errors silently without affecting test responses.
 func newTestServer(t *testing.T) (http.Handler, *db.Store, string) {
 	t.Helper()
@@ -48,8 +50,10 @@ func newTestServerExec(t *testing.T) (http.Handler, *db.Store, string, *jobs.Exe
 
 	store := db.NewStore(sqlDB)
 
-	// An empty daemon: deploys fail at discovery, but Submit (enqueue) works fine.
+	// Images and no container: deploys fail at discovery, but Submit (enqueue) works fine. An access token deploys
+	// only an image that is on the host, so the refs the tests deploy are.
 	cli := dockertest.New()
+	cli.AddImage(docker.Image{ID: "sha256:app", RepoTags: []string{"localhost:7700/myapp:v1", "localhost:7700/myapp:v2", "ghcr.io/user/myapp:sha-abc123", "myapp:latest"}})
 
 	cfg := config.Load()
 	cfg.DataDir = dataDir
@@ -80,7 +84,8 @@ func newTestServerExec(t *testing.T) (http.Handler, *db.Store, string, *jobs.Exe
 	return r, store, dataDir, exec
 }
 
-func authHeader() string { return "Bearer " + testSecret }
+// authHeader is a push token: every operation an access token may call.
+func authHeader() string { return accessHeader(token.Push) }
 
 // --- Deploy ---
 

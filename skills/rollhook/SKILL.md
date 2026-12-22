@@ -49,7 +49,8 @@ jobs:
 ```
 
 The action needs no secret. Build on a runner with the server's CPU architecture. An image in another registry is passed as
-`image_tag`; the server pulls it without credentials, so it must be public.
+`image_tag`; the server pulls it without credentials, so it must be public. `rollhook deploy` never pulls: by hand, push the
+image to RollHook or `docker pull` it on the server first.
 
 ## Ship and check
 

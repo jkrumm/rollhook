@@ -1,7 +1,6 @@
 package receiver
 
 import (
-	"crypto/subtle"
 	"encoding/base64"
 	"net/http"
 	"net/url"
@@ -19,7 +18,7 @@ const (
 	authForbidden            // a valid scoped token for another repository: 403
 )
 
-// credential returns the secret or token a request presents: the Bearer token, or
+// credential returns the token a request presents: the Bearer token, or
 // the password of a Basic header (any username).
 func credential(r *http.Request) (string, bool) {
 	header := r.Header.Get("Authorization")
@@ -38,21 +37,17 @@ func credential(r *http.Request) (string, bool) {
 	return password, found && password != ""
 }
 
-// authenticate checks r against the static secret, the push-scope access tokens
-// and the scoped registry tokens. message is set for a refusal that has more to
+// authenticate checks r against the push-scope access tokens and the scoped
+// registry tokens. message is set for a refusal that has more to
 // say than its authResult.
 //
-// The static secret and a push-scope access token are accepted everywhere. A
-// registry token is accepted for the /v2/ ping (repository "") and for the one
+// A push-scope access token is accepted everywhere. A registry token is accepted for the /v2/ ping (repository "") and for the one
 // repository it was minted for; that repository is "<host>/<path>", so a token
 // cannot be replayed under another host.
 func (rc *Receiver) authenticate(r *http.Request, repository string) (result authResult, message string) {
 	cred, ok := credential(r)
 	if !ok {
 		return authMissing, ""
-	}
-	if subtle.ConstantTimeCompare([]byte(cred), []byte(rc.secret)) == 1 {
-		return authOK, ""
 	}
 	now := rc.now()
 	if kind, ok := token.KindOf(cred); ok && kind == token.Access {

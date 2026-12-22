@@ -2,7 +2,6 @@ package middleware
 
 import (
 	"context"
-	"crypto/subtle"
 	"encoding/json"
 	"net/http"
 	"strings"
@@ -33,8 +32,8 @@ func refuse(status int, msg string) decision { return decision{status: status, m
 //     its scope; its claims are stored. An expired one → 401 naming its expiry
 //   - OIDC JWT ("eyJ", only with a verifier): accepted only on POST /auth/token; its
 //     claims are stored
-//   - Anything else must be the static secret, in constant time
-//   - Every other mismatch → 403
+//   - Anything else, ROLLHOOK_SECRET included → 401: the secret only signs tokens
+//   - A token that is refused → 403
 func authenticate(ctx context.Context, secret string, verifier oidcpkg.Verifiable, header, operationID string) decision {
 	bearer, ok := strings.CutPrefix(header, "Bearer ")
 	if !ok {
@@ -69,7 +68,7 @@ func authenticate(ctx context.Context, secret string, verifier oidcpkg.Verifiabl
 
 	case verifier != nil && oidcpkg.IsJWT(bearer):
 		// OIDC JWTs are only accepted on POST /auth/token; every other route needs
-		// the static secret or a token minted from it.
+		// a token minted by this server.
 		if operationID != "post-auth-token" {
 			return refuse(http.StatusForbidden, "OIDC tokens are only accepted for POST /auth/token")
 		}
@@ -80,10 +79,7 @@ func authenticate(ctx context.Context, secret string, verifier oidcpkg.Verifiabl
 		return decision{oidc: &claims}
 	}
 
-	if !MatchesSecret(header, secret) {
-		return refuse(http.StatusForbidden, "forbidden")
-	}
-	return decision{}
+	return refuse(http.StatusUnauthorized, "unauthorized: not a RollHook token, mint one with rollhook token create")
 }
 
 // withDecision returns ctx carrying what d says about the caller.
@@ -113,16 +109,17 @@ func ChiAuth(secret string, verifier oidcpkg.Verifiable, operationID string) fun
 	}
 }
 
-// MatchesSecret reports whether a raw Authorization header value carries the
-// static secret. Unlike ChiAuth it never rejects — it answers "is this
-// caller trusted?", which is what public endpoints need when they widen their
-// response for operators without gating access to it.
-func MatchesSecret(authHeader, secret string) bool {
+// HoldsReadToken reports whether a raw Authorization header value carries an
+// access token that may read. Unlike ChiAuth it never rejects — it answers "is
+// this caller trusted?", which is what public endpoints need when they widen
+// their response for operators without gating access to it.
+func HoldsReadToken(authHeader, secret string) bool {
 	bearer, ok := strings.CutPrefix(authHeader, "Bearer ")
 	if !ok {
 		return false
 	}
-	return subtle.ConstantTimeCompare([]byte(bearer), []byte(secret)) == 1
+	claims, valid := token.Parse(secret, token.Access, bearer, time.Now())
+	return valid && claims.Scope.Includes(token.Read)
 }
 
 func writeJSON(w http.ResponseWriter, status int, msg string) {

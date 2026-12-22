@@ -15,7 +15,7 @@ import (
 func raw(t *testing.T, url string, args ...string) (int, string, string) {
 	t.Helper()
 	var out, errOut bytes.Buffer
-	code := Run(context.Background(), args[0], args[1:], Env{URL: url, Token: "tok", Stdout: &out, Stderr: &errOut, Now: func() time.Time { return now }})
+	code := Run(context.Background(), args[0], args[1:], Env{URL: url, Token: testToken, Stdout: &out, Stderr: &errOut, Now: func() time.Time { return now }})
 	return code, out.String(), errOut.String()
 }
 

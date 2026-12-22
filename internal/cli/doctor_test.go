@@ -46,7 +46,7 @@ func (d doctorFake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			http.NotFound(w, r)
 			return
 		}
-		if r.Header.Get("Authorization") != "Bearer tok" {
+		if r.Header.Get("Authorization") != "Bearer "+testToken {
 			http.Error(w, `{"detail":"invalid access token"}`, http.StatusForbidden)
 			return
 		}
@@ -138,10 +138,10 @@ func TestDoctor_FailuresToAsk(t *testing.T) {
 		name, url, token string
 		code             int
 	}{
-		{"unreachable", closedURL(t), "tok", ExitNetwork},
+		{"unreachable", closedURL(t), testToken, ExitNetwork},
 		{"wrong token", serveDoctor(t, doctorFake{fake: healthyFake()}), "other", ExitUnauthorised},
-		{"server without /whoami", serveDoctor(t, doctorFake{fake: healthyFake(), old: true}), "tok", ExitServerVersion},
-		{"proxy without a backend", proxy.URL, "tok", ExitFailed},
+		{"server without /whoami", serveDoctor(t, doctorFake{fake: healthyFake(), old: true}), testToken, ExitServerVersion},
+		{"proxy without a backend", proxy.URL, testToken, ExitFailed},
 	} {
 		res := callAs(t, Env{URL: tc.url, Token: tc.token}, "doctor")
 		if res.code != tc.code || res.out != "" || res.errOut == "" {

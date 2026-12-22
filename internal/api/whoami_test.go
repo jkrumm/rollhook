@@ -14,12 +14,12 @@ func TestWhoami(t *testing.T) {
 		name, auth, kind, scope, holder string
 		status                          int
 	}{
-		{"secret", "Bearer " + testSecret, "secret", "full", "", http.StatusOK},
+		{"the secret is no token", "Bearer " + testSecret, "", "", "", http.StatusUnauthorized},
 		{"read token", accessHeader(token.Read), "access", "read", "test", http.StatusOK},
 		{"operate token", accessHeader(token.Operate), "access", "operate", "test", http.StatusOK},
 		{"push token", accessHeader(token.Push), "access", "push", "test", http.StatusOK},
 		{"deploy token", deployTokenHeader(), "", "", "", http.StatusForbidden},
-		{"wrong token", "Bearer nope", "", "", "", http.StatusForbidden},
+		{"wrong token", "Bearer nope", "", "", "", http.StatusUnauthorized},
 		{"no token", "", "", "", "", http.StatusUnauthorized},
 	} {
 		w := doRequest(t, srv, http.MethodGet, "/whoami", "", tc.auth)
