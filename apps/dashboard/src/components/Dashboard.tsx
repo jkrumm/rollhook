@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query'
 import { inAppHref, useFormat, useNow } from 'basalt-ui'
 import { RowList } from 'basalt-ui/cards'
 import { useFocusScope } from 'basalt-ui/charts'
+import { cn } from 'basalt-ui/core/cn'
 import { shotState } from 'basalt-ui/data'
 import { Page, PageBar } from 'basalt-ui/page'
 import { lazy, Suspense, useMemo, useState } from 'react'
@@ -74,7 +75,13 @@ export function Dashboard() {
           <div className="min-w-0 @wide:col-start-3">
             <LatestDeploy jobs={jobs} onOpen={open} />
           </div>
-          <div className="min-w-0 @wide:col-span-2 @wide:col-start-1 @wide:row-span-2 @wide:row-start-1">
+          {/* Failed, the card ends under its message instead of standing as tall as the column beside it. */}
+          <div
+            className={cn(
+              'min-w-0 @wide:col-span-2 @wide:col-start-1 @wide:row-span-2 @wide:row-start-1',
+              services.isError && !services.data && '@wide:self-start',
+            )}
+          >
             <Services
               services={services}
               jobs={inOrder ?? []}
