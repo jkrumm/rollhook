@@ -178,7 +178,7 @@ func routes(p Params, exec *jobs.Executor, rc *receiver.Receiver) http.Handler {
 
 	cfg := p.Config
 	api.RegisterHealth(humaAPI)
-	api.RegisterWhoami(humaAPI)
+	api.RegisterWhoami(humaAPI, p.Docker)
 	api.RegisterReady(humaAPI, p.Docker, p.Secret)
 	api.RegisterDeployCheck(humaAPI, p.Docker, cfg.AppsDir)
 	api.RegisterDeploy(humaAPI, exec, p.Store, p.Docker, cfg.SyncTimeout(), cfg.AppsDir)

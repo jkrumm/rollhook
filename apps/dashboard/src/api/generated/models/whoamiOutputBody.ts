@@ -14,6 +14,8 @@ export interface WhoamiOutputBody {
   kind: WhoamiOutputBodyKind;
   /** The name the access token was created with */
   name?: string;
+  /** os/arch of the server's Docker daemon, e.g. linux/arm64: what an image must be built for. Absent when Docker does not answer */
+  platform?: string;
   /** What the caller may do: the access token's scope (read, operate or push) */
   scope: string;
 }

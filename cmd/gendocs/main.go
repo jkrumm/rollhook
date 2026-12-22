@@ -37,7 +37,7 @@ func main() {
 
 	// Register all operations — nil deps are safe here since no requests are made.
 	api.RegisterHealth(humaAPI)
-	api.RegisterWhoami(humaAPI)
+	api.RegisterWhoami(humaAPI, nil)
 	api.RegisterReady(humaAPI, nil, "")
 	api.RegisterDeployCheck(humaAPI, nil, "")
 	api.RegisterDeploy(humaAPI, nil, nil, nil, 0, "")

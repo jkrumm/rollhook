@@ -293,6 +293,8 @@ type whoami struct {
 	Kind  string `json:"kind"`
 	Scope string `json:"scope"`
 	Name  string `json:"name"`
+	// Platform is the server's Docker os/arch; "" from a server that predates the field or whose Docker is silent.
+	Platform string `json:"platform"`
 }
 
 // probe reads /health or /ready, whose 503 carries the same body as their 200 and names the fault. valid says whether

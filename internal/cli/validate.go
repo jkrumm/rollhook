@@ -64,12 +64,12 @@ func runValidate(_ context.Context, env *Env, args []string) error {
 				fmt.Fprintf(env.Stdout, "%s  ok\n", name)
 				continue
 			}
-			fmt.Fprintf(env.Stdout, "%s  %s\n", name, plural(len(vs.Problems), "problem"))
+			fmt.Fprintf(env.Stdout, "%s  %s\n", name, problemCount(len(vs.Problems)))
 			printProblems(env.Stdout, vs.Problems)
 		}
 	}
 	if !res.OK {
-		return fail(ExitFailed, "fix what the problems say, then rerun: rollhook validate "+p.args[0], "%s has %s", p.args[0], plural(total, "problem"))
+		return fail(ExitFailed, "fix what the problems say, then rerun: rollhook validate "+p.args[0], "%s has %s", p.args[0], problemCount(total))
 	}
 	return nil
 }

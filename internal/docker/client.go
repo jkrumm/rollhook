@@ -69,6 +69,29 @@ func (e *Engine) Ping(ctx context.Context) error {
 	return e.classify(err)
 }
 
+// Platform reads the daemon's os/arch from /version.
+func (e *Engine) Platform(ctx context.Context) (string, error) {
+	res, err := e.cli.ServerVersion(ctx, client.ServerVersionOptions{})
+	if err != nil {
+		return "", e.classify(err)
+	}
+	return platformName(res.Os, res.Arch), nil
+}
+
+// platformName is the Docker platform name of a daemon's os and arch, "" when either is missing.
+func platformName(os, arch string) string {
+	switch arch {
+	case "x86_64":
+		arch = "amd64"
+	case "aarch64":
+		arch = "arm64"
+	}
+	if os == "" || arch == "" {
+		return ""
+	}
+	return os + "/" + arch
+}
+
 func (e *Engine) ListContainers(ctx context.Context, opts ListContainersOptions) ([]Container, error) {
 	filters := client.Filters{}
 	for _, l := range opts.Labels {

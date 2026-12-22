@@ -15,6 +15,9 @@ type API interface {
 	// DaemonHost is the API endpoint being dialled, for log lines and /ready.
 	DaemonHost() string
 	Ping(ctx context.Context) error
+	// Platform is the daemon's os/arch in Docker's platform names, e.g. "linux/arm64", read from /version: a socket
+	// proxy blocks /info by default.
+	Platform(ctx context.Context) (string, error)
 
 	// ListContainers returns running containers, or every container with All.
 	ListContainers(ctx context.Context, opts ListContainersOptions) ([]Container, error)

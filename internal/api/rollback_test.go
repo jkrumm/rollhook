@@ -264,6 +264,28 @@ func TestDryRun_ReportsEveryProblem(t *testing.T) {
 	}
 }
 
+// The check of `rollhook ship` runs before the image exists: a missing image must not hide the other problems.
+func TestDryRun_AMissingImageHidesNoOtherProblem(t *testing.T) {
+	srv, _, cli := fullServer(t)
+	compose := filepath.Join(t.TempDir(), "compose.yml")
+	bad := "services:\n  web:\n    image: " + appRepo + ":latest\n    ports: ['80:80']\n"
+	if err := os.WriteFile(compose, []byte(bad), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	cli.AddContainer(composeContainer("aaaaaaaaaaaaaaaa", "shop", "web", compose, appRepo+":v1", "sha256:img-v1", "running", 200, nil))
+
+	out, raw := dryRun(t, srv, accessHeader(token.Push))
+	kinds := map[string]bool{}
+	for _, p := range out.Problems {
+		kinds[p.Kind] = true
+	}
+	for _, want := range []string{"image_not_on_host", "ports", "healthcheck"} {
+		if !kinds[want] {
+			t.Errorf("missing problem %q in %s", want, raw)
+		}
+	}
+}
+
 func TestDryRun_NoRunningServiceIsAProblem(t *testing.T) {
 	srv, store, cli := fullServer(t)
 	cli.AddImage(dockerpkg.Image{ID: "sha256:img-v2", RepoTags: []string{appRepo + ":v2"}})

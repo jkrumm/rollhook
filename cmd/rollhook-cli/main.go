@@ -13,17 +13,15 @@ import (
 // version is the release this binary was built from; release.yml sets it with -ldflags "-X main.version=...".
 var version = "dev"
 
-const usage = `rollhook: webhook-driven rolling deployments for Docker Compose (client)
+const usage = `rollhook: rolling zero-downtime deployments for Docker Compose
 
-Client (talks to a running server):
 ` + cli.Usage + `
-  rollhook health                                     exit 0 when the server on this host answers /health
 
-Server verbs "serve" and "token create" run in the server container.
+On the server itself: rollhook health. "serve" and "token create" run in the server container.
 
 Environment:
   ROLLHOOK_URL      the server's address
-  ROLLHOOK_TOKEN    a token from "rollhook token create"
+  ROLLHOOK_TOKEN    a token from "rollhook token create" (ship needs --scope push)
 `
 
 func main() {
