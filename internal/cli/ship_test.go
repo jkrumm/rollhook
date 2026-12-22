@@ -324,6 +324,9 @@ func TestShip_TagFromGit(t *testing.T) {
 	if got := env.sourceTag(t.Context(), dir); len(got) != 40 {
 		t.Errorf("clean: %q", got)
 	}
+	if out, err := exec.CommandContext(t.Context(), "git", "config", "--file", filepath.Join(dir, ".git", "config"), "status.showUntrackedFiles", "no").CombinedOutput(); err != nil {
+		t.Fatalf("git config: %v: %s", err, out)
+	}
 	if err := os.WriteFile(filepath.Join(dir, "new"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}

@@ -155,8 +155,19 @@ func runShip(ctx context.Context, env *Env, args []string) error {
 	}
 	host := registryHost(env.URL)
 
-	if req.clean && noCommitTag.MatchString(strings.ToLower(env.sourceTag(ctx, req.dir))) {
-		return fail(ExitFailed, "git status", "--clean ships a commit, and %q is not one as it stands: commit or remove what git status lists", req.dir)
+	tag := req.tag
+	switch {
+	case req.image == "" && (tag == "" || req.clean):
+		// Read once: the source that --clean accepts is the one the tag names.
+		source := env.sourceTag(ctx, req.dir)
+		if req.clean && noCommitTag.MatchString(strings.ToLower(source)) {
+			return fail(ExitFailed, "git status", "--clean ships a commit, and %q is not one as it stands: commit or remove what git status lists", req.dir)
+		}
+		if tag == "" {
+			tag = source
+		}
+	case tag == "":
+		tag = env.stamp() // nothing says which commit a given image was built from
 	}
 
 	env.step("checking docker")
@@ -182,14 +193,6 @@ func runShip(ctx context.Context, env *Env, args []string) error {
 		return fail(ExitUnauthorised, "rollhook token create --scope push", "ship needs a push token, this one has scope %q; mint one on the server", who.Scope)
 	}
 
-	tag := req.tag
-	switch {
-	case tag != "":
-	case req.image != "":
-		tag = env.stamp() // nothing says which commit a given image was built from
-	default:
-		tag = env.sourceTag(ctx, req.dir)
-	}
 	ref := host + "/" + req.name + ":" + tag
 
 	env.step("checking the deploy of " + ref)
@@ -289,7 +292,8 @@ func (e *Env) sourceTag(ctx context.Context, dir string) string {
 	if err != nil || len(sha) < 12 {
 		return stamp
 	}
-	if changes, err := git("status", "--porcelain"); err != nil || changes != "" {
+	// Asked for by name: status.showUntrackedFiles=no would hide a file that the build takes in.
+	if changes, err := git("status", "--porcelain", "--untracked-files=normal"); err != nil || changes != "" {
 		return sha[:12] + "-dirty-" + stamp
 	}
 	return sha
