@@ -2,6 +2,13 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.31.0 - 2026-12-22 — A dashboard that answers
+Open RollHook and read whether production is fine. A failed deploy shows its reason, the version that still serves and the command to run next. The docs now live at https://rollhook.com/docs.
+
+
+### Changed
+
+* The dashboard says in one line whether production is fine, shows a running deploy live with its steps, and opens a failed one on the reason and the next command.
 ## 1.30.0 - 2026-12-21 — Deploy diagnostics and push tokens
 `rollhook why <service>` says why the last deploy failed in one call, and `rollhook doctor` or `rollhook status --check` answer by exit code whether production is fine. Tokens can now expire, and push-scope tokens double as the `docker login` password.
 
