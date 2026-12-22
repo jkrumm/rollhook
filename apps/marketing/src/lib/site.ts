@@ -7,7 +7,9 @@ const ACTION = 'https://github.com/jkrumm/rollhook-action'
 export function current(links: readonly SiteLink[], pathname: string): SiteLink[] {
   const here =
     links.find((link) => link.href === pathname) ??
-    (pathname.startsWith('/docs/') ? links.find((link) => link.href.startsWith('/docs/')) : undefined)
+    (pathname.startsWith('/docs/')
+      ? links.find((link) => link.href.startsWith('/docs/'))
+      : undefined)
   return links.map((link) => ({ ...link, current: link === here }))
 }
 
