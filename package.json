@@ -22,7 +22,7 @@
     "check:basalt": "bun run --filter '*' tokens:check && bun run --filter '*' check:theme && bun run --filter '*' check:sync",
     "test:unit": "make test-unit",
     "test:e2e": "bun --filter @rollhook/e2e test",
-    "demo:export": "ROLLHOOK_SECRET=${ROLLHOOK_SECRET:-dev-secret} bun e2e/export-demo.ts",
+    "demo:export": "bun e2e/export-demo.ts",
     "alchemy": "bun --bun infra/node_modules/.bin/alchemy",
     "generate:api": "bun run --filter @rollhook/dashboard generate:api"
   },
