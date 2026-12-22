@@ -2,7 +2,10 @@
 
 Simple, lightweight, rolling Docker Compose deployments.
 
-<!-- picture -->
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-dark.webp">
+  <img src="docs/assets/dashboard-light.webp" alt="The RollHook dashboard: eight services, the deploy that runs now with its steps, and a failed deploy with its reason and the next command">
+</picture>
 
 Push an image and RollHook starts it beside the running container, waits for its healthcheck, then removes the old one. Your server keeps its compose files; your CI gets a live log and a step that fails when the deploy does. RollHook is one 24 MB container with no accounts, no registry and no config file. It runs on one Linux host behind a proxy such as Traefik.
 
