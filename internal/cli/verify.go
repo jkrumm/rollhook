@@ -5,6 +5,7 @@ import (
 	"flag"
 	"fmt"
 	"path"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -213,11 +214,15 @@ func verifyTimeout(env *Env, format string, last verdict, name, sha string, time
 	return refuse(env, format, last)
 }
 
+// noCommitTag is the tag `rollhook ship` gives a source that is no commit: a dirty tree ("<sha12>-dirty-<time>"), which
+// starts like its commit but is not it, or no git at all ("<time>"), whose digits could start like a sha.
+var noCommitTag = regexp.MustCompile(`^([0-9a-f]{12}-dirty-)?[0-9]{8}t[0-9]{6}$`)
+
 // shaMatches reports whether an image tag stands for the commit sha: one starts with the other, and
 // the tag has at least minSHALen characters, so "v2" never matches.
 func shaMatches(tag, sha string) bool {
 	tag = strings.ToLower(tag)
-	if len(tag) < minSHALen {
+	if len(tag) < minSHALen || noCommitTag.MatchString(tag) {
 		return false
 	}
 	return strings.HasPrefix(tag, sha) || strings.HasPrefix(sha, tag)

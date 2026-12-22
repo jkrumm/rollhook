@@ -17,7 +17,7 @@ import (
 
 const maxNameLen = 64
 
-const usage = `rollhook: webhook-driven rolling deployments for Docker Compose
+const usage = `rollhook: rolling zero-downtime deployments for Docker Compose
 
 Server:
   rollhook serve                                      run the server
@@ -25,7 +25,7 @@ Server:
                                                       print an access token; without --ttl it never expires
   rollhook health                                     exit 0 when this host's server answers /health (the image's HEALTHCHECK)
 
-Client (talks to a running server):
+Client (talks to a running server)
 ` + cli.Usage + `
 
 Environment:

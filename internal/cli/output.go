@@ -91,6 +91,7 @@ func jsonErrors(args []string, terminal bool) bool {
 
 // outputs is the "Output (json):" line of each verb's --help: its fields and its exit codes. apps/marketing/src/docs/cli.mdx holds the same shapes.
 var outputs = map[string]string{
+	"ship":     "the finished job {id, app, status, image_tag, failure, ...}; with --dry-run or a failed check {ok, service, compose_path, current, next, problems, image, platform, context, from}. Exit 0 ok, 1 failed, 2 usage, 3 not authorised, 4 no such local image, 5 conflict, 7 network, 8 rate limited, 9 server version, 10 still running.",
 	"status":   "[{name, version, state, replicas, replicas_healthy, last_job {id, status, finished_at}}]; with a service or --full [{project, service, image, version, digest, state, replicas [{id, health, started_at}], last_job, rollback_to}]. Exit 0 ok, 1 --check found a fault, 2 usage, 3 not authorised, 4 no such service, 7 network, 9 server version.",
 	"doctor":   "{server_version, cli_version, scope, docker, services {total, unhealthy, stopped, last_failed}}. Exit 0 fine, 1 not fine, 2 usage, 3 not authorised, 7 network, 9 server version.",
 	"deploy":   "{job_id, app, status}; with --wait the job {id, app, status, image_tag, failure, ...}; with --dry-run {ok, service, compose_path, current, next, problems}. Exit 0 ok, 1 failed, 2 usage, 3 not authorised, 4 not found, 5 conflict, 7 network, 8 rate limited, 9 server version, 10 still running.",

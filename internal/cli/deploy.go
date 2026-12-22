@@ -85,7 +85,7 @@ func (e *Env) dryRun(ctx context.Context, c *Client, format string, req deployRe
 		printProblems(e.Stdout, res.Problems)
 	}
 	if !res.OK {
-		return fail(ExitFailed, "fix what the problems say, then rerun: rollhook deploy "+req.ImageTag+" --dry-run", "deploy of %s would fail: %s", req.ImageTag, plural(len(res.Problems), "problem"))
+		return fail(ExitFailed, "fix what the problems say, then rerun: rollhook deploy "+req.ImageTag+" --dry-run", "deploy of %s would fail: %s", req.ImageTag, problemCount(len(res.Problems)))
 	}
 	return nil
 }
@@ -101,11 +101,11 @@ func versionStep(current, next string) string {
 	return orDash(current) + " -> " + orDash(next)
 }
 
-func plural(n int, noun string) string {
+func problemCount(n int) string {
 	if n == 1 {
-		return "1 " + noun
+		return "1 problem"
 	}
-	return fmt.Sprintf("%d %ss", n, noun)
+	return fmt.Sprintf("%d problems", n)
 }
 
 // printProblems writes each problem as its kind and message, with the fix indented under it.

@@ -402,7 +402,7 @@ func TestVerbs_UnreadableAnswerMeansAnotherServerVersion(t *testing.T) {
 
 func TestVerbs_EnvironmentAndUsage(t *testing.T) {
 	url := serve(t, newFake())
-	if res := callAs(t, Env{Token: testToken}, "status"); res.code != ExitUsage || !strings.Contains(res.errOut, "ROLLHOOK_URL is not set") || !strings.HasSuffix(strings.TrimSpace(res.errOut), "export ROLLHOOK_URL=https://rollhook.example.com") {
+	if res := callAs(t, Env{Token: testToken}, "status"); res.code != ExitUsage || !strings.Contains(res.errOut, "ROLLHOOK_URL is not set") || !strings.HasSuffix(strings.TrimSpace(res.errOut), "export ROLLHOOK_URL=https://<your RollHook host>") {
 		t.Errorf("no URL: %+v", res)
 	}
 	if res := callAs(t, Env{URL: "ftp://x", Token: testToken}, "status"); res.code != ExitUsage {

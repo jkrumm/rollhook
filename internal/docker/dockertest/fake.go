@@ -17,8 +17,9 @@ import (
 // PullBody before handing it to the code under test.
 type Fake struct {
 	Host     string
-	PingErr  error // returned by Ping
-	ListErr  error // returned by ListContainers
+	PingErr  error  // returned by Ping
+	OSArch   string // returned by Platform, with PingErr
+	ListErr  error  // returned by ListContainers
 	PullBody string
 	PullErr  error // returned by PullImage
 	LogsErr  error // returned by ContainerLogs
@@ -67,6 +68,14 @@ func (f *Fake) Calls(method string) int {
 }
 
 var _ docker.API = (*Fake)(nil)
+
+// Platform returns OSArch, or PingErr when the daemon does not answer.
+func (f *Fake) Platform(context.Context) (string, error) {
+	if f.PingErr != nil {
+		return "", f.PingErr
+	}
+	return f.OSArch, nil
+}
 
 // New returns an empty Fake.
 func New() *Fake {

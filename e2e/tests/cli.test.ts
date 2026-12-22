@@ -1,22 +1,30 @@
 /**
- * E2E: the rollhook command line against the stack: one deploy --wait and one verify, with the tokens an agent holds.
+ * E2E: the rollhook command line against the stack: one deploy --wait, one verify and one ship, with the tokens an
+ * agent holds.
  * Exit codes, formats, refusals and the other verbs are tests of internal/cli/cli_test.go.
  *
- * The CLI is the binary inside the server container. The hello-world tags are not commit-like, so the test tags the
+ * The CLI is the binary inside the server container, except for ship: it needs docker and the source, so it runs on the
+ * host, built from this checkout. The hello-world tags are not commit-like, so the test tags the
  * image the host already has as a sha and deploys that with an operate token, which never pulls. It puts v1 back at
  * the end, as the other files expect.
  */
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   pushHeaders,
   BASE_URL,
   createAccessToken,
+  E2E_DIR,
   HELLO_IMAGE,
   HELLO_PROJECT,
   pollJobUntilDone,
   REGISTRY_HOST,
   rollhookCli,
+  TRAEFIK_URL,
+  waitFor,
 } from '../setup/fixtures.ts'
 
 const REPO = `${REGISTRY_HOST}/${HELLO_IMAGE}`
@@ -84,4 +92,51 @@ describe('rollhook deploy --wait and verify', () => {
     expect(unknown.code).toBe(4)
     expect(JSON.parse(unknown.stderr)).toMatchObject({ code: 4, next: 'rollhook status' })
   }, 120_000)
+})
+
+describe('rollhook ship', () => {
+  const work = mkdtempSync(join(tmpdir(), 'rollhook-ship-'))
+  afterAll(() => rmSync(work, { recursive: true, force: true }))
+
+  it('builds the hello-world app, pushes it and deploys it, and the new build answers', async () => {
+    const client = join(work, 'rollhook')
+    execFileSync('go', ['build', '-o', client, './cmd/rollhook-cli'], {
+      cwd: join(E2E_DIR, '..'),
+      stdio: 'inherit',
+    })
+    const shipped = spawnSync(
+      client,
+      [
+        'ship',
+        HELLO_IMAGE,
+        join(E2E_DIR, 'hello-world'),
+        '--format',
+        'json',
+        '--',
+        '--build-arg',
+        'BUILD_VERSION=shipped',
+      ],
+      {
+        encoding: 'utf-8',
+        env: {
+          ...process.env,
+          ROLLHOOK_URL: BASE_URL,
+          ROLLHOOK_TOKEN: createAccessToken('push', 'e2e-cli-ship'),
+        },
+      },
+    )
+    expect(shipped.status, shipped.stderr).toBe(0)
+    const job = JSON.parse(shipped.stdout) as { status: string; image_tag: string }
+    expect(job.status).toBe('success')
+    expect(job.image_tag.startsWith(`${REPO}:`)).toBe(true)
+
+    await waitFor(
+      'the shipped build answering',
+      async () => {
+        const res = await fetch(`${TRAEFIK_URL}/version`)
+        return res.ok && ((await res.json()) as { version: string }).version === 'shipped'
+      },
+      15_000,
+    )
+  }, 180_000)
 })

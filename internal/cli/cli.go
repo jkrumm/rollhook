@@ -1,5 +1,6 @@
-// Package cli is the client side of the rollhook binary: the verbs status, doctor, deploy, rollback, validate,
-// jobs, logs, why, verify and version. All but validate talk to a RollHook server over its HTTP API.
+// Package cli is the client side of the rollhook binary: the verbs ship, status, doctor, deploy, rollback, validate,
+// jobs, logs, why, verify and version. All but validate talk to a RollHook server over its HTTP API;
+// ship also runs docker and git.
 //
 // A verb reads ROLLHOOK_URL and ROLLHOOK_TOKEN from Env, never from a file. It writes its data to
 // Stdout (json, or plain text on a terminal), and on failure one line to Stderr that names the
@@ -30,46 +31,47 @@ type Env struct {
 	Terminal bool             // Stdout is a terminal: --format defaults to plain, else json
 	Now      func() time.Time // defaults to time.Now
 	HTTP     *http.Client     // defaults to a client with connect and header timeouts
+	// Exec runs a docker or git call of ship; defaults to a child process.
+	Exec func(ctx context.Context, c Command) error
 	// VerifyPoll is how long verify --wait waits before it looks again when no job runs; defaults to 5 s.
 	VerifyPoll time.Duration
 }
 
 // Usage lists the verbs, for the binary's own usage text.
-const Usage = `  rollhook status [service] [--check] [--full]       what runs: version, state, replicas, last deploy
-                                                      --check: exit 1 when a service is not healthy or its last deploy failed
-                                                      --full: digest, image, start time and rollback tags too, as with a service
-  rollhook doctor                                     is production fine: versions, token scope, Docker, services; exit 1 when not
-  rollhook deploy <image> [--wait] [--project --service]
-                                                      deploy an image; prints the job id, --wait follows it
-  rollhook deploy <image> --dry-run                   check the deploy without running it; exit 1 when something stands in the way
-  rollhook rollback <service> [--to <tag>] [--wait] [--project]
-                                                      go back to an earlier version still on the host
-  rollhook validate <compose.yml> [--service <s>]     check a local compose file for a deploy; needs no server
+const Usage = `Ship
+  rollhook ship <name> [path] [--dry-run]     build a directory, push it, deploy it, wait until it is healthy
+                [--image <ref>] [--tag <tag>] [--project --service] [-- <docker build flags>]
+  rollhook deploy <image> [--wait | --dry-run] [--project --service]
+                                              deploy an image; --wait follows it, --dry-run only checks
+Look
+  rollhook status [service] [--check] [--full] what runs; --check: exit 1 when unhealthy or its deploy failed
+                                              --full (as with a service): digest, image, start time, rollback tags
   rollhook jobs [--app --service --status] [--limit <n>] [--full]
-                                                      recent deploy jobs, 10 unless --limit says otherwise
-                                                      --full: compose_path and trace_id too
+                                              recent deploys, 10; --full: compose_path and trace_id too
   rollhook logs <job-id> [--follow | --container [--tail <n>]] [--format json|plain]
-                                                      a job's log, or the output of the container a failed rollout rolled back
-                                                      --follow: read until the job ends
-                                                      --container: that container's output; --tail: its last n lines only
-  rollhook logs --service <name> [--tail <n>] [--format json|plain]
-                                                      what the running replicas of a service print; --tail: n lines (200)
-  rollhook why <service>                              why the last deploy of a service failed: kind, hint, job log, container output
+                                              a job's log; --container: what a rolled-back container printed
+  rollhook logs --service <name> [--tail <n>] what the running replicas print (200 lines)
+Fix
+  rollhook why <service>                      why the last deploy failed: kind, hint, job log, container output
+  rollhook rollback <service> [--to <tag>] [--wait] [--project]
+                                              go back to an earlier version still on the host
+Check
+  rollhook doctor                             is production fine; exit 1 when not
   rollhook verify <service> --sha <sha> [--wait [--timeout 5m]]
-                                                      exit 0 when that commit runs healthy; --wait waits for its deploy
-  rollhook version, rollhook --version                this binary's version
-
-  Every verb takes --format json|plain (plain on a terminal, json otherwise) and --help, which names the JSON fields.
-  In json an error is one object on stderr: {error, code, next}.
-  ROLLHOOK_URL and ROLLHOOK_TOKEN say where the server is and who asks.
-  Exit: 0 ok, 1 failed, 2 usage, 3 not authorised, 4 not found, 5 conflict, 6 confirmation needed,
-        7 network, 8 rate limited, 9 server too old or new, 10 pending`
+                                              exit 0 when that commit runs healthy
+  rollhook validate <compose.yml> [--service <s>] check a local compose file; needs no server
+  rollhook version, rollhook --version
+Every verb takes --format json|plain (plain on a terminal) and --help, which names the JSON fields.
+In json an error is one object on stderr: {error, code, next}.
+Exit: 0 ok, 1 failed, 2 usage, 3 not authorised, 4 not found, 5 conflict, 6 confirmation needed,
+      7 network, 8 rate limited, 9 server too old or new, 10 pending`
 
 type verb struct {
 	run func(ctx context.Context, env *Env, args []string) error
 }
 
 var verbs = map[string]verb{
+	"ship":     {runShip},
 	"status":   {runStatus},
 	"doctor":   {runDoctor},
 	"deploy":   {runDeploy},
@@ -93,6 +95,9 @@ func Run(ctx context.Context, name string, args []string, env Env) int {
 	}
 	if env.Now == nil {
 		env.Now = time.Now
+	}
+	if env.Exec == nil {
+		env.Exec = execCommand
 	}
 	err := v.run(ctx, &env, args)
 	switch {
@@ -168,11 +173,11 @@ func (e *Env) parse(name, synopsis, example string, args []string, setup func(fs
 // client builds the client from ROLLHOOK_URL and ROLLHOOK_TOKEN.
 func (e *Env) client() (*Client, error) {
 	if strings.TrimSpace(e.URL) == "" {
-		return nil, fail(ExitUsage, "export ROLLHOOK_URL=https://rollhook.example.com", "ROLLHOOK_URL is not set")
+		return nil, fail(ExitUsage, "export ROLLHOOK_URL=https://<your RollHook host>", "ROLLHOOK_URL is not set")
 	}
 	u, err := url.Parse(strings.TrimSpace(e.URL))
 	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-		return nil, fail(ExitUsage, "export ROLLHOOK_URL=https://rollhook.example.com", "ROLLHOOK_URL %q is not an http or https URL", e.URL)
+		return nil, fail(ExitUsage, "export ROLLHOOK_URL=https://<your RollHook host>", "ROLLHOOK_URL %q is not an http or https URL", e.URL)
 	}
 	if strings.TrimSpace(e.Token) == "" {
 		return nil, fail(ExitUnauthorised, "export ROLLHOOK_TOKEN=<token>; the server's operator mints one with: rollhook token create --scope read", "ROLLHOOK_TOKEN is not set")

@@ -155,7 +155,7 @@ export const getGetWhoamiUrl = () => {
 }
 
 /**
- * Returns the kind, scope and name of the bearer token. Requires an access token of any scope; a deploy token is refused.
+ * Returns the kind, scope and name of the bearer token, and the platform of the server's Docker daemon. Requires an access token of any scope; a deploy token is refused.
  * @summary Say what the caller's token is
  */
 export const getWhoami = async ( options?: Parameters<typeof customInstance>[1]): Promise<getWhoamiResponse> => {
