@@ -1,0 +1,410 @@
+/*
+ * The run on its slab: the rows at the start, the server and the paper at the end, on a shade of their own. From 60 rem of
+ * the page the light is a plate that slides from row to row, so a row has one height there. Under that the run is one step
+ * at a time: the server first, then the step, then where it stands.
+ */
+
+.run {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.rows {
+  position: relative;
+  isolation: isolate;
+  order: 1;
+  block-size: calc(var(--basalt-space) * 32);
+  padding: calc(var(--basalt-space) * 2);
+}
+
+.plate {
+  display: none;
+}
+
+.group {
+  & > p {
+    display: none;
+  }
+
+  & > ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  & li:not([data-now]) {
+    display: none;
+  }
+}
+
+.row {
+  inline-size: 100%;
+  padding: calc(var(--basalt-space) * 3);
+  border: 0;
+  border-radius: var(--basalt-radius-ctrl);
+  background: none;
+  cursor: pointer;
+
+  & > * {
+    transition: opacity var(--basalt-dur-base) var(--basalt-ease);
+  }
+
+  & > :not(code) {
+    opacity: 0;
+  }
+
+  &[data-known] > :not(code) {
+    opacity: 1;
+  }
+}
+
+.side {
+  position: relative;
+  display: grid;
+  align-content: start;
+  background:
+    linear-gradient(
+      color-mix(in srgb, var(--basalt-scrim) 5%, transparent),
+      color-mix(in srgb, var(--basalt-scrim) 13%, transparent)
+    ),
+    color-mix(in srgb, var(--basalt-canvas) 70%, transparent);
+}
+
+.bar {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--basalt-space) * 1);
+  padding: calc(var(--basalt-space) * 3) calc(var(--basalt-space) * 3) calc(var(--basalt-space) * 1)
+    calc(var(--basalt-space) * 5);
+  font-size: var(--basalt-text-sm);
+  line-height: var(--basalt-text-sm-lh);
+  color: var(--basalt-ink-muted);
+}
+
+.barName {
+  margin-inline-end: auto;
+  font-weight: var(--basalt-weight-strong);
+  color: var(--basalt-ink);
+}
+
+.count {
+  padding-inline-end: calc(var(--basalt-space) * 1);
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-xs);
+  color: var(--basalt-ink-faint);
+}
+
+.control {
+  position: relative;
+  display: grid;
+  place-items: center;
+  inline-size: calc(var(--basalt-space) * 8);
+  block-size: calc(var(--basalt-space) * 8);
+  border: 0;
+  border-radius: var(--basalt-radius-ctrl);
+  background: none;
+  color: var(--basalt-ink-muted);
+  cursor: pointer;
+
+  &:hover {
+    background: var(--basalt-hover);
+    color: var(--basalt-ink);
+  }
+
+  & svg {
+    inline-size: calc(var(--basalt-space) * 4);
+    block-size: calc(var(--basalt-space) * 4);
+    fill: none;
+    stroke: currentcolor;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+  }
+
+  /* A finger's floor. */
+  @media (pointer: coarse) {
+    inline-size: calc(var(--basalt-space) * 11);
+    block-size: calc(var(--basalt-space) * 11);
+  }
+}
+
+/* The server: where the requests come in, the wire to the container that serves them, two bays. */
+.server {
+  padding: calc(var(--basalt-space) * 2) calc(var(--basalt-space) * 5) calc(var(--basalt-space) * 5);
+  text-align: center;
+}
+
+.requests {
+  position: relative;
+  z-index: 1;
+  display: inline-block;
+  padding: calc(var(--basalt-space) * 1) calc(var(--basalt-space) * 3);
+  border-radius: 9999px;
+  background: var(--basalt-raised);
+  box-shadow: var(--basalt-shadow-raised);
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-xs);
+  line-height: var(--basalt-text-xs-lh);
+  color: var(--basalt-ink-faint);
+  transition: color var(--basalt-dur-slow) var(--basalt-ease);
+
+  &[data-served] {
+    color: var(--basalt-ink);
+  }
+}
+
+.wires {
+  display: block;
+  inline-size: 100%;
+
+  & path {
+    fill: none;
+    stroke: var(--basalt-ink);
+    stroke-width: 1.5;
+    stroke-linecap: round;
+    opacity: 0.14;
+    transition: opacity var(--basalt-dur-slow) var(--basalt-ease);
+  }
+
+  & [data-serves] path:first-child {
+    stroke: var(--basalt-brand);
+    opacity: 0.55;
+  }
+
+  & .pulse {
+    stroke: var(--basalt-brand);
+    stroke-width: 3;
+    stroke-dasharray: 5 200;
+    stroke-dashoffset: 6;
+    opacity: 0;
+  }
+}
+
+.bays {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: calc(var(--basalt-space) * 4);
+}
+
+.bay {
+  position: relative;
+  block-size: calc(var(--basalt-space) * 25);
+}
+
+.vacant {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: var(--basalt-radius-inset);
+  background: color-mix(in srgb, var(--basalt-ink) 4%, transparent);
+  font-size: var(--basalt-text-sm);
+  line-height: var(--basalt-text-sm-lh);
+  color: var(--basalt-ink-faint);
+}
+
+.unit {
+  block-size: 100%;
+  text-align: start;
+  transition:
+    opacity var(--basalt-dur-slow) var(--basalt-ease),
+    translate var(--basalt-dur-slow) var(--basalt-ease-enter),
+    filter var(--basalt-dur-slow) var(--basalt-ease);
+}
+
+.bay[data-state='none'] .unit {
+  opacity: 0;
+  translate: 0 calc(var(--basalt-space) * -4);
+}
+
+.bay:not([data-state='none']) .vacant {
+  visibility: hidden;
+}
+
+/* Gone from the server, kept as an outline: what stood here and why it went. */
+.bay:is([data-state='removed'], [data-state='stopped']) .unit {
+  background:
+    repeating-linear-gradient(
+        90deg,
+        color-mix(in srgb, var(--basalt-ink) 9%, transparent) 0 1px,
+        transparent 1px calc(var(--basalt-space) * 2.5)
+      )
+      0 0 / 100% calc(100% - var(--basalt-space) * var(--door, 15)) no-repeat,
+    color-mix(in srgb, var(--basalt-ink) 4%, transparent);
+  box-shadow: none;
+
+  & > * {
+    background: none;
+  }
+
+  & b {
+    font-weight: var(--basalt-weight-body);
+    color: var(--basalt-ink-muted);
+  }
+}
+
+/* The paper: what the step wrote or printed. On a phone the row's own line says it. */
+.paper {
+  display: none;
+  margin: 0;
+}
+
+.hidden {
+  position: absolute;
+  overflow: hidden;
+  inline-size: 1px;
+  block-size: 1px;
+  clip-path: inset(50%);
+}
+
+@container (width >= 60rem) {
+  .run {
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
+  }
+
+  .rows {
+    order: 0;
+    block-size: auto;
+    padding: calc(var(--basalt-space) * 1) calc(var(--basalt-space) * 3)
+      calc(var(--basalt-space) * 3);
+  }
+
+  .plate {
+    position: absolute;
+    inset-inline: calc(var(--basalt-space) * 3);
+    inset-block-start: calc(var(--basalt-space) * 1);
+    z-index: -1;
+    display: block;
+    block-size: calc(var(--basalt-space) * 11);
+    transform: translateY(calc(var(--basalt-space) * (11 * var(--row) + 8 * var(--group))));
+    transition: transform var(--basalt-dur-slow) var(--basalt-ease);
+  }
+
+  .group > p {
+    display: flex;
+    align-items: center;
+    block-size: calc(var(--basalt-space) * 8);
+    margin: 0;
+    padding-inline: calc(var(--basalt-space) * 3);
+    font-size: var(--basalt-text-sm);
+    line-height: var(--basalt-text-sm-lh);
+    font-weight: var(--basalt-weight-medium);
+    color: var(--basalt-ink-faint);
+  }
+
+  .group li:not([data-now]) {
+    display: block;
+  }
+
+  .row {
+    align-content: center;
+    row-gap: 0;
+    block-size: calc(var(--basalt-space) * 11);
+    padding: 0 calc(var(--basalt-space) * 3);
+
+    &:not([data-known], [data-busy]) > code {
+      opacity: 0.55;
+    }
+
+    &:hover > code {
+      opacity: 1;
+    }
+  }
+
+  .side {
+    --door: 10;
+
+    grid-template-rows: auto auto minmax(0, 1fr);
+    border-end-end-radius: var(--basalt-radius-card);
+  }
+
+  .paper {
+    display: block;
+    padding: calc(var(--basalt-space) * 3) calc(var(--basalt-space) * 5)
+      calc(var(--basalt-space) * 4);
+    border-end-end-radius: var(--basalt-radius-card);
+
+    & figcaption {
+      padding-block-end: calc(var(--basalt-space) * 2);
+      font-family: var(--basalt-font-mono);
+      font-size: var(--basalt-text-xs);
+      line-height: var(--basalt-text-xs-lh);
+      color: var(--basalt-ink-muted);
+    }
+
+    & pre {
+      overflow: hidden;
+      block-size: calc(var(--basalt-space) * 44);
+      margin: 0;
+      margin-inline: calc(var(--basalt-space) * -2);
+      padding-inline: calc(var(--basalt-space) * 2);
+      font-family: var(--basalt-font-mono);
+      font-size: var(--basalt-text-xs);
+      line-height: var(--basalt-text-xs-lh);
+      white-space: pre;
+    }
+
+    & pre > span {
+      transition: opacity var(--basalt-dur-base) var(--basalt-ease);
+    }
+
+    & pre > :not([data-there]) {
+      opacity: 0;
+    }
+  }
+}
+
+@keyframes call {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+@keyframes request {
+  0% {
+    stroke-dashoffset: 5;
+    opacity: 1;
+  }
+
+  70%,
+  100% {
+    stroke-dashoffset: -100;
+    opacity: 1;
+  }
+}
+
+@keyframes work {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .row[data-calling] > code {
+    animation: call calc(var(--basalt-dur-slow) * 1.5) var(--basalt-ease) both;
+  }
+
+  .bay[data-state='starting'] .unit > * > :last-child {
+    animation: work calc(var(--basalt-dur-slow) * 3) var(--basalt-ease) infinite;
+  }
+
+  .wires [data-serves] .pulse {
+    animation: request calc(var(--basalt-dur-slow) * 6) var(--basalt-ease) infinite;
+  }
+
+  .wires [data-serves] .pulse:nth-child(3) {
+    animation-delay: calc(var(--basalt-dur-slow) * -2);
+  }
+
+  .wires [data-serves] .pulse:nth-child(4) {
+    animation-delay: calc(var(--basalt-dur-slow) * -4);
+  }
+
+  .run[data-rest] * {
+    animation-play-state: paused;
+  }
+}

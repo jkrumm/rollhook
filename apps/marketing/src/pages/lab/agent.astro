@@ -1,0 +1,251 @@
+---
+/**
+ * Lab, arm "agent": your agent does the work on the first screen. One prompt, and the run it starts (islands/Run.tsx);
+ * the run's row (input, exit code, the line that mattered) and the light on that line come back in every section down
+ * to the close. Words: lab/agent/words.ts, each fact with its row in docs/design/landing.md.
+ */
+import { BLOCK_FRAME } from 'basalt-ui/static'
+import Layout from '../../layouts/Layout.astro'
+import { DURATIONS, LONGEST, MEDIAN } from '../../lab/agent/durations'
+import File from '../../lab/agent/File.astro'
+import Head from '../../lab/agent/Head.astro'
+import Run from '../../lab/agent/islands/Run'
+import m from '../../lab/agent/material.module.css'
+import s from '../../lab/agent/page.module.css'
+import Prompt from '../../lab/agent/Prompt.astro'
+import Row from '../../lab/agent/Row.astro'
+import * as w from '../../lab/agent/words'
+
+const { good, bad, lanes } = w.DEPLOY
+const files = [w.COMPOSE, w.WORKFLOW]
+const { push, rollback, notify, trace, size } = w.KIT
+const { secret } = w.CI
+---
+
+<Layout title={w.META.title} description={w.META.description} noindex>
+  <div class={s.page}>
+    <section class={s.hero} aria-labelledby="promise">
+      <div class={`${BLOCK_FRAME} ${s.heroFrame}`}>
+        <h1 id="promise" class="font-head text-headline font-semibold text-balance text-foreground @regular:text-hero @wide:text-masthead">
+          <span class="text-faint">{w.HERO.lead}</span>
+          {w.HERO.title}
+        </h1>
+        <div class={s.promise}>
+          <p>{w.HERO.text}</p>
+          <a href={w.START.href} class={`${s.button} ${s.start} focus-ring`}>{w.START.label}</a>
+        </div>
+        <div class={s.stage}>
+          <div class={m.slab}>
+            <Prompt />
+            <Run client:idle />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class={`${BLOCK_FRAME} ${s.section}`} aria-labelledby="setup">
+      <Head id="setup" title={w.SETUP.title} text={w.SETUP.text} />
+      <div class={s.files}>
+        {w.SETUP.files.map((file, index) => (
+          <article class={`${m.slab} ${s.file}`}>
+            <h3>{file.name}</h3>
+            <File lines={files[index] ?? []} class={s.code} />
+            <dl>
+              {file.notes.map(([name, says]) => (<div><dt>{name}</dt><dd>{says}</dd></div>))}
+            </dl>
+          </article>
+        ))}
+      </div>
+      <ul class={s.commands}>
+        {w.SETUP.commands.map((command) => (
+          <li>
+            <b class="font-head">{command.does}</b>
+            <Row input={command.input} line={command.line} />
+          </li>
+        ))}
+      </ul>
+      <p class={s.more}><a href={w.SETUP.more.href}>{w.SETUP.more.label}</a></p>
+    </section>
+
+    <section class={`${BLOCK_FRAME} ${s.section}`} aria-labelledby="deploy">
+      <Head id="deploy" title={w.DEPLOY.title} text={w.DEPLOY.text} />
+      <div class={s.deploys}>
+        <article class={s.deploy}>
+          <Row input={good.input} exit={good.exit} />
+          <div class={s.lanes}>
+            <span>{lanes.old}</span>
+            <div class={s.lane}><i class={s.bar} data-kind="old" style="--from:0;--to:88">{good.old}</i><i class={s.mark} style="--at:88">{good.drained}</i></div>
+            <span>{lanes.new}</span>
+            <div class={s.lane}>
+              <i class={s.bar} data-kind="starting" style="--from:3;--to:49">{good.starting}</i>
+              <i class={s.bar} data-kind="new" style="--from:49;--to:100">{good.healthy}</i>
+            </div>
+            <span>{lanes.requests}</span>
+            <div class={s.lane} data-thin>
+              <i class={s.requests} data-kind="old" style="--from:0;--to:88"></i>
+              <i class={s.requests} data-kind="new" style="--from:49;--to:100"></i>
+            </div>
+          </div>
+        </article>
+        <article class={s.deploy}>
+          <Row input={bad.input} exit={bad.exit} />
+          <div class={s.lanes}>
+            <span>{lanes.old}</span>
+            <div class={s.lane}><i class={s.bar} data-kind="old" style="--from:0;--to:100">{bad.old}</i></div>
+            <span>{lanes.new}</span>
+            <div class={s.lane}><i class={s.bar} data-kind="failed" style="--from:3;--to:60">{bad.starting}</i><i class={s.mark} data-bad style="--at:60">{bad.failed}</i></div>
+            <span>{lanes.requests}</span>
+            <div class={s.lane} data-thin><i class={s.requests} data-kind="old" style="--from:0;--to:100"></i></div>
+            <span aria-hidden="true"></span>
+            <div class={s.axis} aria-hidden="true">{w.DEPLOY.seconds.map((label, index) => (<span style={`--at:${(index * 500) / MEDIAN}`}>{label}</span>))}</div>
+          </div>
+        </article>
+      </div>
+      <p class={s.more}>{w.DEPLOY.proof} <a href={w.DEPLOY.test.href}>{w.DEPLOY.test.label}</a> <a href={w.DEPLOY.more.href}>{w.DEPLOY.more.label}</a></p>
+    </section>
+
+    <section class={`${BLOCK_FRAME} ${s.section}`} aria-labelledby="ci">
+      <Head id="ci" title={w.CI.title} text={w.CI.text} />
+      <div class={s.ci}>
+        <div class={`${m.slab} ${s.job}`}>
+          <p>{w.CI.job}</p>
+          <ul>{w.CI.steps.map((step) => (<li>{step}</li>))}</ul>
+          <div class={s.log}>
+            <p class={s.logName}>{w.CI.action}</p>
+            <File lines={w.CI.log} class={s.code} />
+          </div>
+          <ul><li>{w.CI.after}</li></ul>
+        </div>
+        <div class={s.secret}>
+          <p class={s.figure}><b>{secret.figure}</b> <span>{secret.title}</span></p>
+          <p>{secret.text}</p>
+          <div class={s.exchange} data-live>
+            <div class={s.token}><b>{secret.from.name}</b><span>{secret.from.of}</span></div>
+            <i aria-hidden="true"></i>
+            <div class={s.pair}>
+              {secret.to.map((token) => (<div class={`${m.lit} ${s.token}`}><b>{token.name}</b><span>{token.of}</span></div>))}
+            </div>
+          </div>
+          <p class={s.more}><a href={w.CI.more.href}>{w.CI.more.label}</a></p>
+        </div>
+      </div>
+    </section>
+
+    <section class={`${BLOCK_FRAME} ${s.section}`} aria-labelledby="kit">
+      <Head id="kit" title={w.KIT.title} />
+      <div class={s.kit} data-basalt-follow>
+        <article class={`${s.tile} border-light`} data-tile="push" data-live>
+          <div class={s.picture} aria-hidden="true">
+            <ul class={s.layers}>
+              {push.layers.map((layer) => (<li><code>{layer}</code><i></i><span>{push.pushed}</span></li>))}
+            </ul>
+            <div class={`${m.container} ${s.docker}`}><span class={m.door}><b>my-api</b>{push.to}</span></div>
+          </div>
+          <h3>{push.title}</h3>
+          <p>{push.text}</p>
+          <Row input={push.input} exit={push.exit} class={s.tileRow} />
+        </article>
+        <article class={`${s.tile} border-light`} data-tile="rollback" data-live>
+          <ol class={`${s.picture} ${s.versions}`} aria-hidden="true">
+            <li class={m.lit}></li>
+            {rollback.versions.map((version, index) => (<li>{version}<span>{index === 1 ? rollback.running : rollback.kept}</span></li>))}
+          </ol>
+          <h3>{rollback.title}</h3>
+          <p>{rollback.text}</p>
+          <Row input={rollback.input} exit={rollback.exit} class={s.tileRow} />
+        </article>
+        <article class={`${s.tile} border-light`} data-tile="notify" data-live>
+          <div class={`${s.picture} ${s.messages}`} aria-hidden="true">
+            <p class={m.lit}><b>{notify.failed[0]}</b><span>{notify.failed[1]}</span><span>{notify.failed[2]}</span></p>
+            <p class={m.lit}><b>{notify.done[0]}</b><span>{notify.done[1]}</span></p>
+          </div>
+          <h3>{notify.title}</h3>
+          <p>{notify.text}</p>
+        </article>
+        <article class={`${s.tile} border-light`} data-tile="trace" data-live>
+          <ol class={`${s.picture} ${s.spans}`} aria-hidden="true">
+            <li>{trace.root}</li>
+            {trace.spans.map((span) => (<li>{span}</li>))}
+          </ol>
+          <h3>{trace.title}</h3>
+          <p>{trace.text}</p>
+        </article>
+        <article class={`${s.tile} border-light`} data-tile="size">
+          <div class={`${s.picture} ${s.size} ${m.container}`}><p class={m.door}><b>{size.figure}</b><span>{size.unit}</span></p></div>
+          <h3>{size.title}</h3>
+          <p>{size.text}</p>
+        </article>
+      </div>
+    </section>
+
+    <section class={`${BLOCK_FRAME} ${s.section}`} aria-labelledby="agents">
+      <Head id="agents" title={w.AGENT.title} text={w.AGENT.text} />
+      <div class={s.chain}>
+        <svg class={s.wire} viewBox="0 0 64 120" aria-hidden="true">
+          <path d="M0 113H22Q32 113 32 103V17Q32 7 42 7H64"></path>
+        </svg>
+        {w.AGENT.chain.map((link) => (
+          <article class={`${m.slab} ${s.link}`}>
+            <Row input={link.input} exit={link.exit} />
+            <File lines={link.lines} class={s.code} />
+          </article>
+        ))}
+      </div>
+      <div class={s.facts}>
+        <div>
+          <h3>{w.AGENT.codes.title}</h3>
+          <dl class={s.codes}>{w.AGENT.codes.rows.map(([code, says]) => (<div><dt class={m.lit}>{code}</dt><dd>{says}</dd></div>))}</dl>
+        </div>
+        <div>
+          <h3>{w.AGENT.scopes.title}</h3>
+          <dl class={s.scopes}>{w.AGENT.scopes.rows.map(([scope, says, reach]) => (<div><dt class={m.lit} style={`--reach:${reach}`}>{scope}</dt><dd>{says}</dd></div>))}</dl>
+          <p>{w.AGENT.scopes.text}</p>
+        </div>
+        <div>
+          <h3>{w.AGENT.yours.title}</h3>
+          <ul class={s.yours}>{w.AGENT.yours.rows.map((row) => (<li>{row}</li>))}</ul>
+          <p class={s.more}><a href={w.AGENT.more.href}>{w.AGENT.more.label}</a></p>
+        </div>
+      </div>
+    </section>
+
+    <section class={`${BLOCK_FRAME} ${s.section}`} aria-labelledby="proof">
+      <Head id="proof" title={w.PROOF.title} text={w.PROOF.text} />
+      <div class={s.proof}>
+        <Row input={w.PROOF.input} exit={w.PROOF.exit} />
+        <div class={s.bars} role="img" aria-label={w.PROOF.chart} style={`--median:${MEDIAN / LONGEST}`}>
+          {DURATIONS.map((seconds) => (<i style={`--h:${seconds / LONGEST}`}></i>))}
+        </div>
+        <dl class={s.figures}>
+          {w.PROOF.figures.map(([value, unit, label]) => (<div><dd>{value}<span>{unit}</span></dd><dt>{label}</dt></div>))}
+        </dl>
+      </div>
+    </section>
+
+    <section class={`${BLOCK_FRAME} ${s.section}`} aria-labelledby="limits">
+      <Head id="limits" title={w.LIMITS.title} />
+      <dl class={s.limits}>
+        {w.LIMITS.rows.map(([name, says]) => (<div><dt>{name}</dt><dd>{says}</dd></div>))}
+      </dl>
+      <p class={s.more}><a href={w.LIMITS.more.href}>{w.LIMITS.more.label}</a></p>
+    </section>
+
+    <section class={s.close} aria-labelledby="close">
+      <div class={`${BLOCK_FRAME} ${s.closeFrame}`}>
+        <h2 id="close" class="font-head text-display font-semibold text-balance text-foreground @regular:text-headline @wide:text-hero">{w.CLOSE.title}</h2>
+        <div class={`${m.slab} ${s.closeSlab}`}>
+          <Prompt />
+          <Row input={w.CLOSE.input} line={w.CLOSE.line} exit={w.CLOSE.exit} class={s.closeRow} />
+        </div>
+        <a href={w.START.href} class={`${s.button} ${s.start} focus-ring`}>{w.START.label}</a>
+      </div>
+    </section>
+  </div>
+  <script>
+    // A picture that moves by itself rests while it is off screen.
+    const rest = new IntersectionObserver((entries) => {
+      for (const entry of entries) entry.target.toggleAttribute('data-rest', !entry.isIntersecting)
+    })
+    for (const picture of document.querySelectorAll('[data-live]')) rest.observe(picture)
+  </script>
+</Layout>

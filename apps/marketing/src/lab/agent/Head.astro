@@ -1,0 +1,16 @@
+---
+/** A section's heading and, beside it from a wide page, its text. */
+import s from './page.module.css'
+
+interface Props {
+  id: string
+  title: string
+  text?: string
+}
+const { id, title, text } = Astro.props
+---
+
+<header class={s.head}>
+  <h2 id={id} class="font-head text-display font-semibold text-balance text-foreground @wide:text-headline">{title}</h2>
+  {text !== undefined && <p>{text}</p>}
+</header>

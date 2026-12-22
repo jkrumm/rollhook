@@ -1,0 +1,19 @@
+---
+/** A row of the run on the page: input, exit code and, where it says something, the line that mattered. */
+import m from './material.module.css'
+import { wordsOf } from './words-of'
+
+interface Props {
+  input: string
+  exit?: string
+  line?: string
+  class?: string
+}
+const { input, exit = 'exit 0', line, class: place } = Astro.props
+---
+
+<div class:list={[m.row, place]}>
+  <code class={m.input}>{wordsOf(input).map((word) => <Fragment><span class:list={[word.whole && m.word]}>{word.text}</span>{' '}</Fragment>)}</code>
+  <span class={m.exit} data-tone={exit === 'exit 0' ? 'good' : 'bad'}>{exit}</span>
+  {line !== undefined && <span class={m.line}>{line}</span>}
+</div>

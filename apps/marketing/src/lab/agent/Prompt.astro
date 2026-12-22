@@ -1,0 +1,21 @@
+---
+/** The prompt a person hands to an agent, with its copy button (the integration's head script copies the block's text). */
+import { PROMPT, PROMPT_WORDS } from './words'
+import s from './page.module.css'
+---
+
+<div class={s.prompt} data-basalt-code>
+  <div class={s.promptText}>
+    <span>{PROMPT_WORDS.label}</span>
+    <pre>{PROMPT}</pre>
+  </div>
+  <button type="button" class={`${s.button} focus-ring`} data-basalt-copy data-copied-label={PROMPT_WORDS.copied}>
+    <svg viewBox="0 0 16 16" aria-hidden="true">
+      <path data-glyph="copy" d="M5.5 5.5v-2a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-2M3.5 5.5h6a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-6a1 1 0 0 1-1-1v-6a1 1 0 0 1 1-1z"/>
+      <path data-glyph="check" d="m3 8.5 3 3 7-7"/>
+    </svg>
+    <span data-glyph="copy">{PROMPT_WORDS.copy}</span>
+    <span data-glyph="check">{PROMPT_WORDS.copied}</span>
+  </button>
+  <output class="sr-only" data-basalt-copy-status></output>
+</div>

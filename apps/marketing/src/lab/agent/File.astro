@@ -1,0 +1,13 @@
+---
+/** The lines of a file or an output, the light on the ones that matter. */
+import type { FileLine } from './words'
+import m from './material.module.css'
+
+interface Props {
+  lines: readonly FileLine[]
+  class?: string
+}
+const { lines, class: place } = Astro.props
+---
+
+<pre class={place}>{lines.map(([text, mark]) => <span class={m.code} data-mark={mark}>{text === '' ? ' ' : text}{'\n'}</span>)}</pre>
