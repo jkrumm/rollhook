@@ -39,6 +39,7 @@ for (const e of document.querySelectorAll('[data-astro-source-file]')) {
       links={current(NAV, path)}
       navLabel={LABELS.nav}
       menuLabel={LABELS.menu}
+      skipLabel={LABELS.skip}
       primary={PRIMARY}
     >
       <a slot="brand" href="/" class="flex items-center gap-2">
@@ -51,7 +52,7 @@ for (const e of document.querySelectorAll('[data-astro-source-file]')) {
         <ThemeSwitch label={LABELS.scheme} labels={LABELS.schemes} />
       </Fragment>
     </SiteHeader>
-    <main class="flex-1"><slot /></main>
+    <main id="main" class="flex-1"><slot /></main>
     <SiteFooter groups={FOOTER} license={{ href: `${REPO}/blob/master/LICENSE`, label: 'GPL-3.0' }}>
       <Fragment slot="brand">
         <span class="font-head text-md font-semibold text-foreground">RollHook</span>

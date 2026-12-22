@@ -78,7 +78,7 @@ The marketing site (`rollhook.com`) is separate: a Cloudflare Worker of static a
 
 If you encounter confusing code, contradictory patterns, or something that doesn't match expectations — flag it explicitly rather than silently working around it. Suggest a codebase fix over a docs fix. Check `docs/GO_GOTCHAS.md` before researching library quirks externally.
 
-<!-- basalt:begin 3.41.0 -->
+<!-- basalt:begin 3.42.0 -->
 
 ## basalt-ui (managed — do not hand-edit)
 
