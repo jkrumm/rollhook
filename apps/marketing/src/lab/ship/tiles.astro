@@ -1,0 +1,72 @@
+---
+/** What comes with a deploy: four tiles, each with a small working picture. The edge light is basalt's border-light. */
+import { SiteFeature } from 'basalt-ui/static'
+import { Status } from 'basalt-ui/ui/status'
+import { StateGlyph } from './glyphs'
+import s from './tiles.module.css'
+import type { BENTO } from './words'
+
+interface Props {
+  words: typeof BENTO
+}
+
+const { rollback, notify, trace, dashboard } = Astro.props.words
+const tallest = Math.max(...dashboard.services.flatMap((service) => service.lane.map(Math.abs)))
+const share = (seconds: number, of: number) => `${(seconds / of) * 100}%`
+---
+
+<div class={`${s.grid} *:border-light`} data-basalt-follow data-live>
+  <SiteFeature title={rollback.title} body="part" className={s.wide}>
+    <span slot="description" class={s.say}><b>{rollback.lead}</b> {rollback.rest}</span>
+    <div class={s.tile}>
+      <div class={s.versions}>
+        <ol>{rollback.versions.map((version) => <li><i></i><code>{version}</code></li>)}</ol>
+        <span class={s.marker}>{rollback.live}</span>
+      </div>
+      <code class={s.command}><b aria-hidden="true">$</b> {rollback.command}</code>
+    </div>
+  </SiteFeature>
+  <SiteFeature title={notify.title} body="part" className={s.narrow}>
+    <span slot="description" class={s.say}><b>{notify.lead}</b> {notify.rest}</span>
+    <div class={s.tile}>
+      <ul class={s.notes}>
+        {notify.items.map((item) => (
+          <li data-tone={item.tone}>
+            <StateGlyph state={item.tone === 'good' ? 'done' : 'failed'} />
+            <div><b>{item.title}</b><span>{item.text}</span></div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </SiteFeature>
+  <SiteFeature title={trace.title} body="part" className={s.narrow}>
+    <span slot="description" class={s.say}><b>{trace.lead}</b> {trace.rest}</span>
+    <div class={s.tile}>
+      <div class={s.trace} role="img" aria-label={trace.label}>
+        <p><span>{trace.name}</span><i style="--from:0%;--size:100%"></i><time>{trace.total} s</time></p>
+        {trace.spans.map((span) => (
+          <p data-child><span>{span.name}</span><i style={`--from:${share(span.from, trace.total)};--size:${share(span.to - span.from, trace.total)}`}></i></p>
+        ))}
+      </div>
+    </div>
+  </SiteFeature>
+  <SiteFeature title={dashboard.title} body="part" className={s.wide}>
+    <span slot="description" class={s.say}><b>{dashboard.lead}</b> {dashboard.rest}</span>
+    <div class={s.tile}>
+      <ul class={s.services}>
+        {dashboard.services.map((service) => (
+          <li>
+            <div><b>{service.name}</b><code>{service.version}</code></div>
+            <Status tone={service.tone}>{service.state}</Status>
+            {'why' in service && <small>{service.why}</small>}
+            <span class={s.lane} aria-hidden="true">
+              {service.lane.map((seconds) => (
+                <i data-failed={seconds < 0} data-none={seconds === 0} style={`--size:${share(Math.abs(seconds), tallest)}`}></i>
+              ))}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  </SiteFeature>
+</div>

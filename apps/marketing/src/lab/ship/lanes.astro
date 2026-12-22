@@ -1,0 +1,54 @@
+---
+/**
+ * A deploy over its seconds: the requests that never stop, the old container and the new one. Every bar is placed from
+ * the seconds of the log (13 s for the good run, 29 s for the broken one).
+ */
+import { StateGlyph } from './glyphs'
+import s from './lanes.module.css'
+
+interface Props {
+  label: string
+  end: number
+  /** The second in which the new container is healthy, or is given up. */
+  turn: number
+  /** The second in which the old container stops; none when it stays. */
+  stop?: number
+  old: { sha: string; state: string }
+  fresh: { sha: string; starting: string; state: string }
+  marks: readonly { at: number; label: string }[]
+  requests?: string
+}
+
+const { label, end, turn, stop, old, fresh, marks, requests } = Astro.props
+const LEAD = end * 0.12
+const TAIL = end * (stop === undefined ? 0.36 : 0.2)
+const total = LEAD + end + TAIL
+const at = (second: number) => `${((second + LEAD) / total) * 100}%`
+const place = `--deploy:${at(0)};--start:${at(1)};--turn:${at(turn)};--stop:${at(stop ?? end + TAIL)};--gone:${at(end)}`
+---
+
+<figure class={s.lanes} style={place} data-kind={stop === undefined ? 'bad' : 'good'} data-live>
+  <figcaption class={s.said}>{label}</figcaption>
+  <div class={s.plot} aria-hidden="true">
+    {requests && (
+      <div class={s.row} data-row="requests">
+        <span class={s.name}>{requests}</span>
+        <div class={s.requests}><i></i><i></i><i></i></div>
+      </div>
+    )}
+    <div class={s.row} data-row="old">
+      <div class={s.old}><code>{old.sha}</code><span>{old.state}</span></div>
+    </div>
+    <div class={s.row} data-row="fresh">
+      <div class={s.starting}><code>{fresh.sha}</code><span>{fresh.starting}</span></div>
+      <div class={s.after}>
+        {stop === undefined && <StateGlyph state="failed" />}
+        <span>{fresh.state}</span>
+      </div>
+    </div>
+    {marks.map((mark) => (
+      <span class={s.mark} data-open={mark.at === 0} style={`--at:${at(mark.at)}`}><b>{mark.at} s</b> <span>{mark.label}</span></span>
+    ))}
+    <i class={s.now}></i>
+  </div>
+</figure>

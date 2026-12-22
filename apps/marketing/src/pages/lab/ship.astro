@@ -1,0 +1,202 @@
+---
+/**
+ * Lab: the landing page as one deploy (docs/design/landing.md, arm "ship"). The first screen is a push and RollHook's
+ * deployment screen; every section after it is a step on the line that runs from that push to "Live". Words and sources
+ * are src/lab/ship/words.ts, the line is src/lab/ship/station.astro and ship.module.css.
+ */
+import { Font } from 'astro:assets'
+import { SiteAgentRun, SiteCodeBlock } from 'basalt-ui/static'
+import { buttonVariants } from 'basalt-ui/ui/button'
+import Layout from '../../layouts/Layout.astro'
+import { StateGlyph } from '../../lab/ship/glyphs'
+import { Deploy } from '../../lab/ship/islands/deploy'
+import Lanes from '../../lab/ship/lanes.astro'
+import p from '../../lab/ship/pictures.module.css'
+import s from '../../lab/ship/ship.module.css'
+import Station from '../../lab/ship/station.astro'
+import Tiles from '../../lab/ship/tiles.astro'
+import {
+  AGENT, BENTO, BROKEN, CI, CLOSE, COPY, DEMO, FILES, HERO, IMAGE, PAGE, PROMPT, PROOF, ROLL, START,
+} from '../../lab/ship/words'
+
+const primary = `${buttonVariants({ variant: 'primary' })} ${s.big} ${s.primary} cta-shine`
+const secondary = `${buttonVariants({ variant: 'secondary' })} ${s.big}`
+const files = [FILES.compose, FILES.workflow]
+/** The column a wrapped line goes on at: under its first word. */
+const hang = (text: string) => text.length - text.trimStart().length + (text.trimStart().startsWith('- ') ? 2 : 0)
+---
+
+<Layout title={PAGE.title} description={PAGE.description} noindex>
+  {/* The site's token sheet loads after the head's faces and names families the page does not have, so the body and the
+      code face are named once more here (a defect of the shared head; delete both lines once it is fixed). */}
+  <Font cssVariable="--basalt-font-sans" />
+  <Font cssVariable="--basalt-font-mono" />
+  <div class={s.page}>
+    <div class={s.frame}>
+      <div class={s.hero}>
+        <h1 class={`${s.promise} text-headline @regular:text-hero @wide:text-masthead`}>
+          {HERO.title[0]}<br />{HERO.title[1]}
+        </h1>
+        <div class={s.ask}>
+          <p class={`${s.lead} text-lg`}><b>{HERO.lead}</b> {HERO.rest}</p>
+          <div class={s.actions}>
+            <a href={START.href} class={primary}>{START.label}</a>
+            <div class={s.prompt} data-basalt-code>
+              <pre aria-hidden="true">{PROMPT}</pre>
+              <button type="button" class={secondary} data-basalt-copy data-copied-label={COPY.copied}>
+                <span data-glyph="copy">{COPY.label}</span><span data-glyph="check">{COPY.copied}</span>
+              </button>
+              <output data-basalt-copy-status></output>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class={`${s.station} ${s.first}`}>
+        <div class={s.rail} aria-hidden="true">
+          <span class={s.time}>0:00</span>
+          <span class={s.node}><StateGlyph state="done" className={s.done} /></span>
+          <i class={s.line}><b></b></i>
+          <i class={s.head}></i>
+        </div>
+        <div class={s.content}><Deploy client:idle words={DEMO} /><p class={s.note}>{HERO.note}</p></div>
+      </div>
+
+      <Station id="workflow" {...CI}>
+        <div class={p.workflow}>
+          <div class={`${p.sheet} ${p.job}`}>
+            <p class={p.jobHead}>{CI.job.name}<time>{CI.job.took}</time></p>
+            {CI.before.map((step) => (
+              <p class={p.jobStep}><StateGlyph state="done" />{step.name}<time>{step.took}</time></p>
+            ))}
+            <p class={p.jobStep} data-open><StateGlyph state="done" />{CI.step.name}<time>{CI.step.took}</time></p>
+            <ol class={`${p.jobLog} ${p.mono}`}>{CI.lines.map((line) => <li><span>{line}</span></li>)}</ol>
+          </div>
+          <div class={p.secret}>
+            <h3 class="text-title">{CI.secret.title}</h3>
+            <ol class={p.chain}>
+              {CI.secret.steps.map(([text, value]) => <li>{text}<code class={p.mono}>{value}</code></li>)}
+            </ol>
+            <a class={s.link} href={CI.link.href}>{CI.link.label}</a>
+          </div>
+        </div>
+      </Station>
+
+      <Station id="image" {...IMAGE} layout="beside">
+        <div class={p.layers}>
+          <p class={`${p.command} text-lg`}>{IMAGE.command}</p>
+          <ul class={`${p.stack} ${p.mono}`}>
+            {IMAGE.layers.map((layer) => (
+              <li data-fresh={'fresh' in layer ? '' : undefined}>
+                <span class={p.bar} style={`--size:${layer.width}%`}>{layer.id}</span>{layer.state}
+              </li>
+            ))}
+          </ul>
+          <div class={p.host}>
+            <h3>{IMAGE.host}</h3>
+            <ul class={p.mono}>
+              {IMAGE.images.map((image) => (
+                <li data-fresh={'fresh' in image ? '' : undefined}>{image.tag}<span>{image.note}</span></li>
+              ))}
+            </ul>
+          </div>
+        </div>
+      </Station>
+
+      <Station id="files" {...FILES}>
+        <div class={p.files}>
+          {files.map((file) => (
+            <div class={`${p.sheet} ${p.file}`}>
+              <p class={`${p.fileHead} ${p.mono}`}>{file.name}<a href={file.link.href}>{file.link.label}</a></p>
+              <pre class={`${p.code} ${p.mono}`}>{file.lines.map((line) => <span data-key={line.key ? '' : undefined}><i style={`--hang:${hang(line.text)}`}>{line.text}</i></span>)}</pre>
+            </div>
+          ))}
+        </div>
+      </Station>
+
+      <Station id="roll" {...ROLL}>
+        <Lanes label={ROLL.label} end={13} turn={7} stop={12} old={ROLL.old} fresh={ROLL.fresh} marks={ROLL.marks} requests={ROLL.requests} />
+        <div class={s.measured}>
+          <b class="text-headline">{ROLL.proof.figure}</b>
+          <p>{ROLL.proof.label}</p>
+          <a class={s.link} href={ROLL.proof.link.href}>{ROLL.proof.link.label}</a>
+        </div>
+      </Station>
+
+      <Station id="broken" {...BROKEN} layout="beside">
+        <a slot="words" class={s.link} href={BROKEN.link.href}>{BROKEN.link.label}</a>
+        <div class={p.why}>
+          <Lanes label={BROKEN.label} end={29} turn={26} old={BROKEN.old} fresh={BROKEN.fresh} marks={BROKEN.marks} />
+          <div class={`${p.sheet} ${p.answer} ${p.mono}`}>
+            <p>$ {BROKEN.command}</p>
+            <p>{BROKEN.summary}</p>
+            <dl>{BROKEN.rows.map(([name, text]) => <div><dt>{name}</dt><dd>{text}</dd></div>)}</dl>
+            <p>{BROKEN.output.label}</p>
+            <ol class={p.output}>{BROKEN.output.lines.map((line) => <li>{line}</li>)}</ol>
+          </div>
+        </div>
+      </Station>
+
+      <Station id="more" {...BENTO}><Tiles words={BENTO} /></Station>
+
+      <Station id="measured" {...PROOF}>
+        <dl class={s.figures}>
+          {PROOF.figures.map((figure) => (
+            <div>
+              <dt>{figure.label}</dt>
+              <dd class="text-hero @wide:text-masthead">{figure.value}{figure.unit && <small class="text-title"> {figure.unit}</small>}</dd>
+            </div>
+          ))}
+        </dl>
+        <div class={s.limits}>
+          <h3 class="text-title">{PROOF.limits.title}</h3>
+          <dl>{PROOF.limits.items.map(([name, text]) => <div><dt>{name}</dt><dd>{text}</dd></div>)}</dl>
+        </div>
+      </Station>
+
+      <Station id="agent" {...AGENT}>
+        <div class={p.agent}>
+          <SiteCodeBlock action={AGENT.action} copyLabel={COPY.code} copiedLabel={COPY.copied}>
+            <pre><code>{PROMPT}</code></pre>
+          </SiteCodeBlock>
+          <div class={`${p.sheet} ${p.run}`}><SiteAgentRun label={AGENT.runLabel} roleLabels={AGENT.roles} turns={AGENT.turns} /></div>
+        </div>
+        <div class={p.facts}>
+          {AGENT.facts.map((fact) => <div><h3>{fact.title}</h3><p>{fact.text}</p><code class={p.mono}>{fact.code}</code></div>)}
+        </div>
+      </Station>
+
+      <section class={`${s.station} ${s.close}`} aria-labelledby="close">
+        <div class={s.rail} aria-hidden="true">
+          <span class={s.time}>{CLOSE.time}</span>
+          <span class={s.node}><StateGlyph state="pending" className={s.pending} /><StateGlyph state="done" className={s.done} /></span>
+        </div>
+        <div class={s.closing}>
+          <p class={s.live}><b class="text-title">{CLOSE.state}</b><span class={s.log}>{CLOSE.log}</span></p>
+          <h2 id="close" class={`${s.promise} text-headline @regular:text-hero @wide:text-masthead`}>
+            {CLOSE.title[0]}<br />{CLOSE.title[1]}
+          </h2>
+          <p class={`${s.lead} text-lg`}>{CLOSE.lead}</p>
+          <div class={s.actions}>
+            <a href={START.href} class={primary}>{START.label}</a>
+            <div class={s.prompt} data-basalt-code>
+              <pre aria-hidden="true">{PROMPT}</pre>
+              <button type="button" class={secondary} data-basalt-copy data-copied-label={COPY.copied}>
+                <span data-glyph="copy">{COPY.label}</span><span data-glyph="check">{COPY.copied}</span>
+              </button>
+              <output data-basalt-copy-status></output>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+</Layout>
+
+<script>
+  // The loops of the pictures run only while they are in view.
+  const seen = new IntersectionObserver((entries) => {
+    for (const entry of entries) (entry.target as HTMLElement).dataset.seen = String(entry.isIntersecting)
+  })
+  for (const picture of document.querySelectorAll('[data-live]')) seen.observe(picture)
+</script>

@@ -1,0 +1,423 @@
+/* The demo of the first screen. Its left part stands on the page beside the deploy line; the card is RollHook's screen. */
+.demo {
+  display: grid;
+  gap: calc(var(--basalt-space) * 8);
+  min-inline-size: 0;
+}
+
+.side {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--basalt-space) * 6);
+  min-inline-size: 0;
+}
+
+.push {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--basalt-space) * 4);
+}
+
+.terminal {
+  display: grid;
+  gap: calc(var(--basalt-space) * 1);
+  margin: 0;
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-sm);
+  line-height: var(--basalt-text-sm-lh);
+}
+
+.command {
+  color: var(--basalt-ink);
+}
+
+.command b {
+  font-weight: var(--basalt-weight-body);
+  color: var(--basalt-ink-faint);
+}
+
+.printed {
+  color: var(--basalt-ink-faint);
+}
+
+.commit {
+  display: grid;
+  gap: calc(var(--basalt-space) * 1) calc(var(--basalt-space) * 3);
+  margin: 0;
+  color: var(--basalt-ink);
+}
+
+.commit code,
+.time {
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-sm);
+  color: var(--basalt-ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+
+.workflow {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--basalt-space) * 2);
+  margin: 0;
+  font-size: var(--basalt-text-sm);
+  line-height: var(--basalt-text-sm-lh);
+  color: var(--basalt-ink);
+}
+
+.workflow[data-state='running'] svg {
+  color: var(--basalt-brand);
+}
+
+.workflow[data-state='good'] svg {
+  color: var(--basalt-good);
+}
+
+.workflow[data-state='bad'] svg {
+  color: var(--basalt-bad);
+}
+
+.quiet {
+  color: var(--basalt-ink-faint);
+}
+
+.workflow .time {
+  margin-inline-start: auto;
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--basalt-space) * 2);
+}
+
+.card {
+  display: grid;
+  grid-template-rows: auto auto auto 1fr;
+  gap: calc(var(--basalt-space) * 4);
+  min-inline-size: 0;
+  padding: calc(var(--basalt-space) * 4);
+  border-radius: var(--basalt-radius-card);
+  background: var(--basalt-card);
+  box-shadow: var(--basalt-shadow-card);
+  outline: 1px solid var(--basalt-hairline);
+  outline-offset: -1px;
+}
+
+.head {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--basalt-space) * 3);
+}
+
+.head h2 {
+  margin: 0;
+  font-family: var(--basalt-font-head);
+  font-size: var(--basalt-text-lg);
+  line-height: var(--basalt-text-lg-lh);
+  font-weight: var(--basalt-weight-strong);
+  color: var(--basalt-ink);
+}
+
+.head code {
+  margin-inline-start: auto;
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-sm);
+  color: var(--basalt-ink-muted);
+}
+
+.figure {
+  display: flex;
+  align-items: baseline;
+  gap: calc(var(--basalt-space) * 1);
+  margin: 0;
+  color: var(--basalt-ink);
+}
+
+.figure b {
+  font-family: var(--basalt-font-head);
+  font-weight: var(--basalt-weight-strong);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: var(--basalt-tracking-head);
+}
+
+.figure span {
+  color: var(--basalt-ink-muted);
+}
+
+.figure small {
+  margin-inline-start: calc(var(--basalt-space) * 2);
+  font-size: var(--basalt-text-sm);
+  color: var(--basalt-ink-faint);
+}
+
+.body {
+  display: grid;
+  gap: calc(var(--basalt-space) * 6);
+}
+
+.steps,
+.containers ul,
+.log {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.steps li {
+  display: grid;
+  grid-template-columns: 1rem minmax(0, 10rem) minmax(0, 1fr) 2.5rem;
+  align-items: center;
+  gap: calc(var(--basalt-space) * 2);
+  block-size: calc(var(--basalt-space) * 7);
+  font-size: var(--basalt-text-sm);
+  color: var(--basalt-ink);
+}
+
+.steps li[data-state='pending'] {
+  color: var(--basalt-ink-faint);
+}
+
+.steps li > svg {
+  color: var(--basalt-ink-muted);
+}
+
+.steps li[data-state='active'] > svg {
+  color: var(--basalt-brand);
+}
+
+.steps li[data-state='failed'] > svg,
+.steps li[data-state='failed'] .took {
+  color: var(--basalt-bad);
+}
+
+.steps li[data-state='pending'] > svg {
+  color: var(--basalt-ink-faint);
+}
+
+.stepLabel {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* One time axis for all steps: a bar stands where its step ran. */
+.track {
+  position: relative;
+  block-size: calc(var(--basalt-space) * 1.5);
+  border-radius: var(--basalt-radius-chip);
+  background: var(--basalt-hover);
+}
+
+.track i {
+  position: absolute;
+  inset-block: 0;
+  inset-inline: var(--from) var(--to);
+  min-inline-size: 3px;
+  border-radius: inherit;
+  background: var(--basalt-line);
+}
+
+.steps li[data-state='pending'] .track i {
+  opacity: 0;
+}
+
+.steps li[data-state='active'] .track i {
+  background: var(--basalt-brand-fill);
+}
+
+.steps li[data-state='failed'] .track i {
+  background: var(--basalt-bad);
+}
+
+.took {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+  color: var(--basalt-ink-muted);
+}
+
+.containers {
+  display: grid;
+  align-content: start;
+  gap: calc(var(--basalt-space) * 2);
+}
+
+.label {
+  margin: 0;
+  font-size: var(--basalt-text-xs);
+  line-height: var(--basalt-text-xs-lh);
+  font-weight: var(--basalt-weight-medium);
+  color: var(--basalt-ink-faint);
+}
+
+.containers ul {
+  display: grid;
+  gap: calc(var(--basalt-space) * 1);
+  margin-block-end: calc(var(--basalt-space) * 2);
+}
+
+.containers li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--basalt-space) * 2);
+  block-size: calc(var(--basalt-space) * 9);
+  padding-inline: calc(var(--basalt-space) * 3);
+  border-radius: var(--basalt-radius-ctrl);
+  background: var(--basalt-raised);
+  box-shadow: var(--basalt-shadow-raised);
+  color: var(--basalt-ink);
+}
+
+.containers li code {
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-sm);
+}
+
+.containers li[data-gone='true'],
+.containers li[data-empty='true'] {
+  background: none;
+  box-shadow: none;
+  outline: 1px dashed var(--basalt-input);
+  outline-offset: -1px;
+  color: var(--basalt-ink-faint);
+}
+
+.containers li[data-gone='true'] code {
+  text-decoration: line-through;
+}
+
+.traffic {
+  display: grid;
+  grid-template-columns: auto auto;
+  justify-content: space-between;
+  gap: calc(var(--basalt-space) * 1.5);
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-xs);
+  line-height: var(--basalt-text-xs-lh);
+  color: var(--basalt-ink-muted);
+}
+
+.traffic i {
+  position: relative;
+  grid-column: 1 / -1;
+  overflow: hidden;
+  block-size: calc(var(--basalt-space) * 1.5);
+  border-radius: var(--basalt-radius-chip);
+  background: var(--basalt-line);
+}
+
+.traffic i::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  inset-inline: auto 0;
+  inline-size: var(--share);
+  background: var(--basalt-brand-fill);
+  transition: inline-size var(--basalt-dur-slow) var(--basalt-ease);
+}
+
+/* The deploy's log, as the workflow prints it: all its rows are held open. */
+.log {
+  display: none;
+  align-content: start;
+  block-size: calc(var(--basalt-space) * 50);
+  padding-inline-start: calc(var(--basalt-space) * 6);
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-xs);
+  line-height: var(--basalt-text-sm-lh);
+  color: var(--basalt-ink-faint);
+}
+
+.log li {
+  overflow-wrap: anywhere;
+}
+
+.log li:last-child {
+  color: var(--basalt-ink);
+}
+
+.outcome {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: calc(var(--basalt-space) * 1) calc(var(--basalt-space) * 4);
+  min-block-size: calc(var(--basalt-space) * 18);
+  align-content: center;
+  margin: 0;
+  font-size: var(--basalt-text-sm);
+  line-height: var(--basalt-text-sm-lh);
+  color: var(--basalt-ink-muted);
+}
+
+.outcome b {
+  font-weight: var(--basalt-weight-medium);
+  color: var(--basalt-ink);
+}
+
+.outcome[data-kind='bad'] b {
+  color: var(--basalt-bad);
+}
+
+.outcome code {
+  font-family: var(--basalt-font-mono);
+  color: var(--basalt-ink);
+}
+
+.said {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+@container page (width >= 40rem) {
+  .card {
+    padding: calc(var(--basalt-space) * 5);
+  }
+
+  .body {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+    gap: calc(var(--basalt-space) * 8);
+  }
+
+  .commit {
+    display: flex;
+    align-items: baseline;
+  }
+
+  .log {
+    display: grid;
+  }
+
+  .outcome {
+    align-self: end;
+    min-block-size: calc(var(--basalt-space) * 6);
+  }
+}
+
+@container page (width >= 64rem) {
+  .demo {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 8fr);
+    gap: calc(var(--basalt-space) * 12);
+  }
+
+  .side {
+    justify-content: space-between;
+  }
+}
+
+@keyframes type {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .terminal[data-fresh='true'] .command {
+    animation: type var(--basalt-dur-slow) var(--basalt-ease);
+  }
+}

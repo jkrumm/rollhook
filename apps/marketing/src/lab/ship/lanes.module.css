@@ -1,0 +1,232 @@
+.lanes {
+  margin: 0;
+}
+
+.said {
+  position: absolute;
+  inline-size: 1px;
+  block-size: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.plot {
+  position: relative;
+  display: grid;
+  gap: calc(var(--basalt-space) * 2);
+  padding-block-end: calc(var(--basalt-space) * 9);
+}
+
+.row {
+  position: relative;
+  block-size: calc(var(--basalt-space) * 16);
+}
+
+.row[data-row='requests'] {
+  block-size: calc(var(--basalt-space) * 14);
+}
+
+.name {
+  font-size: var(--basalt-text-sm);
+  line-height: var(--basalt-text-sm-lh);
+  color: var(--basalt-ink-faint);
+}
+
+.requests {
+  position: absolute;
+  inset-block: calc(var(--basalt-space) * 6) 0;
+  inset-inline: 0;
+}
+
+/* One tick a request: the old container answers up to its stop, the new one from its first healthy second on. */
+.requests i {
+  position: absolute;
+  inset-block: 0;
+}
+
+.requests i:nth-child(1) {
+  inset-inline: 0 calc(100% - var(--turn));
+  background: repeating-linear-gradient(to right, var(--basalt-line) 0 2px, transparent 2px 8px);
+}
+
+/* Both serve: the upper half is the old container's, the lower half the new one's. */
+.requests i:nth-child(2) {
+  inset-inline: var(--turn) calc(100% - var(--stop));
+  background:
+    repeating-linear-gradient(to right, var(--basalt-line) 0 2px, transparent 2px 8px) top / 100%
+      45% no-repeat,
+    repeating-linear-gradient(to right, var(--basalt-brand-fill) 0 2px, transparent 2px 8px)
+      bottom / 100% 45% no-repeat;
+}
+
+.requests i:nth-child(3) {
+  inset-inline: var(--stop) 0;
+  background: repeating-linear-gradient(
+    to right,
+    var(--basalt-brand-fill) 0 2px,
+    transparent 2px 8px
+  );
+}
+
+.old,
+.starting,
+.after {
+  position: absolute;
+  inset-block: 0;
+  display: flex;
+  align-items: center;
+  gap: calc(var(--basalt-space) * 3);
+  overflow: hidden;
+  padding-inline: calc(var(--basalt-space) * 4);
+  font-size: var(--basalt-text-sm);
+  white-space: nowrap;
+  color: var(--basalt-ink-muted);
+}
+
+.old code,
+.starting code {
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-base);
+  color: var(--basalt-ink);
+}
+
+.old {
+  inset-inline: 0 calc(100% - var(--stop));
+  border-start-end-radius: var(--basalt-radius-ctrl);
+  border-end-end-radius: var(--basalt-radius-ctrl);
+  background: var(--basalt-selected);
+}
+
+.lanes[data-kind='bad'] .old {
+  border-radius: 0;
+}
+
+.starting {
+  inset-inline: var(--start) calc(100% - var(--turn));
+  border-start-start-radius: var(--basalt-radius-ctrl);
+  border-end-start-radius: var(--basalt-radius-ctrl);
+  outline: 1px solid var(--basalt-input);
+  outline-offset: -1px;
+}
+
+.after {
+  inset-inline: var(--turn) 0;
+  background: var(--basalt-brand-fill);
+  color: var(--basalt-on-brand);
+}
+
+.lanes[data-kind='bad'] .after {
+  padding-inline: calc(var(--basalt-space) * 3);
+  background: none;
+  color: var(--basalt-bad);
+}
+
+.lanes[data-kind='bad'] .after svg {
+  flex: none;
+}
+
+.mark {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-start: var(--at);
+  display: flex;
+  align-items: flex-end;
+  gap: calc(var(--basalt-space) * 1.5);
+  padding-inline-start: calc(var(--basalt-space) * 2);
+  border-inline-start: 1px solid var(--basalt-input);
+  font-size: var(--basalt-text-sm);
+  line-height: var(--basalt-text-sm-lh);
+  white-space: nowrap;
+  color: var(--basalt-ink-faint);
+  pointer-events: none;
+}
+
+.mark[data-open='true'] {
+  border-color: transparent;
+}
+
+.mark b {
+  font-family: var(--basalt-font-mono);
+  font-weight: var(--basalt-weight-body);
+  color: var(--basalt-ink);
+}
+
+.now {
+  position: absolute;
+  inset-block: 0 calc(var(--basalt-space) * 9);
+  inset-inline-start: 0;
+  inline-size: 100%;
+  border-inline-start: 1px solid var(--basalt-ink);
+  opacity: 0;
+}
+
+@keyframes pass {
+  from {
+    translate: 0;
+    opacity: 1;
+  }
+
+  80% {
+    translate: 100%;
+    opacity: 1;
+  }
+
+  81%,
+  to {
+    translate: 100%;
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .plot {
+    overflow-x: clip;
+  }
+
+  .now {
+    animation: pass calc(var(--basalt-dur-slow) * 40) infinite;
+    /* stylelint-disable-next-line declaration-property-value-disallowed-list -- a clock runs evenly: the playhead passes each second in the same time */
+    animation-timing-function: linear;
+  }
+
+  .lanes:not([data-seen='true']) .now {
+    animation-play-state: paused;
+  }
+}
+
+@container page (width < 40rem) {
+  .row {
+    block-size: calc(var(--basalt-space) * 14);
+  }
+
+  .old,
+  .starting,
+  .after {
+    padding-inline: calc(var(--basalt-space) * 2);
+    gap: calc(var(--basalt-space) * 1.5);
+    font-size: var(--basalt-text-xs);
+  }
+
+  .old code,
+  .starting code {
+    font-size: var(--basalt-text-xs);
+  }
+
+  .plot {
+    padding-block-end: calc(var(--basalt-space) * 12);
+  }
+
+  .now {
+    inset-block-end: calc(var(--basalt-space) * 12);
+  }
+
+  .mark {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: flex-end;
+    padding-inline-start: calc(var(--basalt-space) * 1);
+    gap: 0;
+    font-size: var(--basalt-text-xs);
+    line-height: var(--basalt-text-xs-lh);
+  }
+}

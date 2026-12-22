@@ -1,0 +1,520 @@
+/* The pictures of the steps: the workflow's job, the layers of a push, the two files, the answer to why. */
+.mono {
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-sm);
+  line-height: var(--basalt-text-sm-lh);
+}
+
+.sheet {
+  overflow: hidden;
+  min-inline-size: 0;
+  border-radius: var(--basalt-radius-card);
+  background: var(--basalt-card);
+  box-shadow: var(--basalt-shadow-card);
+  outline: 1px solid var(--basalt-hairline);
+  outline-offset: -1px;
+}
+
+/* The job */
+
+.job {
+  padding: calc(var(--basalt-space) * 5);
+}
+
+.jobHead {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--basalt-space) * 3);
+  margin: 0;
+  padding-block-end: calc(var(--basalt-space) * 4);
+  font-weight: var(--basalt-weight-strong);
+  color: var(--basalt-ink);
+}
+
+.jobHead time,
+.jobStep time {
+  margin-inline-start: auto;
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-sm);
+  font-weight: var(--basalt-weight-body);
+  color: var(--basalt-ink-faint);
+}
+
+.jobStep {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--basalt-space) * 2);
+  margin: 0;
+  min-block-size: calc(var(--basalt-space) * 8);
+  font-size: var(--basalt-text-sm);
+  color: var(--basalt-ink-muted);
+}
+
+.jobStep svg {
+  flex: none;
+  color: var(--basalt-good);
+}
+
+.jobStep[data-open] {
+  font-weight: var(--basalt-weight-medium);
+  color: var(--basalt-ink);
+}
+
+.jobLog {
+  margin: calc(var(--basalt-space) * 1) 0 0;
+  padding: calc(var(--basalt-space) * 3) calc(var(--basalt-space) * 4);
+  border-radius: var(--basalt-radius-inset);
+  background: var(--basalt-inset);
+  counter-reset: line;
+  list-style: none;
+  color: var(--basalt-ink-muted);
+}
+
+.jobLog li {
+  display: grid;
+  grid-template-columns: 1.5rem minmax(0, 1fr);
+  gap: calc(var(--basalt-space) * 3);
+}
+
+.jobLog span {
+  overflow-wrap: anywhere;
+}
+
+.jobLog li::before {
+  counter-increment: line;
+  content: counter(line);
+  text-align: end;
+  color: var(--basalt-ink-faint);
+}
+
+.jobLog li:last-child {
+  color: var(--basalt-good);
+}
+
+/* The job and the token that stands in for a secret */
+
+.workflow {
+  display: grid;
+  gap: calc(var(--basalt-space) * 12);
+}
+
+.secret {
+  display: grid;
+  align-content: start;
+  gap: calc(var(--basalt-space) * 5);
+}
+
+.secret h3 {
+  margin: 0;
+  font-family: var(--basalt-font-head);
+  font-weight: var(--basalt-weight-strong);
+  color: var(--basalt-ink);
+}
+
+.chain {
+  display: grid;
+  gap: calc(var(--basalt-space) * 5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chain li {
+  display: grid;
+  gap: calc(var(--basalt-space) * 1);
+  color: var(--basalt-ink-faint);
+}
+
+.chain code {
+  justify-self: start;
+  padding: calc(var(--basalt-space) * 1) calc(var(--basalt-space) * 2);
+  border-radius: var(--basalt-radius-chip);
+  background: var(--basalt-selected);
+  overflow-wrap: anywhere;
+  color: var(--basalt-ink);
+}
+
+/* The push */
+
+.layers {
+  display: grid;
+  gap: calc(var(--basalt-space) * 8);
+}
+
+.command {
+  margin: 0;
+  overflow-wrap: anywhere;
+  font-family: var(--basalt-font-mono);
+  color: var(--basalt-ink);
+}
+
+.stack {
+  display: grid;
+  gap: calc(var(--basalt-space) * 2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stack li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 11rem;
+  align-items: center;
+  gap: calc(var(--basalt-space) * 4);
+  color: var(--basalt-ink-faint);
+}
+
+.bar {
+  position: relative;
+  inline-size: var(--size);
+  min-inline-size: 7.5rem;
+  padding: calc(var(--basalt-space) * 1.5) calc(var(--basalt-space) * 3);
+  border-radius: var(--basalt-radius-chip);
+  background: var(--basalt-selected);
+  color: var(--basalt-ink-muted);
+}
+
+.stack li[data-fresh] {
+  color: var(--basalt-ink);
+}
+
+.stack li[data-fresh] .bar {
+  background: var(--basalt-brand-fill);
+  color: var(--basalt-on-brand);
+}
+
+.host {
+  display: grid;
+  gap: calc(var(--basalt-space) * 1);
+}
+
+.host h3 {
+  margin: 0 0 calc(var(--basalt-space) * 1);
+  font-size: var(--basalt-text-sm);
+  line-height: var(--basalt-text-sm-lh);
+  font-weight: var(--basalt-weight-medium);
+  color: var(--basalt-ink-faint);
+}
+
+.host ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: calc(var(--basalt-space) * 2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.host li {
+  display: flex;
+  gap: calc(var(--basalt-space) * 3);
+  padding: calc(var(--basalt-space) * 2) calc(var(--basalt-space) * 3);
+  border-radius: var(--basalt-radius-ctrl);
+  background: var(--basalt-raised);
+  box-shadow: var(--basalt-shadow-raised);
+  color: var(--basalt-ink);
+}
+
+.host li span {
+  color: var(--basalt-ink-faint);
+}
+
+.host li[data-fresh] span {
+  color: var(--basalt-brand);
+}
+
+/* The two files */
+
+.files {
+  display: grid;
+  gap: calc(var(--basalt-space) * 6);
+}
+
+.file {
+  display: grid;
+  grid-template-rows: auto 1fr;
+  min-inline-size: 0;
+}
+
+.fileHead {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 calc(var(--basalt-space) * 3);
+  margin: 0;
+  padding: calc(var(--basalt-space) * 3) calc(var(--basalt-space) * 5);
+  color: var(--basalt-ink);
+}
+
+.fileHead a {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  min-block-size: calc(var(--basalt-space) * 6);
+  font-family: var(--basalt-font-sans);
+  color: var(--basalt-ink-muted);
+  text-decoration-line: underline;
+  text-decoration-color: var(--basalt-input);
+  text-underline-offset: 0.3em;
+}
+
+.fileHead a:hover {
+  color: var(--basalt-ink);
+  text-decoration-color: currentColor;
+}
+
+.code {
+  margin: 0;
+  padding: calc(var(--basalt-space) * 2) 0 calc(var(--basalt-space) * 5);
+  color: var(--basalt-ink-faint);
+}
+
+/* A line longer than its sheet goes on under its own first word. */
+.code span {
+  display: block;
+  min-block-size: var(--basalt-text-sm-lh);
+  padding-inline: calc(var(--basalt-space) * 5);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.code i {
+  display: block;
+  inline-size: calc(100% - var(--hang) * 1ch);
+  margin-inline-start: auto;
+  text-indent: calc(var(--hang) * -1ch);
+  font-style: normal;
+}
+
+.code span[data-key] {
+  background: var(--basalt-hover);
+  color: var(--basalt-ink);
+}
+
+/* Why */
+
+.why {
+  display: grid;
+  gap: calc(var(--basalt-space) * 8);
+}
+
+.answer {
+  display: grid;
+  gap: calc(var(--basalt-space) * 4);
+  padding: calc(var(--basalt-space) * 5);
+  color: var(--basalt-ink-muted);
+}
+
+.answer p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.answer p:first-child {
+  font-size: var(--basalt-text-base);
+  color: var(--basalt-ink);
+}
+
+.answer dl {
+  display: grid;
+  gap: calc(var(--basalt-space) * 2);
+  margin: 0;
+}
+
+.answer dl div {
+  display: grid;
+  gap: 0 calc(var(--basalt-space) * 4);
+}
+
+.answer dt {
+  color: var(--basalt-ink-faint);
+}
+
+.answer dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.answer div:first-child dd {
+  color: var(--basalt-ink);
+}
+
+.output {
+  margin: 0;
+  padding: calc(var(--basalt-space) * 3) calc(var(--basalt-space) * 4);
+  border-radius: var(--basalt-radius-inset);
+  background: var(--basalt-inset);
+  list-style: none;
+  color: var(--basalt-ink-faint);
+}
+
+.output li:last-child {
+  color: var(--basalt-bad);
+}
+
+/* The agent */
+
+.agent {
+  display: grid;
+  gap: calc(var(--basalt-space) * 6);
+}
+
+.facts {
+  display: grid;
+  gap: calc(var(--basalt-space) * 6);
+  margin-block-start: calc(var(--basalt-space) * 10);
+}
+
+.facts div {
+  display: grid;
+  align-content: start;
+  gap: calc(var(--basalt-space) * 1);
+  min-inline-size: 0;
+}
+
+.facts h3 {
+  margin: 0;
+  font-size: var(--basalt-text-base);
+  line-height: var(--basalt-text-base-lh);
+  font-weight: var(--basalt-weight-medium);
+  color: var(--basalt-ink);
+}
+
+.facts p {
+  margin: 0;
+  color: var(--basalt-ink-faint);
+}
+
+.facts code {
+  margin-block-start: calc(var(--basalt-space) * 2);
+  overflow-wrap: anywhere;
+  color: var(--basalt-ink-muted);
+}
+
+@keyframes print {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes push {
+  from {
+    clip-path: inset(0 100% 0 0);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    .jobLog li,
+    .chain li,
+    .stack li[data-fresh] .bar {
+      animation-duration: auto;
+      animation-fill-mode: both;
+      animation-timeline: view();
+      animation-range: entry 100% cover 34%;
+    }
+
+    .jobLog li,
+    .chain li {
+      animation-name: print;
+    }
+
+    .stack li[data-fresh] .bar {
+      animation-name: push;
+      animation-range: entry 100% cover 45%;
+    }
+  }
+}
+
+@container page (width < 40rem) {
+  .stack li {
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: calc(var(--basalt-space) * 3);
+    font-size: var(--basalt-text-xs);
+  }
+
+  .bar {
+    padding-inline: calc(var(--basalt-space) * 2);
+    min-inline-size: 6.5rem;
+  }
+
+  .job,
+  .answer {
+    padding: calc(var(--basalt-space) * 4);
+  }
+
+  .jobLog {
+    padding-inline: calc(var(--basalt-space) * 2);
+    font-size: var(--basalt-text-xs);
+  }
+
+  .code {
+    font-size: var(--basalt-text-xs);
+    word-break: break-all;
+  }
+
+  .code span,
+  .fileHead {
+    padding-inline: calc(var(--basalt-space) * 4);
+  }
+}
+
+@container page (width >= 40rem) {
+  .answer dl div {
+    grid-template-columns: 5rem minmax(0, 1fr);
+  }
+
+  .facts {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container page (width >= 64rem) {
+  .workflow {
+    grid-template-columns: minmax(0, 7fr) minmax(0, 5fr);
+    gap: calc(var(--basalt-space) * 16);
+  }
+
+  .files {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .agent {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    align-items: stretch;
+  }
+}
+
+.agent pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: var(--basalt-text-base);
+  line-height: var(--basalt-text-base-lh);
+}
+
+/* The bubble steps down inside its sheet, as every nested surface does. */
+.run [data-turn='user'] p {
+  border-radius: var(--basalt-radius-inset);
+}
+
+@container page (width >= 64rem) {
+  .agent pre {
+    font-size: var(--basalt-text-lg);
+    line-height: var(--basalt-text-lg-lh);
+  }
+}
+
+/* On a phone a command goes on in the next line: cut short it hides the version it is about. */
+@container page (width < 40rem) {
+  .run [data-turn='tool'] > div {
+    flex-wrap: wrap;
+  }
+
+  .run [data-turn='tool'] > div > span:nth-child(2) {
+    flex-basis: 100%;
+    order: 1;
+    overflow-wrap: anywhere;
+    white-space: normal;
+  }
+}

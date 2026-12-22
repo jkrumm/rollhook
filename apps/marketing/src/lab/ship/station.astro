@@ -1,0 +1,43 @@
+---
+/**
+ * One step of the deploy line: its time and glyph stand on the line, its heading, the line the log prints for it and its
+ * picture beside it. The line fills and the glyph turns to done as the reader passes (ship.module.css); without scroll
+ * timelines, and under reduced motion, every step is done.
+ */
+import { StateGlyph } from './glyphs'
+import s from './ship.module.css'
+
+interface Props {
+  id: string
+  time: string
+  title: string
+  log: string
+  lead: string
+  rest: string
+  /** From 64rem the words stand over a wide picture, or beside a narrower one. */
+  layout?: 'over' | 'beside'
+}
+
+const { id, time, title, log, lead, rest, layout = 'over' } = Astro.props
+---
+
+<section class={s.station} aria-labelledby={id}>
+  <div class={s.rail} aria-hidden="true">
+    <span class={s.time}>{time}</span>
+    <span class={s.node}>
+      <StateGlyph state="pending" className={s.pending} />
+      <StateGlyph state="done" className={s.done} />
+    </span>
+    <i class={s.line}><b></b></i>
+    <i class={s.head}></i>
+  </div>
+  <div class={s.content} data-layout={layout}>
+    <header class={s.words}>
+      <h2 id={id} class={`${s.title} text-display @wide:text-headline`}>{title}</h2>
+      <p class={s.log}><span class={s.inlineTime}>{time} </span>{log}</p>
+      <p class={`${s.lead} text-lg`}><b>{lead}</b> {rest}</p>
+      <slot name="words" />
+    </header>
+    <div class={s.picture}><slot /></div>
+  </div>
+</section>
