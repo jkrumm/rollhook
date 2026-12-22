@@ -1,6 +1,6 @@
 ---
 title: Ways to ship
-description: Ship from a terminal, a git hook, a script, a CI job, an API call or an agent.
+description: Ship from a terminal, with git push, from a script, a CI job, an API call or an agent.
 group: Your app
 order: 50
 ---
@@ -10,7 +10,7 @@ Every deploy ends the same way: the new container starts beside the old one and 
 | From             | Use                                           | Signs in with                           |
 | ---------------- | --------------------------------------------- | --------------------------------------- |
 | Your terminal    | `rollhook ship`                               | a push [token](/docs/tokens)            |
-| A git hook       | `rollhook ship`                               | a push token                            |
+| `git push`       | `rollhook ship`                               | a push token                            |
 | A script or cron | `rollhook ship`                               | a push token                            |
 | GitHub Actions   | [`rollhook-action`](/docs/github-actions)     | GitHub's own OIDC token, nothing stored |
 | Another CI       | `rollhook ship`                               | a push token as a CI secret             |
@@ -50,6 +50,8 @@ rollhook ship my-api . -- -f docker/Dockerfile --build-arg APP_ENV=production
 rollhook ship my-api --image my-api:dev
 ```
 
+Its tag is the time, because nothing says which commit it came from. Give it one with `--tag`.
+
 ### Look before you ship
 
 `--dry-run` runs the checks and prints what would be built, pushed and deployed.
@@ -58,20 +60,28 @@ rollhook ship my-api --image my-api:dev
 rollhook ship my-api --dry-run
 ```
 
-## A git hook
+## With git push
 
-Save this as `.git/hooks/pre-push` and make it executable with `chmod +x`. Each push to `main` ships first, and a failed deploy stops the push.
+An alias pushes and then ships. A push that fails ships nothing.
+
+```bash
+git config alias.ship '!git push && rollhook ship my-api'
+git ship
+```
+
+Git has no hook that runs after a push. A hook before it ships first, and a failed deploy stops the push. `rollhook ship` builds the files that are checked out, so this hook refuses to push `main` when they are not what you push. Save it as `.git/hooks/pre-push` and make it executable with `chmod +x`.
 
 ```sh title=".git/hooks/pre-push"
 #!/bin/sh
-while read -r _ _ ref _; do
-  if [ "$ref" = refs/heads/main ]; then
-    exec rollhook ship my-api
+while read -r _ sha ref _; do
+  [ "$ref" = refs/heads/main ] || continue
+  if [ "$sha" != "$(git rev-parse HEAD)" ] || [ -n "$(git status --porcelain)" ]; then
+    echo "check out main and commit first" >&2
+    exit 1
   fi
+  exec rollhook ship my-api
 done
 ```
-
-Git has no hook that runs after a push. To ship from the server side of a push, use a CI job.
 
 ## A script
 

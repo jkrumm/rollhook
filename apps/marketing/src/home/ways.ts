@@ -27,7 +27,10 @@ const STEP: readonly Row[] = [
   ['    url: ${{ vars.ROLLHOOK_URL }}'],
   ['    image_name: my-api'],
 ]
-const HOOK: readonly Row[] = [['#!/bin/sh', 'quiet'], ['rollhook ship my-api']]
+const GIT: readonly Row[] = [
+  ["git config alias.ship '!git push && rollhook ship my-api'"],
+  ['git ship'],
+]
 const API: readonly Row[] = [
   ['docker push "$IMAGE"'],
   ['curl "$ROLLHOOK_URL/deploy" \\'],
@@ -51,7 +54,7 @@ export const WAYS: readonly Way[] = [
   },
   {
     id: 'actions',
-    label: 'GitHub Actions',
+    label: 'GitHub',
     place: '.github/workflows/deploy.yml',
     rows: STEP,
     copy: lines(STEP),
@@ -59,13 +62,13 @@ export const WAYS: readonly Way[] = [
     href: DOCS.actions,
   },
   {
-    id: 'hook',
-    label: 'Git hook',
-    place: '.git/hooks/pre-push',
-    rows: HOOK,
-    copy: lines(HOOK),
-    note: 'Every git push ships. A failed deploy stops the push.',
-    href: `${DOCS.ship}#a-git-hook`,
+    id: 'git',
+    label: 'Git',
+    place: 'Terminal',
+    rows: GIT,
+    copy: lines(GIT),
+    note: 'Pushes, then ships. A hook works too.',
+    href: `${DOCS.ship}#with-git-push`,
   },
   {
     id: 'api',

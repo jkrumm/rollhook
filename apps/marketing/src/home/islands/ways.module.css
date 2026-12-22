@@ -1,7 +1,7 @@
 /* The card "ship from" (Ways.tsx). Every panel is as tall as the tallest one, so a tab moves nothing under it. */
 .ways {
   min-inline-size: 0;
-  padding: calc(var(--basalt-space) * 3) calc(var(--basalt-space) * 5) calc(var(--basalt-space) * 5);
+  padding: calc(var(--basalt-space) * 3) calc(var(--basalt-space) * 4) calc(var(--basalt-space) * 4);
   border: 1px solid var(--basalt-hairline);
   border-radius: var(--basalt-radius-card);
   background: var(--basalt-raised);
@@ -22,7 +22,7 @@
 .rows {
   display: grid;
   align-content: start;
-  min-block-size: calc(var(--basalt-space) * 24);
+  min-block-size: calc(var(--basalt-space) * 30);
   margin: 0;
   font-family: var(--basalt-font-mono);
   font-size: var(--basalt-text-sm);
@@ -56,4 +56,10 @@
   text-decoration-line: underline;
   text-decoration-color: var(--basalt-ink-faint);
   text-underline-offset: 0.25em;
+}
+
+@container (width >= 52rem) {
+  .rows {
+    min-block-size: calc(var(--basalt-space) * 24);
+  }
 }
