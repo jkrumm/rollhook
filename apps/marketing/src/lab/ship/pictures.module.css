@@ -5,8 +5,9 @@
   line-height: var(--basalt-text-sm-lh);
 }
 
+/* Clipped, never hidden: a hidden box is a scroll container, and the view() of what stands in it would wait on it. */
 .sheet {
-  overflow: hidden;
+  overflow: clip;
   min-inline-size: 0;
   border-radius: var(--basalt-radius-card);
   background: var(--basalt-card);

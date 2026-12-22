@@ -20,6 +20,8 @@ export const ANSWERED_BEFORE = 240
 const REST_MS = 3200
 const STILL_DRAIN_MS = 1200
 const LONGEST_FRAME_MS = 64
+/** The way to a new container opens faster than the requests that take it, so the line never stands half drawn. */
+const OPENS = 4
 /** A visitor waits for the run before theirs: its steps go by faster, the requests keep their pace. */
 const HURRY = 3
 
@@ -128,7 +130,7 @@ export function startEngine(root: HTMLElement, show: Show): Engine {
       request.last = now
     })
     for (const one of lit) {
-      if (one.on) one.to = Math.min(lane, one.to + way)
+      if (one.on) one.to = Math.min(lane, one.to + way * OPENS)
       else one.from = Math.min(one.to, one.from + way)
     }
     draw()
