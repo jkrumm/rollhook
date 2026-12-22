@@ -1,0 +1,59 @@
+/* The card "ship from" (Ways.tsx). Every panel is as tall as the tallest one, so a tab moves nothing under it. */
+.ways {
+  min-inline-size: 0;
+  padding: calc(var(--basalt-space) * 3) calc(var(--basalt-space) * 5) calc(var(--basalt-space) * 5);
+  border: 1px solid var(--basalt-hairline);
+  border-radius: var(--basalt-radius-card);
+  background: var(--basalt-raised);
+  box-shadow: var(--basalt-shadow-raised);
+}
+
+.place {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: calc(var(--basalt-space) * 2) 0 0;
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-xs);
+  line-height: var(--basalt-text-xs-lh);
+  color: var(--basalt-ink-muted);
+}
+
+.rows {
+  display: grid;
+  align-content: start;
+  min-block-size: calc(var(--basalt-space) * 24);
+  margin: 0;
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-sm);
+  line-height: var(--basalt-text-base-lh);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--basalt-ink);
+}
+
+.rows code[data-weight='quiet'] {
+  color: var(--basalt-ink-muted);
+}
+
+.foot {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: calc(var(--basalt-space) * 4);
+  min-block-size: calc(var(--basalt-space) * 12);
+}
+
+.foot p {
+  margin: 0;
+  font-size: var(--basalt-text-sm);
+  line-height: var(--basalt-text-sm-lh);
+  color: var(--basalt-ink-muted);
+}
+
+.foot a {
+  color: var(--basalt-ink);
+  text-decoration-line: underline;
+  text-decoration-color: var(--basalt-ink-faint);
+  text-underline-offset: 0.25em;
+}

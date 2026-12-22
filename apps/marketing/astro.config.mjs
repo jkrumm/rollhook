@@ -22,17 +22,16 @@ export default defineConfig({
       speculation: 'prefetch',
       shareImages: true,
       crawl: {
-        disallow: ['/lab'],
         llms: {
           title: 'RollHook',
           summary:
-            'Simple, lightweight, rolling Docker Compose deployments: push an image, RollHook starts it beside the old container and switches once it is healthy. To set up a repository, read https://rollhook.com/.well-known/agent-skills/rollhook/SKILL.md first.',
+            'Rolling zero-downtime Docker Compose deployments: `rollhook ship` builds and pushes an image, RollHook starts it beside the old container and switches once it is healthy. To set up a repository, read https://rollhook.com/.well-known/agent-skills/rollhook/SKILL.md first.',
         },
         twins: { 'src/docs': '/docs/' },
       },
     }),
     basaltSearch(),
-    sitemap({ filter: (page) => !/^\/(lab)(\/|$)|^\/docs\/$/.test(new URL(page).pathname) }),
+    sitemap({ filter: (page) => !/^\/docs\/$/.test(new URL(page).pathname) }),
     mdx(),
     agentSkills(),
     // Last: it hashes the inline scripts of the finished pages.

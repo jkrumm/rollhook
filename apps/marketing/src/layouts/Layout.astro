@@ -5,7 +5,7 @@ import SiteSearch from 'basalt-ui/astro/SiteSearch.astro'
 import type { SiteHeadProps } from 'basalt-ui/astro'
 import { SiteFooter, SiteHeader, ThemeSwitch } from 'basalt-ui/static'
 import logo from '../assets/logo.svg?raw'
-import { current, FOOTER, ICONS, LABELS, NAV, PRIMARY, PRODUCT, REPO } from '../lib/site'
+import { AUTHOR, current, FOOTER, ICONS, LABELS, NAV, PRIMARY, PRODUCT, REPO, TAGLINE } from '../lib/site'
 
 interface Props extends Pick<SiteHeadProps, 'title' | 'description' | 'breadcrumbs'> {
   /** Keeps a page out of search engines, llms.txt and the share images' warnings. */
@@ -55,9 +55,9 @@ for (const e of document.querySelectorAll('[data-astro-source-file]')) {
     <SiteFooter groups={FOOTER} license={{ href: `${REPO}/blob/master/LICENSE`, label: 'GPL-3.0' }}>
       <Fragment slot="brand">
         <span class="font-head text-md font-semibold text-foreground">RollHook</span>
-        <p>Simple, lightweight, rolling Docker Compose deployments.</p>
+        <p>{TAGLINE}</p>
       </Fragment>
-      <span>© 2026 Johannes Krumm</span>
+      <span>© 2026 <a href={AUTHOR.href} class="hover:text-foreground underline underline-offset-4">{AUTHOR.name}</a></span>
     </SiteFooter>
     {import.meta.env.DEV && <script is:inline set:html={sourceMirror} />}
     {import.meta.env.DEV && <script is:inline src="/marks/toolbar.js" data-repo="rollhook" />}

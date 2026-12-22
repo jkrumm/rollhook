@@ -1796,6 +1796,14 @@
         "react/rules-of-hooks": "off",
         "react/jsx-key": "off"
       }
+    },
+    {
+      "files": [
+        "apps/marketing/src/home/**"
+      ],
+      "rules": {
+        "shadcn/require-static-classes": "off"
+      }
     }
   ]
 }

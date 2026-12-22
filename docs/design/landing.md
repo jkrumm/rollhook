@@ -4,15 +4,9 @@
 **The one thing they take away.** You keep Docker Compose and get the deploys of a platform: push, the new container starts beside the old one, traffic moves when it is healthy, the log is in CI.
 **What they do next.** Open the quickstart, or paste one prompt into their agent.
 
-## The three arms
+## The page
 
-Axis: who does the work on the first screen. Each is a whole page on `/lab/<arm>` with one identity from hero to close.
-
-|arm|the first screen|signature|reference|
-|-|-|-|-|
-|roll|the containers: a rolling deploy plays by itself, requests never stop, and the visitor can ship a good or a broken version|the roll: two containers and the stream of requests between them|R-01|
-|ship|your push: a commit becomes a live version on the deployment screen|the deploy line: one rule through the page, each section a step of a deploy|R-02|
-|agent|your agent: one prompt, and the run that sets the repository up, ships it, reads a failure and fixes it|the run: prompt, tool call, exit code|R-03|
+`apps/marketing/src/home/`, drawn from the arm "roll" on the owner's words about the live page (verdicts v6 to v11). The signature is one line of requests from edge to edge: it runs through the hero's containers, breaks at `docker compose up -d` and nowhere else. The hero's card holds every way to ship, and each of them plays the same deploy. The other two arms, "ship" and "agent", are in pull request 189.
 
 ## Claims and their sources
 
@@ -20,13 +14,17 @@ A sentence on the page that states a fact has a row here. Nothing else is claime
 
 |Claim|Source|
 |-|-|
-|Simple, lightweight, rolling Docker Compose deployments; no logins, no gateways, no accounts|the owner, 16 Dec 2026 (verdicts v1)|
+|Rolling zero-downtime Docker Compose deployments|the owner, 22 Dec 2026 (verdicts v6); `e2e/tests/zero-downtime.test.ts`|
+|One command builds, pushes, deploys and follows; it checks the setup before it builds|`internal/cli/ship.go`|
+|`docker compose up -d` stops the old container before the new one runs, so requests fail in between|Compose's recreate order for a changed image; no `start-first` outside Swarm|
+|A failed `pre-push` hook stops the push|git's `githooks` manual, `pre-push`|
+|Simple, lightweight; no logins, no gateways, no accounts|the owner, 16 Dec 2026 (verdicts v1)|
 |The new container starts beside the old one and must pass its healthcheck before the old one stops|`internal/jobs/steps/rollout.go` (`waitAllHealthy`, `drainOld`)|
 |No failed request during a deploy and during a rollback, one request every 50 ms|`e2e/tests/zero-downtime.test.ts`; say "in the test suite", never "guaranteed"|
 |A version that does not get healthy is removed and the old one keeps serving|`rollout.go` (`cleanupNewContainers`); `e2e/tests/rollout-failure.test.ts`|
 |`docker push` puts the image straight into the Docker of the host; no registry runs|`internal/receiver/load.go`|
 |One container, 24 MB to download (amd64 23.9 MB, arm64 21.8 MB)|the layers of `ghcr.io/jkrumm/rollhook:1.30.0`, 22 Dec 2026|
-|CLI archive 4 MB, macOS arm64, Linux amd64 and arm64|assets of release v1.30.0 (3.6 to 4.0 MB)|
+|CLI archive 4 MB, macOS and Linux, amd64 and arm64|assets of release v1.30.0 (3.6 to 4.0 MB)|
 |13 s median deploy, 200 deploys in a row without a failure, 8 to 27 s|`rollhook jobs --limit 200` on the author's server, 19 to 22 Dec 2026; the page says whose server and when|
 |Runs the author's own sites: Free Planning Poker, basalt-ui.com|`rollhook status`, 22 Dec 2026|
 |GitHub Actions without a deploy secret: the workflow's OIDC token is exchanged for a push credential and a 30-minute deploy token bound to one repository and service|`internal/api/auth.go`, `internal/token`|
@@ -45,3 +43,5 @@ Never claimed: a user count, a rating, a logo wall, a testimonial, "production r
 ## Honest limits, said on the page or one click away
 
 One host. Traefik is the proxy of the reference stack; others need a healthcheck-aware setup. RollHook writes to the Docker socket. It builds nothing: CI or your machine does.
+
+Why RollHook does not build is said in `/docs/ship`. Sign-in stays GitHub OIDC or a token: SSH keys would be a second identity system for the same right.

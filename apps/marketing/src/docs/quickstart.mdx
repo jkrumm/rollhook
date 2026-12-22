@@ -7,7 +7,7 @@ order: 20
 
 RollHook rolls out your Compose apps on one host, and these four steps end in a live first deploy. You can also hand the setup to [your coding agent](/docs/agents).
 
-You need a Linux host with Docker, ports 80 and 443 open, and DNS names for RollHook and your app that point at the host.
+Replace `rollhook.example.com` with the address you give RollHook. You need a Linux host with Docker, ports 80 and 443 open, and DNS names for RollHook and your app that point at the host.
 
 <Steps>
 
@@ -47,12 +47,10 @@ You need a Linux host with Docker, ports 80 and 443 open, and DNS names for Roll
        external: true
    ```
 
-3. **Get the CLI and a token.** Install the client on your machine, with `~/.local/bin` on your `PATH`.
+3. **Get the CLI and a token.** Install the client on your machine.
 
    ```bash
-   mkdir -p ~/.local/bin
-   os=$(uname -s | tr A-Z a-z) arch=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
-   curl -fsSL https://github.com/jkrumm/rollhook/releases/latest/download/rollhook_${os}_${arch}.tar.gz | tar -xz -C ~/.local/bin rollhook
+   curl -fsSL https://rollhook.com/install.sh | sh
    ```
 
    On the host, in the directory of the RollHook `compose.yml`, create a token. It prints a token that starts with `rha_`.
@@ -67,16 +65,14 @@ You need a Linux host with Docker, ports 80 and 443 open, and DNS names for Roll
    export ROLLHOOK_URL=https://rollhook.example.com ROLLHOOK_TOKEN=rha_...
    ```
 
-4. **Push an image and deploy it.** The token is also the Docker password. Build for the CPU architecture of the host.
+4. **Ship it.** Run this in the directory of your app's Dockerfile.
 
    ```bash
-   docker login rollhook.example.com -u rollhook --password-stdin <<< "$ROLLHOOK_TOKEN"
-   docker build -t rollhook.example.com/my-api:9f2c1ab .
-   docker push rollhook.example.com/my-api:9f2c1ab
-   rollhook deploy rollhook.example.com/my-api:9f2c1ab --wait
-   rollhook status
+   rollhook ship my-api
    ```
+
+   It builds the image for your server, pushes it, deploys it and follows the log. `rollhook status` shows what runs.
 
 </Steps>
 
-Your app is live at `my-api.example.com`. Next, [deploy from GitHub Actions](/docs/github-actions).
+Your app is live at `my-api.example.com`. Next, [deploy from GitHub Actions](/docs/github-actions) or see [every way to ship](/docs/ship).

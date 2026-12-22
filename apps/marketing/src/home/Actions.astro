@@ -1,0 +1,24 @@
+---
+/** The page's two ways on, in the hero and in the close: the quickstart, and the prompt for an agent on the clipboard. */
+import { buttonVariants } from 'basalt-ui/ui/button'
+import { PROMPT } from './code'
+import { CTA, DOCS } from './words'
+import p from './page.module.css'
+---
+
+<div class={p.actions} data-density="comfortable">
+  <a href={DOCS.start} class:list={[buttonVariants({ variant: 'primary', size: 'md' }), p.start]}>{CTA.start}</a>
+  <span data-basalt-code>
+    <pre hidden>{PROMPT}</pre>
+    <button
+      type="button"
+      class:list={[buttonVariants({ variant: 'secondary', size: 'md' }), p.copy]}
+      data-basalt-copy
+      data-copied-label={CTA.copied}
+    >
+      <span data-glyph="copy">{CTA.prompt}</span>
+      <span data-glyph="check">{CTA.copied}</span>
+    </button>
+    <output class="sr-only" data-basalt-copy-status></output>
+  </span>
+</div>

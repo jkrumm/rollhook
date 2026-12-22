@@ -1,0 +1,349 @@
+/* The pictures of the bento's tiles (Bento.astro). Every loop is slow and its resting style is the finished picture. */
+.bento {
+  & > section > div {
+    padding-block: 0;
+  }
+}
+
+/* Rollback: five images on the line, which turns round after the newest and ends in the one before it. */
+.back {
+  position: relative;
+  block-size: calc(var(--basalt-space) * 52);
+}
+
+.fill {
+  position: absolute;
+  inset: 0;
+  inline-size: 100%;
+  block-size: 100%;
+}
+
+.back ol {
+  position: absolute;
+  inset-block-start: calc(var(--basalt-space) * 34);
+  inset-inline: 0;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  justify-items: center;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.back li {
+  position: relative;
+  display: grid;
+  place-items: center;
+  block-size: calc(var(--basalt-space) * 10);
+  padding-inline: calc(var(--basalt-space) * 1.5);
+  border-radius: var(--basalt-radius-ctrl);
+  background: var(--basalt-raised);
+  box-shadow: var(--basalt-shadow-raised);
+  font-size: var(--basalt-text-micro);
+  color: var(--basalt-ink-faint);
+}
+
+.back li[data-live] {
+  outline: 2px solid var(--basalt-brand);
+  color: var(--basalt-ink);
+}
+
+.back li small {
+  position: absolute;
+  inset-block-start: calc(100% + var(--basalt-space) * 1.5);
+  font-size: var(--basalt-text-xs);
+  color: var(--basalt-ink-muted);
+}
+
+.back code,
+.why > code {
+  font-family: var(--basalt-font-mono);
+}
+
+.command {
+  position: absolute;
+  inset-block-start: calc(var(--basalt-space) * 5);
+  inset-inline-start: calc(var(--basalt-space) * 5);
+  font-size: var(--basalt-text-xs);
+  line-height: var(--basalt-text-base-lh);
+  color: var(--basalt-ink);
+}
+
+/* Notifications */
+
+.sent {
+  align-content: center;
+  block-size: calc(var(--basalt-space) * 52);
+  display: grid;
+  gap: calc(var(--basalt-space) * 2);
+  margin: 0;
+  padding: 0;
+  padding-inline: calc(var(--basalt-space) * 5);
+  list-style: none;
+}
+
+.sent li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  column-gap: calc(var(--basalt-space) * 3);
+  padding: calc(var(--basalt-space) * 3) calc(var(--basalt-space) * 4);
+  border-radius: var(--basalt-radius-inset);
+  background: var(--basalt-raised);
+  box-shadow: var(--basalt-shadow-raised);
+  font-size: var(--basalt-text-md);
+  line-height: var(--basalt-text-md-lh);
+  color: var(--basalt-ink);
+}
+
+.sent i {
+  inline-size: calc(var(--basalt-space) * 2);
+  block-size: calc(var(--basalt-space) * 2);
+  border-radius: 50%;
+  background: var(--basalt-bad);
+}
+
+.sent li[data-good] i {
+  background: var(--basalt-good);
+}
+
+.sent b {
+  font-weight: var(--basalt-weight-medium);
+}
+
+.sent code {
+  grid-column: 2;
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-xs);
+  color: var(--basalt-ink-muted);
+}
+
+/* The push: an image rides the line into Docker, where the versions stand. */
+
+.push {
+  position: relative;
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  block-size: calc(var(--basalt-space) * 52);
+}
+
+.docker {
+  position: relative;
+  z-index: 1;
+  inline-size: 46%;
+  margin-inline-end: calc(var(--basalt-space) * 5);
+  padding: calc(var(--basalt-space) * 4);
+  border-radius: var(--basalt-radius-inset);
+  background: var(--basalt-raised);
+  box-shadow: var(--basalt-shadow-raised);
+  font-size: var(--basalt-text-sm);
+  line-height: var(--basalt-text-sm-lh);
+  color: var(--basalt-ink-muted);
+
+  & p {
+    margin: 0;
+  }
+
+  & b {
+    font-weight: var(--basalt-weight-strong);
+    color: var(--basalt-ink);
+  }
+
+  & ul {
+    display: grid;
+    gap: calc(var(--basalt-space) * 1.5);
+    margin: calc(var(--basalt-space) * 3) 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  & li {
+    padding: calc(var(--basalt-space) * 1) calc(var(--basalt-space) * 2.5);
+    border-radius: var(--basalt-radius-chip);
+    background: var(--basalt-inset);
+    font-family: var(--basalt-font-mono);
+    font-size: var(--basalt-text-xs);
+  }
+
+  & li:first-child {
+    color: var(--basalt-ink);
+  }
+}
+
+.image {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: 8%;
+  padding: calc(var(--basalt-space) * 2.5) calc(var(--basalt-space) * 3);
+  border-radius: var(--basalt-radius-ctrl);
+  background: var(--basalt-raised);
+  box-shadow: var(--basalt-shadow-raised);
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-xs);
+  color: var(--basalt-ink);
+  translate: 0 -50%;
+}
+
+/* Why it failed */
+
+.why {
+  align-content: center;
+  padding: calc(var(--basalt-space) * 5);
+  padding-block-end: 0;
+  display: grid;
+  gap: calc(var(--basalt-space) * 4);
+  font-size: var(--basalt-text-xs);
+  line-height: var(--basalt-text-sm-lh);
+}
+
+.why > code {
+  color: var(--basalt-ink);
+}
+
+.why dl {
+  display: grid;
+  gap: calc(var(--basalt-space) * 3);
+  margin: 0;
+}
+
+.why dl div {
+  display: grid;
+  grid-template-columns: calc(var(--basalt-space) * 16) minmax(0, 1fr);
+  gap: calc(var(--basalt-space) * 3);
+}
+
+.why dt {
+  color: var(--basalt-ink-faint);
+}
+
+.why dd {
+  margin: 0;
+  font-family: var(--basalt-font-mono);
+  overflow-wrap: anywhere;
+  color: var(--basalt-ink-muted);
+}
+
+.why dl div:last-child dd {
+  color: var(--basalt-bad);
+}
+
+/* The two sizes, to one scale */
+
+.size {
+  flex: 1;
+  align-content: center;
+  padding: calc(var(--basalt-space) * 5);
+  padding-block-end: 0;
+  display: grid;
+  gap: calc(var(--basalt-space) * 6);
+  margin: 0;
+}
+
+.size div {
+  display: flex;
+  flex-direction: column-reverse;
+  gap: calc(var(--basalt-space) * 1);
+}
+
+.size div::before {
+  content: '';
+  inline-size: var(--size);
+  block-size: calc(var(--basalt-space) * 1.5);
+  margin-block-start: calc(var(--basalt-space) * 2);
+  border-radius: var(--basalt-radius-chip);
+  background: var(--basalt-brand);
+}
+
+.size dt {
+  font-size: var(--basalt-text-sm);
+  line-height: var(--basalt-text-sm-lh);
+  color: var(--basalt-ink-muted);
+}
+
+.size dd {
+  margin: 0;
+  font-family: var(--basalt-font-head);
+  font-weight: var(--basalt-weight-strong);
+  letter-spacing: var(--basalt-tracking-head);
+  font-stretch: var(--basalt-font-head-stretch);
+  color: var(--basalt-ink);
+}
+
+@container (width >= 52rem) {
+  .back li {
+    padding-inline: calc(var(--basalt-space) * 4);
+    font-size: var(--basalt-text-sm);
+  }
+
+  .command {
+    font-size: var(--basalt-text-sm);
+  }
+
+  .why {
+    font-size: var(--basalt-text-sm);
+  }
+
+  .why dl div {
+    grid-template-columns: calc(var(--basalt-space) * 24) minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .image {
+    animation: ride calc(var(--basalt-dur-slow) * 20) var(--basalt-ease) infinite;
+    animation-delay: calc(var(--basalt-dur-slow) * -5);
+  }
+
+  .docker li:first-child {
+    animation: land calc(var(--basalt-dur-slow) * 20) var(--basalt-ease) infinite;
+    animation-delay: calc(var(--basalt-dur-slow) * -5);
+  }
+
+  .sent li:first-child {
+    animation: note calc(var(--basalt-dur-slow) * 30) var(--basalt-ease) infinite;
+    animation-delay: calc(var(--basalt-dur-slow) * -5);
+  }
+}
+
+@keyframes ride {
+  0% {
+    translate: -200% -50%;
+  }
+
+  25%,
+  35% {
+    translate: 0 -50%;
+  }
+
+  55%,
+  100% {
+    translate: 220% -50%;
+  }
+}
+
+@keyframes land {
+  0%,
+  45% {
+    opacity: 0;
+  }
+
+  55%,
+  96% {
+    opacity: 1;
+  }
+}
+
+@keyframes note {
+  0%,
+  8% {
+    opacity: 0;
+    translate: 0 calc(var(--basalt-space) * -3);
+  }
+
+  14%,
+  96% {
+    opacity: 1;
+    translate: 0 0;
+  }
+}

@@ -1,0 +1,20 @@
+---
+/** A section's head: what it is in ink, what it does on the next line in the muted ink, at one size. */
+import p from './page.module.css'
+
+interface Props {
+  title: string
+  line: string
+  id: string
+  level?: 'h2' | 'h3'
+}
+
+const { title, line, id, level: Heading = 'h2' } = Astro.props
+const size = Heading === 'h2' ? 'text-title @wide:text-headline' : 'text-lg @wide:text-title'
+---
+
+<header class={p.head} data-level={Heading}>
+  <Heading id={id} class={size}>{title}</Heading>
+  <p class={size}>{line}</p>
+  <slot />
+</header>

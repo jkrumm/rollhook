@@ -1,0 +1,117 @@
+---
+title: Ways to ship
+description: Ship from a terminal, a git hook, a script, a CI job, an API call or an agent.
+group: Your app
+order: 50
+---
+
+Every deploy ends the same way: the new container starts beside the old one and takes over when it is healthy. You choose where it starts.
+
+| From             | Use                                           | Signs in with                           |
+| ---------------- | --------------------------------------------- | --------------------------------------- |
+| Your terminal    | `rollhook ship`                               | a push [token](/docs/tokens)            |
+| A git hook       | `rollhook ship`                               | a push token                            |
+| A script or cron | `rollhook ship`                               | a push token                            |
+| GitHub Actions   | [`rollhook-action`](/docs/github-actions)     | GitHub's own OIDC token, nothing stored |
+| Another CI       | `rollhook ship`                               | a push token as a CI secret             |
+| A coding agent   | `rollhook ship`, [the skill](/docs/agents)    | a push token that expires               |
+| Your own tool    | `docker push` and [`POST /deploy`](/docs/api) | a push token                            |
+
+## One command
+
+[Install the CLI](/docs/cli), then run this in the directory of your Dockerfile:
+
+```bash
+rollhook ship my-api
+```
+
+`my-api` is the image name in your [compose file](/docs/compose-file), without host and tag. The command:
+
+1. checks Docker, your token and the setup on the server, and stops here if a deploy could not work,
+2. builds the image for the CPU of your server,
+3. pushes it straight into the Docker of your server,
+4. deploys it and follows the log until the new version is live.
+
+It exits 0 when the version is live and 1 when it is not. The token is never written to your Docker config.
+
+The tag is the commit. Uncommitted changes get a tag that says so. `--tag` sets your own.
+
+### Build options
+
+Everything after `--` goes to `docker build`:
+
+```bash
+rollhook ship my-api . -- -f docker/Dockerfile --build-arg APP_ENV=production
+```
+
+### An image you already built
+
+```bash
+rollhook ship my-api --image my-api:dev
+```
+
+### Look before you ship
+
+`--dry-run` runs the checks and prints what would be built, pushed and deployed.
+
+```bash
+rollhook ship my-api --dry-run
+```
+
+## A git hook
+
+Save this as `.git/hooks/pre-push` and make it executable with `chmod +x`. Each push to `main` ships first, and a failed deploy stops the push.
+
+```sh title=".git/hooks/pre-push"
+#!/bin/sh
+while read -r _ _ ref _; do
+  if [ "$ref" = refs/heads/main ]; then
+    exec rollhook ship my-api
+  fi
+done
+```
+
+Git has no hook that runs after a push. To ship from the server side of a push, use a CI job.
+
+## A script
+
+`rollhook ship` never asks a question, so it runs in any script. Its result is JSON on stdout when stdout is not a terminal, and the log goes to stderr.
+
+```bash
+rollhook ship my-api > deploy.json || rollhook why my-api
+```
+
+## Another CI
+
+Store the address and a push token as the CI variables `ROLLHOOK_URL` and `ROLLHOOK_TOKEN`. The job needs Docker.
+
+```yaml title=".gitlab-ci.yml"
+deploy:
+  image: docker:29
+  services: [docker:29-dind]
+  rules:
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - apk add --no-cache curl git
+    - curl -fsSL https://rollhook.com/install.sh | sh
+    - ~/.local/bin/rollhook ship my-api
+```
+
+## The API
+
+`docker push` and one request do the same without the CLI. Push first: a deploy uses an image that is already on the server.
+
+```bash
+IMAGE=rollhook.example.com/my-api:9f2c1ab
+docker login rollhook.example.com -u rollhook --password-stdin <<< "$ROLLHOOK_TOKEN"
+docker push "$IMAGE"
+curl "$ROLLHOOK_URL/deploy" \
+  -H "Authorization: Bearer $ROLLHOOK_TOKEN" \
+  --json "{\"image_tag\": \"$IMAGE\"}"
+```
+
+The request waits for the deploy and answers 500 when it fails. [HTTP API](/docs/api) has every field.
+
+## Why RollHook does not build
+
+A build on the server takes CPU and memory from the apps that run there, and it needs your source code and build secrets on that machine. RollHook takes the finished image, so your server only runs it.
