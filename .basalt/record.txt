@@ -6,3 +6,5 @@ seam hand-frame apps/dashboard/src/components/Services.tsx
 seam hand-frame apps/dashboard/src/components/TokenEntry.tsx
 seam hand-frame apps/dashboard/src/components/TokenEntry.tsx
 waiver declaration-property-value-disallowed-list apps/marketing/src/lab/roll/line.module.css -- a steady stream has no easing, and the motion scale holds no linear one
+waiver declaration-property-value-disallowed-list apps/marketing/src/lab/ship/lanes.module.css -- a clock runs evenly: the playhead passes each second in the same time
+waiver declaration-property-value-disallowed-list apps/marketing/src/lab/ship/ship.module.css -- the line follows the scroll one to one, an eased one would run away from the reader

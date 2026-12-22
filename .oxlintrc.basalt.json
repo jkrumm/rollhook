@@ -1799,7 +1799,9 @@
     },
     {
       "files": [
-        "apps/marketing/src/lab/roll/**"
+        "apps/marketing/src/lab/roll/**",
+        "apps/marketing/src/lab/ship/**",
+        "apps/marketing/src/lab/agent/**"
       ],
       "rules": {
         "shadcn/require-static-classes": "off"

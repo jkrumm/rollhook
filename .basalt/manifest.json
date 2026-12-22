@@ -64,7 +64,9 @@
     "390x844"
   ],
   "bespoke": [
-    "apps/marketing/src/lab/roll"
+    "apps/marketing/src/lab/roll",
+    "apps/marketing/src/lab/ship",
+    "apps/marketing/src/lab/agent"
   ],
   "marketing": [
     "apps/marketing/src/pages/index.astro",
