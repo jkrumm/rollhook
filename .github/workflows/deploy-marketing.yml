@@ -15,6 +15,7 @@ on:
     paths: &paths
       - apps/marketing/**
       - infra/**
+      - skills/**
       - package.json
       - bun.lock
       - tsconfig.json

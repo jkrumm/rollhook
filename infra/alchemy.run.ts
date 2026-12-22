@@ -35,7 +35,7 @@ export default Alchemy.Stack(
       // Alchemy defaults to `server`; this site is assets-only.
       astro: { output: 'static' },
       prerenderEnvironment: 'node',
-      assets: { htmlHandling: 'drop-trailing-slash' },
+      assets: { htmlHandling: 'drop-trailing-slash', notFoundHandling: '404-page' },
       compatibility: COMPATIBILITY,
       domain: prod ? DOMAIN : undefined,
       workersDev: !prod,

@@ -1,21 +1,22 @@
 ---
-import { Font } from 'astro:assets'
-import '../styles/global.css'
+import BasaltFonts from 'basalt-ui/astro/BasaltFonts.astro'
+import SiteHead from 'basalt-ui/astro/SiteHead.astro'
+import SiteSearch from 'basalt-ui/astro/SiteSearch.astro'
+import type { SiteHeadProps } from 'basalt-ui/astro'
+import { SiteFooter, SiteHeader, ThemeSwitch } from 'basalt-ui/static'
+import logo from '../assets/logo.svg?raw'
+import { current, FOOTER, ICONS, LABELS, NAV, PRIMARY, PRODUCT, REPO } from '../lib/site'
 
-interface Props {
-  title?: string
-  description?: string
-  image?: string
+interface Props extends Pick<SiteHeadProps, 'title' | 'description' | 'breadcrumbs'> {
+  /** Keeps a page out of search engines, llms.txt and the share images' warnings. */
+  noindex?: boolean
 }
 
-const {
-  title = 'RollHook',
-  description = 'Simple, lightweight, rolling Docker Compose deployments.',
-  image = '/og.png',
-} = Astro.props
-
-const canonicalUrl = new URL(Astro.url.pathname, Astro.site)
-const ogImageUrl = new URL(image, Astro.site)
+const { noindex = false, ...head } = Astro.props
+const path = Astro.url.pathname.replace(/(.)\/$/, '$1')
+// The search ships a module script: only the pages its index covers carry it.
+const searchable = path.startsWith('/docs/')
+// Dev only: copies Astro's source attributes to plain ones before its toolbar removes them.
 const sourceMirror = import.meta.env.DEV ? `
 for (const e of document.querySelectorAll('[data-astro-source-file]')) {
   const f = e.getAttribute('data-astro-source-file'), i = f.indexOf('/apps/')
@@ -25,45 +26,40 @@ for (const e of document.querySelectorAll('[data-astro-source-file]')) {
 ` : ''
 ---
 
-<html lang="en" class="dark" data-theme="dark">
+<!doctype html>
+<html lang="en">
   <head>
-    <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="description" content={description} />
-    <title>{title}</title>
-    <link rel="canonical" href={canonicalUrl} />
-
-    <!-- Open Graph -->
-    <meta property="og:type" content="website" />
-    <meta property="og:site_name" content="RollHook" />
-    <meta property="og:url" content={canonicalUrl} />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
-    <meta property="og:image" content={ogImageUrl} />
-    <meta property="og:image:width" content="1200" />
-    <meta property="og:image:height" content="630" />
-
-    <!-- Twitter / X -->
-    <meta name="twitter:card" content="summary_large_image" />
-    <meta name="twitter:title" content={title} />
-    <meta name="twitter:description" content={description} />
-    <meta name="twitter:image" content={ogImageUrl} />
-
-    <!-- Favicons -->
-    <link rel="icon" type="image/png" href="/favicon-96x96.png" sizes="96x96" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-    <link rel="shortcut icon" href="/favicon.ico" />
-    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
-    <meta name="apple-mobile-web-app-title" content="RollHook" />
-    <link rel="manifest" href="/site.webmanifest" />
-    <meta name="darkreader-lock" />
-
-    <Font cssVariable="--font-instrument-sans" preload />
-    <Font cssVariable="--font-jetbrains-mono" preload />
+    <SiteHead {...head} {...(path === '/' && { site: PRODUCT })} siteName="RollHook" locale="en_US" icons={ICONS}>
+      {noindex && <meta name="robots" content="noindex" />}
+    </SiteHead>
+    <BasaltFonts />
   </head>
-  <body class="bg-(color:--basalt-canvas) text-(color:--basalt-ink) antialiased">
-    <slot />
+  <body class="flex min-h-dvh flex-col bg-background text-foreground antialiased">
+    <SiteHeader
+      links={current(NAV, path)}
+      navLabel={LABELS.nav}
+      menuLabel={LABELS.menu}
+      primary={PRIMARY}
+    >
+      <a slot="brand" href="/" class="flex items-center gap-2">
+        <span class="h-6 w-auto fill-foreground *:h-full *:w-auto" aria-hidden="true" set:html={logo} />
+        RollHook
+      </a>
+      <Fragment slot="actions">
+        {searchable && <SiteSearch {...LABELS.search} />}
+        <a href={REPO} class="text-sm text-muted-foreground hover:text-foreground">GitHub</a>
+        <ThemeSwitch label={LABELS.scheme} labels={LABELS.schemes} />
+      </Fragment>
+    </SiteHeader>
+    <main class="flex-1"><slot /></main>
+    <SiteFooter groups={FOOTER} license={{ href: `${REPO}/blob/master/LICENSE`, label: 'GPL-3.0' }}>
+      <Fragment slot="brand">
+        <span class="font-head text-md font-semibold text-foreground">RollHook</span>
+        <p>Simple, lightweight, rolling Docker Compose deployments.</p>
+      </Fragment>
+      <span>© 2026 Johannes Krumm</span>
+    </SiteFooter>
     {import.meta.env.DEV && <script is:inline set:html={sourceMirror} />}
-    {import.meta.env.DEV && <script is:inline src="/marks/toolbar.js" data-repo="rollhook"></script>}
+    {import.meta.env.DEV && <script is:inline src="/marks/toolbar.js" data-repo="rollhook" />}
   </body>
 </html>

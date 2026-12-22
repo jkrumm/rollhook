@@ -1,32 +1,44 @@
 // @ts-check
+import react from '@astrojs/react'
+import mdx from '@astrojs/mdx'
 import sitemap from '@astrojs/sitemap'
-import tailwindcss from '@tailwindcss/vite'
-import { defineConfig, fontProviders } from 'astro/config'
+import { defineConfig } from 'astro/config'
+import { basaltAstro, basaltSearch, basaltShiki } from 'basalt-ui/astro'
+import { agentSkills } from './integrations/agent-skills.ts'
+import { cspHashes } from './integrations/csp-hashes.ts'
 
 export default defineConfig({
   site: 'https://rollhook.com',
-  integrations: [sitemap()],
+  trailingSlash: 'never',
   server: { port: 7701 },
-  // Astro 7 defaults to 'jsx', which drops whitespace between inline elements in prose.
-  compressHTML: true,
-  fonts: [
-    {
-      provider: fontProviders.fontsource(),
-      name: 'Instrument Sans',
-      cssVariable: '--font-instrument-sans',
-      weights: [400, 500, 600, 700],
-      styles: ['normal'],
-    },
-    {
-      provider: fontProviders.fontsource(),
-      name: 'JetBrains Mono',
-      cssVariable: '--font-jetbrains-mono',
-      weights: [400, 500, 700],
-      styles: ['normal'],
-    },
+  // Astro's own prefetch puts a module script on every page; link prefetch is the speculation rules below.
+  prefetch: false,
+  markdown: { shikiConfig: basaltShiki },
+  integrations: [
+    react(),
+    // Tailwind, the basalt sheet, the faces, the head scripts, a share image per page, robots.txt, llms.txt and a
+    // Markdown twin of each docs page (docs/quickstart.md beside docs/quickstart/).
+    basaltAstro({
+      speculation: 'prefetch',
+      shareImages: true,
+      crawl: {
+        disallow: ['/lab'],
+        llms: {
+          title: 'RollHook',
+          summary:
+            'Simple, lightweight, rolling Docker Compose deployments: push an image, RollHook starts it beside the old container and switches once it is healthy. To set up a repository, read https://rollhook.com/.well-known/agent-skills/rollhook/SKILL.md first.',
+        },
+        twins: { 'src/docs': '/docs/' },
+      },
+    }),
+    basaltSearch(),
+    sitemap({ filter: (page) => !/^\/(lab)(\/|$)|^\/docs\/$/.test(new URL(page).pathname) }),
+    mdx(),
+    agentSkills(),
+    // Last: it hashes the inline scripts of the finished pages.
+    cspHashes(),
   ],
   vite: {
-    plugins: [tailwindcss()],
     // Dev only: the marks toolbar's local server.
     server: { proxy: { '/marks': 'http://127.0.0.1:7796' } },
   },

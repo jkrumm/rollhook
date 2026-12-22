@@ -1,0 +1,14 @@
+---
+import { SiteCallToAction } from 'basalt-ui/static'
+import Layout from '../layouts/Layout.astro'
+---
+
+<Layout title="Page not found | RollHook" description="This address holds no page." noindex>
+  <SiteCallToAction
+    title="Page not found"
+    actions={[
+      { href: '/docs/introduction', label: 'Open the docs', primary: true },
+      { href: '/', label: 'Home' },
+    ]}
+  />
+</Layout>
