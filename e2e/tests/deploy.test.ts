@@ -151,7 +151,7 @@ describe('deploy API', () => {
     const body = (await res.json()) as { job_id: string; app: string; status: string }
     // Async mode returns 'queued' — the job hasn't completed yet
     expect(body.status).toBe('queued')
-    expect(body.app).toBe(APP_NAME)
+    expect(body.app).toBe('nonexistent-image')
     expect(body.job_id).toBeTruthy()
 
     // Job must eventually reach a terminal state
