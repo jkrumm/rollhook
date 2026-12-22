@@ -107,8 +107,8 @@ func TestContainerLogs_RefusedWithoutOrWithABadCredential(t *testing.T) {
 	if w := doRequest(t, srv, http.MethodGet, "/jobs/job-1/container-logs", "", ""); w.Code != http.StatusUnauthorized {
 		t.Errorf("no credential: status %d, want 401", w.Code)
 	}
-	if w := doRequest(t, srv, http.MethodGet, "/jobs/job-1/container-logs", "", "Bearer wrong"); w.Code != http.StatusForbidden {
-		t.Errorf("wrong credential: status %d, want 403", w.Code)
+	if w := doRequest(t, srv, http.MethodGet, "/jobs/job-1/container-logs", "", "Bearer wrong"); w.Code != http.StatusUnauthorized {
+		t.Errorf("wrong credential: status %d, want 401", w.Code)
 	}
 }
 

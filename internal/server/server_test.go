@@ -18,15 +18,20 @@ import (
 
 	"github.com/jkrumm/rollhook/internal/config"
 	"github.com/jkrumm/rollhook/internal/db"
+	"github.com/jkrumm/rollhook/internal/docker"
 	"github.com/jkrumm/rollhook/internal/docker/dockertest"
 	oidcpkg "github.com/jkrumm/rollhook/internal/oidc"
 	"github.com/jkrumm/rollhook/internal/state"
+	"github.com/jkrumm/rollhook/internal/token"
 )
 
 const (
 	testSecret = "server-secret-8"
 	testURL    = "https://rollhook.example.com"
 )
+
+// pushToken is the credential of the tests' requests; testSecret only signs it.
+var pushToken = token.Mint(testSecret, token.Access, token.Claims{Scope: token.Push}, 0)
 
 // instant is a shutdown that waits for nothing: the steps still run in order.
 var instant = Timings{ProxyWait: time.Nanosecond, Drain: time.Second, CancelWait: time.Second, HTTP: time.Second}
@@ -106,22 +111,6 @@ func (r *running) do(t *testing.T, method, path, token, body string) (int, strin
 	return resp.StatusCode, string(data)
 }
 
-// The secret warning wraps the whole router, so a login to the push receiver is counted like one to the API.
-func TestServe_WarnsWhenTheSecretIsALogin(t *testing.T) {
-	var logs bytes.Buffer
-	previous := slog.Default()
-	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
-	t.Cleanup(func() { slog.SetDefault(previous) })
-	s := start(t, nil)
-
-	if code, body := s.do(t, "GET", "/v2/", testSecret, ""); code != 200 {
-		t.Fatalf("GET /v2/ = %d: %s", code, body)
-	}
-	if !strings.Contains(logs.String(), `route="GET /v2/"`) {
-		t.Errorf("no warning names the route: %s", logs.String())
-	}
-}
-
 func TestServe_RoutesAndAuth(t *testing.T) {
 	s := start(t, nil)
 	tests := []struct {
@@ -133,12 +122,14 @@ func TestServe_RoutesAndAuth(t *testing.T) {
 		{"the api reference is public", "GET", "/openapi", "", 200},
 		{"the spec is public", "GET", "/openapi.json", "", 200},
 		{"jobs need a token", "GET", "/jobs", "", 401},
-		{"a wrong token is refused", "GET", "/jobs", "nope", 403},
-		{"whoami with the secret", "GET", "/whoami", testSecret, 200},
-		{"jobs with the secret", "GET", "/jobs", testSecret, 200},
-		{"services with the secret", "GET", "/services", testSecret, 200},
+		{"a wrong token is refused", "GET", "/jobs", "nope", 401},
+		{"the secret is no login", "GET", "/jobs", testSecret, 401},
+		{"the secret is no registry password", "GET", "/v2/", testSecret, 401},
+		{"whoami with a token", "GET", "/whoami", pushToken, 200},
+		{"jobs with a token", "GET", "/jobs", pushToken, 200},
+		{"services with a token", "GET", "/services", pushToken, 200},
 		{"the log stream needs a token", "GET", "/jobs/x/logs", "", 401},
-		{"an unknown job has no stream", "GET", "/jobs/x/logs", testSecret, 404},
+		{"an unknown job has no stream", "GET", "/jobs/x/logs", pushToken, 404},
 		{"the push receiver asks for credentials", "GET", "/v2/", "", 401},
 		{"no dashboard, no page", "GET", "/", "", 404},
 	}
@@ -172,8 +163,11 @@ func TestServe_HealthAndSpecBodies(t *testing.T) {
 // A deploy is accepted, runs on the executor against the fake daemon, fails at discovery (the
 // daemon holds no such container) and its log stream carries the whole story to [DONE].
 func TestServe_DeployAndItsLogStream(t *testing.T) {
-	s := start(t, nil)
-	code, body := s.do(t, "POST", "/deploy?async=true", testSecret, `{"image_tag":"registry.example.com/org/app:v1"}`)
+	// An access token deploys only an image that is on the host.
+	daemon := dockertest.New()
+	daemon.AddImage(docker.Image{ID: "sha256:app", RepoTags: []string{"registry.example.com/org/app:v1"}})
+	s := start(t, func(p *Params) { p.Docker = daemon })
+	code, body := s.do(t, "POST", "/deploy?async=true", pushToken, `{"image_tag":"registry.example.com/org/app:v1"}`)
 	if code != http.StatusOK && code != http.StatusAccepted {
 		t.Fatalf("deploy = %d: %s", code, body)
 	}
@@ -184,26 +178,26 @@ func TestServe_DeployAndItsLogStream(t *testing.T) {
 		t.Fatalf("no job id in %s (%v)", body, err)
 	}
 
-	_, stream := s.do(t, "GET", "/jobs/"+accepted.JobID+"/logs", testSecret, "")
+	_, stream := s.do(t, "GET", "/jobs/"+accepted.JobID+"/logs", pushToken, "")
 	for _, want := range []string{"[queue] Deployment queued", "ERROR", "data: [DONE]"} {
 		if !strings.Contains(stream, want) {
 			t.Errorf("log stream lacks %q: %s", want, stream)
 		}
 	}
-	if _, job := s.do(t, "GET", "/jobs/"+accepted.JobID, testSecret, ""); !strings.Contains(job, `"status":"failed"`) {
+	if _, job := s.do(t, "GET", "/jobs/"+accepted.JobID, pushToken, ""); !strings.Contains(job, `"status":"failed"`) {
 		t.Errorf("job = %s, want a failed one", job)
 	}
 }
 
 // The issuer is fetched on the first JWT, so a server whose issuer cannot be reached still
-// listens: the probes and the secret work, and a JWT is refused.
+// listens: the probes and the tokens work, and a JWT is refused.
 func TestServe_ListensWhileTheIssuerIsUnreachable(t *testing.T) {
 	s := start(t, func(p *Params) { p.OIDC = oidcpkg.New("http://127.0.0.1:1", testURL) })
 	if code, body := s.do(t, "GET", "/health", "", ""); code != 200 {
 		t.Errorf("GET /health = %d: %s", code, body)
 	}
-	if code, body := s.do(t, "GET", "/jobs", testSecret, ""); code != 200 {
-		t.Errorf("GET /jobs with the secret = %d: %s", code, body)
+	if code, body := s.do(t, "GET", "/jobs", pushToken, ""); code != 200 {
+		t.Errorf("GET /jobs with a token = %d: %s", code, body)
 	}
 	if code, body := s.do(t, "POST", "/auth/token", "eyJhbGciOiJSUzI1NiJ9.e30.sig", `{"image_name":"app"}`); code != 403 {
 		t.Errorf("POST /auth/token with a JWT = %d, want 403: %s", code, body)

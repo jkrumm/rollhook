@@ -277,10 +277,13 @@ func plainError(errOut string) string {
 	return strings.Join(lines, "")
 }
 
-// call runs one verb against url as the binary does, with the token "tok".
+// testToken looks like an access token; the fake server does not verify it.
+const testToken = "rha_tok"
+
+// call runs one verb against url as the binary does, with testToken.
 func call(t *testing.T, url string, args ...string) result {
 	t.Helper()
-	return callAs(t, Env{URL: url, Token: "tok"}, args...)
+	return callAs(t, Env{URL: url, Token: testToken}, args...)
 }
 
 func callAs(t *testing.T, env Env, args ...string) result {
@@ -399,10 +402,10 @@ func TestVerbs_UnreadableAnswerMeansAnotherServerVersion(t *testing.T) {
 
 func TestVerbs_EnvironmentAndUsage(t *testing.T) {
 	url := serve(t, newFake())
-	if res := callAs(t, Env{Token: "tok"}, "status"); res.code != ExitUsage || !strings.Contains(res.errOut, "ROLLHOOK_URL is not set") || !strings.HasSuffix(strings.TrimSpace(res.errOut), "export ROLLHOOK_URL=https://rollhook.example.com") {
+	if res := callAs(t, Env{Token: testToken}, "status"); res.code != ExitUsage || !strings.Contains(res.errOut, "ROLLHOOK_URL is not set") || !strings.HasSuffix(strings.TrimSpace(res.errOut), "export ROLLHOOK_URL=https://rollhook.example.com") {
 		t.Errorf("no URL: %+v", res)
 	}
-	if res := callAs(t, Env{URL: "ftp://x", Token: "tok"}, "status"); res.code != ExitUsage {
+	if res := callAs(t, Env{URL: "ftp://x", Token: testToken}, "status"); res.code != ExitUsage {
 		t.Errorf("bad URL: %+v", res)
 	}
 	if res := callAs(t, Env{URL: url}, "status"); res.code != ExitUnauthorised || !strings.Contains(res.errOut, "ROLLHOOK_TOKEN is not set") {
@@ -426,25 +429,23 @@ func TestVerbs_EnvironmentAndUsage(t *testing.T) {
 	}
 }
 
-// ROLLHOOK_STRICT_TOKEN=1 refuses a value that is not a token before anything is sent; without it the secret passes.
-func TestVerbs_StrictToken(t *testing.T) {
+// A value that is not a token, such as ROLLHOOK_SECRET, is refused before anything is sent.
+func TestVerbs_RefusesWhatIsNoToken(t *testing.T) {
 	for _, tc := range []struct {
-		token  string
-		strict bool
-		code   int
+		token string
+		code  int
 	}{
-		{"the-master-secret", false, ExitOK},
-		{"the-master-secret", true, ExitUnauthorised},
-		{"rha_body.mac", true, ExitOK},
-		{"rhd_body.mac", true, ExitOK},
+		{"the-master-secret", ExitUnauthorised},
+		{"rha_body.mac", ExitOK},
+		{"rhd_body.mac", ExitOK},
 	} {
 		f := newFake()
-		res := callAs(t, Env{URL: serve(t, f), Token: tc.token, StrictToken: tc.strict}, "status")
+		res := callAs(t, Env{URL: serve(t, f), Token: tc.token}, "status")
 		if res.code != tc.code {
-			t.Errorf("%q strict=%v: %+v", tc.token, tc.strict, res)
+			t.Errorf("%q: %+v", tc.token, res)
 		}
-		if tc.code != ExitOK && (f.token != "" || !strings.Contains(res.errOut, "ROLLHOOK_STRICT_TOKEN") || strings.Contains(res.errOut, tc.token)) {
-			t.Errorf("%q: a refusal sends nothing, names the switch and hides the value: sent %q, stderr %q", tc.token, f.token, res.errOut)
+		if tc.code != ExitOK && (f.token != "" || !strings.Contains(res.errOut, "not a token") || strings.Contains(res.errOut, tc.token)) {
+			t.Errorf("%q: a refusal sends nothing and hides the value: sent %q, stderr %q", tc.token, f.token, res.errOut)
 		}
 	}
 }
@@ -466,20 +467,20 @@ func TestVerbs_HelpHasOneExample(t *testing.T) {
 func TestVerbs_SendTokenAndUserAgent(t *testing.T) {
 	f := newFake()
 	call(t, serve(t, f), "status")
-	if f.token != "tok" || f.agent != "rollhook-cli/1.2.3" {
+	if f.token != testToken || f.agent != "rollhook-cli/1.2.3" {
 		t.Errorf("token = %q, agent = %q", f.token, f.agent)
 	}
 }
 
 func TestFormatDefaultsFollowTheTerminal(t *testing.T) {
 	url := serve(t, newFake())
-	if res := callAs(t, Env{URL: url, Token: "tok", Terminal: true}, "version"); res.out != "rollhook 1.2.3\n" {
+	if res := callAs(t, Env{URL: url, Token: testToken, Terminal: true}, "version"); res.out != "rollhook 1.2.3\n" {
 		t.Errorf("terminal: %q", res.out)
 	}
-	if res := callAs(t, Env{URL: url, Token: "tok"}, "version"); !json.Valid([]byte(res.out)) {
+	if res := callAs(t, Env{URL: url, Token: testToken}, "version"); !json.Valid([]byte(res.out)) {
 		t.Errorf("pipe: %q is not json", res.out)
 	}
-	if res := callAs(t, Env{URL: url, Token: "tok", Terminal: true}, "version", "--format", "json"); !strings.Contains(res.out, `"version": "1.2.3"`) {
+	if res := callAs(t, Env{URL: url, Token: testToken, Terminal: true}, "version", "--format", "json"); !strings.Contains(res.out, `"version": "1.2.3"`) {
 		t.Errorf("terminal with --format json: %q", res.out)
 	}
 }
@@ -809,7 +810,7 @@ func deployingFake() *fake {
 
 func TestVerify_WaitFollowsARunningJob(t *testing.T) {
 	for _, format := range formats {
-		res := callAs(t, Env{URL: serve(t, deployingFake()), Token: "tok", VerifyPoll: 10 * time.Millisecond}, "verify", "api", "--sha", "b7710fe", "--wait", "--format", format)
+		res := callAs(t, Env{URL: serve(t, deployingFake()), Token: testToken, VerifyPoll: 10 * time.Millisecond}, "verify", "api", "--sha", "b7710fe", "--wait", "--format", format)
 		if res.code != 0 || res.errOut != "" {
 			t.Fatalf("%s: %+v", format, res)
 		}
@@ -839,7 +840,7 @@ func TestVerify_WaitLooksAgainUntilTheDeployShowsUp(t *testing.T) {
 		f.ServeHTTP(w, r)
 	}))
 	t.Cleanup(srv.Close)
-	res := callAs(t, Env{URL: srv.URL, Token: "tok", VerifyPoll: 10 * time.Millisecond}, "verify", "web", "--sha", "abcdef0", "--wait", "--format", "plain")
+	res := callAs(t, Env{URL: srv.URL, Token: testToken, VerifyPoll: 10 * time.Millisecond}, "verify", "web", "--sha", "abcdef0", "--wait", "--format", "plain")
 	if res.code != 0 || n.Load() != 3 || res.out != "web runs abcdef0, 1 of 1 replicas healthy\n" {
 		t.Errorf("after %d reads: %+v", n.Load(), res)
 	}
@@ -847,7 +848,7 @@ func TestVerify_WaitLooksAgainUntilTheDeployShowsUp(t *testing.T) {
 
 func TestVerify_WaitWithNoJobEndsPendingAtTheTimeout(t *testing.T) {
 	for _, format := range formats {
-		res := callAs(t, Env{URL: serve(t, newFake()), Token: "tok", VerifyPoll: 10 * time.Millisecond}, "verify", "web", "--sha", "abcdef0", "--wait", "--timeout", "150ms", "--format", format)
+		res := callAs(t, Env{URL: serve(t, newFake()), Token: testToken, VerifyPoll: 10 * time.Millisecond}, "verify", "web", "--sha", "abcdef0", "--wait", "--timeout", "150ms", "--format", format)
 		if res.code != ExitPending {
 			t.Fatalf("%s: %+v", format, res)
 		}
@@ -861,7 +862,7 @@ func TestVerify_WaitWithNoJobEndsPendingAtTheTimeout(t *testing.T) {
 func TestVerify_WaitEndsAtOnceOnAFailedDeployOfTheSha(t *testing.T) {
 	f := newFake()
 	f.services[0].LastJob.Failure = &ServiceJobFailure{Kind: "unhealthy", Hint: "Fix the healthcheck."}
-	res := callAs(t, Env{URL: serve(t, f), Token: "tok", VerifyPoll: time.Hour}, "verify", "api", "--sha", "b7710fe", "--wait", "--timeout", "1h", "--format", "plain")
+	res := callAs(t, Env{URL: serve(t, f), Token: testToken, VerifyPoll: time.Hour}, "verify", "api", "--sha", "b7710fe", "--wait", "--timeout", "1h", "--format", "plain")
 	if res.code != ExitFailed || !strings.Contains(res.errOut, "deploy of b7710fe failed (unhealthy): Fix the healthcheck.") {
 		t.Errorf("%+v", res)
 	}

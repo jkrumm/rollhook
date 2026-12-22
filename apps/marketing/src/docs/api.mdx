@@ -13,7 +13,7 @@ curl -H "Authorization: Bearer $ROLLHOOK_TOKEN" https://rollhook.example.com/ser
 
 ## Authentication
 
-Send a bearer [token](/docs/tokens) or `ROLLHOOK_SECRET`. A missing header or expired access token answers 401, a wrong one 403. `/v2/*` also takes the credential as a Basic password with any user name.
+Send a bearer [token](/docs/tokens). A missing header, an expired access token or a value that is no token, `ROLLHOOK_SECRET` included, answers 401. A forged token or one whose scope does not cover the call answers 403. `/v2/*` also takes the credential as a Basic password with any user name.
 
 ## Routes
 
@@ -22,7 +22,7 @@ Send a bearer [token](/docs/tokens) or `ROLLHOOK_SECRET`. A missing header or ex
 | Method and path                          | Auth            | Purpose                                                                 |
 | ---------------------------------------- | --------------- | ----------------------------------------------------------------------- |
 | `GET /health`                            | none            | Liveness and version                                                    |
-| `GET /ready`                             | none            | Docker reachable; the secret adds `docker_host` and `detail`            |
+| `GET /ready`                             | none            | Docker reachable; a read token adds `docker_host` and `detail`          |
 | `GET /openapi`, `GET /openapi.json`      | none            | API reference and schema                                                |
 | `GET /whoami`                            | read            | Kind, scope and name of the token                                       |
 | `GET /services`                          | read            | Deployable services; `?service=`, `?project=`                           |

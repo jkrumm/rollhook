@@ -99,9 +99,9 @@ func TestDeployToken_GetJobScoped(t *testing.T) {
 	if w := doRequest(t, srv, http.MethodGet, "/jobs/job-foreign", "", deployTokenHeader()); w.Code != http.StatusNotFound {
 		t.Errorf("foreign repo's job: expected 404, got %d: %s", w.Code, w.Body.String())
 	}
-	// Static secret keeps full access.
+	// An access token sees every job.
 	if w := doRequest(t, srv, http.MethodGet, "/jobs/job-other", "", authHeader()); w.Code != http.StatusOK {
-		t.Errorf("static secret: expected 200, got %d: %s", w.Code, w.Body.String())
+		t.Errorf("access token: expected 200, got %d: %s", w.Code, w.Body.String())
 	}
 }
 

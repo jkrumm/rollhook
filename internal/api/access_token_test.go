@@ -298,8 +298,8 @@ func TestAccessTokens_UnlistedRouteIsDenied(t *testing.T) {
 			}
 		}
 	}
-	if w := doRequest(t, r, http.MethodGet, "/unlisted", "", authHeader()); w.Code != http.StatusNoContent {
-		t.Errorf("the secret keeps access: expected 204, got %d", w.Code)
+	if w := doRequest(t, r, http.MethodGet, "/unlisted", "", "Bearer "+testSecret); w.Code != http.StatusUnauthorized {
+		t.Errorf("the secret is no credential: expected 401, got %d", w.Code)
 	}
 }
 

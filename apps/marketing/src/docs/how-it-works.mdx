@@ -27,7 +27,7 @@ RollHook receives an image, then replaces a service's containers.
 
 </Steps>
 
-A [rollback](/docs/rollback) or a deploy with an access token never pulls.
+A [rollback](/docs/rollback) or a deploy with an access token never pulls: run `docker pull` on the server first to deploy an image of another registry by hand. Only the deploy token of the [GitHub Action](/docs/github-actions) pulls.
 
 ## When the new container is not healthy
 

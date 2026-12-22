@@ -16,7 +16,6 @@ import {
   pushImage,
   removePusher,
   removeStack,
-  ROLLHOOK_SECRET,
   stackNames,
   startPusher,
   withDockerConfigLock,
@@ -154,7 +153,7 @@ export async function teardown(): Promise<void> {
         cwd: join(E2E_DIR, '..'),
         env: {
           ...process.env,
-          ROLLHOOK_SECRET,
+          ROLLHOOK_TOKEN: mintAccessToken(stack, 'read', 'e2e-export'),
           E2E_BASE_URL: `http://localhost:${stack.rollhookPort}`,
         },
       })

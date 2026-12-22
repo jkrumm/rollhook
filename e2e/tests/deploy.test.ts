@@ -1,9 +1,8 @@
 import type { JobResult } from '../setup/fixtures.ts'
 import { execFileSync } from 'node:child_process'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   pushHeaders,
-  secretHeaders,
   APP_NAME,
   BASE_URL,
   getContainerCount,
@@ -15,13 +14,20 @@ import {
 
 const IMAGE_V1 = `${REGISTRY_HOST}/${HELLO_IMAGE}:v1`
 const NONEXISTENT_IMAGE = `${REGISTRY_HOST}/${HELLO_IMAGE}:no-such-tag`
+// An image on the host that no container runs: a token deploys only what is on the host, and discovery fails on it at once.
+const UNUSED_IMAGE = `${REGISTRY_HOST}/nonexistent-image:v1`
 
 // Single deploy shared across tests that validate the success lifecycle.
-// Additional per-test deploys use NONEXISTENT_IMAGE to fail fast at pull.
+// Additional per-test deploys use UNUSED_IMAGE to fail fast at discovery.
 let jobId: string
 let completedJob: JobResult
 
+afterAll(() => {
+  execFileSync('docker', ['rmi', UNUSED_IMAGE], { stdio: 'ignore' })
+})
+
 beforeAll(async () => {
+  execFileSync('docker', ['tag', IMAGE_V1, UNUSED_IMAGE])
   const res = await fetch(`${BASE_URL}/deploy`, {
     method: 'POST',
     headers: pushHeaders(),
@@ -101,8 +107,8 @@ describe('deploy API', () => {
     // Use an image name with no running containers — discover step fails fast
     const res = await fetch(`${BASE_URL}/deploy`, {
       method: 'POST',
-      headers: secretHeaders(),
-      body: JSON.stringify({ image_tag: `${REGISTRY_HOST}/nonexistent-image:v1` }),
+      headers: pushHeaders(),
+      body: JSON.stringify({ image_tag: UNUSED_IMAGE }),
     })
     expect(res.status).toBe(500)
     const body = (await res.json()) as { job_id: string; status: string; error: string }
@@ -125,12 +131,21 @@ describe('deploy API', () => {
     expect(res.status).toBe(422)
   })
 
-  it('?async=true returns queued status immediately without blocking', async () => {
-    // Use a nonexistent tag so the job fails fast at pull (~3s) rather than ~16s rollout
+  it('an image the host lacks is refused with 409: a token never pulls', async () => {
     const res = await fetch(`${BASE_URL}/deploy?async=true`, {
       method: 'POST',
-      headers: secretHeaders(),
+      headers: pushHeaders(),
       body: JSON.stringify({ image_tag: NONEXISTENT_IMAGE }),
+    })
+    expect(res.status).toBe(409)
+  })
+
+  it('?async=true returns queued status immediately without blocking', async () => {
+    // An image no container runs, so the job fails fast at discovery rather than after a ~16s rollout
+    const res = await fetch(`${BASE_URL}/deploy?async=true`, {
+      method: 'POST',
+      headers: pushHeaders(),
+      body: JSON.stringify({ image_tag: UNUSED_IMAGE }),
     })
     expect(res.status).toBe(200)
     const body = (await res.json()) as { job_id: string; app: string; status: string }

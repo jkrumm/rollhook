@@ -9,7 +9,7 @@ const ROOT = join(DIR, '..')
 const OUTPUT = join(ROOT, 'apps/dashboard/src/demo/data.json')
 
 const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:7700'
-const TOKEN = process.env.ROLLHOOK_SECRET ?? 'e2e-secret-token'
+const TOKEN = process.env.ROLLHOOK_TOKEN ?? ''
 
 async function fetchLogs(jobId: string): Promise<string[]> {
   const res = await fetch(`${BASE_URL}/jobs/${jobId}/logs`, {

@@ -35,7 +35,7 @@ type Loader interface {
 type Config struct {
 	// Dir holds the blob cache and the uploads; it must be on one filesystem.
 	Dir string
-	// Secret is the static admin secret and the key of the scoped registry tokens.
+	// Secret is the key every token is verified with.
 	Secret string
 	// PublicURL is ROLLHOOK_URL, required. Its host is the host of every pushed reference.
 	PublicURL string
@@ -225,7 +225,7 @@ func (rc *Receiver) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	defer rc.leave()
 
 	// The scope of a token is the whole reference path, host included. A request
-	// that is no route can only be answered with the static secret.
+	// that is no route can only be answered to a push-scope access token.
 	repository := "\x00"
 	switch rt.kind {
 	case routePing:

@@ -45,7 +45,7 @@ func registerServiceLogs(humaAPI huma.API, cli dockerpkg.API, appsDir string) {
 		Method:      http.MethodGet,
 		Path:        "/services/{project}/{service}/logs",
 		Summary:     "Read what the replicas of a service print",
-		Description: "Returns the last ?tail lines (default 200) of the output of each running replica of a deployable service, newest replica first, at most 64 KB each (truncated says so). 404 with the names of every deployable service when none matches, as GET /services does. A service with no running replica answers an empty replicas list: a failed rollout's own container output is GET /jobs/{id}/container-logs. The output is the app's own and can hold secrets: requires ROLLHOOK_SECRET or an access token; deploy tokens get 403. Environment variables and labels are never returned.",
+		Description: "Returns the last ?tail lines (default 200) of the output of each running replica of a deployable service, newest replica first, at most 64 KB each (truncated says so). 404 with the names of every deployable service when none matches, as GET /services does. A service with no running replica answers an empty replicas list: a failed rollout's own container output is GET /jobs/{id}/container-logs. The output is the app's own and can hold secrets: requires an access token; deploy tokens get 403. Environment variables and labels are never returned.",
 		Tags:        []string{"Services"},
 		Security:    []map[string][]string{{"bearer": {}}},
 	}, func(ctx context.Context, in *getServiceLogsInput) (*getServiceLogsOutput, error) {

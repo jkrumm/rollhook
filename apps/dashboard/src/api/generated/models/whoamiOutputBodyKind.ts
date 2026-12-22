@@ -7,12 +7,11 @@
  */
 
 /**
- * access: an access token; secret: ROLLHOOK_SECRET itself
+ * access: an access token
  */
 export type WhoamiOutputBodyKind = typeof WhoamiOutputBodyKind[keyof typeof WhoamiOutputBodyKind];
 
 
 export const WhoamiOutputBodyKind = {
   access: 'access',
-  secret: 'secret',
 } as const;

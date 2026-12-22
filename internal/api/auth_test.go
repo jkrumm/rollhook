@@ -103,14 +103,11 @@ func TestAuthToken_StaticSecretRejected(t *testing.T) {
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/auth/token",
 		strings.NewReader(`{"image_name":"myapp"}`))
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Authorization", authHeader()) // static secret, no OIDC claims injected
+	req.Header.Set("Authorization", "Bearer "+testSecret)
 	w := httptest.NewRecorder()
 	srv.ServeHTTP(w, req)
-	if w.Code != http.StatusForbidden {
-		t.Errorf("expected 403, got %d: %s", w.Code, w.Body.String())
-	}
-	if !strings.Contains(w.Body.String(), "OIDC token required") {
-		t.Errorf("expected OIDC-required denial, got: %s", w.Body.String())
+	if w.Code != http.StatusUnauthorized {
+		t.Errorf("expected 401, got %d: %s", w.Code, w.Body.String())
 	}
 }
 

@@ -160,7 +160,7 @@ export function pushHeaders(): HeadersInit {
   return bearer(PUSH_TOKEN)
 }
 
-// The static secret, for the one thing no access token does: a deploy that pulls an image the host lacks.
+// The server's signing key sent as a login, for the tests that expect it to be refused.
 export function secretHeaders(): HeadersInit {
   return bearer(ROLLHOOK_SECRET)
 }

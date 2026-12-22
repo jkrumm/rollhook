@@ -62,7 +62,7 @@ func TestAuthenticate(t *testing.T) {
 		{name: "not a bearer", op: "get-jobs", header: "Basic abc", want: 401},
 		{name: "bearer without a space", op: "get-jobs", header: "Bearer", want: 401},
 		{name: "the secret without Bearer", op: "get-jobs", header: testSecret, want: 401},
-		{name: "empty bearer", op: "get-jobs", header: "Bearer ", want: 403},
+		{name: "empty bearer", op: "get-jobs", header: "Bearer ", want: 401},
 
 		// push and expiring access tokens
 		{name: "push token deploys", op: "post-deploy", header: bearer(mintAccess(testSecret, token.Push)), want: 200, wantKind: token.Access},
@@ -70,11 +70,11 @@ func TestAuthenticate(t *testing.T) {
 		{name: "push token on an unlisted operation", op: "get-other", header: bearer(mintAccess(testSecret, token.Push)), want: 403},
 		{name: "expired access token", op: "get-jobs", header: bearer(token.Mint(testSecret, token.Access, token.Claims{Scope: token.Read}, -time.Hour)), want: 401},
 
-		// the static secret
-		{name: "static secret", op: "get-jobs", header: bearer(testSecret), want: 200},
-		{name: "static secret on a deploy operation", op: "post-deploy", header: bearer(testSecret), want: 200},
-		{name: "static secret on an unlisted operation", op: "get-other", header: bearer(testSecret), want: 200},
-		{name: "wrong secret", op: "get-jobs", header: bearer("nope"), want: 403},
+		// the secret only signs: it is no credential anywhere
+		{name: "the secret", op: "get-jobs", header: bearer(testSecret), want: 401},
+		{name: "the secret on a deploy operation", op: "post-deploy", header: bearer(testSecret), want: 401},
+		{name: "the secret on an unlisted operation", op: "get-other", header: bearer(testSecret), want: 401},
+		{name: "a bearer that is no token", op: "get-jobs", header: bearer("nope"), want: 401},
 
 		// deploy tokens: post-deploy, get-job, stream-job-logs, nothing else
 		{name: "deploy token on post-deploy", op: "post-deploy", header: bearer(deploy), want: 200, wantKind: token.Deploy},
@@ -104,8 +104,8 @@ func TestAuthenticate(t *testing.T) {
 		{name: "oidc anywhere else", verifier: live, op: "get-jobs", header: bearer(jwt), want: 403},
 		{name: "oidc on the log stream", verifier: live, op: "stream-job-logs", header: bearer(jwt), want: 403},
 		{name: "oidc that fails verification", verifier: &fakeVerifier{err: errors.New("bad")}, op: "post-auth-token", header: bearer(jwt), want: 403},
-		{name: "a jwt without a verifier is not the secret", op: "post-auth-token", header: bearer(jwt), want: 403},
-		{name: "the secret still works beside a verifier", verifier: live, op: "get-jobs", header: bearer(testSecret), want: 200},
+		{name: "a jwt without a verifier is no token", op: "post-auth-token", header: bearer(jwt), want: 401},
+		{name: "the secret is refused beside a verifier too", verifier: live, op: "get-jobs", header: bearer(testSecret), want: 401},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
@@ -188,8 +188,8 @@ func TestHumaAuth(t *testing.T) {
 	}{
 		{name: "public needs nothing", path: "/public", want: 200},
 		{name: "no header", path: "/get-jobs", want: 401},
-		{name: "static secret", path: "/get-jobs", auth: bearer(testSecret), want: 200},
-		{name: "wrong secret", path: "/get-jobs", auth: bearer("nope"), want: 403},
+		{name: "the secret", path: "/get-jobs", auth: bearer(testSecret), want: 401},
+		{name: "a bearer that is no token", path: "/get-jobs", auth: bearer("nope"), want: 401},
 		{name: "deploy token", path: "/post-deploy", auth: bearer(mintDeploy(testSecret)), want: 200, seen: seenAuth{deploy: true}},
 		{name: "deploy token elsewhere", path: "/get-jobs", auth: bearer(mintDeploy(testSecret)), want: 403},
 		{name: "operate token", path: "/post-deploy", auth: bearer(mintAccess(testSecret, token.Operate)), want: 200, seen: seenAuth{access: true}},
@@ -229,9 +229,9 @@ func TestChiAuth(t *testing.T) {
 	}{
 		{name: "no header", op: "stream-job-logs", want: 401},
 		{name: "not a bearer", op: "stream-job-logs", auth: "Basic abc", want: 401},
-		{name: "static secret", op: "stream-job-logs", auth: bearer(testSecret), want: 200},
-		{name: "wrong token", op: "stream-job-logs", auth: bearer("wrong"), want: 403},
-		{name: "empty bearer", op: "stream-job-logs", auth: "Bearer ", want: 403},
+		{name: "the secret", op: "stream-job-logs", auth: bearer(testSecret), want: 401},
+		{name: "wrong token", op: "stream-job-logs", auth: bearer("wrong"), want: 401},
+		{name: "empty bearer", op: "stream-job-logs", auth: "Bearer ", want: 401},
 		{name: "deploy token", op: "stream-job-logs", auth: bearer(mintDeploy(testSecret)), want: 200, seen: seenAuth{deploy: true}},
 		{name: "forged deploy token", op: "stream-job-logs", auth: bearer(mintDeploy("other-secret")), want: 403},
 		{name: "deploy token on a route it may not use", op: "get-jobs", auth: bearer(mintDeploy(testSecret)), want: 403},
@@ -265,15 +265,18 @@ func TestChiAuth(t *testing.T) {
 	}
 }
 
-func TestMatchesSecret(t *testing.T) {
+func TestHoldsReadToken(t *testing.T) {
 	for header, want := range map[string]bool{
-		"Bearer " + testSecret: true,
-		"Bearer wrong":         false,
-		testSecret:             false,
-		"":                     false,
+		bearer(mintAccess(testSecret, token.Read)):     true,
+		bearer(mintAccess(testSecret, token.Push)):     true,
+		bearer(mintAccess("other-secret", token.Read)): false,
+		bearer(mintDeploy(testSecret)):                 false,
+		bearer(testSecret):                             false,
+		mintAccess(testSecret, token.Read):             false,
+		"":                                             false,
 	} {
-		if got := MatchesSecret(header, testSecret); got != want {
-			t.Errorf("MatchesSecret(%q) = %v, want %v", strings.TrimSpace(header), got, want)
+		if got := HoldsReadToken(header, testSecret); got != want {
+			t.Errorf("HoldsReadToken(%q) = %v, want %v", strings.TrimSpace(header), got, want)
 		}
 	}
 }

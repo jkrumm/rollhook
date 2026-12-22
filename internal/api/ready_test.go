@@ -13,6 +13,7 @@ import (
 	"github.com/jkrumm/rollhook/internal/api"
 	"github.com/jkrumm/rollhook/internal/docker"
 	"github.com/jkrumm/rollhook/internal/docker/dockertest"
+	"github.com/jkrumm/rollhook/internal/token"
 )
 
 // newReadyTestServer registers only RegisterReady against cli.
@@ -32,7 +33,7 @@ func newReadyTestServer(cli docker.API) http.Handler {
 func getReady(t *testing.T, h http.Handler, authenticated bool) *httptest.ResponseRecorder {
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/ready", nil)
 	if authenticated {
-		req.Header.Set("Authorization", "Bearer "+testSecret)
+		req.Header.Set("Authorization", accessHeader(token.Read))
 	}
 	w := httptest.NewRecorder()
 	h.ServeHTTP(w, req)
@@ -100,19 +101,25 @@ func TestReady_AuthenticatedCallerGetsHostDetail(t *testing.T) {
 	}
 }
 
-func TestReady_WrongSecretIsTreatedAsAnonymous(t *testing.T) {
+func TestReady_WhatIsNoReadTokenIsTreatedAsAnonymous(t *testing.T) {
 	h := newReadyTestServer(unreachableDockerClient(t))
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/ready", nil)
-	req.Header.Set("Authorization", "Bearer not-the-secret")
-	w := httptest.NewRecorder()
-	h.ServeHTTP(w, req)
+	for name, header := range map[string]string{
+		"a wrong token":  "Bearer nope",
+		"the secret":     "Bearer " + testSecret,
+		"a deploy token": deployTokenHeader(),
+	} {
+		req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/ready", nil)
+		req.Header.Set("Authorization", header)
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
 
-	// Still answers — the probe must never be gated — but reveals nothing.
-	if w.Code != http.StatusServiceUnavailable {
-		t.Fatalf("expected 503, got %d: %s", w.Code, w.Body.String())
-	}
-	if strings.Contains(w.Body.String(), "docker_host") {
-		t.Errorf("a bad token must not unlock the docker host: %s", w.Body.String())
+		// Still answers — the probe must never be gated — but reveals nothing.
+		if w.Code != http.StatusServiceUnavailable {
+			t.Fatalf("%s: expected 503, got %d: %s", name, w.Code, w.Body.String())
+		}
+		if strings.Contains(w.Body.String(), "docker_host") {
+			t.Errorf("%s must not unlock the docker host: %s", name, w.Body.String())
+		}
 	}
 }
 

@@ -18,9 +18,14 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/jkrumm/rollhook/internal/token"
 )
 
 const testSecret = "test-secret"
+
+// pushToken is the credential of the tests' client.
+var pushToken = token.Mint(testSecret, token.Access, token.Claims{Scope: token.Push}, 0)
 
 // fakeClock is the clock of the receiver under test.
 type fakeClock struct {
@@ -143,7 +148,7 @@ type client struct {
 }
 
 func (e *testEnv) client(t *testing.T) *client {
-	return &client{t: t, base: e.srv.URL, cred: testSecret}
+	return &client{t: t, base: e.srv.URL, cred: pushToken}
 }
 
 func (c *client) with(cred, host string) *client {
