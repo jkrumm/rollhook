@@ -164,4 +164,8 @@ test('the headline names the services that wait for their first deploy', () => {
   const waiting = service({ service: 'new', state: 'not_deployed', replicas: [] })
   const up = service({ replicas: [{ id: 'a', health: 'healthy' }] })
   expect(headline([up, waiting], [])).toBe('1 service healthy, 1 not deployed yet')
+  const broken = { ...up, last_job: failed }
+  expect(headline([broken, waiting], faultsOf([broken, waiting], [failedJob]))).toBe(
+    '1 service healthy, the last deploy of web failed, 1 not deployed yet',
+  )
 })
