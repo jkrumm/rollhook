@@ -1,14 +1,23 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { TRACKS } from './geometry'
-import { OPENING, RUN_LOG, STILL, broken, good, versionAt, type Beat, type Roll } from './roll'
+import { TRACKS } from '../apps/marketing/src/lab/roll/geometry'
+import {
+  OPENING,
+  RUN_LOG,
+  STILL,
+  broken,
+  good,
+  versionAt,
+  type Beat,
+  type Roll,
+} from '../apps/marketing/src/lab/roll/roll'
 
 const play = (from: Roll, beats: readonly Beat[]) =>
   beats.reduce((now, beat) => beat.step(now), from)
 const READY: Roll = play(OPENING.roll, OPENING.rest)
 
 describe('the demo tells what RollHook does', () => {
-  const root = new URL('../../../../../internal/jobs', import.meta.url).pathname
+  const root = new URL('../internal/jobs', import.meta.url).pathname
   const source = ['executor.go', 'steps/rollout.go', 'steps/pull.go']
     .map((file) => readFileSync(`${root}/${file}`, 'utf8'))
     .join('\n')

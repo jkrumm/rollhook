@@ -30,7 +30,7 @@ const SPANS = [
       <div class={b.back}>
         <Line stretch viewBox="0 0 100 208" d="M-2 156H90C98.5 156 98.5 44 88 44H76C70.5 44 70 60 70 132" class={b.fill} />
         <ol>
-          {rollback.versions.map((version, at) => <li data-live={at === 3 || undefined}><code>{version}</code></li>)}
+          {rollback.versions.map((version, at) => <li data-live={at === 3 || undefined}><code>{version}</code>{at === 3 && <small>{rollback.live}</small>}</li>)}
         </ol>
         <code class={b.command}>{rollback.command}</code>
       </div>
@@ -45,7 +45,7 @@ const SPANS = [
     <SiteFeature title={push.title} description={push.text} body="bleed" href={DOCS.how}>
       <div class={b.push}>
         <Line stretch viewBox="0 0 100 208" d="M-2 104H60" class={b.fill} />
-        <span class={b.layers} aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+        <code class={b.image} aria-hidden="true">{push.images[0]}</code>
         <div class={b.docker}>
           <p><b>{push.to}</b> {push.host}</p>
           <ul>{push.images.map((image) => <li><code>{image}</code></li>)}</ul>

@@ -25,18 +25,18 @@
   inset-block-start: 0;
   inset-inline-start: 0;
   inline-size: calc(var(--basalt-space) * 32);
-  mask-image: linear-gradient(
-    transparent,
-    var(--basalt-ink) 6%,
-    var(--basalt-ink) 94%,
-    transparent
-  );
 }
 
 .tall svg {
   display: block;
   inline-size: 100%;
   overflow: visible;
+  mask-image: linear-gradient(
+    transparent,
+    var(--basalt-ink) 6%,
+    var(--basalt-ink) 94%,
+    transparent
+  );
 }
 
 .bar {
@@ -50,10 +50,6 @@
   stroke-dasharray: 4 4;
 }
 
-.bad {
-  fill: var(--basalt-bad);
-}
-
 .look {
   fill: var(--basalt-good);
 }
@@ -62,27 +58,53 @@
   fill: var(--basalt-bad);
 }
 
-.time .look[data-on='no'] {
-  fill: var(--basalt-hairline);
+.time[data-broken] .wait {
+  stroke: var(--basalt-bad);
+}
+
+/* The broken version stands alone on a phone, without the four steps beside it. */
+.time[data-broken] .tall {
+  position: relative;
 }
 
 .old,
 .new,
-.fate {
+.fate,
+.tallNew,
+.tallFate {
+  white-space: nowrap;
   position: absolute;
   font-size: var(--basalt-text-sm);
   line-height: var(--basalt-text-sm-lh);
 }
 
 .old,
-.new {
+.new,
+.tallNew {
   font-family: var(--basalt-font-mono);
   color: var(--basalt-ink-muted);
 }
 
 .fate {
+  inset-block-start: 72%;
+  inset-inline-start: 69.6%;
+}
+
+.tallNew,
+.tallFate {
+  inset-inline-start: 112%;
+}
+
+.tallNew {
+  inset-block-start: 16%;
+}
+
+.tallFate {
   inset-block-start: 70%;
-  inset-inline-start: 51.8%;
+}
+
+.fate,
+.tallFate {
   font-weight: var(--basalt-weight-medium);
   color: var(--basalt-bad);
 }

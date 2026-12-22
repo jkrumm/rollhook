@@ -15,24 +15,22 @@ const { broken = false } = Astro.props
 const next = broken ? TIME.bad : TIME.next
 const wide = broken
   ? 'M-2400 44H3600'
-  : 'M-2400 44H672C752 44 752 148 832 148H3600'
+  : 'M-2400 44H940C1020 44 1020 148 1100 148H3600'
 const tall = broken
-  ? 'M28 -24V540'
-  : 'M28 -24V300C28 352 100 352 100 404V540'
-/** The healthcheck, as the hero's containers show it: six looks, and a broken version gets through four. */
-const looks = [0, 1, 2, 3, 4, 5]
-const LOOKED = broken ? 4 : 6
-const look = (at: number) => (at < LOOKED ? 'yes' : 'no')
+  ? 'M28 -24V344'
+  : 'M28 -24V398C28 446 100 446 100 494V540'
+const box = broken ? '0 0 128 320' : '0 0 128 520'
+/** The healthcheck, as the hero's containers show it: six looks, and a broken version is gone after four. */
+const looks = broken ? [0, 1, 2, 3] : [0, 1, 2, 3, 4, 5]
 ---
 
 <div class={t.time} data-broken={broken || undefined}>
   <div class={t.wide} aria-hidden="true">
     <svg viewBox="0 0 1232 192">
-      {broken ? <rect class={t.bar} x="-2400" y="8" width="6000" height="72" rx="14" /> : <rect class={t.bar} x="-2400" y="8" width="3324" height="72" rx="14" />}
-      <rect class={t.wait} x="308" y="112" width="308" height="72" rx="14" />
-      {!broken && <rect class={t.bar} x="616" y="112" width="3000" height="72" rx="14" />}
-      {looks.map((at) => <rect class={t.look} data-on={look(at)} x={375 + at * 30} y="146" width="24" height="4" rx="2" />)}
-      {broken && <rect class={t.bad} x="616" y="112" width="6" height="72" rx="3" />}
+      {broken ? <rect class={t.bar} x="-2400" y="8" width="6000" height="72" rx="14" /> : <rect class={t.bar} x="-2400" y="8" width="3580" height="72" rx="14" />}
+      <rect class={t.wait} x="308" y="112" width={broken ? 530 : 616} height="72" rx="14" />
+      {!broken && <rect class={t.bar} x="924" y="112" width="2700" height="72" rx="14" />}
+      {looks.map((at) => <rect class={t.look} x={630 + at * 48} y="146" width="40" height="4" rx="2" />)}
     </svg>
     <Line d={wide} viewBox="0 0 1232 192" class={t.line} />
     <code class={t.old}>{TIME.old}</code>
@@ -40,14 +38,15 @@ const look = (at: number) => (at < LOOKED ? 'yes' : 'no')
     {broken && <b class={t.fate}>{TIME.broken.label}</b>}
   </div>
   <div class={t.tall} aria-hidden="true">
-    <svg viewBox="0 0 128 520">
-      {broken ? <rect class={t.bar} x="0" y="-24" width="56" height="568" rx="10" /> : <rect class={t.bar} x="0" y="-24" width="56" height="444" rx="10" />}
-      <rect class={t.wait} x="72" y="138" width="56" height="130" rx="10" />
-      {!broken && <rect class={t.bar} x="72" y="268" width="56" height="276" rx="10" />}
-      {looks.map((at) => <rect class={t.look} data-on={look(at)} x="98" y={161 + at * 15} width="4" height="10" rx="2" />)}
-      {broken && <rect class={t.bad} x="72" y="268" width="56" height="6" rx="3" />}
+    <svg viewBox={box}>
+      {broken ? <rect class={t.bar} x="0" y="-24" width="56" height="368" rx="10" /> : <rect class={t.bar} x="0" y="-24" width="56" height="540" rx="10" />}
+      <rect class={t.wait} x="72" y={broken ? 48 : 138} width="56" height={broken ? 200 : 260} rx="10" />
+      {!broken && <rect class={t.bar} x="72" y="398" width="56" height="146" rx="10" />}
+      {looks.map((at) => <rect class={t.look} x="98" y={(broken ? 156 : 272) + at * 19} width="4" height="14" rx="2" />)}
     </svg>
-    <Line d={tall} viewBox="0 0 128 520" class={t.line} />
+    <Line d={tall} viewBox={box} class={t.line} />
+    {broken && <code class={t.tallNew}>{next}</code>}
+    {broken && <b class={t.tallFate}>{TIME.broken.label}</b>}
   </div>
   <slot />
 </div>

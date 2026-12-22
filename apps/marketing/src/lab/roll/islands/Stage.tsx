@@ -13,12 +13,28 @@ import s from './stage.module.css'
 
 const CHECKS = [1, 2, 3, 4, 5, 6] as const
 /** The log shows its last lines; the older ones have glided out at the top. */
-const ROWS = 5
+const ROWS = 4
+/** On a phone a line of the log wraps at this many letters (stage.module.css) and the box has room for two rows more. */
+const LETTERS = 44
+const PHONE_ROWS = 6
+
+/** Rows a text takes when it wraps between words. */
+function rowsOf(text: string): number {
+  let rows = 1
+  let used = 0
+  for (const word of text.trim().split(' ')) {
+    const next = used === 0 ? word.length : used + 1 + word.length
+    if (next > LETTERS) rows++
+    used = next > LETTERS ? word.length : next
+  }
+  return rows
+}
 const LANES = [0, 1] as const satisfies readonly Lane[]
 /** The lane that serves while the first frame stands. */
 const OPEN_LANE: Lane = 0
 
-function Line({ layout }: { layout: Layout }) {
+/** `left`: the lanes whose container gets no new request. Their way stays, dotted, when the line has gone. */
+function Line({ layout, left }: { layout: Layout; left: readonly Lane[] }) {
   const track = TRACKS[layout]
   const strokes = [line.glow, line.track]
   return (
@@ -28,6 +44,9 @@ function Line({ layout }: { layout: Layout }) {
       className={s[layout]}
       aria-hidden="true"
     >
+      {left.map((lane) => (
+        <path key={lane} className={line.quiet} d={track.lanes[lane]} />
+      ))}
       {strokes.map((stroke) => (
         <g key={stroke} className={stroke}>
           <path d={track.entry} />
@@ -126,6 +145,7 @@ export function Stage() {
   }, [])
 
   const lines: Roll['log'] = roll.log
+  const left = LANES.filter((lane) => roll.lanes[lane]?.state === 'draining')
   const ship = (kind: Kind) => {
     setSaid('')
     engine.current?.ship(kind)
@@ -147,8 +167,8 @@ export function Stage() {
             const container = roll.lanes[lane]
             return container && <Card key={container.id} lane={lane} container={container} />
           })}
-          <Line layout="wide" />
-          <Line layout="tall" />
+          <Line layout="wide" left={left} />
+          <Line layout="tall" left={left} />
           <p className={s.from}>
             <span>{STAGE.from}</span>
             <code>{STAGE.host}</code>
@@ -166,17 +186,30 @@ export function Stage() {
         </div>
       </div>
       <div className={s.foot}>
-        <ol className={s.log} aria-hidden="true">
-          {lines.map(({ key, text }, i) => {
-            const end = text.indexOf(']') + 1
-            return (
-              <li key={key} style={{ '--row': ROWS - lines.length + i }}>
-                <span>{text.slice(0, end)}</span>
-                {text.slice(end)}
-              </li>
-            )
-          })}
-        </ol>
+        <div className={s.server} aria-hidden="true">
+          <p>
+            <b>{STAGE.server}</b> {STAGE.log}
+          </p>
+          <ol className={s.log}>
+            {lines.map(({ key, text }, i) => {
+              const end = text.indexOf(']') + 1
+              const from = lines
+                .slice(i)
+                .reduce((sum, one) => sum + rowsOf(one.text.slice(one.text.indexOf(']') + 1)), 0)
+              return (
+                <li
+                  key={key}
+                  style={
+                    { '--row': ROWS - lines.length + i, '--phone-row': PHONE_ROWS - from } as object
+                  }
+                >
+                  <span>{text.slice(0, end)}</span>
+                  {text.slice(end)}
+                </li>
+              )
+            })}
+          </ol>
+        </div>
         <div className={s.controls}>
           <div className={s.buttons} data-density="comfortable">
             <Button onClick={() => ship('good')}>{STAGE.ship}</Button>

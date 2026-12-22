@@ -1,4 +1,4 @@
-/* The agent's round (Loop.astro). Below 52rem three commands stand on a line that runs down, the way back under them. */
+/* The agent's round (Loop.astro). Below 52rem the commands stand on a line that runs down, the way back leaves it at the deploy. */
 .loop {
   position: relative;
   display: grid;
@@ -47,6 +47,7 @@
   inset-block-start: 0;
   inset-inline-start: calc(var(--basalt-space) * 4);
   inline-size: calc(var(--basalt-space) * 12);
+  block-size: 100%;
   mask-image: linear-gradient(
     transparent,
     var(--basalt-ink) 15%,
@@ -56,13 +57,24 @@
 }
 
 .back {
+  position: relative;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: calc(var(--basalt-space) * 3);
-  padding-block-start: calc(var(--basalt-space) * 8);
+  padding-inline-start: calc(var(--basalt-space) * 18);
   font-size: var(--basalt-text-sm);
   color: var(--basalt-ink-muted);
+}
+
+/* The branch off the line. */
+.back::before {
+  content: '';
+  position: absolute;
+  inset-block-start: calc(var(--basalt-space) * 6);
+  inset-inline-start: calc(var(--basalt-space) * 12);
+  inline-size: calc(var(--basalt-space) * 4);
+  border-block-start: 1px dashed var(--basalt-line);
 }
 
 @container (width >= 52rem) {
@@ -82,6 +94,10 @@
 
   .back {
     display: contents;
+  }
+
+  .back::before {
+    display: none;
   }
 
   .loop [data-node] {

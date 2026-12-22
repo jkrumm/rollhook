@@ -73,6 +73,7 @@ const bars = SECONDS.map((seconds, i) => `M${i + 0.2} ${TOP}V${TOP - seconds}h.6
           <div class={p.job}>
             <p class={p.jobHead}><b>{CI.job}</b><code>{CI.repo}</code></p>
             <Line viewBox="0 0 56 520" d="M-3000 70H8C24 70 28 78 28 94V470C28 488 34 496 52 496H4000" class={p.spine} />
+            <Line stretch viewBox="0 0 56 100" d="M28 0V100" class={p.down} />
             <ol class={p.rows}>{LOG.map((row) => (<li><span>{row.tag}</span>{row.text}</li>))}</ol>
           </div>
           <code class={p.out} aria-hidden="true">{CI.end}</code>
@@ -114,9 +115,10 @@ const bars = SECONDS.map((seconds, i) => `M${i + 0.2} ${TOP}V${TOP - seconds}h.6
         </dl>
         <div class={p.chart} role="img" aria-label={PROOF.chart(SECONDS.length, MEDIAN, FASTEST, SLOWEST)}>
           <svg class={p.bars} viewBox={`0 0 ${SECONDS.length} ${TOP}`} preserveAspectRatio="none"><path d={bars} /></svg>
+          <span class={p.slowest} style={{ insetInlineStart: `${((SECONDS.indexOf(SLOWEST) + 0.5) / SECONDS.length) * 100}%`, insetBlockEnd: `${(SLOWEST / TOP) * 100}%` }}>{SLOWEST} {PROOF.unit}</span>
           <div style={{ position: 'absolute', insetInline: 0, insetBlockEnd: `${(MEDIAN / TOP) * 100}%` }}><Line class={p.median} /></div>
         </div>
-        <p class={p.axis}><span>{PROOF.from}</span><span>{PROOF.key}</span><span>{PROOF.until}</span></p>
+        <p class={p.axis}><span>{PROOF.from}</span><span>{PROOF.key(MEDIAN)}</span><span>{PROOF.until}</span></p>
         <p class={p.test}>{PROOF.test} <a href={PROOF.source.href}>{PROOF.source.label}</a></p>
       </div>
     </section>
@@ -129,7 +131,7 @@ const bars = SECONDS.map((seconds, i) => `M${i + 0.2} ${TOP}V${TOP - seconds}h.6
           <Line stretch quiet viewBox="0 0 100 100" d="M4 75H80M80.5 72V52Q80.5 50 79 50H56.5Q55 50 55 48V28" class={p.wires} />
           <Line stretch quiet viewBox="0 0 100 100" d="M67 84V16" class={p.wiresTall} />
           {Object.entries(LIMITS.nodes).map(([node, name]) => <span data-node={node}>{name}</span>)}
-          <small>{LIMITS.push}</small>
+          {Object.entries(LIMITS.labels).map(([label, name]) => <small data-label={label}>{name}</small>)}
         </div>
         <div class={p.limits}>
           {LIMITS.items.map((item) => (<div><h3>{item.title}</h3><p>{item.text}</p></div>))}

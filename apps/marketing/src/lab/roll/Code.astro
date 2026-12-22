@@ -25,6 +25,6 @@ const { name, rows, file, copy } = Astro.props
     <output class="sr-only" data-basalt-copy-status></output>
   </figcaption>
   <div class={c.rows}>
-    {rows.map(([text, weight]) => <code data-weight={weight}>{text}</code>)}
+    {rows.map(([text, weight]) => <code data-weight={weight} style={{ '--indent': text.search(/\S/) }}>{text.trimStart()}</code>)}
   </div>
 </figure>

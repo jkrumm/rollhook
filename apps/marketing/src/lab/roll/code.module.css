@@ -61,12 +61,20 @@
 }
 
 .rows code {
+  display: grid;
+  grid-template-columns: calc((var(--indent) + 2) * 1ch) minmax(0, 1fr);
   padding-inline: calc(var(--basalt-space) * 5);
+  text-indent: -2ch;
   font-family: var(--basalt-font-mono);
   line-height: var(--basalt-text-base-lh);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
   color: var(--basalt-ink);
+}
+
+/* The indent is a column: a long row wraps two letters further in than it starts, so the rest does not read as a key. */
+.rows code::before {
+  content: '';
 }
 
 .rows code[data-weight='quiet'] {

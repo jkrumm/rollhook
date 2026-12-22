@@ -31,6 +31,7 @@
 }
 
 .back li {
+  position: relative;
   display: grid;
   place-items: center;
   block-size: calc(var(--basalt-space) * 10);
@@ -45,6 +46,13 @@
 .back li[data-live] {
   outline: 2px solid var(--basalt-brand);
   color: var(--basalt-ink);
+}
+
+.back li small {
+  position: absolute;
+  inset-block-start: calc(100% + var(--basalt-space) * 1.5);
+  font-size: var(--basalt-text-xs);
+  color: var(--basalt-ink-muted);
 }
 
 .back code,
@@ -110,7 +118,7 @@
   color: var(--basalt-ink-muted);
 }
 
-/* The push: the layers of an image ride the line into Docker, where the versions stand. */
+/* The push: an image rides the line into Docker, where the versions stand. */
 
 .push {
   position: relative;
@@ -163,21 +171,18 @@
   }
 }
 
-.layers {
+.image {
   position: absolute;
   inset-block-start: 50%;
   inset-inline-start: 8%;
-  display: flex;
-  gap: calc(var(--basalt-space) * 1.5);
-  translate: 0 -50%;
-}
-
-.layers i {
-  inline-size: calc(var(--basalt-space) * 3.5);
-  block-size: calc(var(--basalt-space) * 16);
-  border-radius: var(--basalt-radius-chip);
+  padding: calc(var(--basalt-space) * 2.5) calc(var(--basalt-space) * 3);
+  border-radius: var(--basalt-radius-ctrl);
   background: var(--basalt-raised);
   box-shadow: var(--basalt-shadow-raised);
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-xs);
+  color: var(--basalt-ink);
+  translate: 0 -50%;
 }
 
 /* Why it failed */
@@ -285,7 +290,7 @@
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .layers {
+  .image {
     animation: ride calc(var(--basalt-dur-slow) * 20) var(--basalt-ease) infinite;
     animation-delay: calc(var(--basalt-dur-slow) * -5);
   }

@@ -25,14 +25,14 @@ export const CTA = { start: 'Get started', prompt: 'Copy the agent prompt', copi
 
 export const HERO = {
   title: 'Simple, lightweight, rolling Docker Compose deployments',
-  text: 'Push an image. The new container starts beside the old one and takes the traffic when it is healthy.',
+  text: 'Push an image to your own server. The new container starts beside the old one and takes the traffic when it is healthy.',
 }
 
 export const STAGE = {
   label: 'A rolling deploy',
   from: 'Requests',
   host: `${SERVICE}.example.com`,
-  answered: 'answered',
+  answered: 'answered in this demo',
   failed: 'failed',
   note: 'Demo. Time runs faster here.',
   ship: 'Ship a new version',
@@ -40,7 +40,8 @@ export const STAGE = {
   queued: 'Queued. RollHook runs one deploy at a time.',
   pause: 'Pause the demo',
   resume: 'Run the demo',
-  log: 'Deploy log',
+  server: 'RollHook',
+  log: 'deploy log',
   health: { watched: 'Healthcheck', passed: 'Healthcheck passed', failed: 'Healthcheck failed' },
   states: {
     starting: 'Starting',
@@ -77,7 +78,7 @@ export const TIME = {
 
 export const SETUP = {
   title: 'The whole setup',
-  line: 'A workflow with one step, a compose file with a healthcheck and one label.',
+  line: 'One workflow step, and a compose file with a healthcheck and one label.',
   joint: 'RollHook finds the service by its image.',
   copyWorkflow: 'Copy the workflow file',
   copyCompose: 'Copy the compose file',
@@ -111,13 +112,13 @@ export const CI = {
 }
 
 export const BENTO = {
-  title: 'What comes with it',
+  title: 'Rollback, alerts and traces',
   line: 'One container beside your apps.',
   rollback: {
     title: 'Rollback',
     text: 'One command returns to an earlier version. Five images stay on the host.',
     command: `rollhook rollback ${SERVICE} --wait`,
-    versions: ['17be6f4', 'c83a5d2', '9f2c1ab', '4e1d7c0', 'e6a90b3'],
+    versions: ['e6a90b3', '4e1d7c0', '9f2c1ab', 'c83a5d2', '17be6f4'],
     live: 'Serving',
   },
   notify: {
@@ -143,7 +144,7 @@ export const BENTO = {
       ['Failure', `rolling deploy failed: container ${BROKEN.id} became unhealthy`],
       [
         'Hint',
-        'The new container started but its healthcheck failed: read its own output with rollhook logs',
+        'The new container started but its healthcheck failed: read its own output with rollhook logs 6f1d2c9e --container',
       ],
       ['Job log', `[rollout] Rollback: stopping new container ${BROKEN.id}`],
       ['App', 'Error: DATABASE_URL is not set'],
@@ -166,7 +167,7 @@ export const BENTO = {
 
 export const AGENT = {
   title: 'Coding agents',
-  line: 'One prompt sets the repository up. Every command answers in JSON.',
+  line: 'One prompt sets the repository up. Commands answer in JSON.',
   copy: 'Copy the prompt',
   loop: {
     label: 'An agent ships a version, checks it and reads why it failed',
@@ -208,7 +209,7 @@ export const PROOF = {
   to: 'to',
   from: '19 December 2026',
   until: '22 December 2026',
-  key: 'Each bar is one deploy, the line is the median.',
+  key: (median: number) => `Each bar is one deploy. The line is the median, ${median} s.`,
   chart: (count: number, median: number, fastest: number, slowest: number) =>
     `${count} deploys, ${fastest} to ${slowest} seconds, median ${median} seconds`,
   test: 'In the test suite a request goes out every 50 ms during a deploy and a rollback. None fails.',
@@ -220,7 +221,7 @@ export const LIMITS = {
   line: 'What to know before you start.',
   picture:
     'Your CI builds the image, one host runs it: Traefik, your app and RollHook on the Docker socket',
-  push: 'docker push',
+  labels: { push: 'docker push', host: 'One host', socket: 'Docker socket' },
   nodes: { ci: 'Your CI', proxy: 'Traefik', app: SERVICE, server: 'RollHook' },
   items: [
     { title: 'It builds nothing', text: 'Your CI or your machine builds the image.' },

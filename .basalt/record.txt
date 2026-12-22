@@ -5,3 +5,4 @@ seam hand-frame apps/dashboard/src/components/LatestDeploy.tsx
 seam hand-frame apps/dashboard/src/components/Services.tsx
 seam hand-frame apps/dashboard/src/components/TokenEntry.tsx
 seam hand-frame apps/dashboard/src/components/TokenEntry.tsx
+waiver declaration-property-value-disallowed-list apps/marketing/src/lab/roll/line.module.css -- a steady stream has no easing, and the motion scale holds no linear one

@@ -79,6 +79,13 @@
   box-shadow: none;
 }
 
+.card[data-state='draining'] {
+  border-style: dashed;
+  border-color: var(--basalt-input);
+  background: var(--basalt-card-face);
+  box-shadow: none;
+}
+
 .card[data-state='unhealthy'] {
   border-color: var(--basalt-bad);
   background: var(--basalt-card-face);
@@ -252,9 +259,22 @@
   gap: calc(var(--basalt-space) * 6);
 }
 
+.server p {
+  margin: 0;
+  padding-block-end: calc(var(--basalt-space) * 1);
+  font-size: var(--basalt-text-sm);
+  line-height: var(--basalt-text-sm-lh);
+  color: var(--basalt-ink-muted);
+}
+
+.server b {
+  font-weight: var(--basalt-weight-medium);
+  color: var(--basalt-ink);
+}
+
 .log {
   position: relative;
-  block-size: calc(var(--basalt-space) * 30);
+  block-size: calc(var(--basalt-space) * 36);
   margin: 0;
   padding: 0;
   overflow: clip;
@@ -262,7 +282,7 @@
   font-family: var(--basalt-font-mono);
   font-size: var(--basalt-text-xs);
   color: var(--basalt-ink-muted);
-  mask-image: linear-gradient(to bottom, transparent, var(--basalt-ink) 60%);
+  mask-image: linear-gradient(to bottom, transparent, var(--basalt-ink) 40%);
 }
 
 /* A line keeps its box and glides up by a transform: a new line shifts no layout. */
@@ -270,20 +290,19 @@
   position: absolute;
   inset-block-start: 0;
   inset-inline: 0;
-  translate: 0 calc(100% * var(--row));
+  max-inline-size: 44ch;
+  translate: 0 calc(var(--basalt-space) * 6 * var(--phone-row));
   transition: translate var(--basalt-dur-base) var(--basalt-ease);
-  block-size: calc(var(--basalt-space) * 6);
   line-height: var(--basalt-text-base-lh);
-  overflow: clip;
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .log li:last-child {
   color: var(--basalt-ink);
 }
 
+/* A phone has no room for the part's name before a line. */
 .log span {
+  display: none;
   color: var(--basalt-ink-faint);
 }
 
@@ -411,6 +430,22 @@
   .tally > span,
   .tally > span:first-child {
     align-items: flex-end;
+  }
+
+  .log {
+    block-size: calc(var(--basalt-space) * 24);
+  }
+
+  .log li {
+    max-inline-size: none;
+    translate: 0 calc(var(--basalt-space) * 6 * var(--row));
+    overflow: clip;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .log span {
+    display: inline;
   }
 
   .foot {

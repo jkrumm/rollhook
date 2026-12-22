@@ -34,7 +34,7 @@
 }
 
 .quiet {
-  stroke: var(--basalt-input);
+  stroke: var(--basalt-line);
   stroke-width: 1.5;
   stroke-dasharray: 2 6;
 }

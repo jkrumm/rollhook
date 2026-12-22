@@ -1,6 +1,6 @@
 /**
  * The demo's script: what RollHook does during a deploy, beat by beat. Pure data, no clock and no DOM. The log lines are the
- * server's own words (internal/jobs/executor.go, internal/jobs/steps/rollout.go, held by roll.test.ts); only the time is
+ * server's own words (internal/jobs/executor.go, internal/jobs/steps/rollout.go, held by scripts/lab-roll.test.ts); only the time is
  * shorter.
  */
 import type { Lane } from './geometry'
