@@ -46,6 +46,8 @@ GitHub signs an OIDC token for the job. RollHook exchanges it for a push credent
 
 ## Inputs
 
+<div data-wide>
+
 | Input                    | Required | Default      | Meaning                                                           |
 | ------------------------ | -------- | ------------ | ----------------------------------------------------------------- |
 | `url`                    | yes      |              | RollHook address.                                                 |
@@ -57,6 +59,8 @@ GitHub signs an OIDC token for the job. RollHook exchanges it for a push credent
 | `timeout`                | no       | `600`        | Seconds to wait for the deploy.                                   |
 | `cloudflare_purge_hosts` | no       |              | Hostnames to purge after a successful deploy.                     |
 | `cloudflare_api_token`   | no       |              | Required with `cloudflare_purge_hosts`.                           |
+
+</div>
 
 ## Outputs
 

@@ -13,6 +13,8 @@ rollhook why my-api
 
 ## Failure kinds
 
+<div data-wide>
+
 | Kind                 | Meaning                                                           | What to do                                                                                   |
 | -------------------- | ----------------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
 | `service_not_found`  | No Compose container or apps-directory file runs this image.      | Declare the service under `ROLLHOOK_APPS_DIR` or start it once, then deploy.                 |
@@ -29,6 +31,8 @@ rollhook why my-api
 | `timeout`            | The job ran longer than the health timeout plus 5 minutes.        | Read the last line of the job log, fix that step, deploy again.                              |
 | `drain_failed`       | The new containers serve, an old one would not stop.              | Remove it with `docker rm -f`, then check the daemon.                                        |
 | `internal`           | A fault inside RollHook.                                          | Report it with the job log.                                                                  |
+
+</div>
 
 ## Dry run and validate problems
 
@@ -67,6 +71,8 @@ The server answered 409: an operate token deploying an image that is not on the 
 
 ## A push fails
 
+<div data-wide>
+
 | Answer                      | Cause                                                                    |
 | --------------------------- | ------------------------------------------------------------------------ |
 | 401                         | Wrong or expired token, or a scope below push.                           |
@@ -74,6 +80,8 @@ The server answered 409: an operate token deploying an image that is not on the 
 | 400 `MANIFEST_BLOB_UNKNOWN` | The image has no build for the host's platform. Build with `--platform`. |
 | 413                         | One upload is larger than the 2 GiB cache cap.                           |
 | 503                         | RollHook is shutting down or cannot reach Docker. Retry.                 |
+
+</div>
 
 ## /ready returns 503
 

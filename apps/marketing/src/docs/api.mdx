@@ -17,6 +17,8 @@ Send a bearer [token](/docs/tokens) or `ROLLHOOK_SECRET`. A missing header or ex
 
 ## Routes
 
+<div data-wide>
+
 | Method and path                          | Auth            | Purpose                                                                 |
 | ---------------------------------------- | --------------- | ----------------------------------------------------------------------- |
 | `GET /health`                            | none            | Liveness and version                                                    |
@@ -34,6 +36,8 @@ Send a bearer [token](/docs/tokens) or `ROLLHOOK_SECRET`. A missing header or ex
 | `POST /rollback`                         | operate         | `{service, project?, to?}`; `?async=true`                               |
 | `POST /auth/token`                       | GitHub OIDC     | `{image_name, project?, service?}` gives `{token, secret}`              |
 | `/v2/*`                                  | push            | Uploads for `docker push`; pulls answer 404                             |
+
+</div>
 
 In the last route but one, `token` is the push password and `secret` is the deploy token, not your secret. A job is visible to a deploy token only if it is for its repository.
 

@@ -57,6 +57,8 @@ rollhook doctor
 
 Flags and arguments go in any order. Every client command takes `--format json|plain` and `--help`. A service is `my-api` or `project/my-api`.
 
+<div data-wide>
+
 | Command                        | Needs   | Flags                                                 | What it does                                    |
 | ------------------------------ | ------- | ----------------------------------------------------- | ----------------------------------------------- |
 | `status [service]`             | read    | `--check`, `--full`                                   | What runs. `--check` exits 1 on a fault.        |
@@ -76,6 +78,8 @@ Flags and arguments go in any order. Every client command takes `--format json|p
 | `serve`                        | server  |                                                       | Run the server.                                 |
 | `token create`                 | server  | `--scope`, `--name`, `--ttl`                          | Mint a token.                                   |
 
+</div>
+
 `serve` and `token create` exist only in the server image. A job ID may be a prefix of 4 characters or more. `--sha` takes at least 7 hex characters and is compared with the image tag.
 
 ```bash
@@ -85,6 +89,8 @@ rollhook verify my-api --sha 9f2c1ab --wait
 ## JSON output
 
 JSON is the default when output is not a terminal.
+
+<div data-wide>
 
 | Command                            | Shape                                                                                            |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------ |
@@ -101,6 +107,8 @@ JSON is the default when output is not a terminal.
 | `why`                              | `{project, service, state, failed, summary, job, failure, job_log, container_output}`            |
 | `verify`                           | `{project, service, sha, version, state, replicas, replicas_healthy, verified, reason, failure}` |
 | `version`                          | `{version}`                                                                                      |
+
+</div>
 
 An error is one line on stderr, `{error, code, next}`, where `next` is the command to run.
 
