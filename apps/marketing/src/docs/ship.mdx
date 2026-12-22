@@ -62,10 +62,10 @@ rollhook ship my-api --dry-run
 
 ## With git push
 
-An alias pushes and then ships. A push that fails ships nothing.
+An alias pushes the branch you are on and then ships it. It stops at uncommitted changes, and a push that fails ships nothing.
 
 ```bash
-git config alias.ship '!git push && rollhook ship my-api'
+git config alias.ship '!git diff --stat --exit-code HEAD && git push && rollhook ship my-api'
 git ship
 ```
 
