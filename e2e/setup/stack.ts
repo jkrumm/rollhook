@@ -1,5 +1,5 @@
 // One E2E stack: everything it owns derives from its id, so stacks (two per run, and runs from other
-// worktrees) share one Docker daemon without a name or a port in common. No vitest import: run.ts,
+// worktrees) share one Docker daemon without a name or a port in common. Nothing here imports a test framework: run.ts,
 // global.ts and fixtures.ts all use this.
 import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, readdirSync, rmSync, statSync } from 'node:fs'

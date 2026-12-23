@@ -1,8 +1,7 @@
-// Per-stack setup, run once by each vitest process of e2e/run.ts: starts the stack's infrastructure (Traefik, mock OIDC
-// server, RollHook with its push receiver), pushes the hello-world images run.ts built from a second Docker daemon
-// (the pusher) and starts the app at v1, which the push put into the deploying daemon.
-// The stack's id, ports and image come from E2E_STACK_CONFIG; everything else derives from them (setup/stack.ts).
-import type { TestProject } from 'vitest/node'
+// Per-stack lifecycle, run by run.ts around the bun test process of each stack: setup starts the stack's
+// infrastructure (Traefik, mock OIDC server, RollHook with its push receiver), pushes the hello-world images run.ts
+// built from a second Docker daemon (the pusher) and starts the app at v1, which the push put into the deploying
+// daemon; teardown removes all of it. The stack's config comes from run.ts; setup/stack.ts derives everything else.
 import { execSync } from 'node:child_process'
 import { copyFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -12,22 +11,20 @@ import {
   docker,
   E2E_DIR,
   mintAccessToken,
-  readStackEnv,
   pushImage,
   removePusher,
   removeStack,
   stackNames,
   startPusher,
+  type StackConfig,
   withDockerConfigLock,
 } from './stack.ts'
 
 const HELLO_WORLD_DIR = join(E2E_DIR, 'hello-world')
 const TAGS = ['v1', 'v2', 'v-unhealthy']
 
-const stack = readStackEnv()
-const names = stackNames(stack)
-
-function composeE2E(args: string): void {
+function composeE2E(stack: StackConfig, args: string): void {
+  const names = stackNames(stack)
   execSync(
     `docker compose -f ${E2E_DIR}/compose.e2e.yml --project-name ${names.infraProject} ${args}`,
     {
@@ -40,7 +37,8 @@ function composeE2E(args: string): void {
 // The hello-world app runs from a copy of its compose file in the stack's own directory: RollHook writes nothing there,
 // but compose reads the .env beside the file, which carries the stack's id, network and registry host. The directory sits
 // in the checkout because RollHook's container sees the checkout at the same path.
-function composeHello(args: string): void {
+function composeHello(stack: StackConfig, args: string): void {
+  const names = stackNames(stack)
   execSync(
     `docker compose --project-directory ${names.dir} --project-name ${names.helloProject} ${args}`,
     {
@@ -54,7 +52,8 @@ function composeHello(args: string): void {
   )
 }
 
-function writeHelloProject(): void {
+function writeHelloProject(stack: StackConfig): void {
+  const names = stackNames(stack)
   mkdirSync(names.dir, { recursive: true })
   copyFileSync(join(HELLO_WORLD_DIR, 'compose.yml'), join(names.dir, 'compose.yml'))
   writeFileSync(
@@ -68,33 +67,35 @@ function writeHelloProject(): void {
   )
 }
 
-function printStackLogs(): void {
+function printStackLogs(stack: StackConfig): void {
   console.error('E2E stack failed to start. Container states and logs:')
   for (const args of ['ps -a', 'logs --no-color --tail 50']) {
     try {
-      composeE2E(args)
+      composeE2E(stack, args)
     } catch (err) {
       console.error(`docker compose ${args} failed:`, err)
     }
   }
 }
 
-export async function setup(project: TestProject): Promise<void> {
+// Starts the stack and returns the push token every push and most requests of the suite use.
+export async function setup(stack: StackConfig): Promise<string> {
+  const names = stackNames(stack)
   const started = Date.now()
   const lap = (what: string): void =>
     console.log(`stack ${stack.id}: ${what} after ${((Date.now() - started) / 1000).toFixed(1)} s`)
-  writeHelloProject()
+  writeHelloProject(stack)
 
   // Start infrastructure (Traefik) and the RollHook container
   try {
-    composeE2E('up -d')
+    composeE2E(stack, 'up -d')
 
     // Wait for RollHook to be ready; the receiver is part of the same HTTP server
     await waitForUrl(`http://localhost:${stack.rollhookPort}/health`, 30_000)
   } catch (err) {
     // Compose only reports "container exited (1)"; the cause is in the container's log, which
     // teardown removes together with the container, so print it here.
-    printStackLogs()
+    printStackLogs(stack)
     throw err
   }
 
@@ -127,7 +128,7 @@ export async function setup(project: TestProject): Promise<void> {
 
   // Start hello-world app at v1, which the push of v1 loaded into the host daemon. --pull never: its compose file says
   // pull_policy: always, and RollHook serves no images.
-  composeHello('up -d --no-deps --pull never hello-world')
+  composeHello(stack, 'up -d --no-deps --pull never hello-world')
 
   // Wait for hello-world to be routable through Traefik before starting any tests.
   // Traefik discovers container labels within ~100ms but needs its healthcheck to pass
@@ -139,11 +140,11 @@ export async function setup(project: TestProject): Promise<void> {
   // did not deliver.
   docker(['rmi', ...TAGS.map((tag) => `${names.helloImage}:${tag}`)])
   lap('ready')
-  project.provide('stack', stack)
-  project.provide('pushToken', pushToken)
+  return pushToken
 }
 
-export async function teardown(): Promise<void> {
+export async function teardown(stack: StackConfig): Promise<void> {
+  const names = stackNames(stack)
   const started = Date.now()
   // Rewrites the committed apps/dashboard/src/demo/data.json, so it is opt-in.
   if (process.env.EXPORT_DEMO === '1') {
@@ -162,9 +163,9 @@ export async function teardown(): Promise<void> {
     }
   }
   try {
-    composeHello('down -v -t 1')
+    composeHello(stack, 'down -v -t 1')
   } finally {
-    composeE2E('down -v -t 1')
+    composeE2E(stack, 'down -v -t 1')
     removePusher(stack)
     removeStack(stack.id)
     await withDockerConfigLock(() =>

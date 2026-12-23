@@ -1,31 +1,27 @@
-import type { StackConfig } from './stack.ts'
 import { execFileSync, spawnSync } from 'node:child_process'
-import { inject } from 'vitest'
+import process from 'node:process'
 import {
   E2E_DIR,
   mintAccessToken,
   pushImage as pushFromPusher,
   pushImageWithWrongToken as pushWithWrongTokenFromPusher,
   pushMultiPlatformImage as pushMultiPlatformFromPusher,
+  readStackEnv,
   rollhookContainer as containerOfStack,
   ROLLHOOK_SECRET,
   stackNames,
 } from './stack.ts'
 
-// The stack of this vitest process: global.ts started it and provides its config. Every host, port and name below
-// derives from it, so the tests do not know which of the run's stacks they run in.
-declare module 'vitest' {
-  export interface ProvidedContext {
-    stack: StackConfig
-    pushToken: string
-  }
-}
-const stack = inject('stack')
+// The stack of this bun test process: run.ts started it and passes its config in the environment. Every host, port and
+// name below derives from it, so the tests do not know which of the run's stacks they run in.
+export const stack = readStackEnv()
 const names = stackNames(stack)
 
 export { E2E_DIR, ROLLHOOK_SECRET }
 // The push-scope token global.ts minted: it pushes, deploys what is on the host and reads.
-export const PUSH_TOKEN = inject('pushToken')
+const pushToken = process.env.E2E_PUSH_TOKEN
+if (!pushToken) throw new Error('E2E_PUSH_TOKEN is unset: run the suite with e2e/run.ts')
+export const PUSH_TOKEN = pushToken
 export const STACK_ID = stack.id
 
 export type JobStatus = 'queued' | 'running' | 'success' | 'failed'

@@ -12,7 +12,7 @@
  */
 import type { JobResult } from '../setup/fixtures.ts'
 import { execFileSync } from 'node:child_process'
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'bun:test'
 import {
   pushHeaders,
   BASE_URL,

@@ -11,7 +11,7 @@
  *   5. Leave the original container untouched (still running)
  */
 import type { JobResult } from '../setup/fixtures.ts'
-import { beforeAll, describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'bun:test'
 import {
   pushHeaders,
   BASE_URL,

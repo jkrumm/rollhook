@@ -1,5 +1,5 @@
 // The E2E driver (`bun run test`): builds the images once, starts two stacks and runs half of the test files in each,
-// one vitest process per stack. A file of one stack runs after the other (they share the hello-world app); the two
+// one bun test process per stack. A file of one stack runs after the other (they share the hello-world app); the two
 // stacks share nothing (setup/stack.ts), so they run side by side, and so do two runs on one Docker host.
 //
 //   bun run test                       every file, two stacks
@@ -19,6 +19,7 @@ import {
   sweepStale,
   type StackConfig,
 } from './setup/stack.ts'
+import { setup, teardown } from './setup/global.ts'
 
 // Measured seconds per file (a run on the dev host with the default drain delay), the weights of the split.
 // A file missing here counts as DEFAULT_SECONDS.
@@ -41,6 +42,8 @@ const DEFAULT_SECONDS = 10
 const DEFAULT_DRAIN_FILE = 'tests/zero-downtime.test.ts'
 // The stack without it drains in this time: the old containers stop sooner, each rollout is 4 s shorter.
 const FAST_DRAIN_MS = 1000
+// The timeout of every test and hook (bun test's default is 5 s; a rollout takes longer).
+const TEST_TIMEOUT_MS = 120_000
 const SERVER_IMAGE_REPO = 'rollhook-e2e-server'
 const HELLO_DIR = join(E2E_DIR, 'hello-world')
 
@@ -167,19 +170,20 @@ function prefixLines(
   })
 }
 
-function runVitest(stack: StackConfig, label: string, files: string[]): Promise<number> {
+function runBunTest(
+  stack: StackConfig,
+  pushToken: string,
+  label: string,
+  files: string[],
+): Promise<number> {
   const junitDir = process.env.FACTORY_JUNIT_DIR
   const junit = junitDir
-    ? [
-        '--reporter=default',
-        '--reporter=junit',
-        `--outputFile.junit=${join(junitDir, `e2e-${label}.xml`)}`,
-      ]
+    ? ['--reporter=junit', `--reporter-outfile=${join(junitDir, `e2e-${label}.xml`)}`]
     : []
   return new Promise((resolve) => {
-    const child = spawn('bun', ['run', 'vitest', 'run', ...files, ...junit], {
+    const child = spawn('bun', ['test', `--timeout=${TEST_TIMEOUT_MS}`, ...files, ...junit], {
       cwd: E2E_DIR,
-      env: { ...process.env, E2E_STACK_CONFIG: JSON.stringify(stack) },
+      env: { ...process.env, E2E_STACK_CONFIG: JSON.stringify(stack), E2E_PUSH_TOKEN: pushToken },
       stdio: ['ignore', 'pipe', 'pipe'],
     })
     children.push(child)
@@ -187,6 +191,21 @@ function runVitest(stack: StackConfig, label: string, files: string[]): Promise<
     prefixLines(`[${label}] `, child.stderr, process.stderr)
     child.on('close', (code) => resolve(code ?? 1))
   })
+}
+
+// One stack from start to end: its infrastructure, the tests of its files in one bun test process, then its teardown.
+async function runStack(stack: StackConfig, label: string, files: string[]): Promise<number> {
+  try {
+    const pushToken = await setup(stack)
+    return await runBunTest(stack, pushToken, label, files)
+  } catch (err) {
+    console.error(`[${label}] ${String(err)}`)
+    return 1
+  } finally {
+    await teardown(stack).catch((err) =>
+      console.error(`[${label}] teardown failed: ${String(err)}`),
+    )
+  }
 }
 
 const children: ReturnType<typeof spawn>[] = []
@@ -237,7 +256,7 @@ async function main(): Promise<number> {
   )
   console.log(`Images ready in ${Math.round((Date.now() - started) / 1000)} s`)
 
-  const codes = await Promise.all(stacks.map((s, i) => runVitest(s, letters[i]!, groups[i]!)))
+  const codes = await Promise.all(stacks.map((s, i) => runStack(s, letters[i]!, groups[i]!)))
   console.log(`E2E finished in ${Math.round((Date.now() - started) / 1000)} s`)
   return codes.find((c) => c !== 0) ?? 0
 }
