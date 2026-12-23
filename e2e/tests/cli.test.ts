@@ -71,14 +71,18 @@ describe('rollhook deploy --wait and verify', () => {
     expect(verified.code).toBe(0)
     expect(JSON.parse(verified.stdout)).toMatchObject({ verified: true, version: SHA })
 
-    const status = rollhookCli(readToken, ['status'])
+    // By its full name: the list calls it "hello-world" or "project/hello-world" by what else the stack holds.
+    const status = rollhookCli(readToken, ['status', SERVICE])
     expect(status.code).toBe(0)
-    const listed = JSON.parse(status.stdout) as { name: string; last_job?: { status: string } }[]
-    expect(listed.find((s) => s.name === 'hello-world')).toMatchObject({
+    const listed = JSON.parse(status.stdout) as { replicas: { health: string }[] }[]
+    expect(listed).toHaveLength(1)
+    expect(listed[0]).toMatchObject({
+      project: HELLO_PROJECT,
+      service: 'hello-world',
       version: SHA,
-      replicas_healthy: 1,
       last_job: { status: 'success' },
     })
+    expect(listed[0]!.replicas.map((r) => r.health)).toEqual(['healthy'])
 
     const jobId = (JSON.parse(deployed.stdout) as { id: string }).id
     const logs = rollhookCli(readToken, ['logs', jobId])
