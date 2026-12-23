@@ -19,6 +19,10 @@ doctor: make doctor
 # stays in `make check-js` outside the slot, the host installs on its own. Docker is not in the image: `make image-smoke`
 # and `make e2e` stay on the dev host, the MacBook and GitHub, never on the production server.
 steps:
+  # The whole gate (`make check`) run by a lead as `factory slot run --name "rollhook check" -- make check`: the name is this step's,
+  # so the step host runs it in the step image (Go, bun, golangci-lint) rather than the factory's general image, which has no Go.
+  check:
+    { make: check, remote: true, dockerfile: tools/step-image/Dockerfile, needs: [git, network] }
   js:
     { make: check-js, remote: true, dockerfile: tools/step-image/Dockerfile, needs: [git, network] }
   go:
