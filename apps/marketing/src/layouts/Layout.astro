@@ -59,6 +59,7 @@ for (const e of document.querySelectorAll('[data-astro-source-file]')) {
         <p>{TAGLINE}</p>
       </Fragment>
       <span>© 2026 <a href={AUTHOR.href} class="hover:text-foreground underline underline-offset-4">{AUTHOR.name}</a></span>
+      <span>Built with <a href="https://basalt-ui.com" class="hover:text-foreground underline underline-offset-4">Basalt UI</a></span>
     </SiteFooter>
     {import.meta.env.DEV && <script is:inline set:html={sourceMirror} />}
     {import.meta.env.DEV && <script is:inline src="/marks/toolbar.js" data-repo="rollhook" />}

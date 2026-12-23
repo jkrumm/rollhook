@@ -48,6 +48,7 @@ about:
       golang,
     ]
   uses: [basalt-ui]
+  credit: apps/marketing/src/layouts/Layout.astro
   facts:
     - 'GitHub Actions or the rollhook CLI deploys an image that docker push sent to the host.'
     - 'An end-to-end test counts failed requests during a rollout and expects none.'

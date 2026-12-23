@@ -1,0 +1,3 @@
+kind: Fixed
+body: The dashboard stands on the canvas color of its theme instead of the browser's own near-black or white.
+time: 2026-12-23T18:49:15.344192+01:00

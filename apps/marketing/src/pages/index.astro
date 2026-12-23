@@ -1,7 +1,9 @@
 ---
-import { SiteCodeBlock, SitePicture, SiteWindow } from 'basalt-ui/static'
+import { SiteCodeBlock, SitePhoneFrame, SitePicture, SiteWindow } from 'basalt-ui/static'
 import dark from '../../../../docs/assets/dashboard-dark.webp'
 import light from '../../../../docs/assets/dashboard-light.webp'
+import phoneDark from '../../../../docs/assets/dashboard-phone-dark.webp'
+import phoneLight from '../../../../docs/assets/dashboard-phone-light.webp'
 import Actions from '../home/Actions.astro'
 import Bento from '../home/Bento.astro'
 import Code from '../home/Code.astro'
@@ -76,9 +78,16 @@ const latest = RELEASES.find((release) => release.title !== undefined && release
     <section class={p.section} aria-labelledby="screen">
       <div class={p.frame}>
         <Head id="screen" title={SCREEN.title} line={SCREEN.line} />
-        <SiteWindow>
-          <SitePicture alt={SCREEN.alt} light={light} dark={dark} />
-        </SiteWindow>
+        <div class={p.desk}>
+          <SiteWindow>
+            <SitePicture alt={SCREEN.alt} light={light} dark={dark} />
+          </SiteWindow>
+        </div>
+        <div class={p.phone}>
+          <SitePhoneFrame>
+            <SitePicture alt={SCREEN.alt} light={phoneLight} dark={phoneDark} />
+          </SitePhoneFrame>
+        </div>
       </div>
     </section>
 

@@ -59,6 +59,10 @@ Both run at the repo root: `basalt-ui doctor` reads the round's record there.
 
 The demo data is `src/demo/data.json`, moved to the moment the page opens: one deploy runs and ends live after 25 s.
 
+## Pictures
+
+`docs/assets/dashboard-{light,dark}.webp` (README, rollhook.com) are the demo build at 1800, ending 16 px under the Services card; `dashboard-phone-{light,dark}.webp` (rollhook.com below 48rem) are the same at 390 and 2x, ending 8 px under it. Take all four again together.
+
 ## Shot rounds
 
 - 2026-12-22 shots-4: detect 100 (P0 0, P1 0); reviewer findings (P1 2), loop stopped with both open: RowList status column (issue_9737), lane hover frame not captured

@@ -1,6 +1,14 @@
+<!-- about:start -->
 # RollHook
 
 Rolling zero-downtime Docker Compose deployments.
+
+[![CI](https://github.com/jkrumm/rollhook/actions/workflows/ci.yml/badge.svg)](https://github.com/jkrumm/rollhook/actions/workflows/ci.yml) [![Scan](https://github.com/jkrumm/rollhook/actions/workflows/security.yml/badge.svg)](https://github.com/jkrumm/rollhook/actions/workflows/security.yml) [![Release](https://img.shields.io/github/v/release/jkrumm/rollhook)](https://github.com/jkrumm/rollhook/releases) [![Licence](https://img.shields.io/github/license/jkrumm/rollhook)](https://github.com/jkrumm/rollhook)
+
+[Website](https://rollhook.com) · [GitHub](https://github.com/jkrumm/rollhook)
+
+Built with [Basalt UI](https://basalt-ui.com).
+<!-- about:end -->
 
 ```bash
 rollhook ship my-api
