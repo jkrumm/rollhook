@@ -2,7 +2,9 @@
 
 Summary and the rules that bind every change: root `AGENTS.md` §Validate.
 
-**CI shape:** `.github/lanes` maps paths to the lanes `js`, `go` and `e2e` (`.github/lanes.sh` reads the diff); the three jobs start together and the last job `ci` (`.github/gate.sh`) is red when a due lane did not pass. A change of `apps/marketing` or documentation alone skips `e2e`; `package.json` and `bun.lock` start `js` only. A master push whose tree equals the merged pull request's green head skips everything (`scripts/ci-proven.ts`, job `proven`); any doubt runs the whole gate. Hosted runners only (public repository). With `FACTORY_JUNIT_DIR` set, the test targets write JUnit there (Go through gotestsum).
+**CI shape:** `.github/lanes` maps paths to the lanes `js`, `go` and `e2e` (`.github/lanes.sh` reads the diff); the three jobs start together and the last job `ci` (`.github/gate.sh`) is red when a due lane did not pass. A change of `apps/marketing` or documentation alone skips `e2e`; `package.json` and `bun.lock` start `js` only. A master push whose tree equals the merged pull request's green head skips everything (`scripts/ci-proven.ts`, job `proven`); any doubt runs the whole gate. Hosted runners only (public repository).
+
+**Image build cache:** a pull request only reads BuildKit's GitHub cache (scope `server`); job `image-cache` writes it on every master push, release.yml on a release. A rerun of a pull request that changes dependencies therefore rebuilds them. In the Dockerfile the dependency precompile takes the same compile flags as the final build (`-trimpath`), or it caches nothing. With `FACTORY_JUNIT_DIR` set, the test targets write JUnit there (Go through gotestsum).
 
 **Go:** `make check-go` runs the native `go` (go.mod's `toolchain go1.27.5` line makes `go` fetch that exact toolchain if the installed one is older) and requires `golangci-lint` v2.16.0 (the Makefile's `LINT_VERSION`). Direct commands:
 

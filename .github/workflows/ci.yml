@@ -153,10 +153,8 @@ jobs:
       - run: make vuln
 
   # Measured on pull request 117 (one stack): 3 min 12 s (the image 22 s, make e2e 2 min 33 s), so the limit is about twice that.
-  # make image-smoke on that image, then make e2e: two stacks side by side, the container suite against the server image built here with BuildKit's GitHub cache. Pull requests
-  # use the cache scope shared with release.yml and write it too, so a rerun of a pull request builds from its own layers. The
-  # Dockerfile keeps the compiled Go dependencies in layers keyed on go.mod and go.sum, so a push that changes only
-  # source exports the final layers and nothing else.
+  # make image-smoke on that image, then make e2e: two stacks side by side, the container suite against the server image
+  # built here from BuildKit's GitHub cache. It only reads the cache: job `image-cache` and release.yml write it.
   e2e:
     needs: lanes
     if: ${{ !cancelled() && needs.lanes.result == 'success' && needs.lanes.outputs.e2e == 'true' }}
@@ -182,7 +180,6 @@ jobs:
             rollhook-e2e-server:latest
             rollhook:local
           cache-from: type=gha,scope=server
-          cache-to: type=gha,mode=max,scope=server
       - name: Pre-pull Docker images (with retry)
         run: |
           pulled=0
@@ -210,6 +207,28 @@ jobs:
           name: e2e-job-logs
           path: data/logs/
           if-no-files-found: ignore
+
+  # The layers a pull request builds from. A pull request reads master's cache and its own, and writes none: an export
+  # took up to 100 s of its run, and about 600 MB per pull request pushed the repository over GitHub's 10 GB, which
+  # evicts master's layers. Every master push writes it, also the ones `proven` spares the gate, or a dependency bump
+  # would leave it stale. Not in the needs of `ci`: a cache is no verdict.
+  image-cache:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          file: Dockerfile
+          outputs: type=cacheonly
+          cache-from: type=gha,scope=server
+          cache-to: type=gha,mode=max,scope=server
 
   # The last job: it runs whatever happened before it and is red when a needed job failed or was cancelled, or a lane
   # was due and its job did not run (.github/gate.sh).

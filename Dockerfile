@@ -39,7 +39,8 @@ COPY go.mod go.sum ./
 # recompiles the module's own packages and nothing else.
 RUN go mod download
 COPY --from=go-deps /deps.txt /deps.txt
-RUN go build -o /dev/null $(cat /deps.txt)
+# -trimpath as in the final build: it is part of the compiler's cache key, so without it every dependency compiles twice.
+RUN go build -trimpath -o /dev/null $(cat /deps.txt)
 COPY cmd/ ./cmd/
 COPY internal/ ./internal/
 # The version the client side of the binary reports (rollhook version, the rollhook-cli/<version> user agent). Declared
