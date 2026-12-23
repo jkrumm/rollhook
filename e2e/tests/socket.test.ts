@@ -14,7 +14,7 @@ import { ROLLHOOK_SECRET, STACK_ID, stack } from '../setup/fixtures.ts'
 
 // A small image with coreutils: the server image has neither a shell nor cat, so /proc of the server is read from a
 // container in its PID namespace, and the group of the socket from one that mounts it.
-const PROBE_IMAGE = 'alpine:3.24'
+const PROBE_IMAGE = 'alpine:3.25'
 const SOCKET = '/var/run/docker.sock'
 
 const docker = (args: string[]): string =>
