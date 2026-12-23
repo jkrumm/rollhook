@@ -1,6 +1,7 @@
 {
   "entry": [
     "apps/dashboard/orval.config.ts",
+    "apps/marketing/src/docs/**/*.mdx",
     "e2e/hello-world/server.ts",
     "e2e/mock-oidc/server.ts",
     "e2e/otlp-sink/server.ts",
