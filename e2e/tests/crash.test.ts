@@ -77,15 +77,19 @@ describe('docker kill in the middle of a rollout', () => {
     const jobLog = async () =>
       (await fetch(`${BASE_URL}/jobs/${job_id}/logs`, { headers: pushHeaders() })).text()
 
-    // The old container takes 3 s to shut down, so the kill lands in its stop.
-    await waitFor(
-      'the drain to start',
-      async () => (await jobLog()).includes('Draining old'),
-      90_000,
-    )
+    // The log route streams until the job ends, so the line is read as it arrives. The old container takes 3 s to
+    // shut down, so the kill lands in its stop.
+    const stream = (await fetch(`${BASE_URL}/jobs/${job_id}/logs`, { headers: pushHeaders() }))
+      .body!
+    let seen = ''
+    for await (const chunk of stream.pipeThrough(new TextDecoderStream())) {
+      seen += chunk
+      if (seen.includes('Draining old')) break
+    }
+    expect(seen).toContain('Draining old')
     execFileSync('docker', ['kill', container], { stdio: 'ignore' })
     await waitFor('the old container to stop', () => !helloContainers().includes(old!), 60_000)
-    execFileSync('docker', ['start', old!], { stdio: 'ignore' })
+    execFileSync('docker', ['start', old!])
     expect(helloContainers()).toHaveLength(2)
     const fresh = helloContainers().filter((id) => id !== old)
 
