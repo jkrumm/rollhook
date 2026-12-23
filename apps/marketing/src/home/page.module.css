@@ -464,6 +464,21 @@
   }
 }
 
+/* The screen: a phone picture of the dashboard below 48rem, where the desktop one shrunk cannot be read. */
+.desk {
+  display: none;
+}
+
+@container (width >= 48rem) {
+  .desk {
+    display: block;
+  }
+
+  .phone {
+    display: none;
+  }
+}
+
 /* Off screen a section rests (the page's script). */
 .page [data-rest],
 .page [data-rest] * {
