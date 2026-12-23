@@ -4,24 +4,87 @@ import (
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
-	"go.opentelemetry.io/contrib/instrumentation/net/http/otelhttp"
+	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/attribute"
-	"go.opentelemetry.io/otel/metric/noop"
+	"go.opentelemetry.io/otel/codes"
+	"go.opentelemetry.io/otel/propagation"
 	"go.opentelemetry.io/otel/trace"
 )
 
 // Handler wraps h in a server span per request. The span continues the trace of an
 // incoming traceparent header. skip names the requests that get no span (health
-// probes, a blob chunk). The request metrics of otelhttp are off: RollHook's
-// metrics are the four of this package.
+// probes, a blob chunk). The span carries the method and the status code, and a 5xx
+// marks it failed; RollHook's metrics are the four of this package, so no request
+// metrics are recorded here.
 //
-// Call it after Setup or Use: the wrapper captures the providers at that moment.
+// Call it after Setup or Use: the propagator is captured here, the tracer is read per request.
 func Handler(h http.Handler, skip func(*http.Request) bool) http.Handler {
-	return otelhttp.NewHandler(h, ServiceName,
-		otelhttp.WithFilter(func(r *http.Request) bool { return !skip(r) }),
-		otelhttp.WithSpanNameFormatter(func(_ string, r *http.Request) string { return r.Method }),
-		otelhttp.WithMeterProvider(noop.NewMeterProvider()),
-	)
+	propagator := otel.GetTextMapPropagator()
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if skip(r) {
+			h.ServeHTTP(w, r)
+			return
+		}
+		ctx := propagator.Extract(r.Context(), propagation.HeaderCarrier(r.Header))
+		ctx, span := Tracer().Start(ctx, r.Method,
+			trace.WithSpanKind(trace.SpanKindServer),
+			trace.WithAttributes(attribute.String("http.request.method", r.Method)))
+		defer span.End()
+
+		sw := &statusWriter{ResponseWriter: w}
+		h.ServeHTTP(sw, r.WithContext(ctx))
+
+		status := sw.code()
+		span.SetAttributes(attribute.Int("http.response.status_code", status))
+		if status >= http.StatusInternalServerError {
+			span.SetStatus(codes.Error, "")
+		}
+	})
+}
+
+// statusWriter keeps the status the handler wrote. It is an http.Flusher, so the SSE
+// streams flush; the other writer interfaces (Hijacker, deadlines) are reached
+// through Unwrap by http.ResponseController.
+type statusWriter struct {
+	http.ResponseWriter
+	status int // 0 until a final status is written
+}
+
+// WriteHeader keeps the first final status: an informational 1xx comes before it.
+func (w *statusWriter) WriteHeader(code int) {
+	if w.status == 0 && (code >= 200 || code == http.StatusSwitchingProtocols) {
+		w.status = code
+	}
+	w.ResponseWriter.WriteHeader(code)
+}
+
+func (w *statusWriter) Write(b []byte) (int, error) {
+	w.implicitOK()
+	return w.ResponseWriter.Write(b)
+}
+
+// Flush sends the buffered response; a writer that cannot flush takes it as a no-op.
+func (w *statusWriter) Flush() {
+	w.implicitOK()
+	_ = http.NewResponseController(w.ResponseWriter).Flush()
+}
+
+// Unwrap is the writer under this one, for http.ResponseController.
+func (w *statusWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+// implicitOK: the first write or flush sends 200 when the handler wrote no status.
+func (w *statusWriter) implicitOK() {
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+}
+
+// code is the final status; a handler that wrote none gets net/http's 200.
+func (w *statusWriter) code() int {
+	if w.status == 0 {
+		return http.StatusOK
+	}
+	return w.status
 }
 
 // RoutePattern is a chi middleware that names the server span after the route that
