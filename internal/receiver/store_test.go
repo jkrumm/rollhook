@@ -4,7 +4,9 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"runtime"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -194,13 +196,19 @@ func TestEvictedBlobDoesNotBreakARunningLoad(t *testing.T) {
 func TestKeyedLockSerialisesOneKey(t *testing.T) {
 	var k keyedLock
 	var inside, worst int
+	var arrived atomic.Int32
 	done := make(chan struct{})
 	for range 8 {
 		go func() {
+			arrived.Add(1)
 			unlock := k.lock("sha256:a")
 			inside++
 			worst = max(worst, inside)
-			time.Sleep(time.Millisecond)
+			// Hold the lock until all eight have arrived: a lock that let a second one in
+			// would show two holders at once. Arriving does not need the lock, so this cannot block.
+			for arrived.Load() < 8 {
+				runtime.Gosched()
+			}
 			inside--
 			unlock()
 			done <- struct{}{}

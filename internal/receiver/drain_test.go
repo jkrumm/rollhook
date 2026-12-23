@@ -2,6 +2,7 @@ package receiver
 
 import (
 	"strings"
+	"sync"
 	"testing"
 	"time"
 )
@@ -46,10 +47,14 @@ func TestDrainLetsStartedUploadFinishAndRefusesNewOnes(t *testing.T) {
 // A load that is running when the signal comes finishes; Drain waits for it, and a
 // new load is refused meanwhile.
 func TestDrainWaitsForRunningLoad(t *testing.T) {
-	started := make(chan struct{})
+	started, release := make(chan struct{}), make(chan struct{})
+	finishLoad := sync.OnceFunc(func() { close(release) })
 	env := newEnv(t)
-	env.daemon.delay = 300 * time.Millisecond
-	env.daemon.onLoad = func() { close(started) }
+	t.Cleanup(finishLoad) // before the server's Close, which waits for the load
+	env.daemon.onLoad = func() {
+		close(started)
+		<-release
+	}
 	c := env.client(t)
 	img := buildImage(mediaOCIManifest, "base")
 	img.push(c, "app")
@@ -65,6 +70,7 @@ func TestDrainWaitsForRunningLoad(t *testing.T) {
 		t.Fatal("Drain returned true while a load was running")
 	}
 	expect(t, c.putManifest("app", "v2", img.mediaType, img.manifest), 503)
+	finishLoad()
 	if !env.rc.Drain(5 * time.Second) {
 		t.Fatal("Drain did not see the load finish")
 	}

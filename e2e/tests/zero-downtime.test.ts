@@ -1,9 +1,10 @@
-import { beforeAll, describe, expect, it } from 'bun:test'
+import { afterEach, beforeAll, describe, expect, it } from 'bun:test'
 import {
   pushHeaders,
   BASE_URL,
   getContainerCount,
   pollJobUntilDone,
+  waitFor,
   REGISTRY_HOST,
   TRAEFIK_URL,
   HELLO_IMAGE,
@@ -12,6 +13,50 @@ import {
 
 const IMAGE_V1 = `${REGISTRY_HOST}/${HELLO_IMAGE}:v1`
 const IMAGE_V2 = `${REGISTRY_HOST}/${HELLO_IMAGE}:v2`
+
+// Ten answers in a row from `version` (500 ms of polling) among those after `from`: one answer
+// can still be a lucky pick while Traefik keeps the removed container in its pool.
+function settledOn(versions: string[], from: number, version: string) {
+  const last = versions.slice(from).slice(-10)
+  return last.length === 10 && last.every((v) => v === version)
+}
+
+const pollers: { stop(): Promise<void> }[] = []
+// A test that throws before its own stop() must not leave its poller running.
+afterEach(async () => {
+  await Promise.all(pollers.splice(0).map((poller) => poller.stop()))
+})
+
+// Polls /version through Traefik every 50 ms, recording each answer and each failure, until
+// stop(). stop() waits for the probes still in flight, so nothing lands after the assertions.
+function startVersionPoller(errors: string[], versions: string[]) {
+  const inFlight = new Set<Promise<void>>()
+  const probe = async () => {
+    try {
+      const res = await fetch(`${TRAEFIK_URL}/version`)
+      if (!res.ok) {
+        errors.push(`HTTP ${res.status}`)
+        return
+      }
+      versions.push(((await res.json()) as { version: string }).version)
+    } catch (err) {
+      errors.push(err instanceof Error ? err.message : String(err))
+    }
+  }
+  const timer = setInterval(() => {
+    const p = probe()
+    inFlight.add(p)
+    void p.then(() => inFlight.delete(p))
+  }, 50)
+  const poller = {
+    async stop() {
+      clearInterval(timer)
+      await Promise.allSettled(inFlight)
+    },
+  }
+  pollers.push(poller)
+  return poller
+}
 
 beforeAll(async () => {
   // Ensure we're starting from a clean v1 state before the zero-downtime tests run.
@@ -54,21 +99,8 @@ describe('zero-downtime rolling deployment', () => {
     let maxContainerCount = initialContainerCount
     let minContainerCount = initialContainerCount
 
-    // Version poller: sends a request every 50ms and records any HTTP errors.
-    // Any non-2xx response during rollout means downtime.
-    const versionPoller = setInterval(async () => {
-      try {
-        const res = await fetch(`${TRAEFIK_URL}/version`)
-        if (!res.ok) {
-          errors.push(`HTTP ${res.status}`)
-          return
-        }
-        const body = (await res.json()) as { version: string }
-        versions.push(body.version)
-      } catch (err) {
-        errors.push(err instanceof Error ? err.message : String(err))
-      }
-    }, 50)
+    // Version poller: any non-2xx response during rollout means downtime.
+    const versionPoller = startVersionPoller(errors, versions)
 
     // Container count poller: verifies at most 2 instances and never 0 during rollout.
     const containerPoller = setInterval(() => {
@@ -76,20 +108,21 @@ describe('zero-downtime rolling deployment', () => {
       maxContainerCount = Math.max(maxContainerCount, count)
       minContainerCount = Math.min(minContainerCount, count)
     }, 250)
+    pollers.push({ stop: async () => clearInterval(containerPoller) })
 
     const job = await pollJobUntilDone(job_id, 90_000)
     clearInterval(containerPoller)
-
-    // Wait for Traefik to discover the new container and update routing.
-    // Docker rollout completes when the container is healthy at the Docker level,
-    // but Traefik needs an additional healthcheck interval (~1s) to start routing.
-    await new Promise((resolve) => setTimeout(resolve, 3_000))
-
-    clearInterval(versionPoller)
-    // Flush any in-flight responses before asserting
-    await new Promise((resolve) => setTimeout(resolve, 300))
-
     expect(job.status).toBe('success')
+
+    // Docker finishes the rollout once v2 is healthy, but Traefik routes to it only after its
+    // own healthcheck sees it: wait until the poller has seen v2, or an error for the assertions.
+    const deployed = versions.length
+    await waitFor(
+      'Traefik routing to v2',
+      () => errors.length > 0 || settledOn(versions, deployed, 'v2'),
+      20_000,
+    )
+    await versionPoller.stop()
 
     // Zero-downtime: no HTTP errors during the entire rollout
     expect(errors).toHaveLength(0)
@@ -143,18 +176,7 @@ describe('rollback', () => {
 
     const errors: string[] = []
     const versions: string[] = []
-    const poller = setInterval(async () => {
-      try {
-        const res = await fetch(`${TRAEFIK_URL}/version`)
-        if (!res.ok) {
-          errors.push(`HTTP ${res.status}`)
-          return
-        }
-        versions.push(((await res.json()) as { version: string }).version)
-      } catch (err) {
-        errors.push(err instanceof Error ? err.message : String(err))
-      }
-    }, 50)
+    const poller = startVersionPoller(errors, versions)
 
     const res = await fetch(`${BASE_URL}/rollback?async=true`, {
       method: 'POST',
@@ -166,12 +188,15 @@ describe('rollback', () => {
     expect(image_tag).toBe(IMAGE_V1)
 
     const job = await pollJobUntilDone(job_id, 90_000)
-    // Traefik needs a healthcheck interval to route to the new container.
-    await new Promise((resolve) => setTimeout(resolve, 3_000))
-    clearInterval(poller)
-    await new Promise((resolve) => setTimeout(resolve, 300))
-
     expect(job.status).toBe('success')
+    // Traefik routes back to v1 only after its healthcheck sees the rolled-back container.
+    const rolledBack = versions.length
+    await waitFor(
+      'Traefik routing back to v1',
+      () => errors.length > 0 || settledOn(versions, rolledBack, 'v1'),
+      20_000,
+    )
+    await poller.stop()
     expect(job.trigger).toBe('rollback')
     expect(errors).toHaveLength(0)
     expect(versions).toContain('v2')
