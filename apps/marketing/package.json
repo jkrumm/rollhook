@@ -17,7 +17,7 @@
     "@astrojs/mdx": "8.2.0",
     "@astrojs/react": "7.1.10",
     "@astrojs/sitemap": "3.7.8",
-    "astro": "7.5.1",
+    "astro": "7.5.2",
     "pagefind": "1.6.0",
     "react": "19.3.1",
     "react-dom": "19.3.1"
@@ -27,7 +27,7 @@
     "@resvg/resvg-js": "2.6.2",
     "@shadcn/lint": "0.2.5",
     "@tailwindcss/vite": "4.3.5",
-    "@types/react": "19.3.3",
+    "@types/react": "19.3.4",
     "basalt-config": "2.0.0",
     "basalt-ui": "3.49.0",
     "playwright": "1.66.1",
