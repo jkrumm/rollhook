@@ -8,5 +8,5 @@
     "scripts/release-notes.test.mjs"
   ],
   "ignorePatterns": ["apps/dashboard/src/api/generated/**"],
-  "ignoreDependencies": ["changie"]
+  "ignoreDependencies": ["changie", "playwright", "@alchemy.run/frontend-frameworks"]
 }
