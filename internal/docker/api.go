@@ -83,8 +83,8 @@ func RemoveContainer(ctx context.Context, api API, id string) error {
 }
 
 // PullImage pulls a Docker image from a registry other than RollHook itself,
-// streaming high-signal log lines to logFn. The daemon's own credential store
-// authenticates it.
+// streaming high-signal log lines to logFn. It sends no credentials, so the image
+// must be public: a `docker login` on the host does not reach a pull over the API.
 func PullImage(ctx context.Context, api API, imageTag string, logFn func(string)) error {
 	reader, err := api.PullImage(ctx, imageTag, "")
 	if err != nil {

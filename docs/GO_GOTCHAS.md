@@ -169,12 +169,12 @@ Docker SIGKILLs the server when it runs past the grace period. A kill in the mid
 
 During the drain `POST /deploy` and a new upload or load (`POST .../blobs/uploads/`, `PUT .../manifests/<tag>`) answer 503 with `Retry-After`; a request that continues an upload or reads is let in, and a load already running finishes. When the drain runs out the job context is cancelled: the running rollout rolls back its new containers (`cleanupNewContainers`, its own context, all containers in parallel so one stop, not the replica count, bounds it), and jobs still queued are failed as `interrupted` without starting. `Executor.Shutdown` waits for that cleanup; `Queue.Drain` may be called twice and waits both times.
 
-### A start after a kill rolls the interrupted rollout back
+### A start after a kill cleans up the interrupted rollout
 
-A rollout stores the IDs of the containers that ran before it on the job row (`jobs.rollout`) before it creates one. The next start marks the job `interrupted` and, if one of those containers runs, stops and removes every container of the service that is not among them (`internal/jobs/reconcile.go`). It writes `[reconcile]` lines to the job log. The IDs stay on the row until the job has an outcome or that cleanup is done, so a second crash, or a daemon that refuses a removal, does not lose them: the next start tries again. A rollout that cannot store them, or the start of its drain, fails.
+A rollout stores the IDs of the containers that ran before it on the job row (`jobs.rollout`) before it creates one. The next start marks the job `interrupted` and, before the drain began, if one of those containers runs, stops and removes every container of the service that is not among them (`internal/jobs/reconcile.go`). It writes `[reconcile]` lines to the job log. The IDs stay on the row until the job has an outcome or that cleanup is done, so a second crash, or a daemon that refuses a removal, does not lose them: the next start tries again. A rollout that cannot store them, or the start of its drain, fails.
 
 - Without a running old container it removes nothing: the new ones may be all that serves. It waits up to 30 s for an old one to come up, since after a host reboot the daemon may start RollHook first.
-- A job killed during its drain keeps its new containers. They were healthy, and the daemon finishes a stop it was sent: an old container that still counts as running may be gone a few seconds later.
+- A job killed during its drain goes forward: once a container outside the stored set runs healthy (or has no healthcheck), the stored ones that still exist are stopped and removed, since a host reboot starts both sets again. With none healthy within 30 s nothing is removed.
 - The cleanup is the first entry of the job queue. A deploy that ran beside it would lose its own new containers, which are not in the stored set.
 
 ## Dockerfile
