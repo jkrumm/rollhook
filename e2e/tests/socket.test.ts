@@ -9,10 +9,9 @@
  * as uid 999 with the socket's group.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { afterEach, beforeAll, describe, expect, inject, it } from 'vitest'
-import { ROLLHOOK_SECRET, STACK_ID } from '../setup/fixtures.ts'
+import { afterEach, beforeAll, describe, expect, it } from 'bun:test'
+import { ROLLHOOK_SECRET, STACK_ID, stack } from '../setup/fixtures.ts'
 
-const stack = inject('stack')
 // A small image with coreutils: the server image has neither a shell nor cat, so /proc of the server is read from a
 // container in its PID namespace, and the group of the socket from one that mounts it.
 const PROBE_IMAGE = 'alpine:3.24'

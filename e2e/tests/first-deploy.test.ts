@@ -10,7 +10,7 @@
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it } from 'bun:test'
 import {
   pushHeaders,
   BASE_URL,
@@ -117,7 +117,10 @@ interface ServiceEntry {
 }
 
 async function serviceOf(dir: string): Promise<ServiceEntry | undefined> {
-  const res = await fetch(`${BASE_URL}/services`, { headers: pushHeaders() })
+  // A filtered read is fresh; the unfiltered listing may be up to 2 s old, and this file's own compose files were just written.
+  const res = await fetch(`${BASE_URL}/services?project=${encodeURIComponent(dir)}`, {
+    headers: pushHeaders(),
+  })
   expect(res.status).toBe(200)
   return ((await res.json()) as ServiceEntry[]).find((s) => s.project === dir)
 }
