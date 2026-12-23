@@ -369,15 +369,25 @@ func waitAllHealthy(ctx context.Context, api dockerpkg.API, containers []dockerp
 	return firstErr
 }
 
+// DrainOld stops and removes the containers ids as the drain of a rollout does, for a
+// rollout whose process died while draining. logFn must be goroutine-safe.
+func DrainOld(ctx context.Context, api dockerpkg.API, ids []string, logFn func(string)) error {
+	return drainOld(ctx, api, idSet(ids), logFn)
+}
+
+func idSet(ids []string) map[string]struct{} {
+	set := make(map[string]struct{}, len(ids))
+	for _, id := range ids {
+		set[id] = struct{}{}
+	}
+	return set
+}
+
 // RollBackTo removes every container of the service that is not in oldIDs, for a
 // rollout whose process died before it could clean up. An error means that one of them
 // may still be there. logFn must be goroutine-safe.
 func RollBackTo(api dockerpkg.API, project, service string, oldIDs []string, reason string, logFn func(string), report ReportFunc) error {
-	old := make(map[string]struct{}, len(oldIDs))
-	for _, id := range oldIDs {
-		old[id] = struct{}{}
-	}
-	return cleanupNewContainers(api, project, service, old, reason, logFn, report)
+	return cleanupNewContainers(api, project, service, idSet(oldIDs), reason, logFn, report)
 }
 
 // cleanupNewContainers rolls back every container that is not in oldIDs. It uses

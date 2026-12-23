@@ -1,0 +1,3 @@
+kind: Fixed
+body: Pushing a tag again removes the image it named before when no container uses it.
+time: 2026-12-23T02:48:59.950205+01:00

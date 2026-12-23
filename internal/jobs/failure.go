@@ -69,7 +69,7 @@ func hintFor(kind db.FailureKind, jobID string) string {
 	case db.FailureImageMissing:
 		return "Push the image to RollHook with docker push first, then deploy it."
 	case db.FailurePullFailed:
-		return "Check that the image and tag exist in the registry and that the Docker host is logged in to it (docker login)."
+		return "Check that the image and tag exist and are public. RollHook pulls without credentials: push a private image to RollHook instead."
 	case db.FailureComposeUpFailed:
 		return "Read the [rollout] lines of the job log for what docker compose printed, and fix the compose file or the host."
 	case db.FailureUnhealthy:

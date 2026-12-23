@@ -35,7 +35,7 @@ var gitSHA = regexp.MustCompile(`^[0-9a-f]{40}$`)
 
 // httpClient is used for outgoing notification requests. The client timeout is a
 // backstop; each send additionally runs under a sendTimeout context. Override in tests.
-var httpClient = &http.Client{Timeout: 10 * time.Second} //nolint:gochecknoglobals
+var httpClient = &http.Client{Timeout: 10 * time.Second}
 
 // Notify sends webhook and ntfy notifications for a
 // completed job. Sinks run sequentially, each bounded by sendTimeout, so Notify

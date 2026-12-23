@@ -107,6 +107,15 @@ func (f *Fake) AddImage(img docker.Image) {
 	f.images = append(f.images, img)
 }
 
+// Untag takes ref off every image, as the daemon does when a load moves the tag.
+func (f *Fake) Untag(ref string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.images {
+		f.images[i].RepoTags = slices.DeleteFunc(slices.Clone(f.images[i].RepoTags), func(t string) bool { return t == ref })
+	}
+}
+
 // SetHealth sets the healthcheck status an inspect of id reports; a container
 // never set reports "starting".
 func (f *Fake) SetHealth(id, status string) {

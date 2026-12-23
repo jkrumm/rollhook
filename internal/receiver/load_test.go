@@ -3,15 +3,62 @@ package receiver
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
 
 	"github.com/jkrumm/rollhook/internal/docker"
+	"github.com/jkrumm/rollhook/internal/docker/dockertest"
 )
 
 func (e *testEnv) ref(name, tag string) string {
 	return strings.TrimPrefix(e.srv.URL, "http://") + "/" + name + ":" + tag
+}
+
+// A second push of one tag removes the image the tag named before, unless something still needs it.
+func TestPushOfAUsedTagRemovesTheSupersededImage(t *testing.T) {
+	tests := []struct {
+		name  string
+		setup func(f *dockertest.Fake)
+		tags  []string // further tags of the first image
+		want  []string
+	}{
+		{name: "no container uses it", want: []string{"first"}},
+		{name: "a container uses it", setup: func(f *dockertest.Fake) {
+			f.AddContainer(docker.Container{ID: "c1", State: "exited", ImageID: "first"})
+		}},
+		{name: "another tag names it", tags: []string{"team/app:v1"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			env := newEnv(t)
+			c := env.client(t)
+			ref := env.ref("team/app", "latest")
+			// The daemon moves the tag to the image it loads.
+			loads := 0
+			env.daemon.onLoad = func() {
+				loads++
+				if loads == 1 {
+					env.daemon.AddImage(docker.Image{ID: "first", RepoTags: append([]string{ref}, tt.tags...)})
+					return
+				}
+				env.daemon.Untag(ref)
+				env.daemon.AddImage(docker.Image{ID: "second", RepoTags: []string{ref}})
+			}
+			if tt.setup != nil {
+				tt.setup(env.daemon.Fake)
+			}
+			for _, layer := range []string{"one", "two"} {
+				img := buildImage(mediaOCIManifest, layer)
+				img.push(c, "team/app")
+				expect(t, c.putManifest("team/app", "latest", img.mediaType, img.manifest), 201)
+			}
+			if got := env.daemon.RemovedImages(); !slices.Equal(got, tt.want) {
+				t.Errorf("removed images = %v, want %v", got, tt.want)
+			}
+		})
+	}
 }
 
 func TestPushLoadsOCIImage(t *testing.T) {

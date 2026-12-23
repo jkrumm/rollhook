@@ -1,0 +1,3 @@
+kind: Fixed
+body: The hint of a failed pull no longer suggests a docker login, which RollHook does not use.
+time: 2026-12-23T02:49:00.031404+01:00

@@ -22,12 +22,15 @@ import (
 	"time"
 
 	"github.com/jkrumm/rollhook/internal/config"
+	"github.com/jkrumm/rollhook/internal/docker"
 	"github.com/jkrumm/rollhook/internal/state"
 )
 
-// Loader is the one Docker call the receiver makes: docker.API satisfies it. The
-// returned stream is the daemon's NDJSON answer; the caller closes it.
+// Loader is what the receiver asks of Docker: docker.API satisfies it. LoadImage's
+// returned stream is the daemon's NDJSON answer; the caller closes it. The rest
+// removes the image a reused tag left behind.
 type Loader interface {
+	docker.ImageRemover
 	LoadImage(ctx context.Context, archive io.Reader) (io.ReadCloser, error)
 }
 

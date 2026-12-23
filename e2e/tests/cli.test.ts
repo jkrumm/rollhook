@@ -52,9 +52,10 @@ beforeAll(async () => {
 }, 240_000)
 
 afterAll(() => {
-  rollhookCli(operateToken, ['deploy', IMAGE_V1, '--wait', '--format', 'json'])
+  const reverted = rollhookCli(operateToken, ['deploy', IMAGE_V1, '--wait', '--format', 'json'])
   execFileSync('docker', ['rmi', IMAGE_SHA], { stdio: 'ignore' })
-})
+  expect(reverted.code, reverted.stderr).toBe(0)
+}, 240_000)
 
 describe('rollhook deploy --wait and verify', () => {
   it('deploys the sha with an operate token, follows the log, and verify confirms what runs', () => {
@@ -73,7 +74,7 @@ describe('rollhook deploy --wait and verify', () => {
     const status = rollhookCli(readToken, ['status'])
     expect(status.code).toBe(0)
     const listed = JSON.parse(status.stdout) as { name: string; last_job?: { status: string } }[]
-    expect(listed.find((s) => s.name === SERVICE || s.name === 'hello-world')).toMatchObject({
+    expect(listed.find((s) => s.name === 'hello-world')).toMatchObject({
       version: SHA,
       replicas_healthy: 1,
       last_job: { status: 'success' },

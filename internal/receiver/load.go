@@ -118,11 +118,43 @@ func (rc *Receiver) load(ctx context.Context, repository, tag string, top digest
 		files = append(files, tarFile{name: blobName(d), f: f, size: st.Size()})
 	}
 
+	previous := rc.imageID(ctx, pl.ref)
 	if err := rc.stream(ctx, files); err != nil {
 		return err
 	}
 	slog.Info("image loaded", "ref", pl.ref, "blobs", len(pl.blobs), "ms", time.Since(start).Milliseconds())
+	rc.removeSuperseded(ctx, previous)
 	return nil
+}
+
+// cleanupTimeout bounds the removal of a superseded image: it holds up the push's answer.
+const cleanupTimeout = 30 * time.Second
+
+// imageID is the id of the image ref names, "" for none. Best effort.
+func (rc *Receiver) imageID(ctx context.Context, ref string) string {
+	detail, err := rc.loader.InspectImage(ctx, ref)
+	if err != nil {
+		if !errors.Is(err, docker.ErrNotFound) {
+			slog.Warn("receiver: could not read the image the tag names", "ref", ref, "err", err)
+		}
+		return ""
+	}
+	return detail.ID
+}
+
+// removeSuperseded removes the image a moving tag such as :latest named before this push,
+// once no container uses it and no tag names it: a deploy of it that failed left nothing else
+// that would. It never fails the push.
+func (rc *Receiver) removeSuperseded(ctx context.Context, id string) {
+	if id == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), cleanupTimeout)
+	defer cancel()
+	logFn := func(line string) { slog.Info("receiver: " + line) }
+	if err := docker.RemoveSupersededImages(ctx, rc.loader, []string{id}, nil, logFn); err != nil {
+		slog.Warn("receiver: could not remove the superseded image", "err", err)
+	}
 }
 
 // plan picks what the daemon needs: the pushed manifest or index, and for the host's

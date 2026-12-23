@@ -125,5 +125,5 @@ func HoldsReadToken(authHeader, secret string) bool {
 func writeJSON(w http.ResponseWriter, status int, msg string) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)
-	json.NewEncoder(w).Encode(map[string]string{"error": msg}) //nolint:errcheck
+	json.NewEncoder(w).Encode(map[string]string{"error": msg}) //nolint:errcheck // the status is sent; a client that is gone has nobody to tell
 }
