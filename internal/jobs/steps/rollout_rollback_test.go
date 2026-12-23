@@ -5,6 +5,7 @@ import (
 	"errors"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -158,17 +159,13 @@ func TestRollout_ReplicasWaitInParallel(t *testing.T) {
 	for _, id := range []string{"o1", "o2", "o3"} {
 		add(f, id, "running")
 	}
-	// Each replica becomes healthy after ~300ms; sequential waiting with a
-	// 700ms per-deploy budget would fail, parallel waiting passes.
-	go func() {
-		time.Sleep(300 * time.Millisecond)
-		for _, id := range []string{"n1", "n2", "n3", "n4", "n5", "n6"} {
-			f.SetHealth(id, "healthy")
-		}
-	}()
+	// Each replica turns healthy on its fifth inspect, so the wait is paced by the rollout's
+	// own 50 ms polls: sequential waiting for six replicas takes ~1.2 s, past the 700 ms
+	// per-deploy budget; parallel waiting takes ~200 ms and passes.
+	api := &healthOnInspect{Fake: f, n: 5, seen: map[string]int{}}
 
 	start := time.Now()
-	err := rollout(context.Background(), f, func(context.Context, string, []string, ...string) ([]byte, error) {
+	err := rollout(context.Background(), api, func(context.Context, string, []string, ...string) ([]byte, error) {
 		for _, id := range []string{"n1", "n2", "n3", "n4", "n5", "n6"} {
 			add(f, id, "running")
 		}
@@ -239,4 +236,22 @@ func TestRollout_DrainDelay(t *testing.T) {
 			t.Errorf("new1 must be rolled back, removed = %v", f.Removed())
 		}
 	})
+}
+
+// healthOnInspect is a daemon whose containers turn healthy on their nth inspect.
+type healthOnInspect struct {
+	*dockertest.Fake
+	n    int
+	mu   sync.Mutex
+	seen map[string]int
+}
+
+func (h *healthOnInspect) InspectContainer(ctx context.Context, id string) (docker.ContainerDetail, error) {
+	h.mu.Lock()
+	h.seen[id]++
+	if h.seen[id] == h.n {
+		h.SetHealth(id, "healthy")
+	}
+	h.mu.Unlock()
+	return h.Fake.InspectContainer(ctx, id)
 }
