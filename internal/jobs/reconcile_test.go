@@ -101,6 +101,12 @@ func rolloutOf(old ...string) *db.Rollout {
 	return &db.Rollout{Project: "shop", Service: "web", Containers: old}
 }
 
+func drainingOf(old ...string) *db.Rollout {
+	r := rolloutOf(old...)
+	r.Draining = true
+	return r
+}
+
 func TestReconcile(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -154,12 +160,31 @@ func TestReconcile(t *testing.T) {
 			log:     "Nothing removed: no container ran before",
 		},
 		{
-			// The old container still counts as running while the daemon finishes its stop.
-			name:    "killed during the drain: the healthy new ones stay",
-			rollout: &db.Rollout{Project: "shop", Service: "web", Containers: []string{"old1"}, Draining: true},
-			setup:   func(c *crash) { c.web("running", "old1", "new1") },
+			name:    "killed during the drain, new one healthy: the drain is finished",
+			rollout: drainingOf("old1"),
+			setup:   func(c *crash) { c.web("running", "old1", "new1"); c.cli.SetHealth("new1", "healthy") },
+			left:    []string{"new1"},
+			log:     "Draining old container old1",
+		},
+		{
+			name:    "killed during the drain, new one without healthcheck: the drain is finished",
+			rollout: drainingOf("old1"),
+			setup:   func(c *crash) { c.web("exited", "old1"); c.web("running", "new1"); c.cli.SetHealth("new1", "") },
+			left:    []string{"new1"},
+			log:     "Draining old container old1",
+		},
+		{
+			name:    "killed during the drain, new one not healthy: both stay",
+			rollout: drainingOf("old1"),
+			setup:   func(c *crash) { c.web("running", "old1", "new1"); c.cli.SetHealth("new1", "unhealthy") },
 			left:    []string{"new1", "old1"},
-			log:     "Nothing removed: the new containers were healthy",
+			log:     "Nothing removed: no new container is running and healthy (still to stop: old1)",
+		},
+		{
+			name:    "killed during the drain, old one already gone: nothing to do",
+			rollout: drainingOf("old1"),
+			setup:   func(c *crash) { c.web("running", "new1") },
+			left:    []string{"new1"},
 		},
 		{
 			name:    "killed before the scale-up: nothing to remove",
@@ -254,6 +279,18 @@ func TestReconcile_AnUnfinishedCleanupIsTakenUpAgain(t *testing.T) {
 				t.Errorf("a third start returned %+v, want nothing", again)
 			}
 		})
+	}
+}
+
+// After a host reboot the new container needs a moment to pass its healthcheck again.
+func TestReconcile_WaitsForTheNewContainerBeforeFinishingTheDrain(t *testing.T) {
+	c := newCrash(t, drainingOf("old1"))
+	reconcileWait = 5 * time.Second
+	c.web("running", "old1", "new1")
+	time.AfterFunc(50*time.Millisecond, func() { c.cli.SetHealth("new1", "healthy") })
+	c.restart(t)
+	if got := c.left(); !slices.Equal(got, []string{"new1"}) {
+		t.Errorf("containers left = %v, want only new1", got)
 	}
 }
 

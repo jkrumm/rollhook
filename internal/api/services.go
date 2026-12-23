@@ -97,7 +97,7 @@ const describeConcurrency = 4
 
 // RegisterServices registers GET /services.
 // appsDir is ROLLHOOK_APPS_DIR: its compose files list as not_deployed until a first deploy.
-// dataDir is ROLLHOOK_DATA_DIR: last_job.has_container_log reads its logs directory.
+// dataDir is DATA_DIR: last_job.has_container_log reads its logs directory.
 // exec, when set, clears the cached listing each time a job finishes.
 func RegisterServices(humaAPI huma.API, cli dockerpkg.API, store *db.Store, appsDir, dataDir string, exec *jobspkg.Executor) {
 	cache := &serviceCache{}

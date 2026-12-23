@@ -35,14 +35,14 @@ func TestMain(m *testing.M) {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{ //nolint:errcheck
+		json.NewEncoder(w).Encode(map[string]string{ //nolint:errcheck // a failed write fails the request under test
 			"issuer":   testIssuer,
 			"jwks_uri": testIssuer + "/.well-known/jwks",
 		})
 	})
 	mux.HandleFunc("/.well-known/jwks", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{ //nolint:errcheck
+		json.NewEncoder(w).Encode(map[string]any{ //nolint:errcheck // a failed write fails the request under test
 			"keys": []map[string]any{rsaPublicKeyToJWK(&testKey.PublicKey, "test-key-1")},
 		})
 	})
@@ -184,7 +184,7 @@ func TestVerify_FetchesOnTheFirstTokenAndRetriesAfterAFailure(t *testing.T) {
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]string{ //nolint:errcheck
+		json.NewEncoder(w).Encode(map[string]string{ //nolint:errcheck // a failed write fails the request under test
 			"issuer":   gate.URL,
 			"jwks_uri": testIssuer + "/.well-known/jwks",
 		})

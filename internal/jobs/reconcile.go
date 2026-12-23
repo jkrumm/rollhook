@@ -46,6 +46,7 @@ func (e *Executor) Reconcile(rollouts []db.InterruptedRollout) {
 
 // reconcile removes the containers r's rollout created, as long as one it was to replace
 // still runs. Without one the new containers may be all that serves: nothing is removed.
+// A rollout that was already draining goes forward instead (finishDrain).
 // It returns false when the daemon failed it, so that a later start can finish the work.
 func (e *Executor) reconcile(ctx context.Context, r db.InterruptedRollout) (done bool) {
 	log := func(line string) {
@@ -57,10 +58,7 @@ func (e *Executor) reconcile(ctx context.Context, r db.InterruptedRollout) (done
 	keep := func(why string) { log("[reconcile] Nothing removed: " + why) }
 
 	if r.Draining {
-		// Every new container was healthy, and the daemon finishes the stops it was sent: an
-		// old container that still runs may be on its way out.
-		keep("the new containers were healthy and the old ones were being stopped")
-		return true
+		return e.finishDrain(ctx, r, log, keep)
 	}
 	if len(r.Containers) == 0 {
 		keep("no container ran before the interrupted rollout")
@@ -77,6 +75,87 @@ func (e *Executor) reconcile(ctx context.Context, r db.InterruptedRollout) (done
 	}
 	log(fmt.Sprintf("[reconcile] Rolling %s back to the containers that ran before the interrupted rollout", r.Service))
 	return steps.RollBackTo(e.docker, r.Project, r.Service, r.Containers, "the server was killed during the rollout", log, e.reportTo(r.JobID, log)) == nil
+}
+
+// finishDrain stops and removes the containers r's rollout was replacing, once a container
+// that is not one of them runs healthy: every new one had passed before the drain began, but a
+// host reboot brings both sets back. Without a healthy new one nothing is removed.
+func (e *Executor) finishDrain(ctx context.Context, r db.InterruptedRollout, log, keep func(string)) (done bool) {
+	old, err := e.awaitNew(ctx, r)
+	if err != nil {
+		keep(err.Error())
+		return errors.Is(err, errNoNewContainer)
+	}
+	if len(old) == 0 {
+		return true
+	}
+	log(fmt.Sprintf("[reconcile] Finishing the drain of %s: a new container is healthy", r.Service))
+	return steps.DrainOld(ctx, e.docker, old, log) == nil
+}
+
+// errNoNewContainer: the daemon answered, and no container started by the rollout is healthy.
+var errNoNewContainer = errors.New("no new container is running and healthy")
+
+// awaitNew waits until a container that did not run before the rollout runs and is healthy, or
+// has no healthcheck, and returns the containers that did run before it and still exist. It
+// returns none at once when all of them are gone, and fails when no new one gets there within
+// reconcileWait.
+func (e *Executor) awaitNew(ctx context.Context, r db.InterruptedRollout) (old []string, err error) {
+	ctx, cancel := context.WithTimeout(ctx, reconcileWait)
+	defer cancel()
+	for {
+		old, healthy, lerr := e.drainState(ctx, r)
+		switch {
+		case lerr != nil:
+			// A lookup the deadline cut off says less than the answer before it.
+			if err == nil || ctx.Err() == nil {
+				err = lerr
+			}
+		case len(old) == 0:
+			return nil, nil
+		case healthy:
+			return old, nil
+		default:
+			err = fmt.Errorf("%w (still to stop: %s)", errNoNewContainer, shortIDs(old))
+		}
+		select {
+		case <-ctx.Done():
+			return nil, err
+		case <-time.After(reconcilePoll):
+		}
+	}
+}
+
+// drainState reads which containers that ran before the rollout still exist, and whether
+// one that did not runs healthy.
+func (e *Executor) drainState(ctx context.Context, r db.InterruptedRollout) (old []string, healthy bool, err error) {
+	all, err := dockerpkg.ListServiceContainers(ctx, e.docker, r.Project, r.Service)
+	if err != nil {
+		return nil, false, err
+	}
+	var fresh []string
+	for _, c := range all {
+		switch {
+		case slices.Contains(r.Containers, c.ID):
+			old = append(old, c.ID)
+		case c.State == "running":
+			fresh = append(fresh, c.ID)
+		}
+	}
+	if len(old) == 0 {
+		return nil, false, nil
+	}
+	for _, id := range fresh {
+		detail, ierr := dockerpkg.InspectContainer(ctx, e.docker, id)
+		if ierr != nil {
+			err = ierr
+			continue
+		}
+		if detail.Health == "" || detail.Health == "healthy" {
+			return old, true, nil
+		}
+	}
+	return old, false, err
 }
 
 // errNoOldContainer: the daemon answered, and no container to go back to runs.

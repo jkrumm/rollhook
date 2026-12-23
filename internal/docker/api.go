@@ -190,13 +190,20 @@ func PruneImages(ctx context.Context, api API, imageTag string, keep int, logFn 
 	return nil
 }
 
+// ImageRemover is what RemoveSupersededImages asks of the daemon: API satisfies it.
+type ImageRemover interface {
+	ListContainers(ctx context.Context, opts ListContainersOptions) ([]Container, error)
+	InspectImage(ctx context.Context, ref string) (ImageDetail, error)
+	RemoveImage(ctx context.Context, id string) error
+}
+
 // RemoveSupersededImages removes the images the drained containers ran (oldIDs)
 // that a new deploy replaced: the id differs from every newIDs entry, no container
 // uses it, and no repo tag names it any more. That is the predecessor of a reused
 // tag such as :latest, which the repo-scoped PruneImages cannot see because the
 // pull took its tag. An image that still carries a tag is a rollback target and
 // belongs to PruneImages' keep count. Never forced; best effort.
-func RemoveSupersededImages(ctx context.Context, api API, oldIDs, newIDs []string, logFn func(string)) error {
+func RemoveSupersededImages(ctx context.Context, api ImageRemover, oldIDs, newIDs []string, logFn func(string)) error {
 	inUse, err := inUseImageIDs(ctx, api)
 	if err != nil {
 		return fmt.Errorf("listing containers for prune: %w", err)
@@ -228,7 +235,7 @@ func RemoveSupersededImages(ctx context.Context, api API, oldIDs, newIDs []strin
 
 // inUseImageIDs returns the set of image IDs backing any container, running
 // or stopped — these must never be pruned.
-func inUseImageIDs(ctx context.Context, api API) (map[string]struct{}, error) {
+func inUseImageIDs(ctx context.Context, api ImageRemover) (map[string]struct{}, error) {
 	containers, err := api.ListContainers(ctx, ListContainersOptions{All: true})
 	if err != nil {
 		return nil, err
@@ -242,7 +249,7 @@ func inUseImageIDs(ctx context.Context, api API) (map[string]struct{}, error) {
 
 // removeImage removes a single image, logging the outcome. Force is
 // intentionally false — an in-use conflict should be skipped, not forced.
-func removeImage(ctx context.Context, api API, img Image, logFn func(string)) {
+func removeImage(ctx context.Context, api ImageRemover, img Image, logFn func(string)) {
 	label := imageLabel(img)
 	err := api.RemoveImage(ctx, img.ID)
 	if err == nil {

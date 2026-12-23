@@ -19,6 +19,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jkrumm/rollhook/internal/docker/dockertest"
 	"github.com/jkrumm/rollhook/internal/token"
 )
 
@@ -50,6 +51,8 @@ func (c *fakeClock) Advance(d time.Duration) {
 // fakeDaemon stands in for Docker: it records the entries of every archive it
 // is sent and answers with a canned NDJSON body.
 type fakeDaemon struct {
+	*dockertest.Fake // the images and containers of the daemon
+
 	mu        sync.Mutex
 	loads     []map[string][]byte
 	order     [][]string
@@ -118,7 +121,7 @@ type envOption func(*Config)
 
 func newEnv(t *testing.T, opts ...envOption) *testEnv {
 	t.Helper()
-	env := &testEnv{daemon: &fakeDaemon{}, clock: newClock(), dir: t.TempDir()}
+	env := &testEnv{daemon: &fakeDaemon{Fake: dockertest.New()}, clock: newClock(), dir: t.TempDir()}
 	cfg := Config{Dir: env.dir, Secret: testSecret, Loader: env.daemon, Now: env.clock.Now, OS: "linux", Arch: "arm64"}
 	// The receiver names every image under the host of its public URL: the test server's own.
 	env.srv = httptest.NewUnstartedServer(nil)

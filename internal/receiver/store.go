@@ -342,6 +342,9 @@ func (s *store) remove(b cachedBlob, notAfter time.Time) bool {
 func (s *store) sweepUploads(now time.Time) (kept int64) {
 	entries, err := os.ReadDir(filepath.Join(s.dir, "uploads"))
 	if err != nil {
+		if !errors.Is(err, fs.ErrNotExist) {
+			slog.Warn("receiver cache: list uploads failed", "err", err)
+		}
 		return 0
 	}
 	for _, e := range entries {
@@ -350,8 +353,11 @@ func (s *store) sweepUploads(now time.Time) (kept int64) {
 			continue
 		}
 		if now.Sub(info.ModTime()) > uploadMaxAge {
-			os.Remove(filepath.Join(s.dir, "uploads", e.Name()))
-			continue
+			err := os.Remove(filepath.Join(s.dir, "uploads", e.Name()))
+			if err == nil || errors.Is(err, fs.ErrNotExist) {
+				continue
+			}
+			slog.Warn("receiver cache: remove expired upload failed", "err", err)
 		}
 		kept += info.Size()
 	}

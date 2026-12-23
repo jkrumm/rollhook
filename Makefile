@@ -94,7 +94,7 @@ go-docs:
 	bun test scripts/docs.test.ts
 
 go-openapi:
-	go run ./cmd/gendocs 2>/dev/null > $(OPENAPI_FRESH)
+	@go run ./cmd/gendocs 2>$(OPENAPI_FRESH).log > $(OPENAPI_FRESH) || { cat $(OPENAPI_FRESH).log >&2; exit 1; }
 	diff -u apps/dashboard/openapi.json $(OPENAPI_FRESH)
 
 # Blocking: a reachable advisory fails the run (CI's job vuln). An advisory that has no fix and is not reachable is

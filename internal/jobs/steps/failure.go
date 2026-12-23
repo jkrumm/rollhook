@@ -69,20 +69,28 @@ func reportContainers(api dockerpkg.API, containers []dockerpkg.Container, repor
 	defer cancel()
 
 	done := make(chan struct{})
+	reported := false // read after done is closed
 	go func() {
 		defer close(done)
 		reports := make([]ContainerReport, 0, len(containers))
 		for _, c := range containers {
 			reports = append(reports, readContainer(ctx, api, c.ID))
 		}
-		report(reports)
+		// Past the budget the rollback has gone on: a report then would name containers it removed.
+		if ctx.Err() == nil {
+			report(reports)
+			reported = true
+		}
 	}()
 
 	select {
 	case <-done:
+		if reported {
+			return
+		}
 	case <-ctx.Done():
-		logFn(fmt.Sprintf("[rollout] Warning: reading the new containers' logs took longer than %s; rolling back without them", reportBudget))
 	}
+	logFn(fmt.Sprintf("[rollout] Warning: reading the new containers' logs took longer than %s; rolling back without them", reportBudget))
 }
 
 func readContainer(ctx context.Context, api dockerpkg.API, id string) ContainerReport {
