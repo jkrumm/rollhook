@@ -55,9 +55,11 @@ js-steps:
 	bash scripts/check-fragment.test.sh
 	node_modules/.bin/changie batch 999.0.0 --dry-run >/dev/null # every pending fragment parses, or the release fails
 
+# The scripts' tests spawn git, bash, jq, make and changie. On a loaded or background-throttled host one of them takes over
+# bun's 5 s default per test and hook, so a green tree went red; the limit is only there to end a hang.
 test-unit: ## Dashboard tests and the scripts' tests (the gate, the lanes, the release notes)
 	cd apps/dashboard && bun test $(call JUNIT_BUN,dashboard)
-	bun test scripts $(call JUNIT_BUN,scripts)
+	bun test scripts --timeout 60000 $(call JUNIT_BUN,scripts)
 
 # CI's job go: build first, so the steps after it share a warm build cache; test, vet, lint and drift run side by side.
 check-go: ## CI's job go: build, go mod tidy -diff, then test with the coverage floor, vet, golangci-lint, OpenAPI drift and the docs test side by side, then deadcode (the step `go`)
