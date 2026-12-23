@@ -30,7 +30,7 @@ export function serviceVerdict(service: Pick<Service, 'state' | 'last_job'>): Ve
   return state
 }
 
-export function healthyReplicas(service: Pick<Service, 'replicas'>): number {
+function healthyReplicas(service: Pick<Service, 'replicas'>): number {
   return (service.replicas ?? []).filter((r) => r.health === 'healthy' || r.health === 'none')
     .length
 }

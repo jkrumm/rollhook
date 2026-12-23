@@ -181,26 +181,6 @@ export function stackDir(): string {
 
 export type { JobResult }
 
-// Start a detached container with the given image and Docker labels.
-// Returns the container ID. The container runs `sleep 3600` and is started with
-// --rm so it auto-removes when stopped. Callers must remove it in afterAll.
-export function startContainerWithLabels(image: string, labels: Record<string, string>): string {
-  const args = ['run', '-d', '--rm']
-  for (const [k, v] of Object.entries(labels)) args.push('--label', `${k}=${v}`)
-  args.push(image, 'sleep', '3600')
-  return execFileSync('docker', args, { encoding: 'utf-8' }).trim()
-}
-
-// Remove a container by ID. `sleep` as PID 1 ignores SIGTERM, so `docker stop` would wait its
-// full 10 s grace period; `rm -f` kills it at once. Silently ignores errors (already removed).
-export function stopContainer(id: string): void {
-  try {
-    execFileSync('docker', ['rm', '-f', id], { stdio: 'ignore' })
-  } catch {
-    // ignore
-  }
-}
-
 // Poll /jobs/:id every 200 ms until status is success or failed.
 export async function pollJobUntilDone(
   jobId: string,
