@@ -14,10 +14,11 @@ checks: { fast: make check, full: make check-full, ci: true }
 # `make doctor` names what a machine lacks for `make check` (Go, Bun, golangci-lint): read-only, well under 3 s.
 doctor: make doctor
 # The gate's two heavy parts run on a step host when the mini's test line would make them wait (Makefile `check-js` and
-# `check-go`, `$(call slot,<step>)`; `factory slot run` places them), in tools/step-image/Dockerfile: Ubuntu 24.04 with git, jq,
-# make, the pinned bun, Go and golangci-lint. Both need the network (the module download, the bun cache). The bun install
-# stays in `make check-js` outside the slot, the host installs on its own. Docker is not in the image: `make image-smoke`
-# and `make e2e` stay on the dev host, the MacBook and GitHub, never on the production server.
+# `check-go`, `$(call slot,<step>)`; `factory slot run` places them), and the whole gate runs there as the step `check`.
+# Their image is tools/step-image/Dockerfile: Ubuntu 24.04 with git, jq, make, the pinned bun, Go and golangci-lint. Both need
+# the network (the module download, the bun cache). The bun install stays in `make check-js` outside the slot, the host
+# installs on its own. Docker is not in the image: `make image-smoke` and `make e2e` stay on the dev host, the MacBook and
+# GitHub, never on the production server.
 steps:
   # The whole gate (`make check`) run by a lead as `factory slot run --name "rollhook check" -- make check`: the name is this step's,
   # so the step host runs it in the step image (Go, bun, golangci-lint) rather than the factory's general image, which has no Go.
