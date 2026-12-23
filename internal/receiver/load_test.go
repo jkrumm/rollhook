@@ -6,7 +6,6 @@ import (
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/jkrumm/rollhook/internal/docker"
 )
@@ -212,7 +211,13 @@ func TestOtherLoadErrorAnswers500WithDockerMessage(t *testing.T) {
 
 func TestParallelPushesShareALayer(t *testing.T) {
 	env := newEnv(t)
-	env.daemon.delay = 10 * time.Millisecond
+	// Overlap shows only if the pushes happen to collide; the lock held during every load is the proof.
+	env.daemon.onLoad = func() {
+		if env.rc.loadMu.TryLock() {
+			env.rc.loadMu.Unlock()
+			t.Error("a load ran without the load lock")
+		}
+	}
 	c := env.client(t)
 
 	type push struct{ name, tag string }

@@ -55,7 +55,6 @@ type fakeDaemon struct {
 	order     [][]string
 	answer    string
 	err       error
-	delay     time.Duration
 	onLoad    func() // called when a load starts, before the archive is read
 	active    atomic.Int32
 	maxActive atomic.Int32
@@ -91,7 +90,6 @@ func (d *fakeDaemon) LoadImage(_ context.Context, archive io.Reader) (io.ReadClo
 		entries[hdr.Name] = b
 		order = append(order, hdr.Name)
 	}
-	time.Sleep(d.delay)
 	if d.err != nil {
 		return nil, d.err
 	}
