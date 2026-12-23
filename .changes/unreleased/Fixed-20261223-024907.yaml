@@ -1,3 +1,0 @@
-kind: Fixed
-body: A server or host restart during the drain now finishes it, so only the new containers keep running.
-time: 2026-12-23T02:49:07.591438+01:00

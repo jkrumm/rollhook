@@ -2,6 +2,13 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.32.3 - 2026-12-23
+
+### Fixed
+
+* Pushing a tag again removes the image it named before when no container uses it.
+* The hint of a failed pull no longer suggests a docker login, which RollHook does not use.
+* A server or host restart during the drain now finishes it, so only the new containers keep running.
 ## 1.32.2 - 2026-12-23
 
 ### Fixed
