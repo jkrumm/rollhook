@@ -90,7 +90,7 @@ function buildServerImage(image: string): void {
 // A daemon in a VM (Colima, Docker Desktop) mounts a path it does not share as an empty directory instead of
 // failing, so the stack's containers would start without their files.
 // The server image holds no shell and no coreutils, so the probe below runs in a small throw-away image.
-const PROBE_IMAGE = 'alpine:3.24'
+const PROBE_IMAGE = 'alpine:3.25'
 
 function assertCheckoutVisibleToDocker(): void {
   try {

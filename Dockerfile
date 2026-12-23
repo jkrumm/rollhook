@@ -50,7 +50,7 @@ RUN go build -trimpath -ldflags="-w -s -X main.version=${VERSION#v}" -o /rollhoo
 
 # What the final image takes from a distribution: the CA bundle (OIDC TLS verification), the standalone Compose
 # release binary (the Docker CLI only dispatches to it) and the directories the server writes to.
-FROM --platform=$BUILDPLATFORM alpine:3.24 AS rootfs
+FROM --platform=$BUILDPLATFORM alpine:3.25 AS rootfs
 ARG TARGETARCH
 ARG COMPOSE_VERSION=5.8.1
 ARG COMPOSE_AMD64_SHA256=cf2713394ca63900da5d00e0be12045634cea93a504e1ab2f2ae24eed7f2d359

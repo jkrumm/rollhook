@@ -38,11 +38,11 @@ stop() {
   docker stop -t 30 "$NAME" >/dev/null
   docker rm "$NAME" >/dev/null
 }
-owner() { docker run --rm -v "$VOL:/data" alpine:3.24 stat -c '%u:%g' "$@"; }
+owner() { docker run --rm -v "$VOL:/data" alpine:3.25 stat -c '%u:%g' "$@"; }
 
 start
 # The image has no shell or cat: read /proc of the server from a container in its PID namespace.
-status="$(docker run --rm --pid="container:$NAME" alpine:3.24 cat /proc/1/status)"
+status="$(docker run --rm --pid="container:$NAME" alpine:3.25 cat /proc/1/status)"
 echo "$status" | grep -Eq '^Uid:[[:space:]]+999[[:space:]]+999[[:space:]]+999[[:space:]]+999$' || fail "the server does not run as uid 999: $(echo "$status" | grep '^Uid:')"
 echo "$status" | grep -Eq '^Gid:[[:space:]]+999[[:space:]]+999[[:space:]]+999[[:space:]]+999$' || fail "the server does not run as gid 999: $(echo "$status" | grep '^Gid:')"
 echo "$status" | grep -Eq '^Groups:[[:space:]]*$' || fail "the server keeps supplementary groups: $(echo "$status" | grep '^Groups:')"
@@ -51,10 +51,10 @@ stop
 [ "$(owner /data/rollhook.db)" = "999:999" ] || fail "the server did not write /data/rollhook.db as 999:999"
 
 # 3. The data survives a recreate of the container.
-docker run --rm -v "$VOL:/data" alpine:3.24 sh -c 'echo kept > /data/probe'
+docker run --rm -v "$VOL:/data" alpine:3.25 sh -c 'echo kept > /data/probe'
 start
 stop
-[ "$(docker run --rm -v "$VOL:/data" alpine:3.24 cat /data/probe)" = "kept" ] || fail "data did not survive a recreate"
+[ "$(docker run --rm -v "$VOL:/data" alpine:3.25 cat /data/probe)" = "kept" ] || fail "data did not survive a recreate"
 
 # 4. The compressed size (the layers as a registry stores them, estimated by gzip of the saved tar).
 bytes="$(docker save "$IMAGE" | gzip -c | wc -c | tr -d ' ')"
