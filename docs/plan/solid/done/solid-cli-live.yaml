@@ -1,7 +1,10 @@
 title: "Our machines run the new CLI, and the skill describes it"
 repo: dotfiles
 prio: 20
-after: ["solid-release"]
+after: [ "solid-release" ]
+issue: 9297
+outcome: done
+closed: 2026-12-21T23:54:48.892Z
 facts:
   why: |-
     The owner, 2026-12-21: "investigate modern rollhook and 100x its efficiency, stability, footprint, agentic usability, simplicity lets improve EVERYWHERE we possibily can". The launcher pins CLI 1.28.0 and gives every deploy call the operate token; the skill describes the old output.
