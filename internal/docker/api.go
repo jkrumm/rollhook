@@ -198,7 +198,7 @@ type ImageRemover interface {
 }
 
 // RemoveSupersededImages removes the images the drained containers ran (oldIDs)
-// that a new deploy replaced: the id differs from every newIDs entry, no container
+// that a new deploy replaced, or the one a pushed tag named before (no newIDs): the id differs from every newIDs entry, no container
 // uses it, and no repo tag names it any more. That is the predecessor of a reused
 // tag such as :latest, which the repo-scoped PruneImages cannot see because the
 // pull took its tag. An image that still carries a tag is a rollback target and
