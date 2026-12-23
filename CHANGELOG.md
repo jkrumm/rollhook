@@ -2,6 +2,11 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.32.2 - 2026-12-23
+
+### Fixed
+
+* The dashboard's deploy list starts every status at the same position, whatever the duration beside it.
 ## 1.32.1 - 2026-12-22
 
 ### Fixed
