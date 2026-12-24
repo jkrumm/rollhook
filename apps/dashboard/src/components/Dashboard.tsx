@@ -12,7 +12,7 @@ import { HOST } from '../lib/host'
 import { durationText, jobRow } from '../lib/rows'
 import { faultsOf } from '../lib/services'
 import { dockerQuery, jobsQuery, servicesQuery } from '../queries/deploys'
-import { useHeldError } from '../queries/held-error'
+import { isDown } from '../queries/is-down'
 import { Faults } from './Faults'
 import { FirstDeploy } from './FirstDeploy'
 import { LatestDeploy } from './LatestDeploy'
@@ -29,9 +29,9 @@ const initialJob = () => new URLSearchParams(window.location.search).get('job')
 export function Dashboard() {
   const f = useFormat()
   const now = useNow(30_000)
-  const services = shotState(useHeldError(useQuery(servicesQuery())))
-  const jobs = shotState(useHeldError(useQuery(jobsQuery())))
-  const docker = useQuery({ ...dockerQuery(), enabled: services.isError })
+  const services = shotState(useQuery(servicesQuery()))
+  const jobs = shotState(useQuery(jobsQuery()))
+  const docker = useQuery({ ...dockerQuery(), enabled: isDown(services) })
   const [openId, setOpenId] = useState(initialJob)
 
   // The lanes and the arrow keys run from the oldest deploy to the newest; the list below shows them newest first.
@@ -51,7 +51,7 @@ export function Dashboard() {
   }
 
   const ready = services.data !== undefined && jobs.data !== undefined
-  const answered = services.data !== undefined && (ready || jobs.isError)
+  const answered = services.data !== undefined && (ready || isDown(jobs))
   const faults = answered ? faultsOf(services.data, jobs.data ?? []) : []
   const nothing = ready && jobs.data.length === 0 && !services.data.some((s) => s.replicas?.length)
 
@@ -79,7 +79,7 @@ export function Dashboard() {
           <div
             className={cn(
               'min-w-0 @wide:col-span-2 @wide:col-start-1 @wide:row-span-2 @wide:row-start-1',
-              services.isError && !services.data && '@wide:self-start',
+              isDown(services) && !services.data && '@wide:self-start',
             )}
           >
             <Services

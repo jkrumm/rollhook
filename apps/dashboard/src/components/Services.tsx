@@ -11,6 +11,7 @@ import type { Service } from '../api/generated/models/service'
 import { isBusy, jobsOf, jobVerdict, liveSince, nameOf, tagOf } from '../lib/deploys'
 import { age, durationText, laneOf, secondsOf } from '../lib/rows'
 import { byActivity, replicasText, serviceVerdict } from '../lib/services'
+import { isDown } from '../queries/is-down'
 
 const LANE_HEIGHT = 50
 
@@ -135,7 +136,7 @@ export function Services({
   services: QueryStateLike & { data?: readonly Service[] | undefined }
   onOpen: (id: string) => void
 }) {
-  const phase = services.data ? 'other' : services.isError ? 'error' : 'loading'
+  const phase = services.data ? 'other' : isDown(services) ? 'error' : 'loading'
   const longest = Math.max(1, ...jobs.map((job) => secondsOf(job, now)))
   return (
     <Card flush data-shot="services" data-shot-absent="empty">

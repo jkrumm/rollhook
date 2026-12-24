@@ -1,0 +1,3 @@
+kind: Fixed
+body: The dashboard keeps its error on screen through a retry while the server is down, instead of showing skeletons.
+time: 2026-12-24T16:10:03.022743+01:00

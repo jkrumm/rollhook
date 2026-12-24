@@ -6,6 +6,7 @@ import type { Service } from '../api/generated/models/service'
 import { medianDuration } from '../lib/deploys'
 import { durationText } from '../lib/rows'
 import { type Fault, headline } from '../lib/services'
+import { isDown } from '../queries/is-down'
 
 type Loaded<T> = QueryStateLike & { data?: readonly T[] | undefined; refetch: () => unknown }
 
@@ -22,7 +23,7 @@ export function Summary({
   docker: unknown
 }) {
   const f = useFormat()
-  if (services.isError && services.data === undefined)
+  if (isDown(services) && services.data === undefined)
     return docker === 'unreachable' ? (
       <PageSummary
         sentence="RollHook cannot reach Docker"
@@ -31,7 +32,7 @@ export function Summary({
     ) : (
       <PageSummary sentence="Could not tell whether production is fine" />
     )
-  if (services.data === undefined || (jobs.data === undefined && !jobs.isError))
+  if (services.data === undefined || (jobs.data === undefined && !isDown(jobs)))
     return <PageSummary phase="loading" facts={[]} />
 
   const deploys = jobs.data ?? []
