@@ -31,7 +31,7 @@ export default defineConfig({
       },
     }),
     basaltSearch(),
-    sitemap({ filter: (page) => !/^\/docs\/$/.test(new URL(page).pathname) }),
+    sitemap({ filter: (page) => !/^\/docs\/?$/.test(new URL(page).pathname) }),
     mdx(),
     agentSkills(),
     // Last: it hashes the inline scripts of the finished pages.
