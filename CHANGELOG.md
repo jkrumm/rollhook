@@ -2,6 +2,13 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.33.0 - 2026-12-24 — The dashboard stands on its own color
+The dashboard now uses the background color of its own theme instead of the browser's near-black or white.
+
+
+### Fixed
+
+* The dashboard stands on the canvas color of its theme instead of the browser's own near-black or white.
 ## 1.32.3 - 2026-12-23
 
 ### Fixed
