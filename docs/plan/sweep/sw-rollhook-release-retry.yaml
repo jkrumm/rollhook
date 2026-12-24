@@ -1,18 +1,18 @@
-title: "A release whose publish failed ends red instead of green"
+title: "A release whose GitHub publish failed says how to finish it"
 kind: bug
 prio: 20
 after: [sw-rollhook-suite-lane]
 facts:
   why: |-
-    If the GitHub publish fails after semantic-release pushed the tag, the retry finds the tag, reports no new release and exits 0 (.github/workflows/release.yml:80-97). The image ships, the client upload fails and the changelog deploy is skipped. Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
+    If the GitHub publish fails after semantic-release pushed the tag, the retry finds the tag, reports no new release and exits 0 (.github/workflows/release.yml:80-97). The image ships; the run is red only because job cli's upload finds no release, the changelog deploy is skipped and nothing says what to run. Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
   what: |-
-    .github/workflows/release.yml, docs/release.md.
+    .github/workflows/release.yml, new scripts/release-published.sh and scripts/release-published.test.ts, docs/release.md.
   change: |-
-    - After the loop, when a tag points at HEAD and this is no dry run, require gh release view for it; else fail and print the gh release create command to run.
+    - Job cli, before the upload and with GH_TOKEN, runs scripts/release-published.sh <tag>; not job release, whose failure would skip docker. When gh release view fails it prints `gh release create <tag> --verify-tag --title <tag> --notes-file .changes/<tag without v>.md`, then says to use Re-run failed jobs (re-running all jobs checks out the old commit and publishes nothing), and exits 1.
     - Keep the retry for the npx 403.
     - Correct the comment at :37-39: changie does run inside the step that holds the token.
   acceptance: |-
-    - A dry run of the workflow passes; the new branch is exercised with a stubbed gh in scripts/release-notes.test.mjs or a shell test.
+    - A dry run of the workflow passes; scripts/release-published.test.ts runs the script with a stubbed gh on PATH for both outcomes (make test-unit runs it).
     - `make check` passes.
   decided: |-
     - The three release packages stay pinned by version, not by lockfile: the sweep's.
