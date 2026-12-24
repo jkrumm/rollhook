@@ -1,7 +1,7 @@
 title: "Remove wrappers, one-value options and code only tests call from the Go server and client"
 kind: chore
 prio: 0
-after: [sw-rollhook-crash-notice, sw-rollhook-compose-set]
+after: [sw-rollhook-crash-notice, sw-rollhook-compose-set, sw-rollhook-keep-rollback]
 seat: {tier: opus, effort: medium, why: "Seat: opus because a bundle over 15 files where each deletion needs its callers checked."}
 facts:
   why: |-
