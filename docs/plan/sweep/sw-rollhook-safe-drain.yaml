@@ -1,0 +1,27 @@
+title: "A deploy checks its new containers once more before it stops the old ones, and leaves one-off containers alone"
+kind: bug
+prio: 20
+seat: {tier: opus, effort: medium, why: "Seat: opus because it changes the order of the zero-downtime rollout and its crash recovery."}
+facts:
+  why: |-
+    - After waitAllHealthy a new container is not looked at again (internal/jobs/steps/rollout.go:189-217). One that dies during the drain delay does not stop the drain: the old ones go and the job is a success.
+    - A running compose run container counts as a replica (internal/docker/api.go:36): a deploy kills it and leaves N+2 replicas.
+    - When cleanup after a failure itself fails, the stored rollout is erased (rollout.go:139, internal/jobs/executor.go:233), so no restart removes the leftovers.
+    - Stop and remove share one 30 s limit (rollout.go:526), so a long stop grace leaves the container.
+    - awaitOld loses its answer when the deadline cuts the last lookup (internal/jobs/reconcile.go:167).
+    - The prune runs before the failure is classified (executor.go:214), so a late deadline renames it. Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
+  what: |-
+    internal/jobs/steps/rollout.go, discover.go, internal/jobs/executor.go, reconcile.go, internal/docker/api.go, internal/api/services.go, internal/db/jobs.go, their tests, docs/GO_GOTCHAS.md.
+  change: |-
+    - After the delay and before hooks.Draining, inspect each new container once: running and healthy, else fail as exited or unhealthy, never drain_failed, so cleanup runs.
+    - Skip containers with com.docker.compose.oneoff=True in Go, not by a label filter, in ListServiceContainers, discovery and candidates().
+    - Keep the stored rollout when cleanup failed; clear older stored rollouts of the service once a later one drains.
+    - Size the stop limit as drainOld does; give remove its own.
+    - Classify the failure right after execute, then prune.
+  acceptance: |-
+    - Fake-daemon tests, red before: a replica that dies in the delay keeps the old ones; a one-off survives a deploy; a failed cleanup is retried after a restart; a failed job keeps its kind when the prune outlives the deadline.
+    - `make check` passes, and make e2e on the pull request.
+  decided: |-
+    - One extra inspect per replica, no second wait: the sweep's.
+  not: |-
+    Several compose files (sw-rollhook-compose-set).

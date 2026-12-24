@@ -1,0 +1,25 @@
+title: "The container suite loses rollouts the Go tests already prove"
+kind: chore
+prio: 30
+after: [sw-rollhook-suite-lane]
+facts:
+  why: |-
+    queue.test.ts runs two real rollouts to show an order that internal/jobs/queue_test.go and executor_test.go prove. push.test.ts pushes a third version whose test is a subset of the next one (:108). deploy and services repeat HTTP contract cases of internal/api. In turn, shutdown.test.ts passes also when the server drops the running job. Two tests in internal/docker/api_test.go:190 reach the real daemon and Docker Hub in the default go test. Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
+  what: |-
+    e2e/tests/queue.test.ts, push.test.ts, deploy.test.ts, services.test.ts, first-deploy.test.ts, shutdown.test.ts, e2e/run.ts, e2e/setup/global.ts, internal/docker/api_test.go.
+  change: |-
+    - Delete queue.test.ts and its FILE_SECONDS entry.
+    - push: drop the v3 test (:108) and the third push test, after moving its pull_policy assertion (:125) into the test that stays.
+    - deploy, services: drop the contract cases internal/api holds; keep one 409 against a real daemon.
+    - shutdown: assert job.failure.kind is 'unhealthy' after :59.
+    - global.ts:126: the pending push gets a rejection handler, so a failed push still tears the stacks down.
+    - api_test.go: delete the list test; test Engine.PullImage against a stub daemon.
+    - Reweigh FILE_SECONDS from one CI log.
+  acceptance: |-
+    - make e2e passes; suite seconds in CI before and after are in the pull request.
+    - Removing exec.Shutdown from Server.shutdown turns shutdown.test.ts red (try it, do not commit it).
+    - go test ./internal/docker needs no daemon. `make check` passes; the coverage floors hold.
+  decided: |-
+    - crash, zero-downtime, rollout-failure and socket tests stay whole: the sweep's.
+  not: |-
+    Go unit tests (sw-rollhook-go-tests).

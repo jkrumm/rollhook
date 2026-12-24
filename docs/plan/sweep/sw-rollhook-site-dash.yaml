@@ -1,0 +1,19 @@
+title: "Small false things on the site and the dashboard: raw links, a lane height nobody had, unused styles"
+kind: bug
+prio: 0
+facts:
+  why: |-
+    Four old changelog entries show raw markdown links (apps/marketing/src/lib/changelog.ts:23). The dashboard prints "Tallest 1 s" with no deploys (apps/dashboard/src/components/Services.tsx:118). scripts/docs.test.ts:96 does not read the home page, so its docs links can break unseen. Head.astro has an unused h3 level and slot with its CSS; useJobLog's done flag has no reader (apps/dashboard/src/lib/job-log.ts:22). Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
+  what: |-
+    apps/marketing/src/lib/changelog.ts, apps/marketing/src/home/Head.astro, apps/dashboard/src/components/Services.tsx, apps/dashboard/src/lib/job-log.ts, scripts/docs.test.ts, scripts/changelog.test.ts.
+  change: |-
+    - Widen the pattern to any "closes [..#..](..)" text; do not edit CHANGELOG.md.
+    - Show the Tallest end only when there are jobs; the bar scale keeps its floor of 1.
+    - The link test reads the home page's sources too.
+    - Delete the unused level, slot, CSS and flag.
+  acceptance: |-
+    - changelog.test.ts holds the four old forms, red before. `make check` passes.
+  decided: |-
+    - No other visible change: the sweep's.
+  not: |-
+    The paused demo's buttons and the headline after a failed refresh (owner).

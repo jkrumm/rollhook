@@ -1,0 +1,22 @@
+title: "Delete Go tests that cannot fail or repeat a neighbour"
+kind: chore
+prio: 0
+after: [sw-rollhook-go-dead]
+facts:
+  why: |-
+    validate_test.go repeats composecheck's fixtures through a wrapper (internal/jobs/steps/validate_test.go:1-221); auth adapter tests replay the decision table (internal/middleware/auth_test.go:180); oidc tests check a prefix, context.WithValue and strings.Split (internal/oidc/verifier_test.go:253-283); TestShip_Tag, TestOpen_PingSucceeds, two notifier tests and the maxActive counter prove nothing of their own. The fake daemon also ignores a cancelled context (internal/docker/dockertest/fake.go:192), so deadline bugs stay green. Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
+  what: |-
+    The test files named above, internal/db/jobs_test.go, internal/api/api_test.go, access_token_test.go, rollback_test.go, internal/docker/dockertest/fake.go, IMPROVEMENTS.md, scripts/step-image.test.ts, scripts/install.test.ts.
+  change: |-
+    - Delete them; first move the reopen assertion of jobs_test.go:448 and the exact assertions of ship_test.go:292.
+    - TestRollback_JobLogSaysRollback must read the log or go.
+    - The fake honours a cancelled context in List, Inspect, Stop and Remove.
+    - Add: install.sh keeps the old binary when the download fails (apps/marketing/public/install.sh:85); the refusal of a release without a fragment (scripts/release-notes.mjs:79).
+    - Cut IMPROVEMENTS.md to gaps that are open.
+  acceptance: |-
+    - At least 400 test lines fewer; coverage floors hold (80 % and 60 % per package).
+    - scripts/lanes.test.ts and scripts/release-notes.test.mjs keep every case. `make check` passes.
+  decided: |-
+    - Tests are not moved between files for tidiness: the sweep's.
+  not: |-
+    e2e (sw-rollhook-suite-trim).

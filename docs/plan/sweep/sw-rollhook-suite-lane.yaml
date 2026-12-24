@@ -1,0 +1,24 @@
+title: "The container suite runs only for changes it can judge, and Go-only pull requests get their missing checks"
+kind: chore
+prio: 30
+facts:
+  why: |-
+    The e2e job is the longest of a pull request (p50 335 s, p95 540 s over 30 runs since 2026-12-23). 25 of the last 97 changes that started it touched only apps/dashboard or *_test.go, which no e2e test asks for. The Go cache a pull request restores is written on master by release.yml's cross-compile job (release.yml:193), so it holds no test build, and an exact key hit never saves. Go-only pull requests skip check-fragment (ci.yml:94) and two script tests that read Go files. Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
+  what: |-
+    .github/lanes, .github/lanes.sh, .github/workflows/ci.yml, .github/workflows/release.yml (cache key only), Makefile, scripts/lanes.test.ts, scripts/doctor.sh and its test, docs/ci.md.
+  change: |-
+    - A lanes output "suite": the e2e inputs without apps/dashboard and *_test.go. The pre-pull and make e2e steps run unless it is 'false', so an empty output still runs them. The image build and image-smoke stay for dashboard changes.
+    - release.yml's cli job and vuln stop writing the shared Go cache; a master push without an entry writes the go job's.
+    - go lane inputs gain scripts/coverage.sh and e2e/fixtures/validate; e2e gains scripts/image-smoke.sh.
+    - The go job runs make check-fragment (fetch-depth 0) and the go-docs line runs home.test.ts and step-image.test.ts.
+    - go-openapi writes into the checkout, not to one fixed /tmp path (Makefile:27, 99). doctor names jq.
+  acceptance: |-
+    - lanes.test.ts covers: dashboard only, a _test.go only, an empty output, coverage.sh only.
+    - A dashboard-only pull request finishes without the container suite; note its wall time against 335 s.
+    - make check-go in the go job on a second pull request: note seconds before and after.
+    - `make check` passes.
+  decided: |-
+    - The proven gate and gate.sh stay: the sweep's.
+    - lanes.test.ts keeps every case; it caught real faults this month.
+  not: |-
+    Sharding the suite: measure first. Deleting suite tests (sw-rollhook-suite-trim).

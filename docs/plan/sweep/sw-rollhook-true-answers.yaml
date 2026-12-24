@@ -1,0 +1,27 @@
+title: "API and client errors say what happened: timeouts name the job, waits outlast one bad answer"
+kind: bug
+prio: 20
+after: [sw-rollhook-services-fast]
+facts:
+  why: |-
+    - verify --wait ends on the first network error, 429 or 5xx (internal/cli/verify.go:90).
+    - The key fetch from the token issuer has no timeout (internal/oidc/verifier.go:102), so one hanging answer blocks new tokens until a restart.
+    - A synchronous deploy that times out names no job (internal/api/deploy.go:262); the log stream answers 404 for a database error (jobs.go:252); a rollback during shutdown sends no Retry-After (rollback.go:101).
+    - A panic in a handler is logged at INFO with an unset span (internal/server/server.go:140).
+    - ship's rerun line puts --dry-run behind "--", where docker gets it (internal/cli/ship.go:221). Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
+  what: |-
+    internal/api/deploy.go, rollback.go, jobs.go, auth.go, internal/oidc/verifier.go, internal/cli/verify.go, ship.go, internal/receiver/load.go, internal/server/server.go, their tests, apps/marketing/src/docs/api.mdx.
+  change: |-
+    - In wait mode network errors, 429 and 5xx mean look again until the timeout, whose message carries the last error. 401, 403 and 404 still end it.
+    - NewProvider gets a client with the discovery timeout.
+    - The timeout names the job id and GET /jobs/{id}. A failed lookup is a logged 500. Deploy and rollback share one submit-error helper.
+    - /auth/token answers a refused caller with one general text and logs the detail.
+    - load.go returns filesystem errors as logged 500s; malformed pushes stay 400.
+    - A panic sets the span to error and logs at ERROR. ship quotes words and puts --dry-run before "--".
+  acceptance: |-
+    - One test per bullet, red before. Status codes and schemas in openapi.json unchanged.
+    - `make check` passes.
+  decided: |-
+    - Exit codes stay: the sweep's.
+  not: |-
+    Which claims grant a deploy (owner).

@@ -1,0 +1,21 @@
+title: "A deploy cut off by a crash sends its failure notice"
+kind: bug
+prio: 10
+after: [sw-rollhook-true-answers]
+facts:
+  why: |-
+    After a crash or an out-of-memory kill, MarkInterruptedJobsFailed changes the rows in SQL only (internal/db/jobs.go:361, internal/server/run.go:60): no ntfy, no webhook, no "Deploy:" log record and no metric. Readiness pings are a fifth of the 23,854 Docker spans in 7 days, each a trace of its own (internal/docker/client.go:28), while the drain's Docker calls hang outside the deploy's trace (rollout.go:270). Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
+  what: |-
+    internal/db/jobs.go, internal/server/run.go, internal/server/server.go, internal/jobs/executor.go, internal/jobs/steps/rollout.go, internal/docker/client.go and tests.
+  change: |-
+    - The update returns the ids it failed (UPDATE ... RETURNING); once the executor exists, each goes through the same finish and notify path as a failed job.
+    - The Docker client's tracing skips pings without a parent and names spans by route.
+    - Drain and cleanup calls keep the deploy's trace on a context without its cancellation.
+  acceptance: |-
+    - A test restarts with one running job: one notification with kind interrupted, and none on the next start.
+    - After the next release: Docker client spans per day down by at least 15 %, deploy traces hold their drain calls.
+    - `make check` passes.
+  decided: |-
+    - One notice per job, not one for all: the sweep's.
+  not: |-
+    New metrics.

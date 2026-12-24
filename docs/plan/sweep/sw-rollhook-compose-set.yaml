@@ -1,0 +1,22 @@
+title: "A deploy uses the project name and all compose files the stack was started with"
+kind: bug
+prio: 20
+after: [sw-rollhook-safe-drain]
+seat: {tier: opus, effort: medium, why: "Seat: opus because RollHook's own override is listed in the same label, so the obvious fix breaks every second deploy."}
+facts:
+  why: |-
+    The rollout passes only the first config file and the default .env (internal/jobs/steps/discover.go:316, rollout.go:160): a stack started with an override file or --env-file gets replicas without those settings, and they replace the old ones. A stack started with -p gets its new replicas under another project; the rollout finds none and leaves them running (rollout.go:61). The parse cache also keeps a failed load until the compose file itself changes (composefiles.go:106-153). Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
+  what: |-
+    internal/jobs/steps/rollout.go, discover.go, composefiles.go, validate.go, internal/api/services.go, their tests, the docs page on compose files.
+  change: |-
+    - Pass -p with the discovered project.
+    - Pass the labelled config files in order and the labelled env file, after dropping RollHook's own rollhook-override-* entries: compose writes them into the same label, and that temp file is gone after the rollout.
+    - Validate the same merged set. One file behaves as today.
+    - Do not cache a load that returned a problem; keep the warning to once per stamp.
+  acceptance: |-
+    - Tests, red before: two files in the label plus an old override entry; a project name unlike the directory; an env_file created after the first listing.
+    - Two deploys in a row of a two-file stack in the container suite. `make check` passes.
+  decided: |-
+    - A file named in the label that no longer exists fails the deploy with its path: the sweep's.
+  not: |-
+    New settings or labels.

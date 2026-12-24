@@ -1,0 +1,20 @@
+title: "A release whose publish failed ends red instead of green"
+kind: bug
+prio: 20
+after: [sw-rollhook-suite-lane]
+facts:
+  why: |-
+    If the GitHub publish fails after semantic-release pushed the tag, the retry finds the tag, reports no new release and exits 0 (.github/workflows/release.yml:80-97). The image ships, the client upload fails and the changelog deploy is skipped. Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
+  what: |-
+    .github/workflows/release.yml, docs/release.md.
+  change: |-
+    - After the loop, when a tag points at HEAD and this is no dry run, require gh release view for it; else fail and print the gh release create command to run.
+    - Keep the retry for the npx 403.
+    - Correct the comment at :37-39: changie does run inside the step that holds the token.
+  acceptance: |-
+    - A dry run of the workflow passes; the new branch is exercised with a stubbed gh in scripts/release-notes.test.mjs or a shell test.
+    - `make check` passes.
+  decided: |-
+    - The three release packages stay pinned by version, not by lockfile: the sweep's.
+  not: |-
+    The release notes format.

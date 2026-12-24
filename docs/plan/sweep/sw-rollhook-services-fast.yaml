@@ -1,0 +1,21 @@
+title: "GET /services lists the images of the services it shows, not of the whole host"
+kind: chore
+prio: 10
+after: [sw-rollhook-safe-drain]
+facts:
+  why: |-
+    Each GET /services makes one unfiltered image list of the host (internal/api/services.go:349-357), also with ?service=. In 217 filtered traces that call was 92 % of the time (p50 671 ms of 744 ms); the same call filtered by repository takes 123 ms at the median. 457 requests in 7 days took 572 s. Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
+  what: |-
+    internal/api/services.go, internal/api/rollback.go, internal/api/services_filter_test.go.
+  change: |-
+    - hostImages keeps one lookup per repository (a map of sync.Once under a mutex: four goroutines share it) and calls ListImages(ctx, repo).
+    - No call for an empty repository, which would list everything again.
+    - rollback_to keeps its content.
+  acceptance: |-
+    - services_filter_test.go: ListImages calls equal the repositories shown (three for three services, one with a filter), never "".
+    - After the next release: GET /services p95 over a day under 800 ms from `agw hdx query`.
+    - `make check` passes.
+  decided: |-
+    - No cache across requests: the sweep's.
+  not: |-
+    The job log stream: its 20 s p95 is a deploy being followed.
