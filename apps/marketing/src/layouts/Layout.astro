@@ -31,6 +31,16 @@ for (const e of document.querySelectorAll('[data-astro-source-file]')) {
   <head>
     <SiteHead {...head} {...(path === '/' && { site: PRODUCT })} siteName="RollHook" locale="en_US" icons={ICONS}>
       {noindex && <meta name="robots" content="noindex" />}
+      {/* Cookieless visit counts from the self-hosted Umami; `data-domains` keeps previews out. */}
+      {import.meta.env.PROD && (
+        <script
+          is:inline
+          defer
+          src="https://umami.jkrumm.com/p.js"
+          data-website-id="eac8fd19-766f-4d21-b227-3bb777babfea"
+          data-domains="rollhook.com"
+        />
+      )}
     </SiteHead>
     <BasaltFonts />
   </head>
@@ -60,6 +70,7 @@ for (const e of document.querySelectorAll('[data-astro-source-file]')) {
       </Fragment>
       <span>© 2026 <a href={AUTHOR.href} class="hover:text-foreground underline underline-offset-4">{AUTHOR.name}</a></span>
       <span>Built with <a href="https://basalt-ui.com" class="hover:text-foreground underline underline-offset-4">Basalt UI</a></span>
+      <span><a href="https://jkrumm.com/imprint" class="hover:text-foreground underline underline-offset-4">Imprint and privacy</a></span>
     </SiteFooter>
     {import.meta.env.DEV && <script is:inline set:html={sourceMirror} />}
     {import.meta.env.DEV && <script is:inline src="/marks/toolbar.js" data-repo="rollhook" />}
