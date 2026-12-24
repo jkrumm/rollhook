@@ -1,0 +1,3 @@
+kind: Fixed
+body: The dashboard's background and text now use its own theme colors instead of the browser's plain white or black.
+time: 2026-12-24T15:49:23.478678+01:00
