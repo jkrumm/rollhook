@@ -87,8 +87,27 @@ export function generateNotes(_pluginConfig, context) {
   return withTitle(notes.trim(), title)
 }
 
+const isAbove = (a, b) => a.localeCompare(b, 'en', { numeric: true }) > 0
+
+/** A versioned file above the last release that is not the next version: committed and never tagged. */
+function lostVersion(cwd, last, next) {
+  if (!last) return undefined
+  return readdirSync(join(cwd, CHANGES))
+    .map((name) => /^(\d+\.\d+\.\d+)\.md$/.exec(name)?.[1])
+    .find((version) => version && version !== next && isAbove(version, last))
+}
+
+/** Why fragments cannot be released on top of a version file that never got its tag, and the way out. */
+function untagged(version) {
+  return new Error(
+    `${CHANGES}/${version}.md exists and ${UNRELEASED} has new fragments: in one commit, remove that file and restore what the release commit deleted from ${UNRELEASED}, fragments and lead.md`,
+  )
+}
+
 export function prepare(_pluginConfig, context) {
-  const { cwd, nextRelease } = context
+  const { cwd, lastRelease, nextRelease } = context
+  const lost = lostVersion(cwd, lastRelease?.version, nextRelease.version)
+  if (lost) throw untagged(lost)
   const batched = join(cwd, CHANGES, `${nextRelease.version}.md`)
   // A release commit reached master without its tag: the notes are published as they are, so fragments added
   // since would be left out of them.
@@ -99,9 +118,7 @@ export function prepare(_pluginConfig, context) {
     // the versioned file is what CHANGELOG.md is merged from and what the second generateNotes reads
     writeFileSync(batched, withTitle(readFileSync(batched, 'utf8'), title))
   } else if (fragmentCount(cwd) > 0) {
-    throw new Error(
-      `${CHANGES}/${nextRelease.version}.md exists and ${UNRELEASED} has new fragments: in one commit, remove that file and restore what the release commit deleted from ${UNRELEASED}, fragments and lead.md`,
-    )
+    throw untagged(nextRelease.version)
   }
   changie(cwd, ['merge'])
 }

@@ -88,11 +88,18 @@ jobs:
             if eval "$SR_CMD"; then
               exit 0
             fi
-            # A release commit without its tag: a second try would skip the batch, and when the commit's push was
-            # what failed it would tag a commit master lacks. A new run starts from master as it is.
-            if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ] && [ -z "$(git tag --points-at HEAD)" ]; then
-              echo "::error::Attempt $attempt left a release commit without a tag. Start Make Release again (a new run, not a re-run)."
-              exit 1
+            # A release commit without its tag on origin: a second try would skip the batch, when the commit's push
+            # was what failed it would tag a commit master lacks, and when the tag's push failed it would find the
+            # local tag, release nothing and end green. A new run starts from master as it is.
+            if [ "$(git rev-parse HEAD)" != "$GITHUB_SHA" ] || [ "$(git tag --points-at HEAD)" != "$tagged_before" ]; then
+              if ! remote_tags="$(git ls-remote --tags origin)"; then
+                echo "::error::Attempt $attempt failed and the tag on origin could not be checked. If origin has none, start Make Release again (a new run, not a re-run)."
+                exit 1
+              fi
+              if ! grep -q "^$(git rev-parse HEAD)[[:space:]]refs/tags/v[0-9]" <<<"$remote_tags"; then
+                echo "::error::Attempt $attempt left a release commit without a tag. Start Make Release again (a new run, not a re-run)."
+                exit 1
+              fi
             fi
             if [ "$attempt" -lt 2 ]; then
               echo "Attempt $attempt failed, retrying in 60s..."

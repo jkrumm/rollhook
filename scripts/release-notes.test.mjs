@@ -81,6 +81,30 @@ describe('a release commit that reached master without its tag', () => {
   })
 })
 
+describe('a version committed and never tagged, below the next one', () => {
+  const lost = (last, committed, next) => {
+    const { cwd, context } = release()
+    prepare({}, { ...context, lastRelease: { version: last }, nextRelease: { version: committed } })
+    const fragment = join(cwd, '.changes', 'unreleased', 'Added-20261202-120000.yaml')
+    const body = 'kind: Added\nbody: A feature\ntime: 2026-12-02T12:00:00.000000+01:00\n'
+    writeFileSync(fragment, body)
+    const run = () =>
+      prepare({}, { ...context, lastRelease: { version: last }, nextRelease: { version: next } })
+    return { cwd, fragment, body, run }
+  }
+
+  it('refuses, names the file and leaves the fragment', () => {
+    const { cwd, fragment, body, run } = lost('1.33.0', '1.33.1', '1.34.0')
+    expect(run).toThrow('.changes/1.33.1.md exists')
+    expect(readFileSync(fragment, 'utf8')).toBe(body)
+    expect(existsSync(join(cwd, '.changes', '1.34.0.md'))).toBe(false)
+  })
+
+  it('compares the versions as numbers', () => {
+    expect(lost('1.9.0', '1.10.0', '1.11.0').run).toThrow('.changes/1.10.0.md exists')
+  })
+})
+
 describe('release title', () => {
   it('puts the lead title on the version heading, out of the body, and names the release by it', () => {
     const { context } = release('# A title\n\nThe lead text.')
