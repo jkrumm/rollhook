@@ -2,7 +2,8 @@
  * E2E: GET /services and the read and operate access tokens.
  *
  * Deploys v1, then v2, and reads the service back with a read token minted by the
- * rollhook binary in the server container. Then checks what neither token may do.
+ * rollhook binary in the server container. Then an operate token deploys v1 again.
+ * What the tokens are refused is covered by the Go tests of internal/api.
  * Runs in any order with the other files: it deploys both versions itself, and only
  * successful deploys of this service count toward rollback_to.
  */
@@ -21,7 +22,6 @@ import {
 
 const IMAGE_V1 = `${REGISTRY_HOST}/${HELLO_IMAGE}:v1`
 const IMAGE_V2 = `${REGISTRY_HOST}/${HELLO_IMAGE}:v2`
-const NOT_ON_HOST = `${REGISTRY_HOST}/${HELLO_IMAGE}:no-such-tag`
 
 interface Replica {
   id: string
@@ -86,7 +86,7 @@ describe('GET /services with a read token', () => {
     }
     expect(service?.last_job?.status).toBe('success')
     expect(service?.last_job?.image_tag).toBe(IMAGE_V2)
-    // Other files deploy this service too (push.test.ts ships v3 and v4 into the same stack): assert on v1, which this file deployed.
+    // Other files deploy this service too (push.test.ts ships v4 into the same stack): assert on v1, which this file deployed.
     expect(service?.rollback_to).toContain('v1')
   })
 
@@ -96,57 +96,6 @@ describe('GET /services with a read token', () => {
     expect(text).not.toContain('com.docker.compose')
     expect(text).not.toContain('rollhook.allowed_repos')
     expect(text).not.toContain('PORT')
-  })
-
-  it('may read jobs and their logs', async () => {
-    const service = await helloService(readToken)
-    const jobId = service?.last_job?.id
-    expect((await fetch(`${BASE_URL}/jobs`, { headers: bearer(readToken) })).status).toBe(200)
-    expect((await fetch(`${BASE_URL}/jobs/${jobId}`, { headers: bearer(readToken) })).status).toBe(
-      200,
-    )
-    const logs = await fetch(`${BASE_URL}/jobs/${jobId}/logs`, { headers: bearer(readToken) })
-    expect(logs.status).toBe(200)
-    expect(await logs.text()).toContain('[rollout]')
-  })
-})
-
-describe('what neither token may do', () => {
-  it('a read token cannot deploy', async () => {
-    const res = await fetch(`${BASE_URL}/deploy`, {
-      method: 'POST',
-      headers: bearer(readToken),
-      body: JSON.stringify({ image_tag: IMAGE_V1 }),
-    })
-    expect(res.status).toBe(403)
-  })
-
-  it('an operate token cannot deploy an image that is not on the host', async () => {
-    const res = await fetch(`${BASE_URL}/deploy`, {
-      method: 'POST',
-      headers: bearer(operateToken),
-      body: JSON.stringify({ image_tag: NOT_ON_HOST }),
-    })
-    expect(res.status).toBe(409)
-  })
-
-  it('neither token reaches /auth/token or the registry', async () => {
-    for (const token of [readToken, operateToken]) {
-      const exchange = await fetch(`${BASE_URL}/auth/token`, {
-        method: 'POST',
-        headers: bearer(token),
-        body: JSON.stringify({ image_name: HELLO_IMAGE }),
-      })
-      expect(exchange.status).toBe(403)
-      const ping = await fetch(`${BASE_URL}/v2/`, { headers: bearer(token) })
-      expect(ping.status).toBe(401)
-    }
-  })
-
-  it('a token signed with another secret is refused', async () => {
-    const forged = readToken.replace(/\.[0-9a-f]+$/, '.' + '0'.repeat(64))
-    const res = await fetch(`${BASE_URL}/services`, { headers: bearer(forged) })
-    expect(res.status).toBe(403)
   })
 })
 

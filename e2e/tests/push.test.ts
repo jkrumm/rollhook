@@ -105,25 +105,15 @@ describe('push receiver — a push with a wrong token', () => {
 })
 
 describe('push receiver — push and deploy round-trip', () => {
-  it('push new tag then deploy succeeds', async () => {
-    const TAG = `${REGISTRY_HOST}/${HELLO_IMAGE}:v3`
-    await pushImage(`${HELLO_IMAGE}:v1`, TAG)
-    expect(await deploy(TAG)).toBe('success')
-  }, 120_000)
-
   it('the push puts the image into the host daemon, before any deploy', async () => {
+    // The stack's hello-world compose says pull_policy: always (e2e/hello-world/compose.yml); the rollout passes
+    // --pull never, because this host serves no images to pull.
+    expect(readFileSync(join(stackDir(), 'compose.yml'), 'utf8')).toContain('pull_policy: always')
     const TAG = `${REGISTRY_HOST}/${HELLO_IMAGE}:v4`
     expect(onHost(TAG)).toBe(false)
     await pushImage(`${HELLO_IMAGE}:v1`, TAG)
     expect(onHost(TAG)).toBe(true)
     expect(await deploy(TAG)).toBe('success')
-  }, 120_000)
-
-  it('a compose file with pull_policy: always deploys', async () => {
-    // The stack's hello-world compose says pull_policy: always (e2e/hello-world/compose.yml); the rollout passes
-    // --pull never, because this host serves no images to pull.
-    expect(readFileSync(join(stackDir(), 'compose.yml'), 'utf8')).toContain('pull_policy: always')
-    expect(await deploy(`${REGISTRY_HOST}/${HELLO_IMAGE}:v2`)).toBe('success')
   }, 120_000)
 })
 
