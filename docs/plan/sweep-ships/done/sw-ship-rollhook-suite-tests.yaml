@@ -3,6 +3,8 @@ kind: bug
 prio: 35
 paths:
   - scripts/lanes.test.ts
+issue: 10918
+outcome: done
 facts:
   why: |-
     Since 3bdf9b0 the lane suite, and no longer e2e, decides whether CI runs make e2e. The cases of scripts/lanes.test.ts for e2e/package.json, Dockerfile and tsconfig.json (lines 120, 163 and 167) still assert e2e alone, so dropping one of these files from the suite line of .github/lanes leaves every test green and a change of that file then skips the suite. Two titles (120 and 171) say that a dashboard file runs the container suite, which is no longer so. A second reader walked it; re-check each line before acting.
