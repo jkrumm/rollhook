@@ -101,7 +101,7 @@ jobs:
           # With the tag already on origin only publishing is left: go on, so the image ships and job cli says how
           # to create the GitHub release. A job that failed here would skip both.
           if [ "${{ inputs.dry_run }}" != "true" ] &&
-            git ls-remote --tags origin | grep -q "^$(git rev-parse HEAD)[[:space:]]refs/tags/v[0-9]"; then
+            grep -q "^$(git rev-parse HEAD)[[:space:]]refs/tags/v[0-9]" < <(git ls-remote --tags origin); then
             echo "::warning::semantic-release failed after the tag was pushed; job cli checks the GitHub release."
             exit 0
           fi
