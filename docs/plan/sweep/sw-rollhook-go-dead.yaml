@@ -5,18 +5,18 @@ after: [sw-rollhook-crash-notice, sw-rollhook-compose-set, sw-rollhook-keep-roll
 seat: {tier: opus, effort: medium, why: "Seat: opus because a bundle over 15 files where each deletion needs its callers checked."}
 facts:
   why: |-
-    Found and confirmed one by one: Executor.secret is never read (internal/jobs/executor.go:33); steps.ExtractImageName, steps/prune.go and Validate's imageTag forward or ignore; cmpOr is written twice beside cmp.Or; db.Store.List and scanRows serve only tests (internal/db/jobs.go:104, 155); registryAuth and pullLogPrefixes have one value (internal/docker/api.go:17, 137); Env.HTTP, Client.timeout and hand-written contains in internal/cli; resolveService and lookupService are one lookup; the notifier's fallback is unreachable (internal/notifier/notifier.go:157); claims are stored in a context in two ways; .env.example has no reader. Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
+    Found and confirmed one by one: Executor.secret is never read (internal/jobs/executor.go:33); steps.ExtractImageName, steps/prune.go and Validate's imageTag forward or ignore; cmpOr is written twice beside cmp.Or; db.Store.List serves only tests (internal/db/jobs.go:107) and scanRows only forwards to scanJob (jobs.go:341, three production callers); registryAuth and pullLogPrefixes have one value (internal/docker/api.go:17, 137); Env.HTTP, Client.timeout and hand-written contains in internal/cli; resolveService and lookupService are one lookup; the notifier's fallback is unreachable (internal/notifier/notifier.go:157); claims are stored in a context in two ways; .env.example has no reader. Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
   what: |-
-    internal/jobs, internal/jobs/steps, internal/db, internal/docker, internal/cli, internal/server, internal/receiver, internal/notifier, internal/oidc, internal/telemetry, internal/api, cmd/rollhook, cmd/gendocs, .env.example.
+    internal/jobs, internal/jobs/steps, internal/db, internal/docker, internal/cli, internal/server, internal/receiver, internal/notifier, internal/oidc, internal/telemetry, internal/api, cmd/rollhook, cmd/gendocs, scripts/docs.test.ts, .env.example.
   change: |-
-    - Delete each item above and inline its one use; move a test only when it checks behaviour that stays.
+    - Delete each item above and inline its uses; move a test only when it checks behaviour that stays. In the notifier only the job.Error branch goes: keep the nil check on job.Failure and give the two tests that set none (notifier_test.go:142, 171) a Failure.
     - One containerLogs path through Client.do (internal/cli/client.go:397).
     - Routes and API config are registered once and used by the server and cmd/gendocs (internal/server/server.go:164).
-    - One Go list of failure kinds feeds both enum tags (internal/db/failure.go:45, internal/api/services.go:66).
+    - Both failure-kind enum tags stay literal (internal/db/failure.go:45, internal/api/services.go:66; a Go struct tag takes no list). Instead scripts/docs.test.ts, which already reads the constants, asserts that both enums in openapi.json equal them.
     - Correct the false comments on the SQLite pool, log retention and shutdown order.
   acceptance: |-
-    - git diff --stat: at least 250 lines fewer without tests. openapi.json changes only where the served file missed the log stream.
-    - Each deleted item is listed in the pull request with the search that found no caller.
+    - git diff --stat: at least 120 lines fewer without tests (the items above come to under 200; delete nothing else to reach a figure). apps/dashboard/openapi.json stays byte-identical; only the served /openapi.json may gain the log stream.
+    - Each deleted item is listed in the pull request with the search that shows no reference to it is left.
     - `make check` passes with the coverage floors.
   decided: |-
     - The OTEL_RESOURCE_ATTRIBUTES parser stays unless the SDK detector gives the same result in telemetry_test.go: the sweep's.
