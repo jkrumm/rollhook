@@ -2,8 +2,10 @@ package cli
 
 import (
 	"context"
+	"errors"
 	"flag"
 	"fmt"
+	"net/http"
 	"path"
 	"regexp"
 	"strings"
@@ -54,7 +56,7 @@ func runVerify(ctx context.Context, env *Env, args []string) error {
 	timeout := defaultVerifyTimeout
 	p, err := env.parse("verify", "verify <service> --sha <sha> [--wait [--timeout 5m]] [--format json|plain]", "rollhook verify api --sha b7710fe --wait", args, func(fs *flag.FlagSet) {
 		fs.StringVar(&sha, "sha", "", "commit the service must run: at least 7 hex characters, a prefix of the tag or the other way round")
-		fs.BoolVar(&wait, "wait", false, "wait for the deploy of the sha: follow a queued or running job, look again every 5 s while there is none; exit 10 at --timeout")
+		fs.BoolVar(&wait, "wait", false, "wait for the deploy of the sha: follow a queued or running job, look again every 5 s while there is none or the server does not answer (429, 5xx); exit 10 at --timeout")
 		fs.DurationVar(&timeout, "timeout", defaultVerifyTimeout, "how long --wait waits, for example 90s or 5m")
 	})
 	if err != nil {
@@ -87,50 +89,79 @@ func runVerify(ctx context.Context, env *Env, args []string) error {
 	}
 
 	var last verdict
+	var lastErr error // of the newest request, when a wait goes on after it
+	answered := false // the server has listed services once
 	for {
-		svc, err := lookupService(waitCtx, env, c, p.args[0], sha)
-		if err != nil {
-			if wait && ctx.Err() == nil && waitCtx.Err() != nil {
-				return verifyTimeout(env, p.format, last, p.args[0], sha, timeout)
+		svc, err := lookupService(waitCtx, c, p.args[0], sha)
+		switch {
+		case err == nil:
+			answered, lastErr = true, nil
+			last = judge(svc, sha)
+			if last.code == ExitOK {
+				return printVerified(env, p.format, last.res)
 			}
-			return err
-		}
-		last = judge(svc, sha)
-		if last.code == ExitOK {
-			return printVerified(env, p.format, last.res)
-		}
-		// Only a failed deploy of the sha ends a wait early: anything else is a deploy that has not come yet.
-		if !wait || last.res.Failure != nil {
-			return refuse(env, p.format, last)
-		}
-		if last.job != nil && (last.job.Status == "queued" || last.job.Status == "running") {
-			job, err := env.follow(waitCtx, c, last.job.ID, func(string) {})
-			if err != nil && waitCtx.Err() == nil {
-				return err
+			// Only a failed deploy of the sha ends a wait early: anything else is a deploy that has not come yet.
+			if !wait || last.res.Failure != nil {
+				return refuse(env, p.format, last)
 			}
-			if job.finished() {
-				continue
+			if last.job != nil && (last.job.Status == "queued" || last.job.Status == "running") {
+				job, err := followJob(waitCtx, c, last.job.ID, func(string) {})
+				if err != nil && waitCtx.Err() == nil {
+					if !passing(err, answered) {
+						return env.fromError(err, "rollhook jobs")
+					}
+					lastErr = err
+				}
+				if job.finished() {
+					continue
+				}
 			}
+		case ctx.Err() != nil:
+			return ctx.Err()
+		case wait && waitCtx.Err() != nil:
+			return verifyTimeout(env, p.format, last, lastErr, p.args[0], sha, timeout)
+		case wait && passing(err, answered):
+			lastErr = err
+		default:
+			var ce *cliError
+			if errors.As(err, &ce) {
+				return ce
+			}
+			return env.servicesError(err)
 		}
 		select {
 		case <-waitCtx.Done():
 			if ctx.Err() != nil {
 				return ctx.Err()
 			}
-			return verifyTimeout(env, p.format, last, p.args[0], sha, timeout)
+			return verifyTimeout(env, p.format, last, lastErr, p.args[0], sha, timeout)
 		case <-time.After(poll):
 		}
 	}
 }
 
+// passing reports whether a wait looks again after err: no answer, a 429 or a 5xx. Once the server has answered,
+// so does a 404 that is not its own "no service": a proxy has no route to it while it restarts.
+func passing(err error, answered bool) bool {
+	var ne *networkError
+	if errors.As(err, &ne) {
+		return true
+	}
+	var ae *apiError
+	if !errors.As(err, &ae) {
+		return false
+	}
+	if ae.status == http.StatusNotFound {
+		return answered && !strings.HasPrefix(ae.detail, "no service")
+	}
+	return ae.status == http.StatusTooManyRequests || ae.status >= http.StatusInternalServerError
+}
+
 // lookupService reads the one service name stands for.
-func lookupService(ctx context.Context, env *Env, c *Client, name, sha string) (Service, error) {
+func lookupService(ctx context.Context, c *Client, name, sha string) (Service, error) {
 	all, err := c.services(ctx, name)
 	if err != nil {
-		if ctx.Err() != nil {
-			return Service{}, ctx.Err()
-		}
-		return Service{}, env.servicesError(err)
+		return Service{}, err
 	}
 	found := matchServices(all, name)
 	switch len(found) {
@@ -203,13 +234,16 @@ func refuse(env *Env, format string, v verdict) error {
 }
 
 // verifyTimeout ends verify --wait when the deploy of the sha did not show up in time.
-func verifyTimeout(env *Env, format string, last verdict, name, sha string, timeout time.Duration) error {
+func verifyTimeout(env *Env, format string, last verdict, lastErr error, name, sha string, timeout time.Duration) error {
 	if last.res.Service == "" { // not one look finished
 		last.res.Service, last.res.SHA = name, sha
 		last.res.Reason = "no answer from the server"
 		last.next = "rollhook status " + name
 	}
 	last.res.Reason = fmt.Sprintf("no deploy of %s finished healthy within %s: %s", sha, timeout, last.res.Reason)
+	if lastErr != nil {
+		last.res.Reason += fmt.Sprintf("; last error: %v", lastErr)
+	}
 	last.code = ExitPending
 	return refuse(env, format, last)
 }

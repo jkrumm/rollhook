@@ -44,6 +44,18 @@ func dataDirOf(t *testing.T) string {
 	return dir.(string)
 }
 
+// execs is the executor of the server fullServerApps built for a test.
+var execs sync.Map
+
+func execOf(t *testing.T) *jobs.Executor {
+	t.Helper()
+	exec, ok := execs.Load(t)
+	if !ok {
+		t.Fatal("no server was built for this test")
+	}
+	return exec.(*jobs.Executor)
+}
+
 // fullServerApps is fullServer with ROLLHOOK_APPS_DIR set to appsDir.
 func fullServerApps(t *testing.T, appsDir string) (http.Handler, *db.Store, *dockertest.Fake) {
 	t.Helper()
@@ -62,6 +74,8 @@ func fullServerApps(t *testing.T, appsDir string) (http.Handler, *db.Store, *doc
 	cfg.DataDir = dataDir
 	ctx, cancel := context.WithCancel(context.Background())
 	exec := jobs.NewExecutor(ctx, store, cli, testSecret, cfg)
+	execs.Store(t, exec)
+	t.Cleanup(func() { execs.Delete(t) })
 	t.Cleanup(func() {
 		cancel()
 		if !exec.Drain(2 * time.Second) {

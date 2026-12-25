@@ -70,10 +70,11 @@ func RegisterAuthToken(humaAPI huma.API, secret, publicURL string, cli dockerpkg
 			Service: strings.TrimSpace(input.Body.Service),
 		}, appsDir)
 		if err != nil {
-			return nil, discoverError(cli, err)
+			return nil, tokenDiscoverError(cli, claims, imageName, err)
 		}
 		if err := checkOIDCLabels(claims, disc.Labels); err != nil {
-			return nil, huma.NewError(http.StatusForbidden, err.Error())
+			logTokenRefusal(claims, imageName, err)
+			return nil, huma.NewError(http.StatusForbidden, tokenDenied)
 		}
 
 		out := &TokenOutput{}
@@ -92,6 +93,34 @@ func RegisterAuthToken(humaAPI huma.API, secret, publicURL string, cli dockerpkg
 		}, token.DeployTTL)
 		return out, nil
 	})
+}
+
+// The answers of POST /auth/token end up in the log of a CI run, public for a public repository, and it is
+// asked before the caller is allowed anything: they name no host, raw error or service, the server's log does.
+// rollhook-action matches the phrases. A service that does not exist and one the caller may not deploy get the
+// same words, so the answer tells nobody which services exist.
+const tokenDenied = "service not found, or this repository or ref may not deploy it — the RollHook server log says which"
+
+func logTokenRefusal(claims oidcpkg.Claims, imageName string, err error) {
+	slog.Warn("auth token refused", "image_name", imageName, "repository", claims.Repository, "ref", claims.Ref, "error", err)
+}
+
+// tokenDiscoverError is discoverError for POST /auth/token.
+func tokenDiscoverError(cli dockerpkg.API, claims oidcpkg.Claims, imageName string, err error) error {
+	switch {
+	case errors.Is(err, dockerpkg.ErrDaemonUnreachable):
+		slog.Error("docker daemon unreachable during service discovery", "docker_host", cli.DaemonHost(), "error", err)
+		return huma.NewError(http.StatusServiceUnavailable, "RollHook cannot reach the Docker daemon — host-side fault (check DOCKER_HOST and the Docker socket / socket proxy), not a problem with the calling workflow")
+	case errors.Is(err, steps.ErrAmbiguousImage):
+		logTokenRefusal(claims, imageName, err)
+		return huma.NewError(http.StatusConflict, "ambiguous image name: more than one repository or Compose service matches it — use the full image name, or pass project and service")
+	case errors.Is(err, steps.ErrServiceNotFound):
+		logTokenRefusal(claims, imageName, err)
+		return huma.NewError(http.StatusForbidden, tokenDenied)
+	default:
+		slog.Error("service discovery failed", "image_name", imageName, "error", err)
+		return huma.NewError(http.StatusInternalServerError, "service discovery failed — the RollHook server log says why")
+	}
 }
 
 // discoverError maps a steps.Discover failure on an authorization path to an

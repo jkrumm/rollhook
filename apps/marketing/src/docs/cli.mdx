@@ -56,7 +56,7 @@ Flags and arguments go in any order. Every client command takes `--format json|p
 
 </div>
 
-`serve` and `token create` exist only in the server image. A job ID may be a prefix of 4 characters or more. `--sha` takes at least 7 hex characters and is compared with the image tag.
+`serve` and `token create` exist only in the server image. A job ID may be a prefix of 4 characters or more. `--sha` takes at least 7 hex characters and is compared with the image tag. `verify --wait` looks again when the server does not answer or answers 429 or 5xx, and its timeout message carries the last error.
 
 ```bash
 rollhook verify my-api --sha 9f2c1ab --wait

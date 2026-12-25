@@ -159,7 +159,7 @@ func (s *Server) Handler() http.Handler { return s.http.Handler }
 // routes is every route of the server.
 func routes(p Params, exec *jobs.Executor, rc *receiver.Receiver) http.Handler {
 	r := chi.NewRouter()
-	r.Use(telemetry.RoutePattern)
+	r.Use(telemetry.RoutePattern, telemetry.Recover)
 
 	apiConfig := huma.DefaultConfig("RollHook API", "0.1.0")
 	apiConfig.Info.Description = "Webhook-driven rolling deployment orchestrator for Docker Compose stacks"

@@ -3,6 +3,7 @@ package oidc
 import (
 	"context"
 	"fmt"
+	"net/http"
 	"os"
 	"strings"
 	"sync"
@@ -13,7 +14,7 @@ import (
 
 const (
 	githubIssuer = "https://token.actions.githubusercontent.com"
-	// discoveryTimeout bounds the fetch of the provider's discovery document.
+	// discoveryTimeout bounds each fetch from the issuer: the provider's discovery document and its keys.
 	discoveryTimeout = 10 * time.Second
 )
 
@@ -44,6 +45,7 @@ type Verifiable interface {
 type Verifier struct {
 	issuer   string
 	audience string
+	timeout  time.Duration // of one fetch from the issuer
 
 	mu     sync.Mutex
 	inner  *coreidc.IDTokenVerifier // nil until a fetch succeeded
@@ -69,11 +71,11 @@ func Issuer() string {
 
 // New returns a verifier for tokens of issuer whose aud claim is audience. It does no I/O.
 func New(issuer, audience string) *Verifier {
-	return &Verifier{issuer: issuer, audience: audience}
+	return &Verifier{issuer: issuer, audience: audience, timeout: discoveryTimeout}
 }
 
 // provider returns the go-oidc verifier, fetching the discovery document the first time.
-// One fetch runs at a time, bounded by discoveryTimeout and independent of any caller's
+// One fetch runs at a time, bounded by v.timeout and independent of any caller's
 // context; a caller waits for it or for its own context, whichever ends first. A fetch that
 // failed is not remembered: the next caller starts a new one.
 func (v *Verifier) provider(ctx context.Context) (*coreidc.IDTokenVerifier, error) {
@@ -100,8 +102,10 @@ func (v *Verifier) provider(ctx context.Context) (*coreidc.IDTokenVerifier, erro
 
 // discover fetches the discovery document for f and publishes the result.
 func (v *Verifier) discover(f *discovery) {
-	ctx, cancel := context.WithTimeout(context.Background(), discoveryTimeout)
+	ctx, cancel := context.WithTimeout(context.Background(), v.timeout)
 	defer cancel()
+	// go-oidc keeps this client for the key fetches, which no context of ours bounds.
+	ctx = coreidc.ClientContext(ctx, &http.Client{Timeout: v.timeout})
 	provider, err := coreidc.NewProvider(ctx, v.issuer)
 	if err != nil {
 		f.err = fmt.Errorf("oidc provider: %w", err)

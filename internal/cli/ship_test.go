@@ -287,6 +287,22 @@ func TestShip_DryRun(t *testing.T) {
 	}
 }
 
+// The rerun line of a failed ship is a command a shell reads as the one that was run: --dry-run is ship's
+// flag, so it stands before "--", and a word with a space or a quote stays one word.
+func TestShip_RerunLineKeepsFlagsAndWords(t *testing.T) {
+	s := newShipStack(t)
+	s.problems = []Problem{{Kind: "discover", Message: "no service", Hint: "declare it"}}
+	dir := filepath.Join(t.TempDir(), "my app")
+	if err := os.Mkdir(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	_, _, errOut := s.run(t, t.Context(), "my-api", dir, "--format", "plain", "--", "--build-arg", "NAME=it's a b")
+	want := "rollhook ship my-api '" + dir + `' --dry-run -- --build-arg 'NAME=it'\''s a b'`
+	if !strings.Contains(errOut, want) {
+		t.Errorf("stderr %q lacks %q", errOut, want)
+	}
+}
+
 func fixedNow() time.Time { return now }
 
 func TestShip_Tag(t *testing.T) {

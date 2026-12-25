@@ -160,20 +160,25 @@ func (e *Env) printJob(format string, job Job) error {
 // follow streams a job's log through onLine until the server ends it, then reads the job. The job it
 // returns may still be running when the stream broke or was interrupted: the caller says so.
 func (e *Env) follow(ctx context.Context, c *Client, id string, onLine func(string)) (Job, error) {
+	job, err := followJob(ctx, c, id, onLine)
+	if err != nil {
+		return Job{}, e.fromError(err, "rollhook jobs")
+	}
+	return job, nil
+}
+
+// followJob is follow with the errors of the client as they are, for a caller that looks again after some.
+func followJob(ctx context.Context, c *Client, id string, onLine func(string)) (Job, error) {
 	err := c.streamLogs(ctx, id, onLine)
 	var ne *networkError
 	if err != nil && !errors.As(err, &ne) {
-		return Job{}, e.fromError(err, "rollhook jobs")
+		return Job{}, err
 	}
 	// A broken stream is not a failed job: ask the server what became of it.
 	// The job read must work after Ctrl-C ended ctx, so it has a context of its own.
 	readCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), requestTimeout)
 	defer cancel()
-	job, err := c.job(readCtx, id)
-	if err != nil {
-		return Job{}, e.fromError(err, "rollhook jobs")
-	}
-	return job, nil
+	return c.job(readCtx, id)
 }
 
 // imageTag is the tag of an image reference, "" when it has none.
