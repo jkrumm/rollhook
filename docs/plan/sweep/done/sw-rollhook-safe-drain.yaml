@@ -1,7 +1,9 @@
 title: "A deploy checks its new containers once more before it stops the old ones, and leaves one-off containers alone"
 kind: bug
 prio: 20
-seat: {tier: opus, effort: medium, why: "Seat: opus because it changes the order of the zero-downtime rollout and its crash recovery."}
+seat: { tier: opus, effort: medium, why: "Seat: opus because it changes the order of the zero-downtime rollout and its crash recovery." }
+issue: 10726
+outcome: done
 facts:
   why: |-
     - After waitAllHealthy a new container is not looked at again (internal/jobs/steps/rollout.go:189-217). One that dies during the drain delay does not stop the drain: the old ones go and the job is a success.
