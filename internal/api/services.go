@@ -351,32 +351,51 @@ func describeFileService(ctx context.Context, cli dockerpkg.API, store *db.Store
 	return svc, nil
 }
 
-// hostImages is the host's images by repository and tag, read at most once for a request.
+// hostImages is the tags on the host of each repository, read at most once per repository for a request:
+// services of one repository share one listing, and no request lists the whole host.
 type hostImages struct {
-	once  sync.Once
-	byRef map[string]map[string]bool // repository -> tags on the host
-	err   error
+	mu    sync.Mutex
+	repos map[string]*repoImages
+}
+
+// repoImages is one repository's listing: the first caller reads the daemon, the others wait for it.
+type repoImages struct {
+	once sync.Once
+	tags map[string]bool
+	err  error
 }
 
 func (h *hostImages) tags(ctx context.Context, cli dockerpkg.API, repo string) (map[string]bool, error) {
-	h.once.Do(func() {
-		images, err := cli.ListImages(ctx, "")
+	if repo == "" {
+		// An empty filter would list every image on the host; a service without a repository has nothing to look up.
+		return nil, nil
+	}
+	h.mu.Lock()
+	if h.repos == nil {
+		h.repos = map[string]*repoImages{}
+	}
+	r := h.repos[repo]
+	if r == nil {
+		r = &repoImages{}
+		h.repos[repo] = r
+	}
+	h.mu.Unlock()
+	r.once.Do(func() {
+		images, err := cli.ListImages(ctx, repo)
 		if err != nil {
-			h.err = err
+			r.err = err
 			return
 		}
-		h.byRef = map[string]map[string]bool{}
+		r.tags = map[string]bool{}
 		for _, img := range images {
 			for _, ref := range img.RepoTags {
-				r := dockerpkg.RepoFromRef(ref)
-				if h.byRef[r] == nil {
-					h.byRef[r] = map[string]bool{}
+				if dockerpkg.RepoFromRef(ref) == repo {
+					r.tags[tagOf(ref)] = true
 				}
-				h.byRef[r][tagOf(ref)] = true
 			}
 		}
 	})
-	return h.byRef[repo], h.err
+	return r.tags, r.err
 }
 
 // composeFiles returns the compose files the containers were started from.
