@@ -82,10 +82,10 @@ func (e *Executor) reconcile(ctx context.Context, r db.InterruptedRollout) (done
 	var err error
 	if len(r.Leftovers) > 0 {
 		log(fmt.Sprintf("[reconcile] Removing the containers of %s that the cleanup of the failed rollout left", r.Service))
-		left, err = steps.RemoveLeftovers(e.docker, r.Project, r.Service, r.Leftovers, "the cleanup of the failed rollout did not finish", log, e.reportTo(r.JobID, log))
+		left, err = steps.RemoveLeftovers(ctx, e.docker, r.Project, r.Service, r.Leftovers, "the cleanup of the failed rollout did not finish", log, e.reportTo(r.JobID, log))
 	} else {
 		log(fmt.Sprintf("[reconcile] Rolling %s back to the containers that ran before the interrupted rollout", r.Service))
-		left, err = steps.RollBackTo(e.docker, r.Project, r.Service, r.Containers, "the server was killed during the rollout", log, e.reportTo(r.JobID, log))
+		left, err = steps.RollBackTo(ctx, e.docker, r.Project, r.Service, r.Containers, "the server was killed during the rollout", log, e.reportTo(r.JobID, log))
 	}
 	if len(left) > 0 {
 		r.Leftovers = left

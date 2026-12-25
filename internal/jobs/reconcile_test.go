@@ -69,9 +69,15 @@ func (c *crash) web(state string, ids ...string) {
 }
 
 // restart does what the server's start does, waits for the cleanup and returns the job's log.
+// cutOff is the start after a crash: the rollouts it has to clean up.
+func cutOff(s *db.Store) []db.InterruptedRollout {
+	_, rollouts := s.MarkInterruptedJobsFailed()
+	return rollouts
+}
+
 func (c *crash) restart(t *testing.T) string {
 	t.Helper()
-	c.e.Reconcile(c.e.store.MarkInterruptedJobsFailed())
+	c.e.Reconcile(cutOff(c.e.store))
 	if !c.e.Drain(5 * time.Second) {
 		t.Fatal("the reconcile did not finish")
 	}
@@ -276,7 +282,7 @@ func TestReconcile_AnUnfinishedCleanupIsTakenUpAgain(t *testing.T) {
 			if got := c.left(); !slices.Equal(got, []string{"old1"}) {
 				t.Errorf("containers left = %v, want only old1", got)
 			}
-			if again := c.e.store.MarkInterruptedJobsFailed(); len(again) != 0 {
+			if again := cutOff(c.e.store); len(again) != 0 {
 				t.Errorf("a third start returned %+v, want nothing", again)
 			}
 		})
@@ -319,7 +325,7 @@ func TestReconcile_ADeployWaitsForIt(t *testing.T) {
 		<-release
 		return nil
 	}
-	c.e.Reconcile(c.e.store.MarkInterruptedJobsFailed())
+	c.e.Reconcile(cutOff(c.e.store))
 	<-stopping
 
 	ran := make(chan []string, 1)
@@ -348,7 +354,7 @@ func TestExecute_StoresTheRollout(t *testing.T) {
 				err = errors.Join(err, hooks.Draining())
 			}
 			// What a start would find if the server were killed here.
-			got = f.store.MarkInterruptedJobsFailed()
+			got = cutOff(f.store)
 			return err
 		})
 		job, _ := f.submit(t)
@@ -356,7 +362,7 @@ func TestExecute_StoresTheRollout(t *testing.T) {
 			!slices.Equal(got[0].Containers, []string{"web1"}) || got[0].Draining != draining {
 			t.Errorf("draining=%t: stored rollout = %+v", draining, got)
 		}
-		if after := f.store.MarkInterruptedJobsFailed(); len(after) != 0 {
+		if after := cutOff(f.store); len(after) != 0 {
 			t.Errorf("draining=%t: a finished job leaves %+v to clean up", draining, after)
 		}
 	}

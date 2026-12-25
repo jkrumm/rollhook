@@ -119,7 +119,7 @@ func TestRollbackContainers_TheStopGetsItsGraceAndTheRemovalItsOwnTime(t *testin
 			limit = time.Until(deadline)
 			return nil
 		}
-		if _, err := rollbackContainers(f, []string{"new1"}, "test", func(string) {}); err != nil {
+		if _, err := rollbackContainers(context.Background(), f, []string{"new1"}, "test", func(string) {}); err != nil {
 			t.Fatal(err)
 		}
 		if limit < 80*time.Second {
@@ -130,7 +130,7 @@ func TestRollbackContainers_TheStopGetsItsGraceAndTheRemovalItsOwnTime(t *testin
 		f := &removeCtx{Fake: newFake()}
 		f.SetStopTimeout("new1", 10*time.Millisecond)
 		f.OnStop = func(ctx context.Context, _ string) error { <-ctx.Done(); return ctx.Err() }
-		if _, err := rollbackContainers(f, []string{"new1"}, "test", func(string) {}); err != nil {
+		if _, err := rollbackContainers(context.Background(), f, []string{"new1"}, "test", func(string) {}); err != nil {
 			t.Fatal(err)
 		}
 		if f.err != nil {

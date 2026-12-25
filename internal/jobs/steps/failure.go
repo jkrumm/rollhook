@@ -61,11 +61,11 @@ type ReportFunc func(reports []ContainerReport)
 // reportContainers reads the reports of containers and hands them to report. It
 // never delays the caller by more than reportBudget: a daemon that hangs on the
 // logs call costs the reports, not the rollback.
-func reportContainers(api dockerpkg.API, containers []dockerpkg.Container, report ReportFunc, logFn func(string)) {
+func reportContainers(ctx context.Context, api dockerpkg.API, containers []dockerpkg.Container, report ReportFunc, logFn func(string)) {
 	if report == nil || len(containers) == 0 {
 		return
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), reportBudget)
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), reportBudget)
 	defer cancel()
 
 	done := make(chan struct{})

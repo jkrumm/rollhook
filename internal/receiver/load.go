@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"slices"
 	"time"
 
 	"github.com/jkrumm/rollhook/internal/docker"
@@ -136,14 +137,19 @@ const cleanupTimeout = 30 * time.Second
 
 // imageID is the id of the image ref names, "" for none. Best effort.
 func (rc *Receiver) imageID(ctx context.Context, ref string) string {
-	detail, err := rc.loader.InspectImage(ctx, ref)
+	// A list, not an inspect: the daemon answers 404 to an inspect of a tag it has not seen,
+	// which every new tag is, and the trace records it as an error.
+	images, err := rc.loader.ListImages(ctx, docker.RepoFromRef(ref))
 	if err != nil {
-		if !errors.Is(err, docker.ErrNotFound) {
-			slog.Warn("receiver: could not read the image the tag names", "ref", ref, "err", err)
-		}
+		slog.Warn("receiver: could not read the image the tag names", "ref", ref, "err", err)
 		return ""
 	}
-	return detail.ID
+	for _, img := range images {
+		if slices.Contains(img.RepoTags, ref) {
+			return img.ID
+		}
+	}
+	return ""
 }
 
 // removeSuperseded removes the image a moving tag such as :latest named before this push,

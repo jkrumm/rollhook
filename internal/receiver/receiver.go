@@ -27,10 +27,11 @@ import (
 )
 
 // Loader is what the receiver asks of Docker: docker.API satisfies it. LoadImage's
-// returned stream is the daemon's NDJSON answer; the caller closes it. The rest
-// removes the image a reused tag left behind.
+// returned stream is the daemon's NDJSON answer; the caller closes it. ListImages finds
+// the image a tag names; the rest the image a reused tag left behind.
 type Loader interface {
 	docker.ImageRemover
+	ListImages(ctx context.Context, repo string) ([]docker.Image, error)
 	LoadImage(ctx context.Context, archive io.Reader) (io.ReadCloser, error)
 }
 

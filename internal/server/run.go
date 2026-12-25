@@ -57,7 +57,7 @@ func Run(ctx context.Context) error {
 	}
 	defer sqlDB.Close()
 	store := db.NewStore(sqlDB)
-	interrupted := store.MarkInterruptedJobsFailed()
+	interruptedJobs, interrupted := store.MarkInterruptedJobsFailed()
 
 	pruneLogs(store, cfg)
 	go every(ctx, sweepInterval, func() { pruneLogs(store, cfg) })
@@ -79,6 +79,8 @@ func Run(ctx context.Context) error {
 		DashboardDir: "public",
 		Traced:       tele.Active(),
 		Interrupted:  interrupted,
+
+		InterruptedJobs: interruptedJobs,
 	})
 	if err != nil {
 		return err
