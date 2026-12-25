@@ -251,9 +251,12 @@ async function main(): Promise<number> {
   assertCheckoutVisibleToDocker()
   await buildHelloImages(ids)
 
+  // One call for every stack: freePorts closes its probes when it returns, so a call per stack could give two stacks
+  // the same host port (PR 236 run 51803754525: "Bind for 0.0.0.0:28265 failed").
+  const ports = await freePorts(4 * ids.length)
   const stacks: StackConfig[] = []
   for (const [i, id] of ids.entries()) {
-    const [rollhookPort, traefikPort, oidcPort, sinkPort] = await freePorts(4)
+    const [rollhookPort, traefikPort, oidcPort, sinkPort] = ports.slice(4 * i, 4 * i + 4)
     stacks.push({
       id,
       serverImage,
