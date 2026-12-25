@@ -1,7 +1,9 @@
 title: "A release whose GitHub publish failed says how to finish it"
 kind: bug
 prio: 20
-after: [sw-rollhook-suite-lane]
+after: [ sw-rollhook-suite-lane ]
+issue: 10922
+outcome: done
 facts:
   why: |-
     If the GitHub publish fails after semantic-release pushed the tag, the retry finds the tag, reports no new release and exits 0 (.github/workflows/release.yml:80-97). The image ships; the run is red only because job cli's upload finds no release, the changelog deploy is skipped and nothing says what to run. Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
