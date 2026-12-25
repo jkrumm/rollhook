@@ -326,7 +326,6 @@ func (s *Server) shutdown() {
 			slog.Warn("shutdown: uploads still running after the drain")
 		}
 	}()
-	s.exec.Shutdown(s.timings.Drain, s.timings.CancelWait, s.cancelJobs)
 	wg.Wait()
 
 	httpCtx, cancel := context.WithTimeout(context.Background(), s.timings.HTTP)
