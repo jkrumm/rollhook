@@ -41,6 +41,7 @@ rollhook.com is a Cloudflare Worker of static assets, built from `apps/marketing
 | pull request touching them | `pr-<n>` | a workers.dev preview, URL commented on the pull request |
 | pull request closed | `pr-<n>` | destroyed; the workflow refuses any other stage name |
 
+- **Demo:** `/demo` is `apps/dashboard` built in mode `demo` (recorded data, `src/demo/`) into the site by `integrations/demo.ts`, so the workflow also runs on `apps/dashboard/**`.
 - **Built at deploy:** `llms.txt`, `robots.txt`, a Markdown twin of each docs page (`/docs/<page>.md`), a share image per page, the Pagefind index and `/.well-known/agent-skills/` from `skills/`. None is committed; `apps/marketing/astro.config.mjs` names each.
 - **Headers and cache rules:** `apps/marketing/public/_headers`. `'inline-hashes'` in its policy is replaced by the hashes of the pages' inline scripts (`integrations/csp-hashes.ts`): a script the build did not write is blocked. Worker assets ignore Zone Cache Rules and there is nothing to purge. Two rules that set the same header on one path are joined, so `/_astro/*` and the single-file media rules never overlap.
 - **Secrets:** GitHub secrets `CLOUDFLARE_API_TOKEN` (1Password `common/cloudflare` `DEPLOY_API_TOKEN`) and `CLOUDFLARE_ACCOUNT_ID`. State lives in the account's Secrets Store, shared with the other Alchemy stacks.

@@ -37,6 +37,7 @@ A sentence on the page that states a fact has a row here. Nothing else is claime
 |OpenTelemetry: each deploy is one trace|`internal/telemetry`|
 |ntfy or webhook when a deploy ends|`internal/notifier`|
 |Open source, GPL-3.0|`LICENSE`|
+|The demo at `/demo` is the dashboard on recorded data|`apps/dashboard/src/demo/`, built by `apps/marketing/integrations/demo.ts`|
 
 Never claimed: a user count, a rating, a logo wall, a testimonial, "production ready", "guaranteed zero downtime", "the only", "enterprise", a comparison with a named product that has no dated source.
 

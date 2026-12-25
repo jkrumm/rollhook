@@ -19,6 +19,8 @@ rollhook ship my-api
   <img src="docs/assets/dashboard-light.webp" alt="The RollHook dashboard: eight services, the deploy that runs now with its steps, and a failed deploy with its reason and the next command">
 </picture>
 
+[Open the demo](https://rollhook.com/demo) to try the RollHook dashboard with recorded data.
+
 One command builds your image, pushes it to your own server and starts it beside the running container. The old one is removed when the new one is healthy. Your server keeps its compose files; your CI gets a live log and a step that fails when the deploy does. RollHook is one 24 MB container with no accounts, no registry and no config file. It runs on one Linux host behind a proxy such as Traefik.
 
 Ship from wherever you work: a terminal, a [GitHub workflow without a deploy secret](https://rollhook.com/docs/github-actions), `git ship`, any CI, one API request or a coding agent. [Ways to ship](https://rollhook.com/docs/ship)
