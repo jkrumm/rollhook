@@ -4,7 +4,7 @@ prio: 0
 after: [sw-rollhook-go-dead]
 facts:
   why: |-
-    validate_test.go repeats composecheck's fixtures through a wrapper (internal/jobs/steps/validate_test.go:1-221); auth adapter tests replay the decision table (internal/middleware/auth_test.go:180); oidc tests check a prefix, context.WithValue and strings.Split (internal/oidc/verifier_test.go:253-283); TestShip_Tag, TestOpen_PingSucceeds, a notifier test and the maxActive counter prove nothing of their own. The fake daemon also ignores a cancelled context (internal/docker/dockertest/fake.go:192), so deadline bugs stay green. Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
+    validate_test.go repeats composecheck's fixtures through a wrapper (internal/jobs/steps/validate_test.go:1-221); some auth and oidc tests, TestShip_Tag, TestOpen_PingSucceeds, a notifier test and the maxActive counter prove nothing of their own. The fake daemon also ignores a cancelled context (internal/docker/dockertest/fake.go:192), so deadline bugs stay green. Read at 0f7451b; re-check each line before acting.
   what: |-
     The test files named above, internal/db/jobs_test.go, internal/api/api_test.go, access_token_test.go, rollback_test.go, internal/docker/dockertest/fake.go, internal/composecheck tests, scripts/release-notes.test.mjs, IMPROVEMENTS.md, scripts/step-image.test.ts, scripts/install.test.ts.
   change: |-
@@ -14,7 +14,7 @@ facts:
     - Delete TestShip_Tag after TestShip_TagFromGit asserts its exact clean and dirty tags.
     - step-image.test.ts: keep every case; also assert three `curl -` calls in the Dockerfile.
     - TestRollback_JobLogSaysRollback must read the log or go.
-    - The fake honours a cancelled context in List, Inspect, Stop and Remove.
+    - The fake honours a cancelled context in List, Inspect, Stop and Remove. TestExecute_SkipPullNeverPulls (internal/jobs/executor_test.go:51) needs it ignored: give its Executor a `rollout` stub that returns an error, then drop its cancel(); without the stub it runs docker-compose.
     - Add: install.sh keeps an installed binary when the downloaded one does not run (apps/marketing/public/install.sh:89); the refusal of a release without a fragment (scripts/release-notes.mjs:79).
     - Cut IMPROVEMENTS.md to gaps that are open.
   acceptance: |-
