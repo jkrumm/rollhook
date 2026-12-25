@@ -2,6 +2,7 @@ package api_test
 
 import (
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -54,6 +55,9 @@ func TestServices_FilterDescribesOnlyThatService(t *testing.T) {
 	if got := cli.Calls("InspectImage"); got != 1 {
 		t.Errorf("InspectImage calls = %d, want 1", got)
 	}
+	if got := cli.ListedRepos(); !slices.Equal(got, []string{appRepo + "-b"}) {
+		t.Errorf("ListImages asked for %v, want b's repository only", got)
+	}
 }
 
 func TestServices_FilterByProjectSelectsBetweenSameNamedServices(t *testing.T) {
@@ -94,16 +98,35 @@ func TestServices_ThreeServicesWithTwoReplicasTakeFewDockerCalls(t *testing.T) {
 	srv, _, cli := threeServices(t)
 	getServicesQuery(t, srv, "", http.StatusOK)
 
-	// At most 3 inspects per service (2 replicas and the image) plus the list of containers and the list of images.
+	// At most 3 inspects per service (2 replicas and the image), the list of containers, and one list of images per repository.
 	total := cli.Calls("ListContainers") + cli.Calls("ListImages") + cli.Calls("InspectContainer") + cli.Calls("InspectImage")
-	if total > 3*3+2 {
-		t.Errorf("%d docker calls for 3 services, want at most 11", total)
+	if total > 13 {
+		t.Errorf("%d docker calls for 3 services, want at most 13", total)
 	}
-	if got := cli.Calls("ListImages"); got != 1 {
-		t.Errorf("ListImages calls = %d, want 1", got)
+	if got := cli.Calls("ListImages"); got != 3 {
+		t.Errorf("ListImages calls = %d, want 3: one per repository shown", got)
+	}
+	if got := cli.ListedRepos(); !slices.Equal(got, []string{appRepo + "-a", appRepo + "-b", appRepo + "-c"}) {
+		t.Errorf("ListImages asked for %v, want the three repositories", got)
 	}
 	if got := cli.Calls("ListContainers"); got != 1 {
 		t.Errorf("ListContainers calls = %d, want 1", got)
+	}
+}
+
+// Two services that run one repository make one listing of it, not one each.
+func TestServices_TwoServicesOfOneRepositoryMakeOneImageListing(t *testing.T) {
+	srv, store, cli := fullServer(t)
+	base := time.Now().UTC().Add(-time.Hour)
+	cli.AddImage(dockerpkg.Image{ID: "sha256:img", RepoTags: []string{appRepo + ":v1"}})
+	for i, name := range []string{"a", "b"} {
+		compose := writeCompose(t, name, "${IMAGE_TAG}")
+		cli.AddContainer(composeContainer(name+"1"+strings.Repeat("0", 14), "shop", name, compose, appRepo+":v1", "sha256:img", "running", int64(100+i), nil))
+		addDeployJob(t, store, "j-"+name, appRepo+":v1", compose, name, db.StatusSuccess, base)
+	}
+	getServicesQuery(t, srv, "", http.StatusOK)
+	if got := cli.ListedRepos(); !slices.Equal(got, []string{appRepo}) {
+		t.Errorf("ListImages asked for %v, want %s once", got, appRepo)
 	}
 }
 

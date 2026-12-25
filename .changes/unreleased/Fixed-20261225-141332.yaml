@@ -1,0 +1,3 @@
+kind: Fixed
+body: GET /services reads only the images of the repositories of the services it lists, instead of every image on the host.
+time: 2026-12-25T14:13:32.539306+01:00

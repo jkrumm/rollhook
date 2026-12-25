@@ -47,6 +47,7 @@ type Fake struct {
 	stopTimeouts  map[string]time.Duration
 	removed       []string
 	removedImages []string
+	listedRepos   []string
 	calls         map[string]int
 }
 
@@ -309,6 +310,7 @@ func (f *Fake) ListImages(_ context.Context, repo string) ([]docker.Image, error
 	f.count("ListImages")
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	f.listedRepos = append(f.listedRepos, repo)
 	var out []docker.Image
 	for _, img := range f.images {
 		if repo == "" {
@@ -323,6 +325,16 @@ func (f *Fake) ListImages(_ context.Context, repo string) ([]docker.Image, error
 		}
 	}
 	return out, nil
+}
+
+// ListedRepos returns the repository of each ListImages call, sorted: the calls of one request run side by side,
+// so their order is not fixed. "" is a list of every image.
+func (f *Fake) ListedRepos() []string {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := slices.Clone(f.listedRepos)
+	slices.Sort(out)
+	return out
 }
 
 // RemoveImage returns ErrConflict for an image a container still uses.
