@@ -57,7 +57,7 @@ rollhook why my-api
 - The action's `url` must equal `ROLLHOOK_URL` exactly, because it is the audience of the OIDC token.
 - The service needs `rollhook.allowed_repos=myorg/my-api`.
 - Only `main` and `master` may deploy unless `rollhook.allowed_refs` says otherwise. Pull request refs are always refused.
-- A 403 `service not found` means no container or apps-directory file runs the image.
+- A 403 `service not found` means no container or apps-directory file runs the image, or that the service does not allow this repository or ref. The RollHook server log says which; the answer does not, because a CI log can be public.
 
 See [GitHub Actions](/docs/github-actions).
 

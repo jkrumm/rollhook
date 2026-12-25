@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"os"
@@ -106,8 +107,11 @@ func (rc *Receiver) load(ctx context.Context, repository, tag string, top digest
 	}
 	for _, d := range pl.blobs {
 		f, err := rc.store.open(d)
-		if err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
 			return &apiError{http.StatusBadRequest, "MANIFEST_BLOB_UNKNOWN", "blob " + string(d) + " is no longer stored"}
+		}
+		if err != nil {
+			return err
 		}
 		defer f.Close()
 		st, err := f.Stat()
@@ -182,6 +186,11 @@ func (rc *Receiver) plan(repository, tag string, top digest, topMedia string, bo
 				continue
 			}
 			cm, err := rc.readManifest(cd, child.MediaType)
+			// A child that does not parse is skipped; one the disk does not give up is the server's fault.
+			var unreadable *fs.PathError
+			if errors.As(err, &unreadable) && !errors.Is(err, fs.ErrNotExist) {
+				return nil, err
+			}
 			if err != nil || cm.isIndex() {
 				continue
 			}

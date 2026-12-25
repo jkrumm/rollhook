@@ -66,9 +66,12 @@ type shipRequest struct {
 	buildFlags            []string
 }
 
+// plainWord is a word a shell reads as it stands.
+var plainWord = regexp.MustCompile(`^[A-Za-z0-9_@%+=:,./-]+$`)
+
 // command is the ship command line again, for the "next" of an error.
 func (r shipRequest) command() string {
-	words := []string{"rollhook ship", r.name}
+	words := []string{r.name}
 	if r.image != "" {
 		words = append(words, "--image", r.image)
 	} else if r.dir != "." {
@@ -82,10 +85,21 @@ func (r shipRequest) command() string {
 	if r.clean {
 		words = append(words, "--clean")
 	}
+	if r.dryRun {
+		words = append(words, "--dry-run")
+	}
+	// Everything after "--" is docker's, so ship's own flags stand before it.
 	if len(r.buildFlags) > 0 {
 		words = append(append(words, "--"), r.buildFlags...)
 	}
-	return strings.Join(words, " ")
+	line := "rollhook ship"
+	for _, w := range words {
+		if !plainWord.MatchString(w) {
+			w = "'" + strings.ReplaceAll(w, "'", `'\''`) + "'"
+		}
+		line += " " + w
+	}
+	return line
 }
 
 // shipPlan is what ship reports when it stops before building: the server's check, and what would be shipped.
@@ -218,7 +232,9 @@ func runShip(ctx context.Context, env *Env, args []string) error {
 			return err
 		}
 		if !check.OK {
-			return fail(ExitFailed, "fix what the problems say, then rerun: "+req.command()+" --dry-run", "ship of %s would fail: %s", ref, problemCount(len(check.Problems)))
+			rerun := req
+			rerun.dryRun = true
+			return fail(ExitFailed, "fix what the problems say, then rerun: "+rerun.command(), "ship of %s would fail: %s", ref, problemCount(len(check.Problems)))
 		}
 		return nil
 	}

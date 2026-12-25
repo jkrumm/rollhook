@@ -50,7 +50,7 @@ curl -X POST "https://rollhook.example.com/deploy?async=true" \
   -d '{"image_tag":"rollhook.example.com/my-api:9f2c1ab"}'
 ```
 
-The body takes `image_tag` and optional `project` and `service`. The answer is `{job_id, app, status}`. Without `async` the request waits and answers 500 if the job fails. Operate and push tokens deploy only images on the host.
+The body takes `image_tag` and optional `project` and `service`. The answer is `{job_id, app, status}`. Without `async` the request waits and answers 500 if the job fails, or if it has not finished in time; that answer names the job to ask `GET /jobs/{id}` about. Operate and push tokens deploy only images on the host.
 
 ## Log stream
 

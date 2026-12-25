@@ -200,16 +200,7 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 		}
 
 		if err := exec.Submit(ctx, job); err != nil {
-			if errors.Is(err, jobspkg.ErrQueueDrained) {
-				return nil, huma.ErrorWithHeaders(
-					huma.NewError(http.StatusServiceUnavailable, "server is shutting down, try again shortly"),
-					http.Header{"Retry-After": {state.RetryAfterSeconds}},
-				)
-			}
-			if errors.Is(err, jobspkg.ErrQueueFull) {
-				return nil, huma.NewError(http.StatusServiceUnavailable, "server busy, try again later")
-			}
-			return nil, huma.NewError(http.StatusInternalServerError, err.Error())
+			return nil, submitError(err)
 		}
 
 		out := &DeployOutput{}
@@ -236,6 +227,20 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 	})
 }
 
+// submitError is the response for a job the executor did not take.
+func submitError(err error) error {
+	switch {
+	case errors.Is(err, jobspkg.ErrQueueDrained):
+		return huma.ErrorWithHeaders(
+			huma.NewError(http.StatusServiceUnavailable, "server is shutting down, try again shortly"),
+			http.Header{"Retry-After": {state.RetryAfterSeconds}},
+		)
+	case errors.Is(err, jobspkg.ErrQueueFull):
+		return huma.NewError(http.StatusServiceUnavailable, "server busy, try again later")
+	}
+	return huma.NewError(http.StatusInternalServerError, err.Error())
+}
+
 // awaitSafetyTick is how often awaitJob reads the job without a wake from the feed: a backstop, not the pace.
 const awaitSafetyTick = 5 * time.Second
 
@@ -259,7 +264,7 @@ func awaitJob(ctx context.Context, store *db.Store, feed LogFeed, id string, tim
 		case <-ctx.Done():
 			return nil, huma.NewError(http.StatusServiceUnavailable, "request cancelled")
 		case <-deadline:
-			return nil, huma.NewError(http.StatusInternalServerError, "deploy timed out")
+			return nil, huma.NewError(http.StatusInternalServerError, fmt.Sprintf("deploy timed out: job %s has not finished — GET /jobs/%s says how it ends", id, id))
 		case <-wake:
 		case <-safety.C:
 		}

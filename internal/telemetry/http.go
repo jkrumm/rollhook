@@ -1,7 +1,10 @@
 package telemetry
 
 import (
+	"errors"
+	"log/slog"
 	"net/http"
+	"runtime/debug"
 
 	"github.com/go-chi/chi/v5"
 	"go.opentelemetry.io/otel"
@@ -93,19 +96,41 @@ func (w *statusWriter) code() int {
 // span itself is left alone.
 func RoutePattern(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		next.ServeHTTP(w, r)
-		span := trace.SpanFromContext(r.Context())
-		if !span.IsRecording() {
-			return
-		}
-		if rc := chi.RouteContext(r.Context()); rc != nil {
-			if pattern := rc.RoutePattern(); pattern != "" {
-				span.SetAttributes(attribute.String("http.route", pattern))
-				if !isPush(r) {
-					span.SetName(r.Method + " " + pattern)
+		// Deferred: a panic unwinds through here, and its span needs the name too.
+		defer func() {
+			span := trace.SpanFromContext(r.Context())
+			if !span.IsRecording() {
+				return
+			}
+			if rc := chi.RouteContext(r.Context()); rc != nil {
+				if pattern := rc.RoutePattern(); pattern != "" {
+					span.SetAttributes(attribute.String("http.route", pattern))
+					if !isPush(r) {
+						span.SetName(r.Method + " " + pattern)
+					}
 				}
 			}
-		}
+		}()
+		next.ServeHTTP(w, r)
+	})
+}
+
+// Recover is a chi middleware for a handler that panics: the panic is logged at ERROR with its stack, the server
+// span fails, and the connection is cut as net/http would cut it, without its own log line at INFO.
+func Recover(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		defer func() {
+			p := recover()
+			if p == nil {
+				return
+			}
+			if err, ok := p.(error); !ok || !errors.Is(err, http.ErrAbortHandler) {
+				slog.ErrorContext(r.Context(), "handler panic", "method", r.Method, "panic", p, "stack", string(debug.Stack()))
+				trace.SpanFromContext(r.Context()).SetStatus(codes.Error, "panic")
+			}
+			panic(http.ErrAbortHandler)
+		}()
+		next.ServeHTTP(w, r)
 	})
 }
 

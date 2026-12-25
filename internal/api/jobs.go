@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"os"
 	"strings"
@@ -99,6 +100,7 @@ func jobLookupError(id string, job *db.Job, err error) error {
 	case errors.As(err, &amb):
 		return huma.NewError(http.StatusConflict, amb.Error())
 	case err != nil:
+		slog.Error("job lookup failed", "job", id, "error", err)
 		return huma.NewError(http.StatusInternalServerError, err.Error())
 	case job == nil:
 		return huma.NewError(http.StatusNotFound, fmt.Sprintf("job %q not found", id))
@@ -250,7 +252,12 @@ func StreamLogsHandler(store *db.Store, dataDir string, feed LogFeed) http.Handl
 			http.Error(w, amb.Error(), http.StatusConflict)
 			return
 		}
-		if err != nil || job == nil {
+		if err != nil {
+			slog.Error("job lookup failed", "job", chi.URLParam(r, "id"), "error", err)
+			http.Error(w, "job lookup failed", http.StatusInternalServerError)
+			return
+		}
+		if job == nil {
 			http.NotFound(w, r)
 			return
 		}
