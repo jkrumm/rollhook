@@ -1,8 +1,10 @@
 title: "A deploy uses the project name and all compose files the stack was started with"
 kind: bug
 prio: 20
-after: [sw-rollhook-safe-drain]
-seat: {tier: opus, effort: medium, why: "Seat: opus because RollHook's own override is listed in the same label, so the obvious fix breaks every second deploy."}
+after: [ sw-rollhook-safe-drain ]
+seat: { tier: opus, effort: medium, why: "Seat: opus because RollHook's own override is listed in the same label, so the obvious fix breaks every second deploy." }
+issue: 11039
+outcome: done
 facts:
   why: |-
     The rollout passes only the first config file and the default .env (internal/jobs/steps/discover.go:316, rollout.go:160): a stack started with an override file or --env-file gets replicas without those settings, and they replace the old ones. A stack started with -p gets its new replicas under another project; the rollout finds none and leaves them running (rollout.go:61). The parse cache also keeps a failed load until the compose file itself changes (composefiles.go:106-153). Re-check each line first.
