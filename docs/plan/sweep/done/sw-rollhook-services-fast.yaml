@@ -1,7 +1,9 @@
 title: "GET /services lists the images of the services it shows, not of the whole host"
 kind: chore
 prio: 10
-after: [sw-rollhook-safe-drain, sw-rollhook-compose-set]
+after: [ sw-rollhook-safe-drain, sw-rollhook-compose-set ]
+issue: 11163
+outcome: done
 facts:
   why: |-
     Each GET /services makes one unfiltered image list of the host (internal/api/services.go:349-357), also with ?service=. In 217 filtered traces that call was 92 % of the time (p50 671 ms of 744 ms); the same call filtered by repository takes 123 ms at the median. 457 requests in 7 days took 572 s. Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
