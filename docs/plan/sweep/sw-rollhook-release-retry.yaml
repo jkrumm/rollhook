@@ -6,9 +6,10 @@ facts:
   why: |-
     If the GitHub publish fails after semantic-release pushed the tag, the retry finds the tag, reports no new release and exits 0 (.github/workflows/release.yml:80-97). The image ships; the run is red only because job cli's upload finds no release, the changelog deploy is skipped and nothing says what to run. Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
   what: |-
-    .github/workflows/release.yml, new scripts/release-published.sh and scripts/release-latest.sh, each with a .test.ts, docs/release.md.
+    .github/workflows/release.yml, scripts/release-notes.mjs and its test, new scripts/release-published.sh and scripts/release-latest.sh, each with a .test.ts, docs/release.md.
   change: |-
     - Job cli, before the upload and with GH_TOKEN, runs scripts/release-published.sh <tag>; not job release, whose failure would skip docker. When gh release view fails it prints `gh release create <tag> --verify-tag --title <tag> --notes-file .changes/<tag without v>.md`, then says to use Re-run failed jobs (re-running all jobs checks out the old commit and publishes nothing), and exits 1.
+    - The other half: a run whose release commit reached master without its tag can never be repeated, because prepare in scripts/release-notes.mjs batches a version whose file is already committed (generateNotes accepts it). Skip the batch when .changes/<version>.md exists and no fragment is left; throw when new fragments arrived too. ntfy-mac fixed its copy this way (55fe55e, scripts/release-notes.mjs). A test for both. Read from the code, not reproduced.
     - Keep the retry for the npx 403.
     - Correct the comment at :37-39: changie does run inside the step that holds the token.
     - The image gets :latest only when its version is the highest v<major>.<minor>.<patch> tag on the remote, decided by scripts/release-latest.sh, which the meta step calls (git ls-remote: the clone is shallow; skip other tags; compare as versions, 1.10.0 above 1.9.0; VERSION is 'dev' on a dry run and must not fail), and Make Release gets a concurrency group without cancelling: a rerun of an older release moves :latest back today (release.yml:105), and hosts that follow it downgrade.
