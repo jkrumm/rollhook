@@ -47,7 +47,7 @@ Look
   rollhook status [service] [--check] [--full] what runs; --check: exit 1 when unhealthy or its deploy failed
                                               --full (as with a service): digest, image, start time, rollback tags
   rollhook jobs [--app --service --status] [--limit <n>] [--full]
-                                              recent deploys, 10; --full: compose_path and trace_id too
+                                              recent deploys, 10; --full: compose_path, project and trace_id too
   rollhook logs <job-id> [--follow | --container [--tail <n>]] [--format json|plain]
                                               a job's log; --container: what a rolled-back container printed
   rollhook logs --service <name> [--tail <n>] what the running replicas print (200 lines)
