@@ -3,8 +3,9 @@
  *
  *   generateNotes  .changes/<version>.md when it exists (semantic-release asks a second time after the
  *                  release commit), else `changie batch <version> --dry-run`, which prints and deletes nothing
- *   prepare        `changie batch <version>` (consumes the fragments and the lead), then `changie merge`
- *                  (rebuilds CHANGELOG.md); @semantic-release/git commits .changes/ and CHANGELOG.md
+ *   prepare        `changie batch <version>` (consumes the fragments and the lead; skipped when a run that never
+ *                  tagged already committed the file), then `changie merge` (rebuilds CHANGELOG.md);
+ *                  @semantic-release/git commits .changes/ and CHANGELOG.md
  *
  * semantic-release alone computes the version. A real release with no fragment is refused; a dry run says so
  * and continues. A lead, when the release has one, is .changes/unreleased/lead.md (AGENTS.md §Deploy); its
@@ -88,11 +89,19 @@ export function generateNotes(_pluginConfig, context) {
 
 export function prepare(_pluginConfig, context) {
   const { cwd, nextRelease } = context
-  const { title } = batch(cwd, nextRelease.version, [])
-  // changie consumed the fragments and the lead text; the lead itself, title line included, goes with them
-  rmSync(join(cwd, UNRELEASED, LEAD), { force: true })
-  // the versioned file is what CHANGELOG.md is merged from and what the second generateNotes reads
   const batched = join(cwd, CHANGES, `${nextRelease.version}.md`)
-  writeFileSync(batched, withTitle(readFileSync(batched, 'utf8'), title))
+  // A release commit reached master without its tag: the notes are published as they are, so fragments added
+  // since would be left out of them.
+  if (!existsSync(batched)) {
+    const { title } = batch(cwd, nextRelease.version, [])
+    // changie consumed the fragments and the lead text; the lead itself, title line included, goes with them
+    rmSync(join(cwd, UNRELEASED, LEAD), { force: true })
+    // the versioned file is what CHANGELOG.md is merged from and what the second generateNotes reads
+    writeFileSync(batched, withTitle(readFileSync(batched, 'utf8'), title))
+  } else if (fragmentCount(cwd) > 0) {
+    throw new Error(
+      `${CHANGES}/${nextRelease.version}.md exists and ${UNRELEASED} has new fragments: in one commit, remove that file and restore the fragments the release commit deleted`,
+    )
+  }
   changie(cwd, ['merge'])
 }
