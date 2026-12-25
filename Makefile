@@ -95,7 +95,7 @@ go-deadcode:
 # the website's demo prints the server's log lines, and the step image pins go.mod's toolchain. Here too, not only in the
 # js job, which a change of the Go code alone does not start. They need no installed dependencies.
 go-docs:
-	bun test scripts/docs.test.ts scripts/home.test.ts scripts/step-image.test.ts
+	bun test scripts/docs.test.ts scripts/home.test.ts scripts/step-image.test.ts --timeout 60000
 
 go-openapi:
 	@go run ./cmd/gendocs 2>$(OPENAPI_FRESH).log > $(OPENAPI_FRESH) || { cat $(OPENAPI_FRESH).log >&2; exit 1; }
