@@ -1,0 +1,18 @@
+title: "The lane tests hold the switch that runs the container suite"
+kind: bug
+prio: 35
+paths:
+  - scripts/lanes.test.ts
+facts:
+  why: |-
+    Since 3bdf9b0 the lane suite, and no longer e2e, decides whether CI runs make e2e. The cases of scripts/lanes.test.ts for e2e/package.json, Dockerfile and tsconfig.json (lines 120, 163 and 167) still assert e2e alone, so dropping one of these files from the suite line of .github/lanes leaves every test green and a change of that file then skips the suite. Two titles (120 and 171) say that a dashboard file runs the container suite, which is no longer so. A second reader walked it; re-check each line before acting.
+  what: |-
+    scripts/lanes.test.ts.
+  change: |-
+    Add suite: true to the e2e/package.json, Dockerfile and tsconfig.json cases, and suite: false to the cases of apps/dashboard/package.json and apps/dashboard/openapi.json, whose titles then say that they build the image and skip the container suite. Add one case for .dockerignore with suite: true.
+  acceptance: |-
+    Taking Dockerfile off the suite line of .github/lanes turns the test red (shown once, then reverted; green today). make check passes.
+  decided: |-
+    The scope is the sweep's. One revert undoes the row.
+  not: |-
+    .github/lanes and ci.yml.
