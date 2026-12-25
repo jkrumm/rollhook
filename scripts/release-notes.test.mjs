@@ -56,6 +56,31 @@ function releaseName(notes) {
 /** The notes after the version heading. */
 const afterHeading = (notes) => notes.split('\n').slice(1).join('\n')
 
+describe('a release commit that reached master without its tag', () => {
+  it('publishes the committed notes without batching the version again', () => {
+    const { cwd, context } = release('# A title\n\nThe lead text.')
+    prepare({}, context)
+    const path = join(cwd, '.changes', `${VERSION}.md`)
+    const batched = readFileSync(path, 'utf8')
+    const changelog = readFileSync(join(cwd, 'CHANGELOG.md'), 'utf8')
+
+    prepare({}, context)
+
+    expect(readFileSync(path, 'utf8')).toBe(batched)
+    expect(readFileSync(join(cwd, 'CHANGELOG.md'), 'utf8')).toBe(changelog)
+  })
+
+  it('refuses fragments that arrived since', () => {
+    const { cwd, context } = release()
+    prepare({}, context)
+    writeFileSync(
+      join(cwd, '.changes', 'unreleased', 'Fixed-20261202-120000.yaml'),
+      'kind: Fixed\nbody: Another fix\ntime: 2026-12-02T12:00:00.000000+01:00\n',
+    )
+    expect(() => prepare({}, context)).toThrow('has new fragments')
+  })
+})
+
 describe('release title', () => {
   it('puts the lead title on the version heading, out of the body, and names the release by it', () => {
     const { context } = release('# A title\n\nThe lead text.')
