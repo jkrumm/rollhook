@@ -39,6 +39,16 @@ const FILE_SECONDS: Record<string, number> = {
 const DEFAULT_SECONDS = 10
 // zero-downtime.test.ts measures dropped requests against the default drain window, so its stack keeps the default.
 const DEFAULT_DRAIN_FILE = 'tests/zero-downtime.test.ts'
+// That stack drains slower, so it takes the files that lose little by it: no or few successful rollouts. The others
+// fill the faster stack first.
+const DEFAULT_DRAIN_STACK = new Set([
+  DEFAULT_DRAIN_FILE,
+  'tests/crash.test.ts',
+  'tests/rollout-failure.test.ts',
+  'tests/shutdown.test.ts',
+  'tests/socket.test.ts',
+  'tests/telemetry.test.ts',
+])
 // The stack without it drains in this time: the old containers stop sooner, each rollout is 4 s shorter.
 const FAST_DRAIN_MS = 1000
 // The timeout of every test and hook (bun test's default is 5 s; a rollout takes longer).
@@ -52,12 +62,15 @@ export function splitFiles(files: string[], stackCount: number): string[][] {
     seconds: 0,
   }))
   const seconds = (file: string): number => FILE_SECONDS[file] ?? DEFAULT_SECONDS
-  const sorted = [...files].sort((a, b) => seconds(b) - seconds(a) || a.localeCompare(b))
+  // The pinned files first, so the split of the others sees their weight.
+  const pinned = (file: string): number => Number(DEFAULT_DRAIN_STACK.has(file))
+  const sorted = [...files].sort(
+    (a, b) => pinned(b) - pinned(a) || seconds(b) - seconds(a) || a.localeCompare(b),
+  )
   for (const file of sorted) {
-    const group =
-      file === DEFAULT_DRAIN_FILE
-        ? groups[0]!
-        : groups.reduce((min, g) => (g.seconds < min.seconds ? g : min))
+    const group = DEFAULT_DRAIN_STACK.has(file)
+      ? groups[0]!
+      : groups.reduce((min, g) => (g.seconds < min.seconds ? g : min))
     group.files.push(file)
     group.seconds += seconds(file)
   }
