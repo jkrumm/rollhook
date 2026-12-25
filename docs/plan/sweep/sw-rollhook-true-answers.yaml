@@ -10,12 +10,12 @@ facts:
     - A panic in a handler is logged at INFO with an unset span (internal/server/server.go:140).
     - ship's rerun line puts --dry-run behind "--", where docker gets it (internal/cli/ship.go:221). Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
   what: |-
-    internal/api/deploy.go, rollback.go, jobs.go, auth.go, internal/oidc/verifier.go, internal/cli/verify.go, ship.go, internal/receiver/load.go, internal/server/server.go, their tests, apps/marketing/src/docs/api.mdx.
+    internal/api/deploy.go, rollback.go, jobs.go, auth.go, internal/oidc/verifier.go, internal/cli/verify.go, ship.go, internal/receiver/load.go, internal/server/server.go, their tests, apps/marketing/src/docs/api.mdx, apps/marketing/src/docs/troubleshooting.mdx.
   change: |-
     - In wait mode network errors, 429 and 5xx, from the service lookup and from following a job (verify.go:107), mean look again until the timeout, whose message carries the last error. 401, 403 and the server's own "no service" 404 still end it; after one good answer any other 404 is a proxy without a route while the server restarts, and is looked at again.
     - NewProvider gets a client with the discovery timeout.
     - The timeout names the job id and GET /jobs/{id}. A failed lookup is a logged 500. Deploy and rollback share one submit-error helper.
-    - /auth/token refusals carry no host, raw error or service list; the detail is logged. Not found and not allowed share one 403 text holding "service not found"; 503 keeps "cannot reach the Docker daemon", 500 "service discovery failed", 409 starts "ambiguous image name"; "PR ref is not allowed" and status codes stay (rollhook-action matches these phrases). Change auth.go only: /deploy keeps its messages.
+    - /auth/token refusals carry no host, raw error or service list; the detail is logged. Not found and not allowed share one 403 text holding "service not found"; 503 keeps "cannot reach the Docker daemon", 500 "service discovery failed", 409 starts "ambiguous image name"; "PR ref is not allowed" and status codes stay (rollhook-action matches these phrases). Change auth.go only. Its discoverError also serves /deploy and /deploy/check (deploy.go:132, 191, 290), which keep their messages: give /auth/token its own mapping. troubleshooting.mdx:60 then says that this 403 also means a repository or ref that is not allowed.
     - load.go returns filesystem errors as logged 500s; malformed pushes stay 400.
     - A panic sets the span to error and logs at ERROR. ship quotes words and puts --dry-run before "--".
   acceptance: |-
