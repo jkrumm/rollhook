@@ -17,6 +17,8 @@ export interface Job {
   failure?: Failure;
   id: string;
   image_tag: string;
+  /** Compose project discovery found the service in; absent before discovery and on a job from before RollHook recorded it */
+  project?: string;
   service?: string;
   status: string;
   /** OpenTelemetry trace id of the request that created the job; absent when telemetry is off */

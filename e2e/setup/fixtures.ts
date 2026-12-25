@@ -43,6 +43,7 @@ interface JobResult {
   }
   compose_path?: string
   service?: string
+  project?: string
 }
 
 // Compose project of the hello-world app, what GET /services reports.

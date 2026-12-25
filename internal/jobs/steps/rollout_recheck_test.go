@@ -44,7 +44,7 @@ func TestRollout_AReplicaThatFailsInTheDrainDelayKeepsTheOldOnes(t *testing.T) {
 					tt.breakIt(f)
 				}
 			}
-			err := rollout(context.Background(), f, scaleUp(f, true, &events), t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 2000, 10, log,
+			err := rollout(context.Background(), f, scaleUp(f, true, &events), testStack(t), "web", "app:v2", 2000, 10, log,
 				Hooks{Draining: func() error { draining = true; return nil }})
 			if err == nil || kindOfErr(err) != tt.kind {
 				t.Fatalf("rollout = %v (kind %q), want kind %q", err, kindOfErr(err), tt.kind)

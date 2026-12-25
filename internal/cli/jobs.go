@@ -22,7 +22,7 @@ func runJobs(ctx context.Context, env *Env, args []string) error {
 			fs.StringVar(&service, "service", "", "only jobs of this Compose service")
 			fs.StringVar(&status, "status", "", "only jobs with this status: "+strings.Join(jobStatuses, ", "))
 			fs.IntVar(&limit, "limit", defaultJobsLimit, "at most this many jobs, newest first (0: as many as the server gives, 50)")
-			fs.BoolVar(&full, "full", false, "compose_path and trace_id too, in json")
+			fs.BoolVar(&full, "full", false, "compose_path, project and trace_id too, in json")
 		})
 	if err != nil {
 		return err
@@ -59,7 +59,7 @@ func runJobs(ctx context.Context, env *Env, args []string) error {
 	if p.format == formatJSON {
 		if !full {
 			for i := range jobs {
-				jobs[i].ComposePath, jobs[i].TraceID = nil, ""
+				jobs[i].ComposePath, jobs[i].Project, jobs[i].TraceID = nil, nil, ""
 			}
 		}
 		return printJSON(env.Stdout, jobs)

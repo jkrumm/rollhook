@@ -68,15 +68,15 @@ func runWhy(ctx context.Context, env *Env, args []string) error {
 	}
 	res := WhyResult{Project: svc.Project, Service: svc.Service, State: svc.State, JobLog: []string{}}
 
-	// A job records the service name and its compose file, not the project: the compose file of the service's newest
-	// job tells it apart from a service of that name in another project.
+	// The project and the compose file of the service's newest job tell it apart from a service of that name in
+	// another project. The compose file is still needed: a job from before the server recorded projects has none.
 	var failedJobs []Job
 	if svc.LastJob != nil {
 		latestJob, err := c.job(ctx, svc.LastJob.ID)
 		if err != nil {
 			return env.fromError(err, "rollhook status "+p.args[0])
 		}
-		query := jobsQuery{service: svc.Service, status: "failed", limit: 1}
+		query := jobsQuery{service: svc.Service, project: svc.Project, status: "failed", limit: 1}
 		if latestJob.ComposePath != nil {
 			query.composePath = *latestJob.ComposePath
 		}

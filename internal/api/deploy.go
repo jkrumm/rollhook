@@ -293,7 +293,7 @@ func dryRunDeploy(ctx context.Context, cli dockerpkg.API, appsDir string, job db
 		if disc.Running { // a service found in a file or as a stopped container runs nothing, so it has no current tag
 			out.Body.Current = runningTag(ctx, cli, disc.ImageRef)
 		}
-		problems = append(problems, composecheck.CheckService(disc.ComposePath, disc.Service)...)
+		problems = append(problems, composecheck.CheckService(disc.Stack(), disc.Service, job.ImageTag)...)
 	}
 	if imageProblem != nil {
 		problems = append(problems, *imageProblem)

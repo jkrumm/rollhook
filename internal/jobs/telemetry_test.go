@@ -16,6 +16,7 @@ import (
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/jkrumm/rollhook/internal/composecheck"
 	"github.com/jkrumm/rollhook/internal/config"
 	"github.com/jkrumm/rollhook/internal/db"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
@@ -73,7 +74,7 @@ func newDeployFixture(t *testing.T, daemon bool, rollout rolloutFunc) *deployFix
 	return f
 }
 
-func okRollout(context.Context, dockerpkg.API, string, string, string, string, int, int, func(string), steps.Hooks) error {
+func okRollout(context.Context, dockerpkg.API, composecheck.Stack, string, string, int, int, func(string), steps.Hooks) error {
 	return nil
 }
 
@@ -268,7 +269,7 @@ func durationPoint(t *testing.T, rec *telemetrytest.Recorder) attribute.Set {
 func TestQueueDepthGauge(t *testing.T) {
 	rec := telemetrytest.Install(t)
 	started, release := make(chan struct{}), make(chan struct{})
-	f := newDeployFixture(t, true, func(context.Context, dockerpkg.API, string, string, string, string, int, int, func(string), steps.Hooks) error {
+	f := newDeployFixture(t, true, func(context.Context, dockerpkg.API, composecheck.Stack, string, string, int, int, func(string), steps.Hooks) error {
 		close(started)
 		<-release
 		return nil

@@ -89,12 +89,12 @@ type Hooks struct {
 // On any failure after scale-up it hands each new container's state and output
 // to hooks.Report, then rolls the containers back before returning the error.
 // A failure is a *FailError for every cause the rollout knows.
-func Rollout(ctx context.Context, api dockerpkg.API, composePath, service, project, imageTag string, healthTimeoutMS, drainDelayMS int, logFn func(string), hooks Hooks) error {
-	return rollout(ctx, api, runCompose, composePath, service, project, imageTag, healthTimeoutMS, drainDelayMS, logFn, hooks)
+func Rollout(ctx context.Context, api dockerpkg.API, stack composecheck.Stack, service, imageTag string, healthTimeoutMS, drainDelayMS int, logFn func(string), hooks Hooks) error {
+	return rollout(ctx, api, runCompose, stack, service, imageTag, healthTimeoutMS, drainDelayMS, logFn, hooks)
 }
 
-func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, composePath, service, project, imageTag string, healthTimeoutMS, drainDelayMS int, rawLog func(string), hooks Hooks) (err error) {
-	cwd := filepath.Dir(composePath)
+func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, stack composecheck.Stack, service, imageTag string, healthTimeoutMS, drainDelayMS int, rawLog func(string), hooks Hooks) (err error) {
+	project := stack.Project
 
 	// Replicas are awaited in parallel, so the log callback must be goroutine-safe.
 	var logMu sync.Mutex
@@ -125,8 +125,8 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, comp
 	scaleCount := scaleTarget(len(oldIDs))
 	logFn(fmt.Sprintf("[rollout] Scaling %s: %d→%d (%s)", service, len(oldIDs), scaleCount, imageTag))
 
-	// The new image goes in an override file in a private temp directory, merged after the app's own file: Compose
-	// keeps the first file's directory, project name and .env, so the app's variables and secrets are read where they
+	// The new image goes in an override file in a private temp directory, merged after the app's own files: Compose
+	// keeps the first file's directory and its .env (or the env files the stack was started with), so the app's variables and secrets are read where they
 	// are and never copied. The override holds the image reference and nothing else.
 	overrideDir, overridePath, err := writeOverride(service, imageTag)
 	if err != nil {
@@ -169,13 +169,12 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, comp
 	scaleCtx, scaleSpan := telemetry.StartSpan(ctx, "scale up", attribute.Int("replicas.from", len(oldIDs)), attribute.Int("replicas.to", scaleCount))
 	// IMAGE_TAG is also set for the call, so a file written with `image: ${IMAGE_TAG:-...}` resolves it to the same
 	// image for its other uses.
-	out, err := compose(scaleCtx, cwd, []string{"IMAGE_TAG=" + imageTag},
-		"-f", composePath,
+	out, err := compose(scaleCtx, stack.Dir(), []string{"IMAGE_TAG=" + imageTag}, append(stackArgs(stack),
 		"-f", overridePath,
 		"up", "-d", "--no-deps", "--no-recreate", "--pull", "never",
 		"--scale", fmt.Sprintf("%s=%d", service, scaleCount),
 		service,
-	)
+	)...)
 	if err != nil {
 		for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
 			if line = strings.TrimSpace(line); line != "" {
@@ -243,6 +242,19 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, comp
 	removeSuperseded(ctx, api, oldImages, newContainers, logFn)
 	logFn(fmt.Sprintf("[rollout] Service %s rolled out successfully", service))
 	return nil
+}
+
+// stackArgs are the global docker compose flags that name stack as it was started: without -p Compose would create the
+// replicas under the project name it derives from the files, and a file left out would drop its settings from them.
+func stackArgs(stack composecheck.Stack) []string {
+	args := []string{"-p", stack.Project}
+	for _, path := range stack.EnvFiles {
+		args = append(args, "--env-file", path)
+	}
+	for _, path := range stack.ConfigFiles {
+		args = append(args, "-f", path)
+	}
+	return args
 }
 
 // removeSuperseded removes the image the drained containers ran once nothing uses it
@@ -656,6 +668,12 @@ func findNewContainers(ctx context.Context, cli dockerpkg.API, project, service 
 	return result, nil
 }
 
+// The override file and its directory's prefix: ConfigFiles tells them from the app's own files.
+const (
+	overrideDirPrefix = "rollhook-override-"
+	overrideFile      = "override.yml"
+)
+
 // writeOverride writes a Compose override that sets the image of service to imageTag into a new directory only the
 // server's user can enter. It returns the directory, which the caller removes, and the file's path.
 func writeOverride(service, imageTag string) (dir, path string, err error) {
@@ -663,11 +681,11 @@ func writeOverride(service, imageTag string) (dir, path string, err error) {
 	if err != nil {
 		return "", "", err
 	}
-	dir, err = os.MkdirTemp("", "rollhook-override-*")
+	dir, err = os.MkdirTemp("", overrideDirPrefix+"*")
 	if err != nil {
 		return "", "", err
 	}
-	path = filepath.Join(dir, "override.yml")
+	path = filepath.Join(dir, overrideFile)
 	if err := os.WriteFile(path, doc, 0o600); err != nil {
 		_ = os.RemoveAll(dir)
 		return "", "", err

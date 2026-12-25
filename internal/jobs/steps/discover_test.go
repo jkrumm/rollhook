@@ -3,7 +3,10 @@ package steps_test
 import (
 	"context"
 	"errors"
+	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/jkrumm/rollhook/internal/docker"
@@ -233,6 +236,26 @@ func TestExtractComposeInfo_Success(t *testing.T) {
 	}
 	if result.Project != "myproject" {
 		t.Errorf("Project = %q, want %q", result.Project, "myproject")
+	}
+}
+
+func TestExtractComposeInfo_KeepsTheStacksFilesAndDropsRollHooksOwn(t *testing.T) {
+	tmp := os.TempDir()
+	result, err := steps.ExtractComposeInfo(map[string]string{
+		"com.docker.compose.project.config_files": "/app/compose.yml, /app/override.yml," + filepath.Join(tmp, "rollhook-override-123", "override.yml"),
+		"com.docker.compose.project.environment_file": strings.Join([]string{
+			"/app/prod.env", filepath.Join(tmp, "rollhook-1.env"), filepath.Join(tmp, "mine.env"), "/app/rollhook-2.env"}, ","),
+		"com.docker.compose.service": "web",
+		"com.docker.compose.project": "myproject",
+	}, "mycontainer")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"/app/compose.yml", "/app/override.yml"}; !slices.Equal(result.ConfigFiles, want) {
+		t.Errorf("ConfigFiles = %v, want %v", result.ConfigFiles, want)
+	}
+	if want := []string{"/app/prod.env", filepath.Join(tmp, "mine.env"), "/app/rollhook-2.env"}; !slices.Equal(result.EnvFiles, want) {
+		t.Errorf("EnvFiles = %v, want %v", result.EnvFiles, want)
 	}
 }
 

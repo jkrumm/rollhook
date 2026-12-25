@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jkrumm/rollhook/internal/composecheck"
 	"github.com/jkrumm/rollhook/internal/db"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 	"github.com/jkrumm/rollhook/internal/docker/dockertest"
@@ -30,7 +31,7 @@ func deployCrash(t *testing.T, scaleUp func(f *deployFixture, cli *dockertest.Fa
 	t.Cleanup(func() { reconcileWait, reconcilePoll = oldWait, oldPoll })
 
 	var f *deployFixture
-	f = newDeployFixture(t, true, func(ctx context.Context, api dockerpkg.API, composePath, service, project, image string, health, drain int, log func(string), hooks steps.Hooks) error {
+	f = newDeployFixture(t, true, func(ctx context.Context, api dockerpkg.API, stack composecheck.Stack, service, image string, health, drain int, log func(string), hooks steps.Hooks) error {
 		started, draining := hooks.Started, hooks.Draining
 		hooks.Started = func(ids []string) error {
 			err := started(ids)
@@ -43,7 +44,7 @@ func deployCrash(t *testing.T, scaleUp func(f *deployFixture, cli *dockertest.Fa
 			}
 			return draining()
 		}
-		return steps.Rollout(ctx, api, composePath, service, project, image, health, drain, log, hooks)
+		return steps.Rollout(ctx, api, stack, service, image, health, drain, log, hooks)
 	})
 	return f, &crash{e: f.e, cli: f.e.docker.(*dockertest.Fake)}
 }
@@ -163,7 +164,7 @@ func TestReconcile_AnOlderStoredRolloutDoesNotUndoALaterDrain(t *testing.T) {
 		"com.docker.compose.project": "shop", "com.docker.compose.service": "web", "com.docker.compose.project.config_files": compose,
 	}})
 	var stored []db.InterruptedRollout
-	c.e.rollout = func(_ context.Context, _ dockerpkg.API, _, _, _, _ string, _, _ int, _ func(string), hooks steps.Hooks) error {
+	c.e.rollout = func(_ context.Context, _ dockerpkg.API, _ composecheck.Stack, _, _ string, _, _ int, _ func(string), hooks steps.Hooks) error {
 		if err := errors.Join(hooks.Started([]string{"old1"}), hooks.Draining()); err != nil {
 			t.Error(err)
 		}
@@ -224,7 +225,7 @@ func (s *slowPrune) ListImages(ctx context.Context, repo string) ([]dockerpkg.Im
 }
 
 func TestRun_ALatePruneDoesNotRenameTheFailure(t *testing.T) {
-	f := newDeployFixture(t, true, func(context.Context, dockerpkg.API, string, string, string, string, int, int, func(string), steps.Hooks) error {
+	f := newDeployFixture(t, true, func(context.Context, dockerpkg.API, composecheck.Stack, string, string, int, int, func(string), steps.Hooks) error {
 		return &steps.FailError{Kind: db.FailureUnhealthy, Err: errors.New("container new1 became unhealthy")}
 	})
 	f.e.timeout = 500 * time.Millisecond

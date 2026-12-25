@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jkrumm/rollhook/internal/composecheck"
 	"github.com/jkrumm/rollhook/internal/jobs/steps"
 )
 
@@ -19,14 +20,14 @@ func writeCompose(t *testing.T, dir, content string) string {
 }
 
 func TestValidate_RelativePath(t *testing.T) {
-	err := steps.Validate("compose.yml", "web", "myapp:v1", nil)
+	err := steps.Validate(composecheck.FileStack("compose.yml"), "web", "myapp:v1", nil)
 	if err == nil {
 		t.Error("expected error for relative path")
 	}
 }
 
 func TestValidate_MissingFile(t *testing.T) {
-	err := steps.Validate("/tmp/rollhook-nonexistent-xyz/compose.yml", "web", "myapp:v1", nil)
+	err := steps.Validate(composecheck.FileStack("/tmp/rollhook-nonexistent-xyz/compose.yml"), "web", "myapp:v1", nil)
 	if err == nil {
 		t.Fatal("expected error for missing file")
 	}
@@ -38,7 +39,7 @@ func TestValidate_MissingFile(t *testing.T) {
 func TestValidate_InvalidYAML(t *testing.T) {
 	dir := t.TempDir()
 	path := writeCompose(t, dir, "{bad: yaml: [broken\n")
-	err := steps.Validate(path, "web", "myapp:v1", nil)
+	err := steps.Validate(composecheck.FileStack(path), "web", "myapp:v1", nil)
 	if err == nil {
 		t.Fatal("expected error for invalid YAML")
 	}
@@ -54,7 +55,7 @@ services:
   api:
     image: myapp:v1
 `)
-	err := steps.Validate(path, "web", "myapp:v1", nil)
+	err := steps.Validate(composecheck.FileStack(path), "web", "myapp:v1", nil)
 	if err == nil {
 		t.Fatal("expected error for missing service")
 	}
@@ -75,7 +76,7 @@ services:
       timeout: 3s
       retries: 3
 `)
-	err := steps.Validate(path, "web", "localhost:7700/myapp:v1", nil)
+	err := steps.Validate(composecheck.FileStack(path), "web", "localhost:7700/myapp:v1", nil)
 	if err != nil {
 		t.Errorf("unexpected error: %v", err)
 	}
@@ -92,13 +93,13 @@ services:
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8080/health"]
 `)
-	if err := steps.Validate(path, "web", "localhost:7700/myapp:v1", nil); err == nil {
+	if err := steps.Validate(composecheck.FileStack(path), "web", "localhost:7700/myapp:v1", nil); err == nil {
 		t.Fatal("expected error when required variable is missing")
 	}
 	if err := os.WriteFile(filepath.Join(dir, ".env"), []byte("APP_TOKEN=secret\n"), 0o600); err != nil {
 		t.Fatalf("write .env: %v", err)
 	}
-	if err := steps.Validate(path, "web", "localhost:7700/myapp:v1", nil); err != nil {
+	if err := steps.Validate(composecheck.FileStack(path), "web", "localhost:7700/myapp:v1", nil); err != nil {
 		t.Errorf("unexpected error with .env present: %v", err)
 	}
 }
@@ -116,7 +117,7 @@ services:
       retries: 3
 `)
 	// Build-only service has no image: field — IMAGE_TAG check is skipped
-	err := steps.Validate(path, "web", "myapp:v1", nil)
+	err := steps.Validate(composecheck.FileStack(path), "web", "myapp:v1", nil)
 	if err != nil {
 		t.Errorf("unexpected error for build-only service: %v", err)
 	}
@@ -129,7 +130,7 @@ services:
   web:
     image: ${IMAGE_TAG:-myapp:v1}
 `)
-	err := steps.Validate(path, "web", "myapp:v1", nil)
+	err := steps.Validate(composecheck.FileStack(path), "web", "myapp:v1", nil)
 	if err == nil {
 		t.Error("expected error when healthcheck is missing")
 	}
@@ -147,7 +148,7 @@ services:
     healthcheck:
       disable: true
 `)
-	err := steps.Validate(path, "web", "myapp:v1", nil)
+	err := steps.Validate(composecheck.FileStack(path), "web", "myapp:v1", nil)
 	if err == nil {
 		t.Error("expected error when healthcheck is disabled")
 	}
@@ -170,7 +171,7 @@ services:
       timeout: 3s
       retries: 3
 `)
-	err := steps.Validate(path, "web", "myapp:v1", nil)
+	err := steps.Validate(composecheck.FileStack(path), "web", "myapp:v1", nil)
 	if err == nil {
 		t.Error("expected error for port bindings")
 	}
@@ -192,7 +193,7 @@ services:
       timeout: 3s
       retries: 3
 `)
-	err := steps.Validate(path, "web", "myapp:v1", nil)
+	err := steps.Validate(composecheck.FileStack(path), "web", "myapp:v1", nil)
 	if err == nil {
 		t.Error("expected error for container_name")
 	}
@@ -214,7 +215,7 @@ services:
       timeout: 3s
       retries: 3
 `)
-	if err := steps.Validate(path, "web", "myapp:v2", nil); err != nil {
+	if err := steps.Validate(composecheck.FileStack(path), "web", "myapp:v2", nil); err != nil {
 		t.Errorf("hardcoded image rejected: %v", err)
 	}
 }

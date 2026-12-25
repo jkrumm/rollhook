@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jkrumm/rollhook/internal/composecheck"
 	"github.com/jkrumm/rollhook/internal/docker"
 	"github.com/jkrumm/rollhook/internal/docker/dockertest"
 )
@@ -36,9 +37,15 @@ func fastTiming(t *testing.T) {
 	t.Cleanup(func() { newContainerPollInterval, newContainerPollAttempts, healthPollInterval = oi, oa, oh })
 }
 
+// testStack is project proj, started from one compose file.
+func testStack(t *testing.T) composecheck.Stack {
+	t.Helper()
+	return composecheck.Stack{Project: "proj", ConfigFiles: []string{t.TempDir() + "/compose.yml"}}
+}
+
 func runRollout(t *testing.T, ctx context.Context, f *dockertest.Fake, compose composeRunner) error {
 	t.Helper()
-	return rollout(ctx, f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 2000, 0, func(string) {}, Hooks{})
+	return rollout(ctx, f, compose, testStack(t), "web", "app:v2", 2000, 0, func(string) {}, Hooks{})
 }
 
 func TestRollout_RollsBackNewContainersOnFailure(t *testing.T) {
@@ -170,7 +177,7 @@ func TestRollout_ReplicasWaitInParallel(t *testing.T) {
 			add(f, id, "running")
 		}
 		return nil, nil
-	}, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 700, 0, func(string) {}, Hooks{})
+	}, testStack(t), "web", "app:v2", 700, 0, func(string) {}, Hooks{})
 	if err != nil {
 		t.Fatalf("rollout: %v", err)
 	}
@@ -188,7 +195,7 @@ func TestRollout_DrainDelay(t *testing.T) {
 			add(f, "new1", "running")
 			return nil, nil
 		}
-		return rollout(ctx, f, compose, t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 2000, int(delay/time.Millisecond), func(string) {}, Hooks{})
+		return rollout(ctx, f, compose, testStack(t), "web", "app:v2", 2000, int(delay/time.Millisecond), func(string) {}, Hooks{})
 	}
 
 	t.Run("old container is drained only after the delay", func(t *testing.T) {

@@ -324,6 +324,10 @@
           "image_tag": {
             "type": "string"
           },
+          "project": {
+            "description": "Compose project discovery found the service in; absent before discovery and on a job from before RollHook recorded it",
+            "type": "string"
+          },
           "service": {
             "type": "string"
           },
@@ -1032,7 +1036,7 @@
     },
     "/jobs": {
       "get": {
-        "description": "Returns deployment jobs ordered newest-first. Supports optional filters by app name (the image name), Compose service, compose file and status. Default limit is 50, at most 200.",
+        "description": "Returns deployment jobs ordered newest-first. Supports optional filters by app name (the image name), Compose service, compose file, Compose project and status. Default limit is 50, at most 200.",
         "operationId": "get-jobs",
         "parameters": [
           {
@@ -1062,6 +1066,16 @@
             "name": "compose_path",
             "schema": {
               "description": "Filter by the compose file discovery recorded on the job: with service, one service of one project",
+              "type": "string"
+            }
+          },
+          {
+            "description": "Filter by the Compose project discovery recorded on the job; a job that records none matches any project",
+            "explode": false,
+            "in": "query",
+            "name": "project",
+            "schema": {
+              "description": "Filter by the Compose project discovery recorded on the job; a job that records none matches any project",
               "type": "string"
             }
           },
@@ -1128,7 +1142,7 @@
     },
     "/jobs/{id}": {
       "get": {
-        "description": "Returns a single deployment job by ID, or by a prefix of 4 or more characters: one match answers, several answer 409 naming each, none 404. compose_path and service are populated after discovery completes; error and failure are set only when status is failed; a deploy token does not receive failure.container.health_output.",
+        "description": "Returns a single deployment job by ID, or by a prefix of 4 or more characters: one match answers, several answer 409 naming each, none 404. compose_path, service and project are populated after discovery completes; error and failure are set only when status is failed; a deploy token does not receive failure.container.health_output.",
         "operationId": "get-job",
         "parameters": [
           {

@@ -294,3 +294,18 @@ func TestWhy_IgnoresAFailedJobOfTheSameServiceNameInAnotherProject(t *testing.T)
 		t.Errorf("shop/api failed in %s: %v %s", idB, err, res.out)
 	}
 }
+
+// Two stacks started from one compose file differ only in their project.
+func TestWhy_IgnoresAFailedJobOfAnotherProjectOfTheSameComposeFile(t *testing.T) {
+	f := failedApi()
+	f.services = append(f.services, Service{Project: "staging", Service: "api", State: "running", Replicas: []Replica{}, RollbackTo: []string{},
+		LastJob: &ServiceJob{ID: idA, Status: "success", ImageTag: "ghcr.io/acme/api:1"}})
+	f.jobs[idA].Service, f.jobs[idA].ComposePath, f.jobs[idA].Project = sp("api"), f.jobs[idB].ComposePath, sp("staging")
+	f.jobs[idB].Project = sp("shop")
+
+	res := call(t, serve(t, f), "why", "staging/api", "--format", "json")
+	var got WhyResult
+	if err := json.Unmarshal([]byte(res.out), &got); err != nil || got.Failed {
+		t.Errorf("staging/api has no failed job: %v %s", err, res.out)
+	}
+}

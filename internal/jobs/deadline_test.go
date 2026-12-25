@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jkrumm/rollhook/internal/composecheck"
 	"github.com/jkrumm/rollhook/internal/db"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 	"github.com/jkrumm/rollhook/internal/jobs/steps"
@@ -16,7 +17,7 @@ import (
 // worker then runs the job queued behind it.
 func TestRun_ADeadlineFailsAHungJobAndTheNextOneRuns(t *testing.T) {
 	var calls atomic.Int32
-	hung := func(ctx context.Context, _ dockerpkg.API, _, _, _, _ string, _, _ int, _ func(string), _ steps.Hooks) error {
+	hung := func(ctx context.Context, _ dockerpkg.API, _ composecheck.Stack, _, _ string, _, _ int, _ func(string), _ steps.Hooks) error {
 		if calls.Add(1) > 1 {
 			return nil
 		}

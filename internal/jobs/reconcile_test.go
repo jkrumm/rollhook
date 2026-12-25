@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jkrumm/rollhook/internal/composecheck"
 	"github.com/jkrumm/rollhook/internal/config"
 	"github.com/jkrumm/rollhook/internal/db"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
@@ -341,7 +342,7 @@ func TestExecute_StoresTheRollout(t *testing.T) {
 	for _, draining := range []bool{false, true} {
 		var f *deployFixture
 		var got []db.InterruptedRollout
-		f = newDeployFixture(t, true, func(_ context.Context, _ dockerpkg.API, _, _, _, _ string, _, _ int, _ func(string), hooks steps.Hooks) error {
+		f = newDeployFixture(t, true, func(_ context.Context, _ dockerpkg.API, _ composecheck.Stack, _, _ string, _, _ int, _ func(string), hooks steps.Hooks) error {
 			err := hooks.Started([]string{"web1"})
 			if draining {
 				err = errors.Join(err, hooks.Draining())

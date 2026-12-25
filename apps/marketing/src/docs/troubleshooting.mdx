@@ -43,7 +43,7 @@ rollhook why my-api
 | `discover`              | Declare the service, or pass `--project` and `--service`.    |
 | `image_not_on_host`     | Push the image first.                                        |
 | `compose_path`          | Give the compose file by an absolute path.                   |
-| `compose_not_found`     | Restore the file, or check the apps directory mount.         |
+| `compose_not_found`     | Restore the file, or mount its directory into RollHook.      |
 | `compose_invalid`       | Run `docker compose config` next to the file.                |
 | `service_not_found`     | Use a service name the file declares.                        |
 | `ports`                 | Remove `ports` and route through the proxy.                  |

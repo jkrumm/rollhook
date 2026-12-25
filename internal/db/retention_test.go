@@ -99,7 +99,7 @@ func TestMigrate_LegacyDatabaseGainsEveryColumnAndTheVersion(t *testing.T) {
 	if err != nil || old == nil || old.Trigger != TriggerDeploy {
 		t.Fatalf("old job = %+v (%v)", old, err)
 	}
-	if err := store.UpdateDiscovery("old", "/apps/web/compose.yml", "web"); err != nil {
+	if err := store.UpdateDiscovery("old", "/apps/web/compose.yml", "web", "shop"); err != nil {
 		t.Errorf("compose_path and service must exist: %v", err)
 	}
 	if v := userVersion(t, database); v != schemaVersion {
@@ -229,7 +229,7 @@ func TestPruneJobs_KeepsTheRollbackTargets(t *testing.T) {
 		if err := store.Insert(job); err != nil {
 			t.Fatal(err)
 		}
-		if err := store.UpdateDiscovery(j.id, "/apps/app/compose.yml", "web"); err != nil {
+		if err := store.UpdateDiscovery(j.id, "/apps/app/compose.yml", "web", "shop"); err != nil {
 			t.Fatal(err)
 		}
 		if err := store.UpdateStatus(j.id, j.status, nil); err != nil {

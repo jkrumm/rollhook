@@ -7,12 +7,12 @@ import (
 	"github.com/jkrumm/rollhook/internal/db"
 )
 
-// Validate checks that composePath is absolute, the compose file is parseable,
-// and the named service satisfies all rolling-deploy requirements (see
+// Validate checks that the paths of the stack's compose files are absolute, that the files load merged
+// as the rollout of imageTag merges them, and that the named service satisfies all rolling-deploy requirements (see
 // composecheck.CheckService). It returns every problem at once, joined, so one failed deploy
 // shows all that is wrong.
-func Validate(composePath, service, imageTag string, logFn func(string)) error {
-	problems := composecheck.CheckService(composePath, service)
+func Validate(stack composecheck.Stack, service, imageTag string, logFn func(string)) error {
+	problems := composecheck.CheckService(stack, service, imageTag)
 	if len(problems) == 0 {
 		return nil
 	}

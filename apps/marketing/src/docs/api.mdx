@@ -19,23 +19,23 @@ Send a bearer [token](/docs/tokens). A missing header, an expired access token o
 
 <div data-wide>
 
-| Method and path                          | Auth            | Purpose                                                                 |
-| ---------------------------------------- | --------------- | ----------------------------------------------------------------------- |
-| `GET /health`                            | none            | Liveness and version                                                    |
-| `GET /ready`                             | none            | Docker reachable; a read token adds `docker_host` and `detail`          |
-| `GET /openapi`, `GET /openapi.json`      | none            | API reference and schema                                                |
-| `GET /whoami`                            | read            | Kind, scope and name of the token                                       |
-| `GET /services`                          | read            | Deployable services; `?service=`, `?project=`                           |
-| `GET /services/{project}/{service}/logs` | read            | Replica output; `?tail=` 200, at most 10000                             |
-| `GET /jobs`                              | read            | `?app=`, `service`, `compose_path`, `status`, `limit` (50, at most 200) |
-| `GET /jobs/{id}`                         | read, deploy    | One job                                                                 |
-| `GET /jobs/{id}/logs`                    | read, deploy    | Log stream                                                              |
-| `GET /jobs/{id}/container-logs`          | read            | Output of removed containers, as text                                   |
-| `POST /deploy/check`                     | read            | Dry run                                                                 |
-| `POST /deploy`                           | operate, deploy | Deploy; `?async=true`, `?dry_run=true`                                  |
-| `POST /rollback`                         | operate         | `{service, project?, to?}`; `?async=true`                               |
-| `POST /auth/token`                       | GitHub OIDC     | `{image_name, project?, service?}` gives `{token, secret}`              |
-| `/v2/*`                                  | push            | Uploads for `docker push`; pulls answer 404                             |
+| Method and path                          | Auth            | Purpose                                                                            |
+| ---------------------------------------- | --------------- | ---------------------------------------------------------------------------------- |
+| `GET /health`                            | none            | Liveness and version                                                               |
+| `GET /ready`                             | none            | Docker reachable; a read token adds `docker_host` and `detail`                     |
+| `GET /openapi`, `GET /openapi.json`      | none            | API reference and schema                                                           |
+| `GET /whoami`                            | read            | Kind, scope and name of the token                                                  |
+| `GET /services`                          | read            | Deployable services; `?service=`, `?project=`                                      |
+| `GET /services/{project}/{service}/logs` | read            | Replica output; `?tail=` 200, at most 10000                                        |
+| `GET /jobs`                              | read            | `?app=`, `service`, `compose_path`, `project`, `status`, `limit` (50, at most 200) |
+| `GET /jobs/{id}`                         | read, deploy    | One job                                                                            |
+| `GET /jobs/{id}/logs`                    | read, deploy    | Log stream                                                                         |
+| `GET /jobs/{id}/container-logs`          | read            | Output of removed containers, as text                                              |
+| `POST /deploy/check`                     | read            | Dry run                                                                            |
+| `POST /deploy`                           | operate, deploy | Deploy; `?async=true`, `?dry_run=true`                                             |
+| `POST /rollback`                         | operate         | `{service, project?, to?}`; `?async=true`                                          |
+| `POST /auth/token`                       | GitHub OIDC     | `{image_name, project?, service?}` gives `{token, secret}`                         |
+| `/v2/*`                                  | push            | Uploads for `docker push`; pulls answer 404                                        |
 
 </div>
 

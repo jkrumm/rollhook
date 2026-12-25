@@ -31,7 +31,7 @@ const (
 )
 
 // jobColumns is the column list every job read selects, in scanJob's order.
-const jobColumns = "id, app, status, image_tag, trigger, compose_path, service, error, failure, trace_id, created_at, updated_at"
+const jobColumns = "id, app, status, image_tag, trigger, compose_path, service, project, error, failure, trace_id, created_at, updated_at"
 
 // Job represents a deployment job record.
 type Job struct {
@@ -42,6 +42,7 @@ type Job struct {
 	Trigger     string    `json:"trigger" doc:"What started the job: deploy or rollback"`
 	ComposePath *string   `json:"compose_path,omitempty"`
 	Service     *string   `json:"service,omitempty"`
+	Project     *string   `json:"project,omitempty" doc:"Compose project discovery found the service in; absent before discovery and on a job from before RollHook recorded it"`
 	Error       *string   `json:"error,omitempty"`
 	// Failure is set on a failed job: the kind, message, hint and failing container.
 	Failure *Failure `json:"failure,omitempty"`
@@ -116,6 +117,9 @@ type JobFilter struct {
 	// ComposePath is the compose file discovery recorded on the job: with Service it names one service, which
 	// the service name alone does not when two projects use it.
 	ComposePath string
+	// Project is the Compose project discovery recorded on the job, which tells two stacks started from one
+	// compose file apart. A job that records none matches any.
+	Project string
 }
 
 // ListFiltered returns jobs newest first that match f. limit <= 0 defaults to DefaultListLimit, and it is capped at MaxListLimit.
@@ -145,6 +149,10 @@ func (s *Store) ListFiltered(f JobFilter, limit int) ([]Job, error) {
 	if f.ComposePath != "" {
 		conditions = append(conditions, "compose_path = ?")
 		args = append(args, f.ComposePath)
+	}
+	if f.Project != "" {
+		conditions = append(conditions, "(project IS NULL OR project = ?)")
+		args = append(args, f.Project)
 	}
 	if len(conditions) > 0 {
 		query += " WHERE " + strings.Join(conditions, " AND ")
@@ -199,16 +207,16 @@ func (s *Store) ByPrefix(prefix string, limit int) ([]Job, error) {
 }
 
 // ListForService returns the jobs that deployed one Compose service, identified
-// by the compose file and service name discovery recorded on the job, newest
-// first. limit <= 0 defaults to DefaultListLimit.
-func (s *Store) ListForService(composePath, service string, limit int) ([]Job, error) {
+// by the compose file, service name and project discovery recorded on the job, newest
+// first. A job that records no project matches any. limit <= 0 defaults to DefaultListLimit.
+func (s *Store) ListForService(composePath, service, project string, limit int) ([]Job, error) {
 	if limit <= 0 {
 		limit = DefaultListLimit
 	}
 	rows, err := s.db.QueryContext(context.Background(),
 		`SELECT `+jobColumns+`
-		 FROM jobs WHERE compose_path = ? AND service = ?
-		 ORDER BY created_at DESC, rowid DESC LIMIT ?`, composePath, service, limit)
+		 FROM jobs WHERE compose_path = ? AND service = ? AND (project IS NULL OR project = ?)
+		 ORDER BY created_at DESC, rowid DESC LIMIT ?`, composePath, service, project, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -260,11 +268,11 @@ func (s *Store) updateOutcome(id string, status JobStatus, errMsg *string, failu
 	return err
 }
 
-// UpdateDiscovery sets compose_path and service after the discover step completes.
-func (s *Store) UpdateDiscovery(id string, composePath, service string) error {
+// UpdateDiscovery sets compose_path, service and project after the discover step completes.
+func (s *Store) UpdateDiscovery(id string, composePath, service, project string) error {
 	_, err := s.db.ExecContext(context.Background(),
-		`UPDATE jobs SET compose_path = ?, service = ?, updated_at = ? WHERE id = ?`,
-		composePath, service, time.Now().UTC().Format(time.RFC3339), id,
+		`UPDATE jobs SET compose_path = ?, service = ?, project = ?, updated_at = ? WHERE id = ?`,
+		composePath, service, nullIfEmpty(project), time.Now().UTC().Format(time.RFC3339), id,
 	)
 	return err
 }
@@ -347,11 +355,11 @@ type rowScanner interface {
 // scanJob scans a row into a Job using the shared column order.
 func scanJob(s rowScanner) (*Job, error) {
 	var j Job
-	var composePath, service, errMsg, failure, traceID sql.NullString
+	var composePath, service, project, errMsg, failure, traceID sql.NullString
 	var createdAt, updatedAt string
 
 	if err := s.Scan(&j.ID, &j.App, &j.Status, &j.ImageTag, &j.Trigger,
-		&composePath, &service, &errMsg, &failure, &traceID, &createdAt, &updatedAt); err != nil {
+		&composePath, &service, &project, &errMsg, &failure, &traceID, &createdAt, &updatedAt); err != nil {
 		return nil, err
 	}
 	j.TraceID = traceID.String
@@ -361,6 +369,9 @@ func scanJob(s rowScanner) (*Job, error) {
 	}
 	if service.Valid {
 		j.Service = &service.String
+	}
+	if project.Valid {
+		j.Project = &project.String
 	}
 	if errMsg.Valid {
 		j.Error = &errMsg.String
@@ -563,6 +574,8 @@ func PruneLogs(dataDir string, maxAgeDays int) (removed int, err error) {
 // so for each service the newest successful job of each of its keepTags newest tags stays however
 // old: the images the host keeps (ROLLHOOK_IMAGE_KEEP_COUNT) remain rollback targets. keepTags <= 0
 // is the image setting that prunes no image, so then every tag's newest successful job stays.
+// A service is a compose file, service and project; the jobs that record no project count as one more
+// service, so what they keep is enough for each project they may belong to.
 func (s *Store) PruneJobs(dataDir string, maxAgeDays, keepTags int) (removed int, err error) {
 	if maxAgeDays <= 0 {
 		return 0, nil
@@ -573,11 +586,11 @@ func (s *Store) PruneJobs(dataDir string, maxAgeDays, keepTags int) (removed int
 	cutoff := time.Now().UTC().Add(-time.Duration(maxAgeDays) * 24 * time.Hour).Format("2006-01-02 15:04:05")
 	rows, err := s.db.QueryContext(context.Background(),
 		`WITH per_tag AS (
-			SELECT id, compose_path, service, created_at,
-				ROW_NUMBER() OVER (PARTITION BY compose_path, service, image_tag ORDER BY created_at DESC, rowid DESC) AS newest_of_tag
+			SELECT id, compose_path, service, project, created_at,
+				ROW_NUMBER() OVER (PARTITION BY compose_path, service, project, image_tag ORDER BY created_at DESC, rowid DESC) AS newest_of_tag
 			FROM jobs WHERE status = ? AND compose_path IS NOT NULL AND service IS NOT NULL
 		), rollback_targets AS (
-			SELECT id, ROW_NUMBER() OVER (PARTITION BY compose_path, service ORDER BY created_at DESC, id DESC) AS tag_rank
+			SELECT id, ROW_NUMBER() OVER (PARTITION BY compose_path, service, project ORDER BY created_at DESC, id DESC) AS tag_rank
 			FROM per_tag WHERE newest_of_tag = 1
 		)
 		SELECT id FROM jobs

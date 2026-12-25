@@ -79,6 +79,7 @@ type Job struct {
 	Trigger     string    `json:"trigger,omitempty"`
 	ComposePath *string   `json:"compose_path,omitempty"`
 	Service     *string   `json:"service,omitempty"`
+	Project     *string   `json:"project,omitempty"`
 	Error       *string   `json:"error,omitempty"`
 	Failure     *Failure  `json:"failure,omitempty"`
 	TraceID     string    `json:"trace_id,omitempty"`
@@ -331,8 +332,8 @@ func (c *Client) whoami(ctx context.Context) (whoami, error) {
 
 // jobsQuery is what GET /jobs filters by; an empty field keeps everything.
 type jobsQuery struct {
-	app, service, composePath, status string
-	limit                             int
+	app, service, composePath, project, status string
+	limit                                      int
 }
 
 func (c *Client) jobs(ctx context.Context, f jobsQuery) ([]Job, error) {
@@ -345,6 +346,9 @@ func (c *Client) jobs(ctx context.Context, f jobsQuery) ([]Job, error) {
 	}
 	if f.composePath != "" {
 		q.Set("compose_path", f.composePath)
+	}
+	if f.project != "" {
+		q.Set("project", f.project)
 	}
 	status, limit := f.status, f.limit
 	if status != "" {

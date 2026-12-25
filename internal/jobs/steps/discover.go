@@ -5,9 +5,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 
+	"github.com/jkrumm/rollhook/internal/composecheck"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 )
 
@@ -23,6 +26,9 @@ var ErrAmbiguousImage = errors.New("ambiguous image name")
 const (
 	labelProject = "com.docker.compose.project"
 	labelService = "com.docker.compose.service"
+
+	labelConfigFiles = "com.docker.compose.project.config_files"
+	labelEnvFiles    = "com.docker.compose.project.environment_file"
 )
 
 // Target optionally pins discovery to one Compose service. Empty fields match
@@ -34,7 +40,9 @@ type Target struct {
 
 // DiscoveryResult holds Compose metadata extracted from a container.
 type DiscoveryResult struct {
-	ComposePath string
+	ComposePath string   // the first of ConfigFiles
+	ConfigFiles []string // every compose file the stack was started with, in order
+	EnvFiles    []string // the --env-file files it was started with; none when Compose read the .env
 	Service     string
 	Project     string
 	Labels      map[string]string // all labels from the discovered container
@@ -42,6 +50,11 @@ type DiscoveryResult struct {
 	Image       string            // image repository (no tag) the discovered container runs
 	ImageRef    string            // image reference the discovered container was created from; the compose file's default for a FromFile result
 	FromFile    bool              // found in a compose file under the apps directory: no container of it exists
+}
+
+// Stack is what docker compose needs to act on the discovered stack as it was started.
+func (r *DiscoveryResult) Stack() composecheck.Stack {
+	return composecheck.Stack{Project: r.Project, ConfigFiles: r.ConfigFiles, EnvFiles: r.EnvFiles}
 }
 
 // Discover finds the Compose container whose image matches imageTag (narrowed
@@ -95,6 +108,7 @@ func Discover(ctx context.Context, api dockerpkg.API, imageTag string, target Ta
 		}
 		return &DiscoveryResult{
 			ComposePath: fileService.ComposePath,
+			ConfigFiles: []string{fileService.ComposePath},
 			Service:     fileService.Service,
 			Project:     fileService.Project,
 			Labels:      fileService.Labels,
@@ -310,15 +324,14 @@ func sortedKeys(m map[string]bool) []string {
 }
 
 // ExtractComposeInfo reads Docker Compose labels from a container's label map
-// and returns the compose file path, service name, and project name.
+// and returns the compose and env files, service name, and project name.
 func ExtractComposeInfo(labels map[string]string, name string) (*DiscoveryResult, error) {
 	if labels == nil {
 		return nil, fmt.Errorf("container %s has no Docker labels — not started via docker compose", name)
 	}
 
-	configFiles := labels["com.docker.compose.project.config_files"]
-	composePath := strings.TrimSpace(strings.SplitN(configFiles, ",", 2)[0])
-	if composePath == "" {
+	configFiles := ConfigFiles(labels)
+	if len(configFiles) == 0 {
 		return nil, fmt.Errorf("container %s is missing 'config_files' label — not started via docker compose", name)
 	}
 
@@ -332,7 +345,38 @@ func ExtractComposeInfo(labels map[string]string, name string) (*DiscoveryResult
 		return nil, fmt.Errorf("container %s is missing 'project' label — not started via docker compose", name)
 	}
 
-	return &DiscoveryResult{ComposePath: composePath, Service: service, Project: project, Labels: labels}, nil
+	return &DiscoveryResult{
+		ComposePath: configFiles[0], ConfigFiles: configFiles, EnvFiles: envFiles(labels),
+		Service: service, Project: project, Labels: labels,
+	}, nil
+}
+
+// ConfigFiles returns the compose files the labels of a container name, in order, without the image override of an
+// earlier rollout (writeOverride): Compose records it like any other file, and it is gone once that rollout ended.
+func ConfigFiles(labels map[string]string) []string {
+	return slices.DeleteFunc(splitPaths(labels[labelConfigFiles]), func(path string) bool {
+		return filepath.Base(path) == overrideFile && strings.HasPrefix(filepath.Base(filepath.Dir(path)), overrideDirPrefix)
+	})
+}
+
+// envFiles returns the env files the labels of a container name, in order, without the temporary copy of the .env
+// that RollHook before 1.29.0 passed and removed.
+func envFiles(labels map[string]string) []string {
+	return slices.DeleteFunc(splitPaths(labels[labelEnvFiles]), func(path string) bool {
+		own, _ := filepath.Match("rollhook-*.env", filepath.Base(path))
+		return own && filepath.Dir(path) == filepath.Clean(os.TempDir())
+	})
+}
+
+// splitPaths splits the comma-separated paths of a Compose label.
+func splitPaths(label string) []string {
+	var paths []string
+	for path := range strings.SplitSeq(label, ",") {
+		if path = strings.TrimSpace(path); path != "" {
+			paths = append(paths, path)
+		}
+	}
+	return paths
 }
 
 func containerName(c *dockerpkg.Container) string {

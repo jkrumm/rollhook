@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jkrumm/rollhook/internal/composecheck"
 	"github.com/jkrumm/rollhook/internal/config"
 	"github.com/jkrumm/rollhook/internal/db"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
@@ -30,7 +31,7 @@ func stepError(t *testing.T, kind db.FailureKind) error {
 	case db.FailureServiceAmbiguous:
 		return fmt.Errorf("%w: web matches two services", steps.ErrAmbiguousImage)
 	case db.FailureComposeInvalid:
-		return steps.Validate("relative/compose.yml", "web", "ghcr.io/org/myapp:v1", func(string) {})
+		return steps.Validate(composecheck.FileStack("relative/compose.yml"), "web", "ghcr.io/org/myapp:v1", func(string) {})
 	case db.FailureImageMissing:
 		t.Setenv("ROLLHOOK_URL", "https://deploy.example.com")
 		return steps.Pull(ctx, dockertest.New(), "deploy.example.com/myapp:v1", func(string) {})
