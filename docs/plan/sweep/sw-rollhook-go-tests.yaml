@@ -4,19 +4,23 @@ prio: 0
 after: [sw-rollhook-go-dead]
 facts:
   why: |-
-    validate_test.go repeats composecheck's fixtures through a wrapper (internal/jobs/steps/validate_test.go:1-221); auth adapter tests replay the decision table (internal/middleware/auth_test.go:180); oidc tests check a prefix, context.WithValue and strings.Split (internal/oidc/verifier_test.go:253-283); TestShip_Tag, TestOpen_PingSucceeds, two notifier tests and the maxActive counter prove nothing of their own. The fake daemon also ignores a cancelled context (internal/docker/dockertest/fake.go:192), so deadline bugs stay green. Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
+    validate_test.go repeats composecheck's fixtures through a wrapper (internal/jobs/steps/validate_test.go:1-221); auth adapter tests replay the decision table (internal/middleware/auth_test.go:180); oidc tests check a prefix, context.WithValue and strings.Split (internal/oidc/verifier_test.go:253-283); TestShip_Tag, TestOpen_PingSucceeds, a notifier test and the maxActive counter prove nothing of their own. The fake daemon also ignores a cancelled context (internal/docker/dockertest/fake.go:192), so deadline bugs stay green. Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
   what: |-
-    The test files named above, internal/db/jobs_test.go, internal/api/api_test.go, access_token_test.go, rollback_test.go, internal/docker/dockertest/fake.go, IMPROVEMENTS.md, scripts/step-image.test.ts, scripts/install.test.ts.
+    The test files named above, internal/db/jobs_test.go, internal/api/api_test.go, access_token_test.go, rollback_test.go, internal/docker/dockertest/fake.go, internal/composecheck tests, scripts/release-notes.test.mjs, IMPROVEMENTS.md, scripts/step-image.test.ts, scripts/install.test.ts.
   change: |-
-    - Delete them; first move the reopen assertion of jobs_test.go:448 and the exact assertions of ship_test.go:292.
+    - validate_test.go: first move the three cases composecheck lacks into its tests (required variable from .env :84, build-only service :106, healthcheck disable: true :141), then delete the file.
+    - middleware/auth_test.go: trim the TestHumaAuth and TestChiAuth tables, do not delete them: each keeps deploy and access claims seen by the handler and a refusal; chi keeps the JSON shape and the deploy token on get-jobs, huma the public and OIDC cases.
+    - Delete TestMigrate_AddsTriggerToAnOlderTable, TestParseTime_EmptyString, TestParseTime_ValidRFC3339, TestLogHelpers (first TestOpenLogAndAppendLogLine writes its second line through AppendLog, the reopen check), TestListJobs_Empty, TestListJobs_WithFilter, TestDeploy_AppNameExtraction, TestAccessTokens_ReadTokenCannotDeploy, TestNotifier_NotCalledWhenUnconfigured (TestHTTPClient_HasTimeout stays), TestIsJWT, TestClaimsFromContext, splitToken (use strings.Split), TestOpen_PingSucceeds, active and maxActive in receiver/helpers_test.go and load_test.go:295 (the TryLock check stays).
+    - Delete TestShip_Tag after TestShip_TagFromGit asserts its exact clean and dirty tags.
+    - step-image.test.ts: keep every case; also assert three `curl -` calls in the Dockerfile.
     - TestRollback_JobLogSaysRollback must read the log or go.
     - The fake honours a cancelled context in List, Inspect, Stop and Remove.
-    - Add: install.sh keeps the old binary when the download fails (apps/marketing/public/install.sh:85); the refusal of a release without a fragment (scripts/release-notes.mjs:79).
+    - Add: install.sh keeps an installed binary when the downloaded one does not run (apps/marketing/public/install.sh:89); the refusal of a release without a fragment (scripts/release-notes.mjs:79).
     - Cut IMPROVEMENTS.md to gaps that are open.
   acceptance: |-
-    - At least 400 test lines fewer; coverage floors hold (80 % and 60 % per package).
+    - About 400 test lines fewer, deleting no unnamed test to reach it; coverage floors hold (80 % and 60 % per package).
     - scripts/lanes.test.ts and scripts/release-notes.test.mjs keep every case. `make check` passes.
   decided: |-
-    - Tests are not moved between files for tidiness: the sweep's.
+    - Tests move between files only where a deleted one held the only check: the sweep's.
   not: |-
     e2e (sw-rollhook-suite-trim).
