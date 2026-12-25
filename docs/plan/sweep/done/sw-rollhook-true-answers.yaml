@@ -1,7 +1,9 @@
 title: "API and client errors say what happened: timeouts name the job, waits outlast one bad answer"
 kind: bug
 prio: 20
-after: [sw-rollhook-services-fast]
+after: [ sw-rollhook-services-fast ]
+issue: 11372
+outcome: done
 facts:
   why: |-
     - verify --wait ends on the first network error, 429 or 5xx (internal/cli/verify.go:90).
