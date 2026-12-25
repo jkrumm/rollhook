@@ -1,0 +1,25 @@
+title: "A release whose tag never reached origin ends red, and its notes are not lost"
+kind: bug
+prio: 35
+paths:
+  - .github/workflows/release.yml
+  - scripts/release-notes.mjs
+  - docs/release.md
+facts:
+  why: |-
+    Two gaps of dd8b79df4 to 51f597f0f (row sw-rollhook-release-retry), read in the code of the pinned semantic-release, not reproduced. A second reader confirmed it by walking the code.
+    1. semantic-release tags locally and then pushes. When the push of the tag fails, the second try finds the local tag, sees no new commits and ends green; get_version reports published=true for a tag origin does not have, and the later jobs fail at the checkout. docs/release.md says the job ends red and names the way out.
+    2. A version committed but never tagged, then a feature with its own fragment: the next version is a higher one, so prepare does not refuse. The GitHub release leaves out every fix of the lost version, and the changelog lists one that never existed. Re-check each line before acting.
+  what: |-
+    .github/workflows/release.yml:86-124, scripts/release-notes.mjs:75-107, docs/release.md:10.
+  change: |-
+    1. After a failed try with a new HEAD read git ls-remote --tags origin instead of the local tag. No v tag at HEAD: print the existing advice and exit 1. When the read itself fails, end red and say that the tag could not be checked.
+    2. prepare throws the existing refusal, naming the file, when .changes/ holds a version file above the last release that is not the next version. Compare numerically; skip it without a last release.
+  acceptance: |-
+    - Test of the script: prepare 1.33.1, add a fragment, prepare 1.34.0: the refusal, and the fragment is untouched. Red before.
+    - The shell of step 1 is run once with a stubbed git for three cases: tag at origin, no tag, read failed. Quote them.
+    - make check passes. No real release.
+  decided: |-
+    The sweep's: the smallest change that closes the fault.
+  not: |-
+    The number of tries.
