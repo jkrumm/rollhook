@@ -11,6 +11,7 @@ facts:
     - Job cli, before the upload and with GH_TOKEN, runs scripts/release-published.sh <tag>; not job release, whose failure would skip docker. When gh release view fails it prints `gh release create <tag> --verify-tag --title <tag> --notes-file .changes/<tag without v>.md`, then says to use Re-run failed jobs (re-running all jobs checks out the old commit and publishes nothing), and exits 1.
     - Keep the retry for the npx 403.
     - Correct the comment at :37-39: changie does run inside the step that holds the token.
+    - The image gets :latest only when its version is the highest tag on the remote, and Make Release gets a concurrency group without cancelling: a rerun of an older release moves :latest back today (release.yml:105), and hosts that follow it downgrade.
   acceptance: |-
     - A dry run of the workflow passes; scripts/release-published.test.ts runs the script with a stubbed gh on PATH for both outcomes (make test-unit runs it).
     - `make check` passes.

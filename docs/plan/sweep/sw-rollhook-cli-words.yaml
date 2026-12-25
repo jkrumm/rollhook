@@ -1,0 +1,25 @@
+title: "The CLI's advice is true: proxy errors, rerun lines, tokens, failed pulls and older servers"
+kind: chore
+prio: 10
+after: [sw-rollhook-go-tests]
+facts:
+  why: |-
+    - With RollHook down behind a proxy, a 404 reads "server older than this CLI" and a 502 or 503 is a plain failure (internal/cli/cli.go:208).
+    - Rerun lines drop given flags: deploy --dry-run loses --project and --service (internal/cli/deploy.go:88), validate --service (validate.go:72), verify --wait and --timeout (verify.go:142).
+    - Every 401 and 403 suggests `rollhook token create --scope operate` (cli.go:210); the client has no such verb, reads need only read, ship needs push.
+    - A pull that failed on the network says to check the tag and the image's visibility (internal/jobs/failure.go:71).
+    - Against a server before 1.30, `why web` shows another service's failed job as web's, with exit 0 (internal/cli/why.go:73). (second reader: confirmed; second round)
+  what: |-
+    internal/cli/cli.go, client.go, ship.go, doctor.go, deploy.go, validate.go, verify.go, why.go, jobs.go, internal/jobs/failure.go, internal/jobs/steps/pull.go, their tests, skills/rollhook/SKILL.md, apps/marketing/src/docs/cli.mdx, troubleshooting.mdx.
+  change: |-
+    - 502, 503 and 504 without a problem body: the network exit code and the health check as next step. The 404 text also names a proxy without a route.
+    - The three rerun lines carry the given flags.
+    - 401 and 403 say that the server's operator mints the token, and the scope the verb needs.
+    - A transient pull error gets the hint "transfer failed, deploy again"; the kind stays pull_failed.
+    - why and jobs --service compare the returned service and compose path with the question; on a mismatch they fail with the server-version code.
+  acceptance: |-
+    - One test per point, red before. `make check` passes with the coverage floors.
+  decided: |-
+    - Exit code numbers stay: the sweep's.
+  not: |-
+    The notification after a failed send.
