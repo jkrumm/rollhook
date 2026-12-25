@@ -100,7 +100,7 @@ export function prepare(_pluginConfig, context) {
     writeFileSync(batched, withTitle(readFileSync(batched, 'utf8'), title))
   } else if (fragmentCount(cwd) > 0) {
     throw new Error(
-      `${CHANGES}/${nextRelease.version}.md exists and ${UNRELEASED} has new fragments: in one commit, remove that file and restore the fragments the release commit deleted`,
+      `${CHANGES}/${nextRelease.version}.md exists and ${UNRELEASED} has new fragments: in one commit, remove that file and restore what the release commit deleted from ${UNRELEASED}, fragments and lead.md`,
     )
   }
   changie(cwd, ['merge'])
