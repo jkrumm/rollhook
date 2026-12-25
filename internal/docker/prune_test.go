@@ -2,6 +2,7 @@ package docker_test
 
 import (
 	"context"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -29,7 +30,7 @@ func TestPruneImages_KeepsNewestAndInUse(t *testing.T) {
 	f.AddContainer(docker.Container{ID: "c1", State: "exited", ImageID: "i2"}) // stopped containers pin their image too
 
 	var logs []string
-	if err := docker.PruneImages(context.Background(), f, "reg/app:v5", 2, func(l string) { logs = append(logs, l) }); err != nil {
+	if err := docker.PruneImages(context.Background(), f, "reg/app:v5", 2, nil, func(l string) { logs = append(logs, l) }); err != nil {
 		t.Fatalf("PruneImages: %v", err)
 	}
 
@@ -47,7 +48,7 @@ func TestPruneImages_KeepsTheDeployedTagOutsideTheKeepWindow(t *testing.T) {
 	f.AddImage(image("new1", 200, "reg/app:v2"))
 	f.AddImage(image("new2", 300, "reg/app:v3"))
 
-	if err := docker.PruneImages(context.Background(), f, "reg/app:rollback", 1, func(string) {}); err != nil {
+	if err := docker.PruneImages(context.Background(), f, "reg/app:rollback", 1, nil, func(string) {}); err != nil {
 		t.Fatalf("PruneImages: %v", err)
 	}
 	if got, want := f.RemovedImages(), []string{"new1"}; !slices.Equal(got, want) {
@@ -55,10 +56,58 @@ func TestPruneImages_KeepsTheDeployedTagOutsideTheKeepWindow(t *testing.T) {
 	}
 }
 
+// Five failed builds after a deploy must not push out the version it replaced.
+func TestPruneImages_KeepsTheGoodImageFailedBuildsWouldPushOut(t *testing.T) {
+	f := dockertest.New()
+	f.AddImage(image("good", 100, "reg/app:good"))
+	for i := 1; i <= 5; i++ {
+		f.AddImage(image(fmt.Sprintf("bad%d", i), int64(100+i), fmt.Sprintf("reg/app:bad%d", i)))
+	}
+
+	if err := docker.PruneImages(context.Background(), f, "reg/app:bad5", 5, []string{"reg/app:good"}, func(string) {}); err != nil {
+		t.Fatalf("PruneImages: %v", err)
+	}
+	if got, want := f.RemovedImages(), []string{"bad1"}; !slices.Equal(got, want) {
+		t.Errorf("removed images = %v, want %v", got, want)
+	}
+}
+
+func TestPruneImages_KeepsAnImagePushedAndNotYetDeployed(t *testing.T) {
+	f := dockertest.New()
+	var successful []string
+	for i := 5; i >= 1; i-- {
+		tag := fmt.Sprintf("reg/app:v%d", i)
+		f.AddImage(image(fmt.Sprintf("i%d", i), int64(i), tag))
+		successful = append(successful, tag)
+	}
+	f.AddImage(image("pushed", 10, "reg/app:next"))
+
+	if err := docker.PruneImages(context.Background(), f, "reg/app:v5", 5, successful, func(string) {}); err != nil {
+		t.Fatalf("PruneImages: %v", err)
+	}
+	if got, want := f.RemovedImages(), []string{"i1"}; !slices.Equal(got, want) {
+		t.Errorf("removed images = %v, want %v", got, want)
+	}
+}
+
+// The successful jobs never take every place: with one, the newest image stays.
+func TestPruneImages_KeepOneIsTheNewestImage(t *testing.T) {
+	f := dockertest.New()
+	f.AddImage(image("good", 100, "reg/app:v1"))
+	f.AddImage(image("pushed", 200, "reg/app:v2"))
+
+	if err := docker.PruneImages(context.Background(), f, "reg/app:other", 1, []string{"reg/app:v1"}, func(string) {}); err != nil {
+		t.Fatalf("PruneImages: %v", err)
+	}
+	if got, want := f.RemovedImages(), []string{"good"}; !slices.Equal(got, want) {
+		t.Errorf("removed images = %v, want %v", got, want)
+	}
+}
+
 func TestPruneImages_KeepZeroIsNoop(t *testing.T) {
 	f := dockertest.New()
 	f.AddImage(image("i1", 1, "reg/app:v1"))
-	if err := docker.PruneImages(context.Background(), f, "reg/app:v1", 0, func(string) {}); err != nil {
+	if err := docker.PruneImages(context.Background(), f, "reg/app:v1", 0, nil, func(string) {}); err != nil {
 		t.Fatalf("PruneImages: %v", err)
 	}
 	if got := f.RemovedImages(); len(got) != 0 {

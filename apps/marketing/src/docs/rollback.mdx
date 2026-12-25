@@ -32,17 +32,17 @@ A rollback is a normal, health-checked deploy of an earlier image that is still 
 
 </Steps>
 
-Without `--to`, RollHook picks the newest earlier version. Add `--project` when two Compose projects have a service of that name.
+Without `--to`, a rollback returns to the version deployed with success before the running one, so a second rollback goes one further back. If RollHook never deployed the running version, it picks the newest one. With no older version left on the host, it answers 409 and lists what `--to` can take. Add `--project` when two Compose projects have a service of that name.
 
 ## Which versions are offered
 
 A tag is offered when all of these hold:
 
-- RollHook deployed it to this service with success, within the last 100 jobs of the service.
+- RollHook deployed it to this service with success.
 - The image with that tag is still on the host.
 - It is not the running version.
 
-[`ROLLHOOK_IMAGE_KEEP_COUNT`](/docs/settings) (default 5) decides how many unused images of a repository stay. Give every build its own tag, such as the commit. A reused tag like `latest` leaves nothing to return to.
+[`ROLLHOOK_IMAGE_KEEP_COUNT`](/docs/settings) (default 5) decides how many unused images of a repository stay. The images of the two newest successful jobs are kept first, so failed builds do not push out the two versions that last deployed with success. Give every build its own tag, such as the commit. A reused tag like `latest` leaves nothing to return to.
 
 ## What a rollback leaves alone
 

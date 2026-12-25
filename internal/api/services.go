@@ -27,9 +27,6 @@ const (
 	labelProject     = "com.docker.compose.project"
 	labelService     = "com.docker.compose.service"
 	labelAllowedRepo = composecheck.LabelAllowedRepos
-
-	// serviceJobHistory bounds the jobs read per service for last_job and rollback_to.
-	serviceJobHistory = 100
 )
 
 // Service states. A service with several replicas reports the worst: unhealthy, then starting, then running.
@@ -77,6 +74,8 @@ type Service struct {
 	Replicas   []Replica   `json:"replicas" doc:"Containers that run or are starting; none while the service is stopped"`
 	LastJob    *ServiceJob `json:"last_job,omitempty" doc:"Newest deploy job of this service; absent when RollHook never deployed it"`
 	RollbackTo []string    `json:"rollback_to" doc:"Tags of earlier successful deploys whose image is still on the host, newest first, without the running version"`
+	// composePath is the compose file the job history is read by; a rollback stores it on its job.
+	composePath string
 }
 
 type listServicesOutput struct {
@@ -513,7 +512,8 @@ func describeService(ctx context.Context, cli dockerpkg.API, store *db.Store, im
 
 // addJobHistory fills last_job and rollback_to from the jobs that deployed this service.
 func addJobHistory(ctx context.Context, cli dockerpkg.API, store *db.Store, images *hostImages, svc *Service, composePath string) error {
-	jobs, err := store.ListForService(composePath, svc.Service, svc.Project, serviceJobHistory)
+	svc.composePath = composePath
+	jobs, err := store.ListForService(composePath, svc.Service, svc.Project, 1)
 	if err != nil {
 		return err
 	}
@@ -534,8 +534,12 @@ func addJobHistory(ctx context.Context, cli dockerpkg.API, store *db.Store, imag
 	if err != nil {
 		return err
 	}
+	history, err := store.History(composePath, svc.Service, svc.Project)
+	if err != nil {
+		return err
+	}
 	seen := map[string]bool{svc.Version: true}
-	for _, job := range jobs {
+	for _, job := range history {
 		tag := tagOf(job.ImageTag)
 		if job.Status != db.StatusSuccess || tag == "" || seen[tag] || dockerpkg.RepoFromRef(job.ImageTag) != svc.Image || !onHost[tag] {
 			continue

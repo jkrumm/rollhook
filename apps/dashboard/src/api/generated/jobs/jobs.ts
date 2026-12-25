@@ -98,7 +98,7 @@ export const getGetJobUrl = (id: string,) => {
 }
 
 /**
- * Returns a single deployment job by ID, or by a prefix of 4 or more characters: one match answers, several answer 409 naming each, none 404. compose_path, service and project are populated after discovery completes; error and failure are set only when status is failed; a deploy token does not receive failure.container.health_output.
+ * Returns a single deployment job by ID, or by a prefix of 4 or more characters: one match answers, several answer 409 naming each, none 404. compose_path, service and project are set once the service is known: at once for a rollback and a deploy token, else after discovery; error and failure are set only when status is failed; a deploy token does not receive failure.container.health_output.
  * @summary Get job by ID
  */
 export const getJob = async (id: string, options?: Parameters<typeof customInstance>[1]): Promise<getJobResponse> => {

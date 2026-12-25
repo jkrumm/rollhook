@@ -211,7 +211,7 @@ func RegisterJobsAPI(humaAPI huma.API, store *db.Store, dataDir string) {
 		Method:      http.MethodGet,
 		Path:        "/jobs/{id}",
 		Summary:     "Get job by ID",
-		Description: "Returns a single deployment job by ID, or by a prefix of 4 or more characters: one match answers, several answer 409 naming each, none 404. compose_path, service and project are populated after discovery completes; error and failure are set only when status is failed; a deploy token does not receive failure.container.health_output.",
+		Description: "Returns a single deployment job by ID, or by a prefix of 4 or more characters: one match answers, several answer 409 naming each, none 404. compose_path, service and project are set once the service is known: at once for a rollback and a deploy token, else after discovery; error and failure are set only when status is failed; a deploy token does not receive failure.container.health_output.",
 		Tags:        []string{"Jobs"},
 		Security:    []map[string][]string{{"bearer": {}}},
 	}, func(ctx context.Context, input *getJobInput) (*getJobOutput, error) {

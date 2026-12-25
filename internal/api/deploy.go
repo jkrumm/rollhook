@@ -193,6 +193,8 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 			if disc.Image != scope.Repo || disc.Project != scope.Project || disc.Service != scope.Service {
 				return nil, huma.NewError(http.StatusForbidden, "image_tag resolves to a different service than the deploy token was issued for")
 			}
+			// Known before the job runs, so a queued job already shows as the service's last one.
+			job.ComposePath, job.Service, job.Project = &disc.ComposePath, &disc.Service, &disc.Project
 		}
 
 		if input.DryRun {

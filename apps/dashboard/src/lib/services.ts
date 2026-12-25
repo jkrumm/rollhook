@@ -80,7 +80,7 @@ export const logsCommand = (job: Pick<Job, 'id'>): string => `rollhook logs ${jo
 export function rollbackCommand(service: Service, all: readonly Service[]): string | undefined {
   if (!service.rollback_to?.length) return undefined
   const shared = cliName(service, all) !== service.service
-  return `rollhook rollback ${service.service}${shared ? ` --project ${service.project}` : ''} --wait`
+  return `rollhook rollback ${service.service}${shared ? ` --project ${service.project}` : ''} --to ${service.rollback_to[0]} --wait`
 }
 
 // One thing that needs a look, with the words that explain it and the command that says more.

@@ -153,12 +153,13 @@ func parsePullStream(r io.Reader, logFn func(string)) error {
 	return scanner.Err()
 }
 
-// PruneImages removes stale images for the repository backing imageTag,
-// keeping the newest `keep` images (by creation time) plus the just-deployed
-// imageTag itself, regardless of its position. Never removes an image
-// backing any container, running or stopped. keep <= 0 is a no-op — the
-// escape hatch for "keep every pulled image forever".
-func PruneImages(ctx context.Context, api API, imageTag string, keep int, logFn func(string)) error {
+// PruneImages removes stale images for the repository backing imageTag. Of the images no
+// container uses it keeps `keep`, plus the just-deployed imageTag itself: first the images of
+// the two newest successful jobs (successful is their image references, newest first), never
+// all `keep` places, then the newest by creation time, so an image pushed and not yet deployed
+// stays. Never removes an image backing any container, running or stopped. keep <= 0 is a
+// no-op — the escape hatch for "keep every pulled image forever".
+func PruneImages(ctx context.Context, api API, imageTag string, keep int, successful []string, logFn func(string)) error {
 	if keep <= 0 {
 		return nil
 	}
@@ -188,14 +189,35 @@ func PruneImages(ctx context.Context, api API, imageTag string, keep int, logFn 
 		return candidates[i].Created > candidates[j].Created
 	})
 
-	for i, img := range candidates {
-		if i < keep || hasTag(img, imageTag) {
+	// The last good versions may be older than every failed build pushed since.
+	good := map[string]bool{}
+	for _, tag := range successful {
+		if len(good) >= min(goodImagesKept, keep-1) {
+			break
+		}
+		if i := slices.IndexFunc(candidates, func(img Image) bool { return hasTag(img, tag) }); i >= 0 {
+			good[candidates[i].ID] = true
+		}
+	}
+
+	others := keep - len(good)
+	for _, img := range candidates {
+		if good[img.ID] {
 			continue
 		}
-		removeImage(ctx, api, img, logFn)
+		if others > 0 {
+			others--
+			continue
+		}
+		if !hasTag(img, imageTag) {
+			removeImage(ctx, api, img, logFn)
+		}
 	}
 	return nil
 }
+
+// goodImagesKept is how many images of successful jobs PruneImages keeps before it goes by date.
+const goodImagesKept = 2
 
 // ImageRemover is what RemoveSupersededImages asks of the daemon: API satisfies it.
 type ImageRemover interface {

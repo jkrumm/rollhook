@@ -15,7 +15,7 @@ func runRollback(ctx context.Context, env *Env, args []string) error {
 		"rollhook rollback web --wait", args, func(fs *flag.FlagSet) {
 			fs.BoolVar(&wait, "wait", false, "follow the rollback's log and end with the job's result")
 			fs.StringVar(&project, "project", "", "Compose project, when more than one has a service of that name")
-			fs.StringVar(&to, "to", "", "tag to return to, one of the service's rollback_to (default: the newest)")
+			fs.StringVar(&to, "to", "", "tag to return to, one of the service's rollback_to (default: the version before the running one)")
 		})
 	if err != nil {
 		return err

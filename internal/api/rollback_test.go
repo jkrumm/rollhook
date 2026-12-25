@@ -2,13 +2,16 @@ package api_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/jkrumm/rollhook/internal/api"
 	"github.com/jkrumm/rollhook/internal/db"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 	"github.com/jkrumm/rollhook/internal/docker/dockertest"
@@ -306,5 +309,123 @@ func TestDryRun_OperateTokenNeedsTheImageOnTheHost(t *testing.T) {
 	out, raw := dryRun(t, srv, accessHeader(token.Operate))
 	if out.OK == nil || *out.OK || len(out.Problems) != 1 || out.Problems[0].Kind != "image_not_on_host" {
 		t.Errorf("unexpected dry run: %s", raw)
+	}
+}
+
+type run struct {
+	trigger, tag string
+	status       db.JobStatus
+}
+
+// historyServer is a service "web" that runs the version running, after the jobs of runs, oldest
+// first, with the images of v0, v1 and v2 on the host.
+func historyServer(t *testing.T, running string, runs []run) (http.Handler, *db.Store) {
+	t.Helper()
+	srv, store, cli := fullServer(t)
+	compose := writeCompose(t, "web", "${IMAGE_TAG}")
+	for _, v := range []string{"v0", "v1", "v2"} {
+		cli.AddImage(dockerpkg.Image{ID: "sha256:img-" + v, RepoTags: []string{appRepo + ":" + v}})
+	}
+	cli.AddContainer(composeContainer("aaaaaaaaaaaaaaaa", "shop", "web", compose, appRepo+":"+running, "sha256:img-"+running, "running", 200, nil))
+	service := "web"
+	base := time.Now().UTC().Truncate(time.Second).Add(-time.Hour)
+	for i, r := range runs {
+		at := base.Add(time.Duration(i) * time.Second)
+		job := db.Job{
+			ID: fmt.Sprintf("job-%03d", i), App: "myapp", Trigger: r.trigger, Status: r.status, ImageTag: appRepo + ":" + r.tag,
+			ComposePath: &compose, Service: &service, CreatedAt: at, UpdatedAt: at,
+		}
+		if err := store.Insert(job); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return srv, store
+}
+
+func TestRollback_DefaultIsTheVersionBeforeTheRunningOne(t *testing.T) {
+	deploy := func(tag string) run { return run{db.TriggerDeploy, tag, db.StatusSuccess} }
+	rollback := func(tag string) run { return run{db.TriggerRollback, tag, db.StatusSuccess} }
+	failed := func(tag string) run { return run{db.TriggerDeploy, tag, db.StatusFailed} }
+	abc := []run{deploy("v0"), deploy("v1"), deploy("v2")}
+
+	manyFailures := []run{deploy("v0"), deploy("v1")}
+	for range 100 {
+		manyFailures = append(manyFailures, failed("v9"))
+	}
+
+	for name, c := range map[string]struct {
+		running string
+		runs    []run
+		want    string // "": 409
+	}{
+		"first rollback":                  {"v2", abc, "v1"},
+		"second goes one further":         {"v1", append(slices.Clone(abc), rollback("v1")), "v0"},
+		"a rolled back version is passed": {"v2", []run{deploy("v0"), deploy("v1"), rollback("v0"), deploy("v2")}, "v0"},
+		"nothing older than the running":  {"v0", []run{deploy("v0"), deploy("v1"), rollback("v0")}, ""},
+		"drain_failed served the version": {"v2", []run{deploy("v0"), deploy("v1"), failed("v2")}, "v1"},
+		"started by hand":                 {"v2", []run{deploy("v0"), deploy("v1")}, "v1"},
+		"100 failures after a good job":   {"v1", manyFailures, "v0"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv, _ := historyServer(t, c.running, c.runs)
+			status := http.StatusOK
+			if c.want == "" {
+				status = http.StatusConflict
+			}
+			out, body := postRollback(t, srv, `{"service":"web"}`, authHeader(), status)
+			if c.want != "" && out.ImageTag != appRepo+":"+c.want {
+				t.Errorf("image_tag = %q, want %s", out.ImageTag, c.want)
+			}
+			if c.want == "" && !strings.Contains(body, "v1") {
+				t.Errorf("the 409 should list what `to` takes, got %s", body)
+			}
+		})
+	}
+}
+
+// A job that waits for the worker is the last job of its service, and still is after a restart cut it off.
+func TestQueuedJob_IsNamedAsTheLastJobOfItsService(t *testing.T) {
+	deployToken := "Bearer " + token.Mint(testSecret, token.Deploy, token.Claims{Repo: appRepo, Project: "shop", Service: "web"}, token.DeployTTL)
+	for name, c := range map[string]struct{ path, body, auth string }{
+		"rollback":     {"/rollback?async=true", `{"service":"web"}`, authHeader()},
+		"deploy token": {"/deploy?async=true", `{"image_tag":"` + appRepo + `:v1"}`, deployToken},
+	} {
+		t.Run(name, func(t *testing.T) {
+			srv, store := historyServer(t, "v2", []run{{db.TriggerDeploy, "v1", db.StatusSuccess}, {db.TriggerDeploy, "v2", db.StatusSuccess}})
+
+			// The one worker is held on a job that found no service, so the next one stays queued.
+			held, release := make(chan struct{}, 1), make(chan struct{})
+			execOf(t).OnFinish(func() {
+				select {
+				case held <- struct{}{}:
+				default:
+				}
+				<-release
+			})
+			t.Cleanup(func() { close(release) })
+			doRequest(t, srv, http.MethodPost, "/deploy?async=true", `{"image_tag":"`+appRepo+`:v0","service":"nope"}`, authHeader())
+			<-held
+
+			if w := doRequest(t, srv, http.MethodPost, c.path, c.body, c.auth); w.Code != http.StatusOK {
+				t.Fatalf("POST %s: %d: %s", c.path, w.Code, w.Body.String())
+			}
+			last := func() *api.ServiceJob {
+				t.Helper()
+				var out []api.Service
+				w := doRequest(t, srv, http.MethodGet, "/services?service=web", "", authHeader())
+				if err := json.Unmarshal(w.Body.Bytes(), &out); err != nil || len(out) != 1 {
+					t.Fatalf("GET /services: %v: %s", err, w.Body.String())
+				}
+				return out[0].LastJob
+			}
+			queued := last()
+			if queued.Status != "queued" || queued.ImageTag != appRepo+":v1" {
+				t.Fatalf("last_job = %+v, want the queued job of v1", queued)
+			}
+			store.MarkInterruptedJobsFailed()
+			if cut := last(); cut.ID != queued.ID || cut.Failure == nil || cut.Failure.Kind != db.FailureInterrupted {
+				t.Errorf("last_job = %+v, want the queued job named as interrupted", cut)
+			}
+		})
 	}
 }

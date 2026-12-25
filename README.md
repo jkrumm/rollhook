@@ -74,7 +74,7 @@ steps:
 rollhook ship my-api                # build, push, deploy, follow the log
 rollhook status                     # what runs: version, state, replicas, last deploy
 rollhook why my-api                 # why the last deploy failed, in one answer
-rollhook rollback my-api --wait     # back to the newest earlier version on the host
+rollhook rollback my-api --wait     # back to the version before the running one
 rollhook doctor                     # is production fine? exit 0 yes, 1 no
 ```
 
