@@ -6,6 +6,7 @@ import { defineConfig } from 'astro/config'
 import { basaltAstro, basaltSearch, basaltShiki } from 'basalt-ui/astro'
 import { agentSkills } from './integrations/agent-skills.ts'
 import { cspHashes } from './integrations/csp-hashes.ts'
+import { demo } from './integrations/demo.ts'
 
 export default defineConfig({
   site: 'https://rollhook.com',
@@ -34,6 +35,8 @@ export default defineConfig({
     sitemap({ filter: (page) => !/^\/docs\/?$/.test(new URL(page).pathname) }),
     mdx(),
     agentSkills(),
+    // The dashboard on recorded data, at /demo. Before cspHashes: its page has inline scripts.
+    demo(),
     // Last: it hashes the inline scripts of the finished pages.
     cspHashes(),
   ],
