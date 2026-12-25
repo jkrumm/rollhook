@@ -40,7 +40,7 @@ describe('make doctor', () => {
   test('nothing on PATH: every tool is named with a fix, gotestsum and docker are notes', () => {
     const { code, out } = doctor([])
     expect(code).toBe(1)
-    for (const tool of ['go ', 'bun ', 'golangci-lint ', 'node', 'git'])
+    for (const tool of ['go ', 'bun ', 'golangci-lint ', 'node', 'jq', 'git'])
       expect(out).toContain(`MISSING ${tool}`)
     expect(out).toContain('note    gotestsum missing')
     expect(out).toContain('note    docker missing')

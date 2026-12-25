@@ -68,6 +68,9 @@ fi
 # Node: changie's npm shim and the release-notes tests run it; any version.
 command -v node >/dev/null 2>&1 && ok "node $(node --version)" || fail "node" "brew install node (macOS) | https://nodejs.org/en/download (Linux)"
 
+# jq: .github/gate.sh and its test.
+command -v jq >/dev/null 2>&1 && ok "jq" || fail "jq" "brew install jq (macOS) | apt-get install jq (Linux)"
+
 command -v git >/dev/null 2>&1 && ok "git" || fail "git" "brew install git (macOS) | apt-get install git (Linux)"
 
 # Only the JUnit files of a factory run read gotestsum; without it `go run` fetches it (the network).

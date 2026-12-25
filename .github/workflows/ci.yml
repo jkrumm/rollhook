@@ -75,6 +75,7 @@ jobs:
       js: ${{ steps.lanes.outputs.js }}
       go: ${{ steps.lanes.outputs.go }}
       e2e: ${{ steps.lanes.outputs.e2e }}
+      suite: ${{ steps.lanes.outputs.suite }}
     steps:
       # Depth 2: a pull request is checked out as its merge commit, whose first parent is the base it merges into.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -107,7 +108,8 @@ jobs:
       - run: make check-js
       - run: make check-fragment
 
-  # make check-go: build, then test, vet, golangci-lint, the OpenAPI drift check and the docs test side by side, then deadcode.
+  # make check-go: build, then test, vet, golangci-lint, the OpenAPI drift check and the script tests that read Go files
+  # side by side, then deadcode. Then make check-fragment, which job js also runs: a Go-only change does not start js.
   go:
     needs: lanes
     if: ${{ !cancelled() && needs.lanes.result == 'success' && needs.lanes.outputs.go == 'true' }}
@@ -116,15 +118,22 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       # The module and build cache stay (measured on pull request 117, same tree on a rerun): restoring takes 14 s and
       # `make check-go` then 2 s, the tests answered from the cache; with no cache the job spent 44 s in `make check-go`
       # (module download, build, test compile) against 10 s for a miss's restore and save. A changed Go package costs
-      # its own compile in between.
+      # its own compile in between. Master's entry is written by job go-cache below, with the same setup steps and key.
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: go.mod
           cache: true
+          # Its own key: under the default one (go.mod alone) the module cache that vuln and release.yml's cli write
+          # would take the entry first, and an exact hit never saves.
+          cache-dependency-path: |
+            go.sum
+            go.mod
+            .golangci.yml
       # Install only: make check-go runs it, and fails when the version differs from the Makefile's LINT_VERSION.
       - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
         with:
@@ -135,6 +144,7 @@ jobs:
         with:
           bun-version-file: package.json
       - run: make check-go
+      - run: make check-fragment
 
   # make vuln: govulncheck over the module, blocking: a reachable advisory fails the job and with it the gate.
   vuln:
@@ -181,6 +191,7 @@ jobs:
             rollhook:local
           cache-from: type=gha,scope=server
       - name: Pre-pull Docker images (with retry)
+        if: needs.lanes.outputs.suite != 'false'
         run: |
           pulled=0
           for i in 1 2 3; do
@@ -197,9 +208,12 @@ jobs:
             echo "Failed to pull oven/bun:1.5.0-slim after 3 attempts"
             exit 1
           fi
+      # The pre-pull and the suite are skipped only when lanes said the change holds nothing the suite judges
+      # (.github/lanes, `suite`); an empty output runs them.
       # The image built above stands for `make image` (-o): the smoke test runs against it, not a second build.
       - run: make -o image image-smoke
-      - run: make e2e
+      - if: needs.lanes.outputs.suite != 'false'
+        run: make e2e
       - name: Upload E2E job logs on failure
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -229,6 +243,39 @@ jobs:
           outputs: type=cacheonly
           cache-from: type=gha,scope=server
           cache-to: type=gha,mode=max,scope=server
+
+  # The Go cache a pull request's job go restores: module and build cache, test results included, written on master. A
+  # master push that `proven` spares the gate skips job go, so this job fills the entry when its key is new. Not in the
+  # needs of `ci`: a cache is no verdict. Its setup steps and cache key are job go's: change them together.
+  go-cache:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        id: setup-go
+        with:
+          go-version-file: go.mod
+          cache: true
+          # Its own key: under the default one (go.mod alone) the module cache that vuln and release.yml's cli write
+          # would take the entry first, and an exact hit never saves.
+          cache-dependency-path: |
+            go.sum
+            go.mod
+            .golangci.yml
+      - uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9.3.0
+        with:
+          version: v2.16.0
+          install-only: true
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version-file: package.json
+      - if: steps.setup-go.outputs.cache-hit != 'true'
+        run: make check-go
 
   # The last job: it runs whatever happened before it and is red when a needed job failed or was cancelled, or a lane
   # was due and its job did not run (.github/gate.sh).
