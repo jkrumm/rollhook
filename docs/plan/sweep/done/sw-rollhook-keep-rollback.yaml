@@ -1,7 +1,9 @@
 title: "A run of failed deploys no longer deletes the version to roll back to"
 kind: chore
 prio: 20
-after: [sw-rollhook-crash-notice, sw-rollhook-suite-trim]
+after: [ sw-rollhook-crash-notice, sw-rollhook-suite-trim ]
+issue: 11405
+outcome: done
 facts:
   why: |-
     - After each job the server keeps the five newest unused images by build date (internal/docker/api.go:174). Rollback offers only versions with a successful job and an image on the host (internal/api/services.go:512). Five failed builds, then one that is healthy but broken in use: the last good version is the sixth and is deleted.
