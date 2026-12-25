@@ -9,17 +9,18 @@ facts:
     - When cleanup after a failure itself fails, the stored rollout is erased (rollout.go:139, internal/jobs/executor.go:233), so no restart removes the leftovers.
     - Stop and remove share one 30 s limit (rollout.go:526), so a long stop grace leaves the container.
     - awaitOld loses its answer when the deadline cuts the last lookup (internal/jobs/reconcile.go:167).
-    - The prune runs before the failure is classified (executor.go:214), so a late deadline renames it. Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
+    - The prune runs before the failure is classified (executor.go:214), so a late deadline renames it. Re-check each line first.
   what: |-
     internal/jobs/steps/rollout.go, discover.go, internal/jobs/executor.go, reconcile.go, internal/docker/api.go, internal/api/services.go, internal/db/jobs.go, their tests, docs/GO_GOTCHAS.md.
   change: |-
     - After the delay and before hooks.Draining, inspect each new container once: running and healthy, else fail as exited or unhealthy, never drain_failed, so cleanup runs. An inspect that itself fails keeps its own kind.
     - Skip containers with com.docker.compose.oneoff=True in Go, not by a label filter, in ListServiceContainers, discovery and candidates().
-    - Keep the stored rollout when cleanup failed, with the IDs of the containers it could not remove; the next start removes only those. The write that sets draining also clears, in one transaction, every older stored rollout of the same project and service: cleared later, a crash in the drain makes the next start remove the new healthy containers (reconcile.go:77).
-    - Size the stop limit as drainOld does; give remove its own.
+    - Keep the stored rollout when cleanup failed, with the IDs of the containers it could not remove; the next start removes only those. When the cleanup could not even list them (daemon down), store the new containers the rollout already knew, else leave the old IDs as stored, so the next start reconciles as after a crash. The write that sets draining also clears, in one transaction, every older stored rollout of the same project and service: cleared later, a crash in the drain makes the next start remove the new healthy containers (reconcile.go:77).
+    - awaitOld keeps its last answer when the deadline cuts a lookup, as awaitNew does (reconcile.go:109).
+    - Size the rollback's stop limit as drainOld does; give remove its own.
     - Classify the failure and its message (executor.go:220) right after execute, then prune.
   acceptance: |-
-    - Fake-daemon tests, red before: a replica that dies in the delay keeps the old ones; a one-off survives a deploy; a failed cleanup is retried after a restart and leaves a container a person started; two stored rollouts, killed in the second one's drain: the new container stays; a failed job keeps its kind when the prune outlives the deadline.
+    - Fake-daemon tests, red before: a replica that dies in the delay keeps the old ones; a one-off survives a deploy; a failed cleanup is retried after a restart and leaves a container a person started; a cleanup whose container list fails keeps the rollout stored; awaitOld's last answer survives a cut lookup; two stored rollouts, killed in the second one's drain: the new container stays; a failed job keeps its kind when the prune outlives the deadline.
     - `make check` passes, and make e2e on the pull request.
   decided: |-
     - One extra inspect per replica, no second wait: the sweep's.
