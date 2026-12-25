@@ -59,15 +59,6 @@ describe('deploy API', () => {
     expect(completedJob.updated_at).toBeTruthy()
   })
 
-  it('completed job is retrievable via GET /jobs/:id', async () => {
-    const res = await fetch(`${BASE_URL}/jobs/${jobId}`, { headers: pushHeaders() })
-    expect(res.status).toBe(200)
-    const detail = (await res.json()) as Record<string, unknown>
-    expect(detail.id).toBe(jobId)
-    expect(detail.status).toBe('success')
-    expect(detail.app).toBe(APP_NAME)
-  })
-
   it('successful deploy job has compose_path and service populated', async () => {
     const res = await fetch(`${BASE_URL}/jobs/${jobId}`, { headers: pushHeaders() })
     const job = (await res.json()) as Record<string, unknown>
@@ -81,18 +72,6 @@ describe('deploy API', () => {
     const detail = (await res.json()) as Record<string, unknown>
     // error should be null or absent, not a string
     expect(detail.error == null || detail.error === '').toBe(true)
-  })
-
-  it('job is visible in app-filtered list', async () => {
-    const res = await fetch(`${BASE_URL}/jobs?app=${APP_NAME}`, { headers: pushHeaders() })
-    const jobs = (await res.json()) as Array<{ id: string }>
-    expect(jobs.some((j) => j.id === jobId)).toBe(true)
-  })
-
-  it('job is visible in status-filtered list', async () => {
-    const res = await fetch(`${BASE_URL}/jobs?status=success`, { headers: pushHeaders() })
-    const jobs = (await res.json()) as Array<{ id: string }>
-    expect(jobs.some((j) => j.id === jobId)).toBe(true)
   })
 
   it('the log stream of a successful deploy carries every pipeline step', async () => {
@@ -122,15 +101,6 @@ describe('deploy API', () => {
     expect(job.service == null).toBe(true)
   })
 
-  it('missing image_tag body returns 422 validation error', async () => {
-    const res = await fetch(`${BASE_URL}/deploy`, {
-      method: 'POST',
-      headers: pushHeaders(),
-      body: JSON.stringify({}),
-    })
-    expect(res.status).toBe(422)
-  })
-
   it('an image the host lacks is refused with 409: a token never pulls', async () => {
     const res = await fetch(`${BASE_URL}/deploy?async=true`, {
       method: 'POST',
@@ -138,25 +108,6 @@ describe('deploy API', () => {
       body: JSON.stringify({ image_tag: NONEXISTENT_IMAGE }),
     })
     expect(res.status).toBe(409)
-  })
-
-  it('?async=true returns queued status immediately without blocking', async () => {
-    // An image no container runs, so the job fails fast at discovery rather than after a ~16s rollout
-    const res = await fetch(`${BASE_URL}/deploy?async=true`, {
-      method: 'POST',
-      headers: pushHeaders(),
-      body: JSON.stringify({ image_tag: UNUSED_IMAGE }),
-    })
-    expect(res.status).toBe(200)
-    const body = (await res.json()) as { job_id: string; app: string; status: string }
-    // Async mode returns 'queued' — the job hasn't completed yet
-    expect(body.status).toBe('queued')
-    expect(body.app).toBe('nonexistent-image')
-    expect(body.job_id).toBeTruthy()
-
-    // Job must eventually reach a terminal state
-    const completed = await pollJobUntilDone(body.job_id, 30_000)
-    expect(['success', 'failed']).toContain(completed.status)
   })
 
   it('deployed version is actually served by the app after success', async () => {

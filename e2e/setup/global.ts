@@ -124,6 +124,8 @@ export async function setup(stack: StackConfig): Promise<string> {
   // while v2 and v-unhealthy go up.
   await push('v1')
   const rest = Promise.all(TAGS.slice(1).map(push))
+  // Handled from the start: a push that fails before `await rest` must not end the run before its teardown.
+  rest.catch(() => {})
   lap('v1 pushed')
 
   // Start hello-world app at v1, which the push of v1 loaded into the host daemon. --pull never: its compose file says

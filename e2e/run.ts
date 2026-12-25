@@ -25,7 +25,6 @@ import { setup, teardown } from './setup/global.ts'
 // A file missing here counts as DEFAULT_SECONDS.
 const FILE_SECONDS: Record<string, number> = {
   'tests/zero-downtime.test.ts': 39,
-  'tests/queue.test.ts': 13,
   'tests/rollout-failure.test.ts': 21,
   'tests/push.test.ts': 34,
   'tests/shutdown.test.ts': 21,

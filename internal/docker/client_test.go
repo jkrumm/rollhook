@@ -3,6 +3,7 @@ package docker
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -193,5 +194,35 @@ func TestEngine_ListImagesFiltersByRepository(t *testing.T) {
 	}
 	if !strings.Contains(gotFilters, "reference") || !strings.Contains(gotFilters, "app") {
 		t.Errorf("reference filter not sent: %q", gotFilters)
+	}
+}
+
+func TestEngine_PullImage(t *testing.T) {
+	var gotImage, gotTag, gotAuth string
+	status, body := http.StatusOK, `{"status":"Pull complete"}`+"\n"
+	e := stubEngine(t, func(w http.ResponseWriter, r *http.Request) {
+		gotImage, gotTag = r.URL.Query().Get("fromImage"), r.URL.Query().Get("tag")
+		gotAuth = r.Header.Get("X-Registry-Auth")
+		w.WriteHeader(status)
+		_, _ = w.Write([]byte(body))
+	})
+	ctx := context.Background()
+
+	stream, err := e.PullImage(ctx, "ghcr.io/org/app:v1", "credentials")
+	if err != nil {
+		t.Fatalf("PullImage: %v", err)
+	}
+	got, err := io.ReadAll(stream)
+	_ = stream.Close()
+	if err != nil || string(got) != body {
+		t.Errorf("stream = %q, %v; want %q", got, err, body)
+	}
+	if gotImage != "ghcr.io/org/app" || gotTag != "v1" || gotAuth != "credentials" {
+		t.Errorf("request: image %q, tag %q, auth %q", gotImage, gotTag, gotAuth)
+	}
+
+	status, body = http.StatusNotFound, `{"message":"No such image"}`
+	if _, err := e.PullImage(ctx, "ghcr.io/org/app:gone", ""); !errors.Is(err, ErrNotFound) {
+		t.Errorf("a 404 must be ErrNotFound, got: %v", err)
 	}
 }
