@@ -18,8 +18,21 @@ concurrency:
 
 # Actions are pinned by commit, the tag in the comment. Bun is the version of package.json's packageManager.
 jobs:
+  # The whole gate of ci.yml on the commit this run releases: an earlier green push run may have skipped lanes.
+  # The permissions are those ci.yml's jobs declare; a called workflow cannot be granted more than its caller gives.
+  gate:
+    name: Gate
+    uses: ./.github/workflows/ci.yml
+    permissions:
+      contents: read
+      actions: read
+      pull-requests: read
+
+  # The jobs below name the results they need: without a status function GitHub adds success() over the whole `needs`
+  # chain, and the gate holds jobs that are skipped here.
   release:
     name: Semantic Release
+    needs: gate
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -63,6 +76,18 @@ jobs:
           path: ~/.npm
           key: ${{ runner.os }}-npm-semantic-release-${{ hashFiles('.github/workflows/release.yml') }}
           restore-keys: ${{ runner.os }}-npm-semantic-release-
+
+      # The gate takes minutes, and semantic-release on a branch behind its remote publishes nothing and exits 0.
+      # Outside the retry loop below, whose second attempt may follow the release commit.
+      - name: Check that the branch did not move
+        run: |
+          remote="$(git ls-remote origin "$GITHUB_REF")"
+          tip="${remote%%[[:space:]]*}"
+          if [ "$tip" != "$GITHUB_SHA" ]; then
+            echo "::error::$GITHUB_REF is at ${tip:-nothing} on origin, this run releases $GITHUB_SHA. Start Make Release again (a new run, not a re-run)."
+            exit 1
+          fi
+          echo "$GITHUB_REF is still at $GITHUB_SHA"
 
       - name: Run semantic-release
         id: semantic
@@ -134,7 +159,7 @@ jobs:
     name: Build & Push Images
     needs: release
     # A dry run builds both platforms and pushes nothing: no tag, no login, no registry write.
-    if: needs.release.outputs.published == 'true' || inputs.dry_run
+    if: ${{ !cancelled() && needs.release.result == 'success' && (needs.release.outputs.published == 'true' || inputs.dry_run) }}
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     permissions:
@@ -208,7 +233,7 @@ jobs:
   cli:
     name: Build & Upload CLI
     needs: release
-    if: needs.release.outputs.published == 'true'
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.release.outputs.published == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     permissions:
@@ -261,7 +286,7 @@ jobs:
   site:
     name: Deploy the changelog
     needs: [release, cli]
-    if: needs.release.outputs.published == 'true'
+    if: ${{ !cancelled() && needs.release.result == 'success' && needs.cli.result == 'success' && needs.release.outputs.published == 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
