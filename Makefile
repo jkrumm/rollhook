@@ -24,7 +24,8 @@ GOTESTSUM_VERSION := v1.13.0
 DEADCODE_VERSION := v0.54.0
 # The profile of the one `go test`: scripts/coverage.sh holds the floor over it (80 % of internal/, 60 % of any package).
 COVER_PROFILE := $(CURDIR)/.cover.out
-OPENAPI_FRESH := /tmp/rollhook-openapi.json
+# The spec the drift check generates: in the checkout, so two checks on one host never write the same file.
+OPENAPI_FRESH := $(CURDIR)/.openapi-fresh.json
 # gotestsum writes the Go JUnit file: the installed one (the step image has it), else go run fetches it.
 GOTESTSUM = $(if $(shell command -v gotestsum 2>/dev/null),gotestsum,go run gotest.tools/gotestsum@$(GOTESTSUM_VERSION))
 GO_TEST = $(if $(FACTORY_JUNIT_DIR),$(GOTESTSUM) --junitfile $(FACTORY_JUNIT_DIR)/go.xml --format pkgname -- -coverprofile=$(COVER_PROFILE) ./...,go test -coverprofile=$(COVER_PROFILE) ./...)
@@ -62,7 +63,7 @@ test-unit: ## Dashboard tests and the scripts' tests (the gate, the lanes, the r
 	bun test scripts --timeout 60000 $(call JUNIT_BUN,scripts)
 
 # CI's job go: build first, so the steps after it share a warm build cache; test, vet, lint and drift run side by side.
-check-go: ## CI's job go: build, go mod tidy -diff, then test with the coverage floor, vet, golangci-lint, OpenAPI drift and the docs test side by side, then deadcode (the step `go`)
+check-go: ## CI's job go: build, go mod tidy -diff, then test with the coverage floor, vet, golangci-lint, OpenAPI drift and the script tests that read Go side by side, then deadcode (the step `go`)
 	@$(call slot,go) make --no-print-directory go-steps
 
 # Peak memory (the factory's budget for a step is 2048 MiB, the sum of the whole process tree): go compiles and links
@@ -90,10 +91,11 @@ go-lint:
 go-deadcode:
 	@out="$$(GOGC=50 go run golang.org/x/tools/cmd/deadcode@$(DEADCODE_VERSION) -test ./...)" || exit 1; test -z "$$out" || { echo "$$out"; echo "deadcode: unreachable functions above: delete them"; exit 1; }
 
-# The docs name every setting, verb, exit code, failure kind and route of the code. Here too, not only in the js job,
-# which a change of the Go code alone does not start.
+# The script tests that read Go files: the docs name every setting, verb, exit code, failure kind and route of the code,
+# the website's demo prints the server's log lines, and the step image pins go.mod's toolchain. Here too, not only in the
+# js job, which a change of the Go code alone does not start. They need no installed dependencies.
 go-docs:
-	bun test scripts/docs.test.ts
+	bun test scripts/docs.test.ts scripts/home.test.ts scripts/step-image.test.ts
 
 go-openapi:
 	@go run ./cmd/gendocs 2>$(OPENAPI_FRESH).log > $(OPENAPI_FRESH) || { cat $(OPENAPI_FRESH).log >&2; exit 1; }

@@ -22,6 +22,10 @@ function put(path: string): void {
 const TREE = [
   'cmd/main.go',
   'internal/a.go',
+  'internal/a_test.go',
+  'scripts/coverage.sh',
+  'scripts/image-smoke.sh',
+  'e2e/fixtures/validate/compose.yml',
   'go.mod',
   'go.sum',
   '.golangci.yml',
@@ -87,11 +91,21 @@ function lanes(...paths: string[]): Record<string, boolean> {
 
 describe('lanes.sh', () => {
   test('a change of the website alone skips the container suite and the Go lane', () => {
-    expect(lanes('apps/marketing/src/a.astro')).toEqual({ js: true, go: false, e2e: false })
+    expect(lanes('apps/marketing/src/a.astro')).toEqual({
+      js: true,
+      go: false,
+      e2e: false,
+      suite: false,
+    })
   })
 
   test('documentation alone skips the container suite and the Go lane', () => {
-    expect(lanes('docs/a.md', 'README.md')).toEqual({ js: true, go: false, e2e: false })
+    expect(lanes('docs/a.md', 'README.md')).toEqual({
+      js: true,
+      go: false,
+      e2e: false,
+      suite: false,
+    })
   })
 
   test('a dependency bump of the website (package.json, bun.lock, its package.json) is js only', () => {
@@ -99,6 +113,7 @@ describe('lanes.sh', () => {
       js: true,
       go: false,
       e2e: false,
+      suite: false,
     })
   })
 
@@ -108,12 +123,41 @@ describe('lanes.sh', () => {
   })
 
   test('a Go change runs go and e2e, and not js', () => {
-    expect(lanes('internal/a.go')).toEqual({ js: false, go: true, e2e: true })
-    expect(lanes('go.sum')).toEqual({ js: false, go: true, e2e: true })
+    expect(lanes('internal/a.go')).toEqual({ js: false, go: true, e2e: true, suite: true })
+    expect(lanes('go.sum')).toEqual({ js: false, go: true, e2e: true, suite: true })
+  })
+
+  test('the dashboard alone builds the image and skips the container suite', () => {
+    expect(lanes('apps/dashboard/src/a.ts')).toEqual({
+      js: true,
+      go: false,
+      e2e: true,
+      suite: false,
+    })
+  })
+
+  test('a Go test file alone builds the image and skips the container suite', () => {
+    expect(lanes('internal/a_test.go')).toEqual({ js: false, go: true, e2e: true, suite: false })
+  })
+
+  test('a Go test file beside a source file runs the container suite', () => {
+    expect(lanes('internal/a_test.go', 'internal/a.go')).toMatchObject({ suite: true })
+  })
+
+  test('the coverage script runs the Go lane', () => {
+    expect(lanes('scripts/coverage.sh')).toEqual({ js: true, go: true, e2e: false, suite: false })
+  })
+
+  test('the validate fixtures, which Go tests read, run the Go lane', () => {
+    expect(lanes('e2e/fixtures/validate/compose.yml')).toMatchObject({ go: true, suite: true })
+  })
+
+  test('the image smoke test runs the job it is part of', () => {
+    expect(lanes('scripts/image-smoke.sh')).toMatchObject({ e2e: true, go: false })
   })
 
   test('the linter configuration is Go only', () => {
-    expect(lanes('.golangci.yml')).toEqual({ js: false, go: true, e2e: false })
+    expect(lanes('.golangci.yml')).toEqual({ js: false, go: true, e2e: false, suite: false })
   })
 
   test('the Dockerfile runs the container suite', () => {
@@ -130,17 +174,57 @@ describe('lanes.sh', () => {
 
   test('the workflow, the gate and the Makefile run every lane', () => {
     for (const path of ['.github/workflows/ci.yml', '.github/gate.sh', 'Makefile'])
-      expect({ path, ...lanes(path) }).toEqual({ path, js: true, go: true, e2e: true })
+      expect({ path, ...lanes(path) }).toEqual({
+        path,
+        js: true,
+        go: true,
+        e2e: true,
+        suite: true,
+      })
   })
 
   test('another workflow runs js only', () => {
-    expect(lanes('.github/workflows/release.yml')).toEqual({ js: true, go: false, e2e: false })
+    expect(lanes('.github/workflows/release.yml')).toEqual({
+      js: true,
+      go: false,
+      e2e: false,
+      suite: false,
+    })
   })
 
   test('a base that cannot be read runs every lane', () => {
     put('docs/a.md')
     git('add', '-A')
     git('commit', '-qm', 'x')
-    expect(runLanes('0'.repeat(40)).lines.sort()).toEqual(['e2e=true', 'go=true', 'js=true'])
+    expect(runLanes('0'.repeat(40)).lines.sort()).toEqual([
+      'e2e=true',
+      'go=true',
+      'js=true',
+      'suite=true',
+    ])
+  })
+})
+
+describe('ci.yml', () => {
+  type Workflow = {
+    jobs: Record<
+      string,
+      { outputs?: Record<string, string>; steps: { name?: string; run?: string; if?: string }[] }
+    >
+  }
+  const workflow = Bun.YAML.parse(
+    readFileSync(join(github, 'workflows/ci.yml'), 'utf8'),
+  ) as Workflow
+
+  // An `== 'true'` would skip the suite on an empty output.
+  test('the pre-pull and make e2e run unless suite is false', () => {
+    expect(workflow.jobs.lanes?.outputs?.suite).toBe('${{ steps.lanes.outputs.suite }}')
+    const steps = (workflow.jobs.e2e?.steps ?? []).filter(
+      (step) => step.run === 'make e2e' || step.name?.startsWith('Pre-pull'),
+    )
+    expect(steps.map((step) => step.if)).toEqual([
+      "needs.lanes.outputs.suite != 'false'",
+      "needs.lanes.outputs.suite != 'false'",
+    ])
   })
 })

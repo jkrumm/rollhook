@@ -7,6 +7,10 @@ every: .github/workflows/ci.yml .github/gate.sh .github/lanes.sh .github/lanes M
 # the e2e lane's paths).
 js: . :!cmd :!internal :!go.mod :!go.sum :!.golangci.yml
 # go: the server, its module files and its linter configuration, and the spec the drift check compares it with.
-go: cmd internal go.mod go.sum .golangci.yml apps/dashboard/openapi.json
-# e2e: what the server image and the container suite are built from (the dashboard ships in the image).
-e2e: cmd internal e2e Dockerfile .dockerignore tsconfig.json go.mod go.sum apps/dashboard
+go: cmd internal go.mod go.sum .golangci.yml apps/dashboard/openapi.json scripts/coverage.sh e2e/fixtures/validate
+# e2e: what the server image and the container suite are built from (the dashboard ships in the image), and the
+# image's smoke test.
+e2e: cmd internal e2e Dockerfile .dockerignore tsconfig.json go.mod go.sum apps/dashboard scripts/image-smoke.sh
+# suite: not a job's lane. Inside job e2e it gates the container suite: the e2e inputs without the dashboard and the Go
+# test files, which no e2e test asks for. A change of those still builds and smoke-tests the image.
+suite: cmd internal e2e Dockerfile .dockerignore tsconfig.json go.mod go.sum scripts/image-smoke.sh :!*_test.go

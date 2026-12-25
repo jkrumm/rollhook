@@ -16,6 +16,7 @@ data/
 
 # Go build artifacts
 /.cover.out
+/.openapi-fresh.json*
 /rollhook
 /rollhook-go
 
