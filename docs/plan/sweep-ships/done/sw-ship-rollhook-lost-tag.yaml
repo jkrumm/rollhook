@@ -5,6 +5,8 @@ paths:
   - .github/workflows/release.yml
   - scripts/release-notes.mjs
   - docs/release.md
+issue: 11087
+outcome: done
 facts:
   why: |-
     Two gaps of dd8b79df4 to 51f597f0f (row sw-rollhook-release-retry), read in the code of the pinned semantic-release, not reproduced.
