@@ -1,3 +1,0 @@
-kind: Fixed
-body: RollHook now sends a failure notification for a deploy cut off by a crash or out-of-memory kill.
-time: 2026-12-25T15:19:43.433924+01:00

@@ -2,6 +2,17 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.33.1 - 2026-12-25
+
+### Fixed
+
+* The dashboard keeps its error on screen through a retry while the server is down, instead of showing skeletons.
+* A deploy checks its new containers once more before it stops the old ones, leaves docker compose run containers alone, and retries a failed cleanup at the next start.
+* A deploy keeps the project name, every compose file and every --env-file the stack was started with; two stacks started from one compose file no longer share deploy history or rollback versions.
+* GET /services reads only the images of the repositories of the services it lists, instead of every image on the host.
+* Errors say what happened: a deploy that times out names its job, verify --wait outlasts a server that briefly does not answer, a hanging token issuer no longer blocks new tokens, and /auth/token refusals name nothing of the host.
+* RollHook now sends a failure notification for a deploy cut off by a crash or out-of-memory kill.
+* A run of failed deploys no longer deletes the image to roll back to, a second rollback goes one version further back instead of returning to the one just left, and a queued deploy shows as the service's last job.
 ## 1.33.0 - 2026-12-24 — The dashboard stands on its own color
 The dashboard now uses the background color of its own theme instead of the browser's near-black or white.
 

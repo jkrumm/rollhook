@@ -1,3 +1,0 @@
-kind: Fixed
-body: 'Errors say what happened: a deploy that times out names its job, verify --wait outlasts a server that briefly does not answer, a hanging token issuer no longer blocks new tokens, and /auth/token refusals name nothing of the host.'
-time: 2026-12-25T14:40:33.101827+01:00
