@@ -1,7 +1,9 @@
 title: "A deploy cut off by a crash sends its failure notice"
 kind: bug
 prio: 10
-after: [sw-rollhook-true-answers]
+after: [ sw-rollhook-true-answers ]
+issue: 11391
+outcome: done
 facts:
   why: |-
     After a crash or an out-of-memory kill, MarkInterruptedJobsFailed changes the rows in SQL only (internal/db/jobs.go:361, internal/server/run.go:60): no ntfy, no webhook, no "Deploy:" log record and no metric. Readiness pings are a fifth of the 23,854 Docker spans in 7 days, each a trace of its own (internal/docker/client.go:28), while the drain's Docker calls hang outside the deploy's trace (rollout.go:270). Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
