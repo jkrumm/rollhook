@@ -7,12 +7,12 @@ facts:
     - After each job the server keeps the five newest unused images by build date (internal/docker/api.go:174). Rollback offers only versions with a successful job and an image on the host (internal/api/services.go:512). Five failed builds, then one that is healthy but broken in use: the last good version is the sixth and is deleted.
     - A waiting job has no service yet (internal/db/jobs.go:79), so `rollhook verify` never sees "queued" (internal/cli/verify.go:153) and answers failed, or runs into its timeout after a restart. (found by the depth reader, lines opened again)
   what: |-
-    internal/docker/api.go, internal/jobs/executor.go, internal/db/jobs.go, internal/api/deploy.go, internal/api/rollback.go, internal/docker/api_test.go, internal/db/jobs_test.go.
+    internal/docker/api.go, internal/jobs/executor.go, internal/db/jobs.go, internal/api/deploy.go, internal/api/rollback.go, internal/docker/api_test.go, internal/db/jobs_test.go, internal/api/services.go (Service gets the compose path as an unexported field, for the rollback), apps/marketing/src/docs/how-it-works.mdx (the prune sentence).
   change: |-
-    - Prune gets the tags of successful jobs: the newest of them are kept first, the rest up to the same count. In-use images stay as today.
+    - Prune gets the tags of successful jobs. Of the images no container uses, the two newest successful ones (by job) are kept first, never the whole count; the other places go to the newest by build date as today, so an image pushed and not yet deployed stays. In-use images stay as today.
     - Store compose path and service at insert where they are known: a deploy with a scoped token (internal/api/deploy.go:188) and a rollback (internal/api/rollback.go:95).
   acceptance: |-
-    - Test: five failed images and one replaced good one, the good one stays.
+    - Test: five failed images and one replaced good one, the good one stays; five older successful images and one newer, never deployed: the new one stays.
     - Test: a queued job of a service shows as last_job, and one interrupted while waiting is named.
     - `make check` passes with the coverage floors.
   decided: |-
