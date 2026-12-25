@@ -26,7 +26,6 @@ import (
 const (
 	labelProject     = "com.docker.compose.project"
 	labelService     = "com.docker.compose.service"
-	labelConfigFiles = "com.docker.compose.project.config_files"
 	labelAllowedRepo = composecheck.LabelAllowedRepos
 
 	// serviceJobHistory bounds the jobs read per service for last_job and rollback_to.
@@ -267,7 +266,7 @@ type candidate struct {
 
 // candidates finds the deployable services that match f with one read of the daemon and the compose files; nothing
 // is inspected. A service is deployable when any of its containers carries rollhook.allowed_repos, or its compose
-// file's image references IMAGE_TAG.
+// files give it an image that references IMAGE_TAG.
 func candidates(ctx context.Context, cli dockerpkg.API, appsDir string, f serviceFilter) ([]candidate, error) {
 	containers, err := cli.ListContainers(ctx, dockerpkg.ListContainersOptions{All: true, Labels: f.labels()})
 	if err != nil {
@@ -289,9 +288,13 @@ func candidates(ctx context.Context, cli dockerpkg.API, appsDir string, f servic
 
 	var out []candidate
 	for k, group := range groups {
-		composePath := composeFile(group)
-		if deployable(group, composePath, k.service) {
-			out = append(out, candidate{project: k.project, service: k.service, composePath: composePath, group: group})
+		files := composeFiles(group)
+		if deployable(group, files, k.service) {
+			c := candidate{project: k.project, service: k.service, group: group}
+			if len(files) > 0 {
+				c.composePath = files[0]
+			}
+			out = append(out, c)
 		}
 	}
 	// A service of a compose file under the apps directory with no container, running or not, is not deployed yet.
@@ -376,23 +379,23 @@ func (h *hostImages) tags(ctx context.Context, cli dockerpkg.API, repo string) (
 	return h.byRef[repo], h.err
 }
 
-// composeFile returns the first compose file the containers were started from.
-func composeFile(group []dockerpkg.Container) string {
+// composeFiles returns the compose files the containers were started from.
+func composeFiles(group []dockerpkg.Container) []string {
 	for _, c := range group {
-		if first, _, _ := strings.Cut(c.Labels[labelConfigFiles], ","); strings.TrimSpace(first) != "" {
-			return strings.TrimSpace(first)
+		if files := steps.ConfigFiles(c.Labels); len(files) > 0 {
+			return files
 		}
 	}
-	return ""
+	return nil
 }
 
-func deployable(group []dockerpkg.Container, composePath, service string) bool {
+func deployable(group []dockerpkg.Container, configFiles []string, service string) bool {
 	for _, c := range group {
 		if c.Labels[labelAllowedRepo] != "" {
 			return true
 		}
 	}
-	return composePath != "" && composecheck.ComposeServiceUsesImageTag(composePath, service)
+	return composecheck.ComposeServiceUsesImageTag(configFiles, service)
 }
 
 // isReplica reports whether a container runs or is on its way to run.
@@ -491,7 +494,7 @@ func describeService(ctx context.Context, cli dockerpkg.API, store *db.Store, im
 
 // addJobHistory fills last_job and rollback_to from the jobs that deployed this service.
 func addJobHistory(ctx context.Context, cli dockerpkg.API, store *db.Store, images *hostImages, svc *Service, composePath string) error {
-	jobs, err := store.ListForService(composePath, svc.Service, serviceJobHistory)
+	jobs, err := store.ListForService(composePath, svc.Service, svc.Project, serviceJobHistory)
 	if err != nil {
 		return err
 	}

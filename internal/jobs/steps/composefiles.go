@@ -103,6 +103,7 @@ func within(root, path string) bool {
 type parsedFile struct {
 	stamp    fileStamp
 	services []FileService
+	failed   bool // the file did not load: warned about once, and read again by the next listing
 }
 
 // fileStamp is what decides that a compose file must be read again: the file itself and the .env beside it,
@@ -133,30 +134,39 @@ var parsedFiles = struct {
 }{byPath: map[string]parsedFile{}}
 
 // servicesOf returns the deployable services of the compose file at path, parsed again only when the file or its
-// .env changed. The slice is the caller's; the Labels maps are shared and read-only.
+// .env changed. A file that did not load is parsed every time, since what it lacks (an env_file, an included file) may
+// have come without a change to either; the warning is written once per stamp. The slice is the caller's; the Labels maps are shared and read-only.
 func servicesOf(path string) []FileService {
 	stamp, ok := stampOf(path)
 	if !ok {
-		return parseServices(path)
+		return nil // gone since the directory was read
 	}
 	parsedFiles.Lock()
 	cached, hit := parsedFiles.byPath[path]
 	parsedFiles.Unlock()
-	if hit && cached.stamp == stamp {
+	known := hit && cached.stamp == stamp
+	if known && !cached.failed {
 		return slices.Clone(cached.services)
 	}
-	services := parseServices(path)
+	services, problem := parseServices(path)
+	if problem != nil && !known {
+		slog.Warn("apps dir: compose file skipped", "path", path, "problem", problem.Message)
+	}
 	parsedFiles.Lock()
-	parsedFiles.byPath[path] = parsedFile{stamp: stamp, services: services}
+	parsedFiles.byPath[path] = parsedFile{stamp: stamp, services: services, failed: problem != nil}
 	parsedFiles.Unlock()
 	return slices.Clone(services)
 }
 
-func parseServices(path string) []FileService {
-	project, problem := composecheck.LoadProject(path)
+// parseServices loads the file without IMAGE_TAG, so a service written ${IMAGE_TAG:-<image>} names its own image. Only a
+// file that does not load that way, as one that requires the variable, is loaded with a stand-in.
+func parseServices(path string) ([]FileService, *composecheck.Problem) {
+	stack := composecheck.FileStack(path)
+	project, problem := composecheck.LoadProject(stack, "")
 	if problem != nil {
-		slog.Warn("apps dir: compose file skipped", "path", path, "problem", problem.Message)
-		return nil
+		if project, problem = composecheck.LoadProject(stack, composecheck.UnsetImageTag); problem != nil {
+			return nil, problem
+		}
 	}
 	var services []FileService
 	for _, name := range project.ServiceNames() {
@@ -176,7 +186,7 @@ func parseServices(path string) []FileService {
 			Labels:      map[string]string(svc.Labels),
 		})
 	}
-	return services
+	return services, nil
 }
 
 // hasRepository reports whether a resolved image names a repository, as opposed to an empty string or one that

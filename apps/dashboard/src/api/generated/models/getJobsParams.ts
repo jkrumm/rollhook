@@ -13,6 +13,8 @@ export type GetJobsParams = {
   service?: string;
   /** Filter by the compose file discovery recorded on the job: with service, one service of one project */
   compose_path?: string;
+  /** Filter by the Compose project discovery recorded on the job; a job that records none matches any project */
+  project?: string;
   /** Filter by status: queued, running, success, or failed */
   status?: string;
   /** Maximum results to return (default 50, at most 200) */

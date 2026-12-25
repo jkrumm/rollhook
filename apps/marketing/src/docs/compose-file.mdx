@@ -48,6 +48,12 @@ With `ROLLHOOK_APPS_DIR` set (the reference stack uses `/srv/rollhook/apps`), Ro
 
 RollHook reads the `.env` beside the file as user 999, so give that user or group read access. Start databases and other dependencies yourself.
 
+## Several compose files
+
+A deploy uses the same project name (`-p`), compose files and env files the running stack was started with. That covers every `-f` file, a `compose.override.yml` Compose found itself, and every `--env-file`. Without `--env-file`, RollHook reads the `.env` beside the first compose file.
+
+Mount the directory of each of these files into RollHook at the same path. If one is missing, the deploy fails with `compose_invalid` and names the path.
+
 ## Several replicas
 
 The first deploy starts one replica. Later deploys keep the number that runs.
@@ -69,7 +75,7 @@ A worker needs no proxy labels and no network to the proxy. It still needs a hea
 
 | Kind                    | Refused when                                                     |
 | ----------------------- | ---------------------------------------------------------------- |
-| `compose_not_found`     | The file does not exist.                                         |
+| `compose_not_found`     | A compose file or env file of the stack does not exist.          |
 | `compose_invalid`       | Compose cannot load the file or its `.env`.                      |
 | `service_not_found`     | `--service` names a service the file lacks.                      |
 | `ports`                 | The service sets `ports`.                                        |

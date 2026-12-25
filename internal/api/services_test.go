@@ -47,7 +47,7 @@ func addDeployJob(t *testing.T, store *db.Store, id, imageTag, composePath, serv
 	if err := store.Insert(job); err != nil {
 		t.Fatal(err)
 	}
-	if err := store.UpdateDiscovery(id, composePath, service); err != nil {
+	if err := store.UpdateDiscovery(id, composePath, service, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := store.UpdateStatus(id, status, nil); err != nil {
@@ -297,5 +297,36 @@ func TestServices_DaemonUnreachableIs503(t *testing.T) {
 	cli.ListErr = dockerpkg.ErrDaemonUnreachable
 	if w := doRequest(t, srv, http.MethodGet, "/services", "", authHeader()); w.Code != http.StatusServiceUnavailable {
 		t.Errorf("expected 503, got %d: %s", w.Code, w.Body.String())
+	}
+}
+
+func TestServices_TwoProjectsOfOneComposeFileSeeOnlyTheirOwnJobs(t *testing.T) {
+	srv, store, cli := fullServer(t)
+	compose := writeCompose(t, "web", "${IMAGE_TAG}")
+	var tags []string
+	at := time.Now().UTC().Truncate(time.Second).Add(-time.Hour)
+	for _, project := range []string{"blue", "green"} {
+		cli.AddContainer(composeContainer(project+"1", project, "web", compose, appRepo+":"+project+"-new", "sha256:"+project, "running", 10, nil))
+		for i, version := range []string{"-old", "-new"} {
+			tag := appRepo + ":" + project + version
+			tags = append(tags, tag)
+			addDeployJob(t, store, project+version, tag, compose, "web", db.StatusSuccess, at.Add(time.Duration(i)*time.Minute))
+			if err := store.UpdateDiscovery(project+version, compose, "web", project); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	cli.AddImage(dockerpkg.Image{ID: "sha256:all", RepoTags: tags})
+
+	for _, s := range getServices(t, srv, accessHeader(token.Read)) {
+		if s.LastJob == nil || s.LastJob.ID != s.Project+"-new" || len(s.RollbackTo) != 1 || s.RollbackTo[0] != s.Project+"-old" {
+			t.Errorf("%s: last job %+v, rollback_to %v, want its own", s.Project, s.LastJob, s.RollbackTo)
+		}
+	}
+
+	var jobs []db.Job
+	w := doRequest(t, srv, http.MethodGet, "/jobs?project=blue", "", accessHeader(token.Read))
+	if err := json.Unmarshal(w.Body.Bytes(), &jobs); err != nil || len(jobs) != 2 || *jobs[0].Project != "blue" || *jobs[1].Project != "blue" {
+		t.Errorf("GET /jobs?project=blue = %s (%v)", w.Body.String(), err)
 	}
 }

@@ -13,6 +13,7 @@ import (
 	"go.opentelemetry.io/otel/attribute"
 	"go.opentelemetry.io/otel/trace"
 
+	"github.com/jkrumm/rollhook/internal/composecheck"
 	"github.com/jkrumm/rollhook/internal/config"
 	"github.com/jkrumm/rollhook/internal/db"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
@@ -22,7 +23,7 @@ import (
 )
 
 // rolloutFunc has the signature of steps.Rollout.
-type rolloutFunc func(ctx context.Context, api dockerpkg.API, composePath, service, project, imageTag string, healthTimeoutMS, drainDelayMS int, logFn func(string), hooks steps.Hooks) error
+type rolloutFunc func(ctx context.Context, api dockerpkg.API, stack composecheck.Stack, service, imageTag string, healthTimeoutMS, drainDelayMS int, logFn func(string), hooks steps.Hooks) error
 
 // Executor orchestrates sequential job execution via the internal queue.
 type Executor struct {
@@ -391,14 +392,14 @@ func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) (l
 	if err != nil {
 		return nil, err
 	}
-	if err := e.store.UpdateDiscovery(job.ID, result.ComposePath, result.Service); err != nil {
+	if err := e.store.UpdateDiscovery(job.ID, result.ComposePath, result.Service, result.Project); err != nil {
 		slog.Warn("persist discovery failed", "job", job.ID, "err", err)
 	}
-	log(fmt.Sprintf("[discover] %s in %s", result.Service, result.ComposePath))
+	log(fmt.Sprintf("[discover] %s in %s", result.Service, result.Stack().Files()))
 
 	// Step 2: Validate
 	if _, err := step(ctx, "validate", nil, func(context.Context) (struct{}, error) {
-		return struct{}{}, steps.Validate(result.ComposePath, result.Service, job.ImageTag, log)
+		return struct{}{}, steps.Validate(result.Stack(), result.Service, job.ImageTag, log)
 	}); err != nil {
 		log("[validate] FAILED")
 		return nil, err
@@ -437,7 +438,7 @@ func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) (l
 		rollout = steps.Rollout
 	}
 	if _, err := step(ctx, "rollout", nil, func(ctx context.Context) (struct{}, error) {
-		return struct{}{}, rollout(ctx, e.docker, result.ComposePath, result.Service, result.Project, job.ImageTag, e.cfg.HealthTimeoutMS, e.cfg.DrainDelayMS, log, hooks)
+		return struct{}{}, rollout(ctx, e.docker, result.Stack(), result.Service, job.ImageTag, e.cfg.HealthTimeoutMS, e.cfg.DrainDelayMS, log, hooks)
 	}); err != nil {
 		return leftover, err
 	}

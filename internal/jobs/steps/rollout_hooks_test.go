@@ -38,7 +38,7 @@ func TestRollout_HooksComeBeforeTheStepTheyAnnounce(t *testing.T) {
 			},
 			Draining: func() error { events = append(events, "draining"); return nil },
 		}
-		err := rollout(context.Background(), f, scaleUp(f, healthy, &events), t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 2000, 0, func(string) {}, hooks)
+		err := rollout(context.Background(), f, scaleUp(f, healthy, &events), testStack(t), "web", "app:v2", 2000, 0, func(string) {}, hooks)
 		if (err == nil) != healthy {
 			t.Fatalf("healthy=%t: rollout = %v", healthy, err)
 		}
@@ -64,7 +64,7 @@ func TestRollout_AHookErrorStopsBeforeTheStep(t *testing.T) {
 		f := newFake()
 		add(f, "old1", "running")
 		var events []string
-		err := rollout(context.Background(), f, scaleUp(f, true, &events), t.TempDir()+"/compose.yml", "web", "proj", "app:v2", 2000, 0, func(string) {}, hooks)
+		err := rollout(context.Background(), f, scaleUp(f, true, &events), testStack(t), "web", "app:v2", 2000, 0, func(string) {}, hooks)
 		if !errors.Is(err, errStore) {
 			t.Errorf("%s: rollout = %v, want the store's error", name, err)
 		}

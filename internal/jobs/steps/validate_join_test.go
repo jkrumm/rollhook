@@ -5,13 +5,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/jkrumm/rollhook/internal/composecheck"
 	"github.com/jkrumm/rollhook/internal/jobs/steps"
 )
 
 func TestValidate_JoinsEveryProblem(t *testing.T) {
 	dir, _ := filepath.Abs("../../../e2e/fixtures/validate")
 	var logged []string
-	err := steps.Validate(filepath.Join(dir, "two-problems.yml"), "web", "myapp:v1", func(l string) { logged = append(logged, l) })
+	err := steps.Validate(composecheck.FileStack(filepath.Join(dir, "two-problems.yml")), "web", "myapp:v1", func(l string) { logged = append(logged, l) })
 	if err == nil || err.Error() == "" {
 		t.Fatal("expected an error")
 	}

@@ -54,6 +54,10 @@ test('jobs of a service are told apart from a namesake in another project', () =
     last_job: { id: 'a', image_tag: 'example.com/web:v1', status: 'success' },
   })
   expect(jobsOf(known, jobs).map((j) => j.id)).toEqual(['a', 'b'])
+  // Two stacks started from one compose file; a job from before projects were recorded belongs to any.
+  const staging = job({ id: 's', project: 'staging' })
+  const shop = job({ id: 'p', project: 'shop' })
+  expect(jobsOf(known, [job({ id: 'a' }), staging, shop]).map((j) => j.id)).toEqual(['a', 'p'])
   // The newest job is off the list: the image repository decides.
   const other = job({ id: 'c', image_tag: 'example.com/blog-web:v1' })
   expect(jobsOf(service({}), [job({ id: 'a' }), other]).map((j) => j.id)).toEqual(['a'])

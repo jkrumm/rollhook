@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 
@@ -26,12 +27,37 @@ type rawComposeFile struct {
 	Services map[string]rawComposeService `yaml:"services"`
 }
 
+// Stack is what docker compose is told about one stack: the files it was started with, in the order they merge.
+type Stack struct {
+	Project     string   // the project name; empty lets Compose derive it from the files
+	ConfigFiles []string // the first one's directory is the project directory
+	EnvFiles    []string // empty: the .env in the project directory, if there is one
+}
+
+// FileStack is the stack of one compose file with nothing else set.
+func FileStack(composePath string) Stack {
+	return Stack{ConfigFiles: []string{composePath}}
+}
+
+// Dir is the project directory.
+func (s Stack) Dir() string {
+	if len(s.ConfigFiles) == 0 {
+		return ""
+	}
+	return filepath.Dir(s.ConfigFiles[0])
+}
+
+// Files names the compose files for a message.
+func (s Stack) Files() string { return strings.Join(s.ConfigFiles, ", ") }
+
 // ComposeServiceUsesImageTag reports whether the raw image field of service in
-// the compose file at composePath references IMAGE_TAG, the old way to mark a service
+// one of the compose files references IMAGE_TAG, the old way to mark a service
 // RollHook deploys (the rollhook.allowed_repos label is the other). A file that cannot
 // be read or parsed answers false.
-func ComposeServiceUsesImageTag(composePath, service string) bool {
-	return strings.Contains(RawImage(composePath, service), "IMAGE_TAG")
+func ComposeServiceUsesImageTag(configFiles []string, service string) bool {
+	return slices.ContainsFunc(configFiles, func(path string) bool {
+		return strings.Contains(RawImage(path, service), "IMAGE_TAG")
+	})
 }
 
 // LabelAllowedRepos is the service label that marks a service RollHook may deploy for the listed repositories.
@@ -77,7 +103,12 @@ func ProblemsError(problems []Problem) error {
 	return fmt.Errorf("%d problems: %s", len(problems), strings.Join(msgs, "; "))
 }
 
-// CheckService reports every rolling-deploy problem of one service:
+// UnsetImageTag stands for IMAGE_TAG where no image is deployed: it lets a file that requires the variable load, and
+// it names no repository, so a service that takes its whole image from IMAGE_TAG cannot be mistaken for a real one.
+const UnsetImageTag = ":unset"
+
+// CheckService reports every rolling-deploy problem of one service of a stack, its files merged and IMAGE_TAG set to
+// imageTag as in the rollout:
 //   - no port bindings (prevents a second instance from starting)
 //   - no fixed container_name (blocks scale-up)
 //   - healthcheck defined (required for zero-downtime polling)
@@ -85,19 +116,19 @@ func ProblemsError(problems []Problem) error {
 // A problem that stops the file from being read (relative path, missing or
 // invalid file, unknown service) is the only one reported, as nothing else can
 // be checked.
-func CheckService(composePath, service string) []Problem {
-	project, problem := LoadProject(composePath)
+func CheckService(stack Stack, service, imageTag string) []Problem {
+	project, problem := LoadProject(stack, imageTag)
 	if problem != nil {
 		return []Problem{*problem}
 	}
-	return checkLoadedService(composePath, project, service)
+	return checkLoadedService(stack.Files(), project, service)
 }
 
 // CheckFile checks the services of one compose file: the named one, or without
 // service every service RollHook would deploy (it carries a rollhook label or its
 // image references IMAGE_TAG). A file with none is a problem of its own.
 func CheckFile(composePath, service string) []ServiceCheck {
-	project, problem := LoadProject(composePath)
+	project, problem := LoadProject(FileStack(composePath), UnsetImageTag)
 	if problem != nil {
 		return []ServiceCheck{{Service: service, Problems: []Problem{*problem}}}
 	}
@@ -128,14 +159,19 @@ func CheckFile(composePath, service string) []ServiceCheck {
 // off. RollHook uses no other logrus output, so one load at a time holds the logger at error level.
 var composeLog sync.Mutex
 
-// LoadProject loads the compose file at composePath as a rollout reads it, with the app's .env. A problem that stops
-// the load is returned instead.
-func LoadProject(composePath string) (*types.Project, *Problem) {
-	if !filepath.IsAbs(composePath) {
-		return nil, &Problem{Kind: ProblemComposePath, Message: fmt.Sprintf("compose_path must be absolute, got: %s", composePath), Hint: "give the compose file by its absolute path"}
+// LoadProject loads the compose files of stack as a rollout reads them, with the stack's env files or the app's .env.
+// imageTag is the IMAGE_TAG of the load; "" leaves it to the .env. A problem that stops the load is returned instead.
+func LoadProject(stack Stack, imageTag string) (*types.Project, *Problem) {
+	if problem := missingFile(stack); problem != nil {
+		return nil, problem
 	}
-	if _, err := os.Stat(composePath); err != nil {
-		return nil, &Problem{Kind: ProblemComposeNotFound, Message: fmt.Sprintf("compose file not found: %s", composePath), Hint: "check the path, and that the compose file still exists where the stack was started from"}
+	env := Env(os.Environ())
+	if imageTag != "" {
+		env = append(env, "IMAGE_TAG="+imageTag)
+	}
+	name := func(*cli.ProjectOptions) error { return nil }
+	if stack.Project != "" {
+		name = cli.WithName(stack.Project)
 	}
 
 	composeLog.Lock()
@@ -145,12 +181,13 @@ func LoadProject(composePath string) (*types.Project, *Problem) {
 	defer logrus.SetLevel(level)
 
 	opts, err := cli.NewProjectOptions(
-		[]string{composePath},
-		cli.WithWorkingDirectory(filepath.Dir(composePath)),
-		cli.WithEnv(Env(os.Environ())),
+		stack.ConfigFiles,
+		name,
+		cli.WithWorkingDirectory(stack.Dir()),
+		cli.WithEnv(env),
 		// Load the app's .env like the rollout does, so `${VAR:?msg}` required
 		// variables resolve instead of failing validation.
-		cli.WithEnvFiles(),
+		cli.WithEnvFiles(stack.EnvFiles...),
 		cli.WithDotEnv,
 		cli.WithLoadOptions(func(o *loader.Options) {
 			o.SkipValidation = true // skip strict JSON schema checks
@@ -166,12 +203,34 @@ func LoadProject(composePath string) (*types.Project, *Problem) {
 	return project, nil
 }
 
-func checkLoadedService(composePath string, project *types.Project, service string) []Problem {
+// missingFile is the problem of the first file of stack that cannot be read by its path.
+func missingFile(stack Stack) *Problem {
+	if len(stack.ConfigFiles) == 0 {
+		return &Problem{Kind: ProblemComposePath, Message: "no compose file given", Hint: "give the compose file by its absolute path"}
+	}
+	const hint = "check that it still exists where the stack was started from, and mount its directory into RollHook at the same path"
+	for _, path := range stack.ConfigFiles {
+		if !filepath.IsAbs(path) {
+			return &Problem{Kind: ProblemComposePath, Message: fmt.Sprintf("compose_path must be absolute, got: %s", path), Hint: "give the compose file by its absolute path"}
+		}
+		if _, err := os.Stat(path); err != nil {
+			return &Problem{Kind: ProblemComposeNotFound, Message: fmt.Sprintf("compose file not found: %s", path), Hint: hint}
+		}
+	}
+	for _, path := range stack.EnvFiles {
+		if _, err := os.Stat(path); err != nil {
+			return &Problem{Kind: ProblemComposeNotFound, Message: fmt.Sprintf("env file not found: %s", path), Hint: hint}
+		}
+	}
+	return nil
+}
+
+func checkLoadedService(files string, project *types.Project, service string) []Problem {
 	svc, err := project.GetService(service)
 	if err != nil {
 		return []Problem{{
 			Kind:    ProblemServiceNotFound,
-			Message: fmt.Sprintf("service %q not found in %s", service, composePath),
+			Message: fmt.Sprintf("service %q not found in %s", service, files),
 			Hint:    "the services in the file are: " + strings.Join(project.ServiceNames(), ", "),
 		}}
 	}

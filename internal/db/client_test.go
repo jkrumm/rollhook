@@ -34,6 +34,37 @@ func TestOpen_UpgradesVersion1(t *testing.T) {
 	}
 }
 
+// A job of schema version 2 has no project after the upgrade and matches any.
+func TestOpen_UpgradesVersion2(t *testing.T) {
+	dir := t.TempDir()
+	database, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := NewStore(database)
+	if err := store.Insert(makeJob("old", "app", "app:v1")); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.UpdateDiscovery("old", "/srv/app/compose.yml", "web", ""); err != nil {
+		t.Fatal(err)
+	}
+	for _, stmt := range []string{"ALTER TABLE jobs DROP COLUMN project", "PRAGMA user_version = 2"} {
+		if _, err := database.ExecContext(t.Context(), stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	database.Close()
+
+	if database, err = Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	jobs, err := NewStore(database).ListForService("/srv/app/compose.yml", "web", "shop", 0)
+	if err != nil || len(jobs) != 1 || jobs[0].Project != nil {
+		t.Errorf("jobs = %+v (%v), want the kept row without a project", jobs, err)
+	}
+}
+
 func TestOpen_PingSucceeds(t *testing.T) {
 	dir := t.TempDir()
 	database, err := Open(dir)

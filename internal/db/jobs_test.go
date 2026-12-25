@@ -220,7 +220,7 @@ func TestUpdateDiscovery(t *testing.T) {
 		t.Fatalf("Insert: %v", err)
 	}
 
-	if err := s.UpdateDiscovery("job-1", "/srv/myapp/compose.yml", "myapp"); err != nil {
+	if err := s.UpdateDiscovery("job-1", "/srv/myapp/compose.yml", "myapp", "shop"); err != nil {
 		t.Fatalf("UpdateDiscovery: %v", err)
 	}
 
@@ -352,7 +352,7 @@ func TestListForService(t *testing.T) {
 			t.Fatal(err)
 		}
 		if compose != "" {
-			if err := s.UpdateDiscovery(id, compose, service); err != nil {
+			if err := s.UpdateDiscovery(id, compose, service, "shop"); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -365,7 +365,7 @@ func TestListForService(t *testing.T) {
 	insert("other-file", time.Minute, "/srv/b/compose.yml", "web")
 	insert("undiscovered", time.Minute, "", "")
 
-	got, err := s.ListForService("/srv/a/compose.yml", "web", 0)
+	got, err := s.ListForService("/srv/a/compose.yml", "web", "shop", 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -377,7 +377,7 @@ func TestListForService(t *testing.T) {
 		t.Errorf("ids = %v, want %s", ids, want)
 	}
 
-	limited, _ := s.ListForService("/srv/a/compose.yml", "web", 2)
+	limited, _ := s.ListForService("/srv/a/compose.yml", "web", "shop", 2)
 	if len(limited) != 2 {
 		t.Errorf("limit 2 returned %d", len(limited))
 	}

@@ -53,8 +53,9 @@ func Open(dataDir string) (*sql.DB, error) {
 	return database, nil
 }
 
-// schemaVersion is the PRAGMA user_version of the current schema. Version 2 added jobs.rollout.
-const schemaVersion = 2
+// schemaVersion is the PRAGMA user_version of the current schema. Version 2 added jobs.rollout,
+// version 3 jobs.project.
+const schemaVersion = 3
 
 // migrate brings the database to schemaVersion. A database without a version is either new
 // (CREATE TABLE builds the whole table) or one from before versions existed; that one and one of an
@@ -78,6 +79,7 @@ func migrate(db *sql.DB) error {
 			trigger      TEXT NOT NULL DEFAULT 'deploy',
 			compose_path TEXT,
 			service      TEXT,
+			project      TEXT,
 			error        TEXT,
 			failure      TEXT,
 			trace_id     TEXT,
@@ -110,6 +112,7 @@ var laterColumns = []struct{ name, def string }{
 	{"failure", "TEXT"},
 	{"trace_id", "TEXT"},
 	{"rollout", "TEXT"},
+	{"project", "TEXT"},
 }
 
 // addMissingColumns adds the columns of laterColumns that the jobs table lacks.

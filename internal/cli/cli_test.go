@@ -154,6 +154,9 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			if cp := r.URL.Query().Get("compose_path"); cp != "" && (j.ComposePath == nil || *j.ComposePath != cp) {
 				continue
 			}
+			if pr := r.URL.Query().Get("project"); pr != "" && j.Project != nil && *j.Project != pr {
+				continue
+			}
 			out = append(out, j)
 		}
 		writeJSON(w, out)

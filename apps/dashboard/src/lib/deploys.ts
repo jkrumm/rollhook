@@ -48,6 +48,10 @@ export function median(values: readonly number[]): number | undefined {
 export const medianDuration = (jobs: readonly Job[]): number | undefined =>
   median(jobs.filter((job) => job.status === 'success').map(durationOf))
 
+// A job from before RollHook recorded the project has none and belongs to any, as on the server.
+const sameProject = (a: string | undefined, b: string | undefined): boolean =>
+  a === undefined || b === undefined || a === b
+
 // The base a deploy is read against: the median of the same service's other successful deploys.
 export function usualDuration(job: Job, jobs: readonly Job[]): number | undefined {
   return medianDuration(
@@ -55,7 +59,8 @@ export function usualDuration(job: Job, jobs: readonly Job[]): number | undefine
       (other) =>
         other.id !== job.id &&
         other.service === job.service &&
-        other.compose_path === job.compose_path,
+        other.compose_path === job.compose_path &&
+        sameProject(other.project, job.project),
     ),
   )
 }
@@ -73,16 +78,17 @@ export function liveSince(
     .at(-1)
 }
 
-// A job names its service and compose file, never its project. The compose file of the service's newest job tells
-// it apart from a service of that name in another project; without that job the image repository does.
+// The project and the compose file of the service's newest job tell its jobs apart from those of a service of that name
+// in another project; without that job the image repository stands in for the compose file.
 export function jobsOf(
-  service: Pick<Service, 'service' | 'image' | 'last_job'>,
+  service: Pick<Service, 'project' | 'service' | 'image' | 'last_job'>,
   jobs: readonly Job[],
 ): Job[] {
   const path = jobs.find((job) => job.id === service.last_job?.id)?.compose_path
   return jobs.filter(
     (job) =>
       job.service === service.service &&
+      sameProject(job.project, service.project) &&
       (path === undefined
         ? job.image_tag.startsWith(`${service.image}:`)
         : job.compose_path === path),

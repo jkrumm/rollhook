@@ -1,0 +1,3 @@
+kind: Fixed
+body: A deploy keeps the project name, every compose file and every --env-file the stack was started with; two stacks started from one compose file no longer share deploy history or rollback versions.
+time: 2026-12-25T09:43:36.67472+01:00

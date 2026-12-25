@@ -29,7 +29,7 @@ func TestCheckService_Fixtures(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.file, func(t *testing.T) {
-			problems := composecheck.CheckService(filepath.Join(dir, tc.file), tc.service)
+			problems := composecheck.CheckService(composecheck.FileStack(filepath.Join(dir, tc.file)), tc.service, "app:v1")
 			var got []string
 			for _, p := range problems {
 				got = append(got, p.Kind)
@@ -50,10 +50,10 @@ func TestCheckService_Fixtures(t *testing.T) {
 }
 
 func TestCheckService_RelativePathAndMissingFile(t *testing.T) {
-	if p := composecheck.CheckService("compose.yml", "web"); len(p) != 1 || p[0].Kind != composecheck.ProblemComposePath {
+	if p := composecheck.CheckService(composecheck.FileStack("compose.yml"), "web", "app:v1"); len(p) != 1 || p[0].Kind != composecheck.ProblemComposePath {
 		t.Errorf("relative path: %v", p)
 	}
-	if p := composecheck.CheckService("/tmp/rollhook-nonexistent-xyz/compose.yml", "web"); len(p) != 1 || p[0].Kind != composecheck.ProblemComposeNotFound {
+	if p := composecheck.CheckService(composecheck.FileStack("/tmp/rollhook-nonexistent-xyz/compose.yml"), "web", "app:v1"); len(p) != 1 || p[0].Kind != composecheck.ProblemComposeNotFound {
 		t.Errorf("missing file: %v", p)
 	}
 }
