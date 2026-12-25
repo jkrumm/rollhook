@@ -9,12 +9,13 @@ facts:
     internal/db/jobs.go, internal/server/run.go, internal/server/server.go, internal/jobs/executor.go, internal/jobs/steps/rollout.go, internal/docker/client.go and tests.
   change: |-
     - The update returns the ids it failed (UPDATE ... RETURNING); once the executor exists, each goes through the same finish and notify path as a failed job.
-    - The Docker client's tracing skips pings without a parent and names spans by route.
+    - The Docker client's tracing skips pings without a parent and names spans by route (options set in newEngine, so the test engine has them).
     - Drain and cleanup calls keep the deploy's trace on a context without its cancellation.
     - imageID (internal/receiver/load.go) finds the old image through ListImages of the repo instead of an inspect that answers 404 for every new tag: 143 of 151 pushes since v1.32.3 left an error span. Loader (receiver.go) then also needs ListImages.
   acceptance: |-
     - A test restarts with one running job: one notification with kind interrupted, and none on the next start.
-    - After the next release: Docker client spans per day down by at least 15 %, deploy traces hold their drain calls.
+    - Tests, red before: a ping without a parent span leaves no span; no span name holds a container id or image ref; the drain's stop and remove calls get a context that carries the deploy's span.
+    - No production figure and no release is a condition of done.
     - `make check` passes.
   decided: |-
     - One notice per job, not one for all: the sweep's.

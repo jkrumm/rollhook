@@ -13,7 +13,8 @@ facts:
     - rollback_to keeps its content.
   acceptance: |-
     - services_filter_test.go: ListImages calls equal the repositories shown (three for three services, one with a filter), never "".
-    - After the next release: GET /services p95 over a day under 800 ms from `agw hdx query`.
+    - The old assertions there change on purpose: ListImages 1 to 3 and the total bound from 3*3+2 to 13. Two services of one repository make one call.
+    - No production figure and no release is a condition of done.
     - `make check` passes.
   decided: |-
     - No cache across requests: the sweep's.
