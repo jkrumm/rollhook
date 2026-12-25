@@ -119,8 +119,10 @@ test('the CLI name and the rollback carry the project once two share the service
   const twin = service({ project: 'blog' })
   expect(cliName(web, [web])).toBe('web')
   expect(cliName(web, [web, twin])).toBe('shop/web')
-  expect(rollbackCommand(web, [web])).toBe('rollhook rollback web --wait')
-  expect(rollbackCommand(web, [web, twin])).toBe('rollhook rollback web --project shop --wait')
+  expect(rollbackCommand(web, [web])).toBe('rollhook rollback web --to v0 --wait')
+  expect(rollbackCommand(web, [web, twin])).toBe(
+    'rollhook rollback web --project shop --to v0 --wait',
+  )
   expect(rollbackCommand(twin, [web, twin])).toBeUndefined()
 })
 

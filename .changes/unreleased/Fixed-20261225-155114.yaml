@@ -1,0 +1,3 @@
+kind: Fixed
+body: A run of failed deploys no longer deletes the image to roll back to, a second rollback goes one version further back instead of returning to the one just left, and a queued deploy shows as the service's last job.
+time: 2026-12-25T15:51:14.052675+01:00

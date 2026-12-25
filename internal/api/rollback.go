@@ -21,7 +21,7 @@ type RollbackInput struct {
 	Body  struct {
 		Service string `json:"service" required:"true" doc:"Compose service (com.docker.compose.service) to roll back, as GET /services lists it"`
 		Project string `json:"project,omitempty" doc:"Compose project (com.docker.compose.project) of the service. Only needed when more than one project has a service of that name."`
-		To      string `json:"to,omitempty" doc:"Tag to return to, one of the service's rollback_to. Defaults to the newest one."`
+		To      string `json:"to,omitempty" doc:"Tag to return to, one of the service's rollback_to. Defaults to the version before the running one."`
 	}
 }
 
@@ -43,7 +43,7 @@ func RegisterRollback(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store,
 		Method:      http.MethodPost,
 		Path:        "/rollback",
 		Summary:     "Roll a service back to an earlier version",
-		Description: "Deploys an earlier version of a service that is still on the Docker host: a normal deploy job of that image with trigger rollback, rolled out and health-checked like any other, never pulled. `to` is one of the service's rollback_to tags from GET /services; without it the newest one. By default blocks until the job reaches a terminal state; pass ?async=true to return at once with status=queued. 404 when no deployable service has that name, 409 when the image is not on the host (the answer lists the tags that are) or the service name is ambiguous. Returns 500 with an error field if the rollout fails. Requires an operate or push access token.",
+		Description: "Deploys an earlier version of a service that is still on the Docker host: a normal deploy job of that image with trigger rollback, rolled out and health-checked like any other, never pulled. `to` is one of the service's rollback_to tags from GET /services; without it the one deployed with success before the running version was (409 when none is on the host), so a second rollback goes one further back. A service RollHook never deployed the running version of returns to the newest one. By default blocks until the job reaches a terminal state; pass ?async=true to return at once with status=queued. 404 when no deployable service has that name, 409 when the image is not on the host (the answer lists the tags that are) or the service name is ambiguous. Returns 500 with an error field if the rollout fails. Requires an operate or push access token.",
 		Tags:        []string{"Deploy"},
 		Security:    []map[string][]string{{"bearer": {}}},
 	}, func(ctx context.Context, input *RollbackInput) (*RollbackOutput, error) {
@@ -79,7 +79,14 @@ func RegisterRollback(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store,
 			if len(svc.RollbackTo) == 0 {
 				return nil, huma.NewError(http.StatusConflict, fmt.Sprintf("no earlier version of %s/%s is on the host to roll back to", svc.Project, svc.Service))
 			}
-			tag = svc.RollbackTo[0]
+			history, err := store.History(svc.composePath, svc.Service, svc.Project)
+			if err != nil {
+				return nil, huma.NewError(http.StatusInternalServerError, "reading the job history failed: "+err.Error())
+			}
+			tag = defaultTarget(history, svc)
+			if tag == "" {
+				return nil, huma.NewError(http.StatusConflict, fmt.Sprintf("no earlier version of %s/%s than %s is on the host; pass to with one of: %s", svc.Project, svc.Service, svc.Version, strings.Join(svc.RollbackTo, ", ")))
+			}
 		}
 		if tag == svc.Version {
 			return nil, huma.NewError(http.StatusConflict, fmt.Sprintf("%s/%s already runs %s", svc.Project, svc.Service, tag))
@@ -95,6 +102,8 @@ func RegisterRollback(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store,
 		job := jobspkg.NewJob(svc.Image + ":" + tag)
 		job.Trigger = db.TriggerRollback
 		job.TargetProject, job.TargetService = svc.Project, svc.Service
+		// Known before discovery, so the queued job already shows as the service's last one.
+		job.ComposePath, job.Service, job.Project = &svc.composePath, &svc.Service, &svc.Project
 		// The image is on the host, and a pull would fetch whatever the registry serves under the tag today.
 		job.SkipPull = true
 		if err := exec.Submit(ctx, job); err != nil {
@@ -119,4 +128,28 @@ func RegisterRollback(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store,
 		}
 		return out, nil
 	})
+}
+
+// defaultTarget is the tag a rollback without `to` returns to: the first of svc.RollbackTo that a
+// successful job deployed before the running version's newest deploy job. history is newest first.
+// It is "" when there is none, and the newest of svc.RollbackTo when no job deployed the running version.
+func defaultTarget(history []db.ServiceRun, svc Service) string {
+	deployedRunning := func(r db.ServiceRun) bool {
+		return r.Trigger == db.TriggerDeploy && dockerpkg.RepoFromRef(r.ImageTag) == svc.Image && tagOf(r.ImageTag) == svc.Version
+	}
+	at := slices.IndexFunc(history, func(r db.ServiceRun) bool { return r.Status == db.StatusSuccess && deployedRunning(r) })
+	if at < 0 {
+		// A deploy that failed with drain_failed left its new containers serving.
+		at = slices.IndexFunc(history, deployedRunning)
+	}
+	if at < 0 {
+		return svc.RollbackTo[0]
+	}
+	for _, r := range history[at+1:] {
+		tag := tagOf(r.ImageTag)
+		if r.Status == db.StatusSuccess && dockerpkg.RepoFromRef(r.ImageTag) == svc.Image && slices.Contains(svc.RollbackTo, tag) {
+			return tag
+		}
+	}
+	return ""
 }

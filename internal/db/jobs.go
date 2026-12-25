@@ -78,9 +78,9 @@ func (s *Store) Insert(job Job) error {
 		trigger = TriggerDeploy
 	}
 	_, err := s.db.ExecContext(context.Background(),
-		`INSERT INTO jobs (id, app, status, image_tag, trigger, trace_id, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		job.ID, job.App, job.Status, job.ImageTag, trigger, nullIfEmpty(job.TraceID),
+		`INSERT INTO jobs (id, app, status, image_tag, trigger, compose_path, service, project, trace_id, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		job.ID, job.App, job.Status, job.ImageTag, trigger, job.ComposePath, job.Service, job.Project, nullIfEmpty(job.TraceID),
 		job.CreatedAt.UTC().Format(time.RFC3339),
 		job.UpdatedAt.UTC().Format(time.RFC3339),
 	)
@@ -231,6 +231,58 @@ func (s *Store) ListForService(composePath, service, project string, limit int) 
 		jobs = append(jobs, *job)
 	}
 	return jobs, rows.Err()
+}
+
+// ServiceRun is one finished job of a service, as rollback reads it.
+type ServiceRun struct {
+	ImageTag string
+	Trigger  string
+	Status   JobStatus
+}
+
+// History returns every successful job and every failed deploy job of one Compose service, newest
+// first: what ListForService matches, without a limit.
+func (s *Store) History(composePath, service, project string) ([]ServiceRun, error) {
+	rows, err := s.db.QueryContext(context.Background(),
+		`SELECT image_tag, trigger, status
+		 FROM jobs WHERE compose_path = ? AND service = ? AND (project IS NULL OR project = ?)
+		   AND (status = ? OR (status = ? AND trigger = ?))
+		 ORDER BY created_at DESC, rowid DESC`,
+		composePath, service, project, StatusSuccess, StatusFailed, TriggerDeploy)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var runs []ServiceRun
+	for rows.Next() {
+		var r ServiceRun
+		if err := rows.Scan(&r.ImageTag, &r.Trigger, &r.Status); err != nil {
+			return nil, err
+		}
+		runs = append(runs, r)
+	}
+	return runs, rows.Err()
+}
+
+// SuccessfulImageTags returns the image reference of every successful job, newest first.
+func (s *Store) SuccessfulImageTags() ([]string, error) {
+	rows, err := s.db.QueryContext(context.Background(),
+		`SELECT image_tag FROM jobs WHERE status = ? ORDER BY created_at DESC, rowid DESC`, StatusSuccess)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+
+	var tags []string
+	for rows.Next() {
+		var tag string
+		if err := rows.Scan(&tag); err != nil {
+			return nil, err
+		}
+		tags = append(tags, tag)
+	}
+	return tags, rows.Err()
 }
 
 // UpdateStatus sets a job's status and optional error message.
@@ -588,7 +640,8 @@ func PruneLogs(dataDir string, maxAgeDays int) (removed int, err error) {
 //
 // Rollback targets are derived from the successful jobs of a service (GET /services rollback_to),
 // so for each service the newest successful job of each of its keepTags newest tags stays however
-// old: the images the host keeps (ROLLHOOK_IMAGE_KEEP_COUNT) remain rollback targets. keepTags <= 0
+// old, and so does its newest successful deploy job, which the default rollback target is read from: the
+// images the host keeps (ROLLHOOK_IMAGE_KEEP_COUNT) remain rollback targets. keepTags <= 0
 // is the image setting that prunes no image, so then every tag's newest successful job stays.
 // A service is a compose file, service and project; the jobs that record no project count as one more
 // service, so what they keep is enough for each project they may belong to.
@@ -602,16 +655,21 @@ func (s *Store) PruneJobs(dataDir string, maxAgeDays, keepTags int) (removed int
 	cutoff := time.Now().UTC().Add(-time.Duration(maxAgeDays) * 24 * time.Hour).Format("2006-01-02 15:04:05")
 	rows, err := s.db.QueryContext(context.Background(),
 		`WITH per_tag AS (
-			SELECT id, compose_path, service, project, created_at,
-				ROW_NUMBER() OVER (PARTITION BY compose_path, service, project, image_tag ORDER BY created_at DESC, rowid DESC) AS newest_of_tag
+			SELECT id, compose_path, service, project, image_tag, created_at,
+				ROW_NUMBER() OVER (PARTITION BY compose_path, service, project, image_tag ORDER BY created_at DESC, rowid DESC) AS newest_of_tag,
+				ROW_NUMBER() OVER (PARTITION BY compose_path, service, project, image_tag ORDER BY trigger = 'deploy' DESC, created_at DESC, rowid DESC) AS newest_deploy_of_tag
 			FROM jobs WHERE status = ? AND compose_path IS NOT NULL AND service IS NOT NULL
-		), rollback_targets AS (
-			SELECT id, ROW_NUMBER() OVER (PARTITION BY compose_path, service, project ORDER BY created_at DESC, id DESC) AS tag_rank
+		), rollback_tags AS (
+			SELECT compose_path, service, project, image_tag,
+				ROW_NUMBER() OVER (PARTITION BY compose_path, service, project ORDER BY created_at DESC, id DESC) AS tag_rank
 			FROM per_tag WHERE newest_of_tag = 1
 		)
 		SELECT id FROM jobs
 		WHERE status IN (?, ?) AND datetime(created_at) < ?
-		  AND id NOT IN (SELECT id FROM rollback_targets WHERE tag_rank <= ?)`,
+		  AND id NOT IN (
+			SELECT p.id FROM per_tag p JOIN rollback_tags t
+				ON t.compose_path = p.compose_path AND t.service = p.service AND t.project IS p.project AND t.image_tag = p.image_tag
+			WHERE t.tag_rank <= ? AND (p.newest_of_tag = 1 OR p.newest_deploy_of_tag = 1))`,
 		StatusSuccess, StatusSuccess, StatusFailed, cutoff, keepTags)
 	if err != nil {
 		return 0, fmt.Errorf("select expired jobs: %w", err)

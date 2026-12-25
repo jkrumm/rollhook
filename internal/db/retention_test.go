@@ -207,6 +207,34 @@ func TestPruneJobs(t *testing.T) {
 	}
 }
 
+// The default rollback target is read below the running version's deploy job, so a kept tag keeps it.
+func TestPruneJobs_KeepsTheDeployJobOfAKeptTag(t *testing.T) {
+	store := newTestStore(t)
+	compose, service := "/apps/app/compose.yml", "web"
+	base := time.Now().UTC().Add(-90 * 24 * time.Hour)
+	for i, j := range []struct{ id, tag, trigger string }{
+		{"v1-deploy-old", "app:v1", TriggerDeploy}, {"v1-deploy", "app:v1", TriggerDeploy},
+		{"v2", "app:v2", TriggerDeploy}, {"v1-rollback", "app:v1", TriggerRollback},
+	} {
+		job := makeJob(j.id, "app", j.tag)
+		job.Trigger, job.Status = j.trigger, StatusSuccess
+		job.ComposePath, job.Service = &compose, &service
+		job.CreatedAt = base.Add(time.Duration(i) * time.Hour)
+		if err := store.Insert(job); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	if n, err := store.PruneJobs(t.TempDir(), 30, 2); err != nil || n != 1 {
+		t.Fatalf("removed %d (%v), want 1 (v1-deploy-old)", n, err)
+	}
+	for _, id := range []string{"v1-deploy", "v2", "v1-rollback"} {
+		if got, _ := store.Get(id); got == nil {
+			t.Errorf("row %s was removed", id)
+		}
+	}
+}
+
 // The newest successful job of each of a service's keepTags newest tags is a rollback target and stays.
 func TestPruneJobs_KeepsTheRollbackTargets(t *testing.T) {
 	store := newTestStore(t)

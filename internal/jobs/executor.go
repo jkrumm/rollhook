@@ -480,7 +480,12 @@ func (e *Executor) prune(ctx context.Context, job db.Job, log func(string)) {
 	ctx, cancel := context.WithTimeout(ctx, pruneTimeout)
 	defer cancel()
 	if _, err := step(ctx, "prune", nil, func(ctx context.Context) (struct{}, error) {
-		return struct{}{}, steps.Prune(ctx, e.docker, job.ImageTag, e.cfg.ImageKeepCount, log)
+		successful, err := e.store.SuccessfulImageTags()
+		if err != nil {
+			// Without them the prune could delete the version to roll back to.
+			return struct{}{}, fmt.Errorf("read successful jobs: %w", err)
+		}
+		return struct{}{}, steps.Prune(ctx, e.docker, job.ImageTag, e.cfg.ImageKeepCount, successful, log)
 	}); err != nil {
 		log(fmt.Sprintf("[prune] WARNING: %s", err))
 	}

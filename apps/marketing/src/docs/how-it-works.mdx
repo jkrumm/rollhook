@@ -23,7 +23,7 @@ RollHook receives an image, then replaces a service's containers.
 6. **Health.** Each new container must turn healthy within `ROLLHOOK_HEALTH_TIMEOUT_MS` (default 60 s).
 7. **Drain delay.** The proxy gets `ROLLHOOK_DRAIN_DELAY_MS` (default 5 s). Then each new container must still be healthy.
 8. **Remove.** The old containers are stopped and removed.
-9. **Prune.** The newest `ROLLHOOK_IMAGE_KEEP_COUNT` unused images of the app stay (default 5).
+9. **Prune.** `ROLLHOOK_IMAGE_KEEP_COUNT` unused images of the app stay (default 5): those of the two newest successful jobs first, the rest the newest by build date.
 
 </Steps>
 

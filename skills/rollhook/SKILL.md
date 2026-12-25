@@ -99,7 +99,7 @@ serving after a failed deploy, except as noted for `drain_failed`.
 
 ## Roll back
 
-`rollhook rollback my-api --wait` returns to the newest earlier successful version still on the host; `--to <tag>` picks one.
+`rollhook rollback my-api --wait` returns to the successful version deployed before the running one; `--to <tag>` picks one.
 `rollhook status my-api` lists them as `rollback_to`. It needs an `operate` or `push` token. Then fix the code, or the next
 push deploys the fault again.
 

@@ -13,6 +13,6 @@ export interface RollbackInputBody {
   project?: string;
   /** Compose service (com.docker.compose.service) to roll back, as GET /services lists it */
   service: string;
-  /** Tag to return to, one of the service's rollback_to. Defaults to the newest one. */
+  /** Tag to return to, one of the service's rollback_to. Defaults to the version before the running one. */
   to?: string;
 }
