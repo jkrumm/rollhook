@@ -1,7 +1,9 @@
 title: "The container suite loses rollouts the Go tests already prove"
 kind: chore
 prio: 30
-after: [sw-rollhook-suite-lane]
+after: [ sw-rollhook-suite-lane ]
+issue: 10923
+outcome: done
 facts:
   why: |-
     queue.test.ts runs two real rollouts to show an order that internal/jobs/queue_test.go and executor_test.go prove. push.test.ts pushes a third version whose test is a subset of the next one (:108). deploy and services repeat HTTP contract cases of internal/api. In turn, shutdown.test.ts passes also when the server drops the running job. Two tests in internal/docker/api_test.go:190 reach the real daemon and Docker Hub in the default go test. Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
