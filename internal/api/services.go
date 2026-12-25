@@ -281,6 +281,9 @@ func candidates(ctx context.Context, cli dockerpkg.API, appsDir string, f servic
 		if project == "" || service == "" {
 			continue // not a Compose service
 		}
+		if dockerpkg.IsOneOff(c) {
+			continue // a `compose run` container is no replica
+		}
 		groups[key{project, service}] = append(groups[key{project, service}], c)
 	}
 

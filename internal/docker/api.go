@@ -31,8 +31,8 @@ func ListRunningContainers(ctx context.Context, api API) ([]Container, error) {
 
 // ListServiceContainers returns all containers (any state) matching the given
 // Compose project and service labels. Includes created/starting containers so
-// rollout health polling can track newly scaled replicas. Callers sizing
-// replica counts must filter with IsStale / the State field.
+// rollout health polling can track newly scaled replicas, but no one-off container
+// (IsOneOff). Callers sizing replica counts must filter with IsStale / the State field.
 func ListServiceContainers(ctx context.Context, api API, project, service string) ([]Container, error) {
 	containers, err := api.ListContainers(ctx, ListContainersOptions{
 		All: true,
@@ -44,7 +44,14 @@ func ListServiceContainers(ctx context.Context, api API, project, service string
 	if err != nil {
 		return nil, fmt.Errorf("listing service containers for %s/%s: %w", project, service, err)
 	}
-	return containers, nil
+	return slices.DeleteFunc(containers, IsOneOff), nil
+}
+
+// IsOneOff reports whether c was started by `docker compose run`: it carries the project and
+// service labels of its service but is no replica of it. Compose sets the label to "False" on
+// a replica; a container without it counts as a replica, which a label filter could not say.
+func IsOneOff(c Container) bool {
+	return c.Labels["com.docker.compose.oneoff"] == "True"
 }
 
 // IsStale reports whether a container is a leftover that serves no traffic

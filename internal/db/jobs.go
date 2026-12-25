@@ -232,15 +232,30 @@ func (s *Store) UpdateStatus(id string, status JobStatus, errMsg *string) error 
 
 // UpdateOutcome sets a job's status, error message and failure in one write, so
 // a reader that sees the job failed sees why. It drops the stored rollout: a job
-// that reports its outcome leaves nothing to clean up.
+// that reports its outcome leaves nothing to clean up, unless FailWithRollout says so.
 func (s *Store) UpdateOutcome(id string, status JobStatus, errMsg *string, failure *Failure) error {
+	return s.updateOutcome(id, status, errMsg, failure, nil)
+}
+
+// FailWithRollout is UpdateOutcome for a failed job whose cleanup did not finish: r stays
+// stored, so the next start takes the cleanup up again.
+func (s *Store) FailWithRollout(id string, errMsg *string, failure *Failure, r Rollout) error {
+	raw, err := json.Marshal(r)
+	if err != nil {
+		return fmt.Errorf("encode rollout: %w", err)
+	}
+	return s.updateOutcome(id, StatusFailed, errMsg, failure, string(raw))
+}
+
+// updateOutcome stores rollout as it is: JSON, or nil for none.
+func (s *Store) updateOutcome(id string, status JobStatus, errMsg *string, failure *Failure, rollout any) error {
 	col, err := failureJSON(failure)
 	if err != nil {
 		return err
 	}
 	_, err = s.db.ExecContext(context.Background(),
-		`UPDATE jobs SET status = ?, error = ?, failure = ?, rollout = NULL, updated_at = ? WHERE id = ?`,
-		status, errMsg, col, time.Now().UTC().Format(time.RFC3339), id,
+		`UPDATE jobs SET status = ?, error = ?, failure = ?, rollout = ?, updated_at = ? WHERE id = ?`,
+		status, errMsg, col, rollout, time.Now().UTC().Format(time.RFC3339), id,
 	)
 	return err
 }
@@ -256,7 +271,8 @@ func (s *Store) UpdateDiscovery(id string, composePath, service string) error {
 
 // Rollout is what a job's rollout replaces, stored before it creates a container,
 // so a start after a crash can tell the old containers from the new ones. It stays
-// on the row until the job has an outcome or the cleanup after a crash is done.
+// on the row until the job has an outcome and its new containers are cleaned up, by the
+// job itself or by a later start.
 type Rollout struct {
 	Project string `json:"project"`
 	Service string `json:"service"`
@@ -264,9 +280,12 @@ type Rollout struct {
 	Containers []string `json:"containers"`
 	// Draining is set once the new containers are healthy and the old ones are being stopped.
 	Draining bool `json:"draining,omitempty"`
+	// Leftovers are the IDs of the new containers a cleanup could not remove. When set, only
+	// these are still to remove: any other container of the service came later.
+	Leftovers []string `json:"leftovers,omitempty"`
 }
 
-// InterruptedRollout is the rollout of a job that a crash cut off.
+// InterruptedRollout is the rollout of a job that a crash cut off, or whose cleanup failed.
 type InterruptedRollout struct {
 	JobID string
 	Rollout
@@ -280,6 +299,38 @@ func (s *Store) UpdateRollout(id string, r Rollout) error {
 	}
 	_, err = s.db.ExecContext(context.Background(), `UPDATE jobs SET rollout = ? WHERE id = ?`, string(raw), id)
 	return err
+}
+
+// StartDrain stores r as draining and, in the same transaction, drops every other stored
+// rollout of the same project and service. Those are older, and r's containers are in none
+// of them: once the drain begins, a cleanup by an older one would remove what serves now.
+func (s *Store) StartDrain(id string, r Rollout) error {
+	r.Draining = true
+	raw, err := json.Marshal(r)
+	if err != nil {
+		return fmt.Errorf("encode rollout: %w", err)
+	}
+	ctx := context.Background()
+	tx, err := s.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = tx.Rollback() }() // a no-op after the commit
+	if _, err := tx.ExecContext(ctx, `UPDATE jobs SET rollout = ? WHERE id = ?`, string(raw), id); err != nil {
+		return err
+	}
+	// CASE, not AND: json_extract fails on a row that holds no JSON, and SQLite may reorder an AND.
+	if _, err := tx.ExecContext(ctx,
+		`UPDATE jobs SET rollout = NULL
+		 WHERE id <> ? AND rollout IS NOT NULL
+		   AND CASE WHEN json_valid(rollout)
+		       THEN json_extract(rollout, '$.project') = ? AND json_extract(rollout, '$.service') = ?
+		       ELSE 0 END`,
+		id, r.Project, r.Service,
+	); err != nil {
+		return err
+	}
+	return tx.Commit()
 }
 
 // ClearRollout drops a job's stored rollout once its cleanup is done.
@@ -356,8 +407,8 @@ func parseTime(s string) time.Time {
 // MarkInterruptedJobsFailed transitions jobs left 'running' or 'queued' to
 // 'failed'. Called on startup: the queue is in-memory, so neither state can
 // survive a restart. It returns the rollouts that are still stored, for the
-// caller to clean up: those of the jobs it failed, and one whose cleanup an
-// earlier start did not finish. Errors are logged, not returned, so startup proceeds.
+// caller to clean up: those of the jobs it failed, and one whose cleanup the
+// job or an earlier start did not finish. Errors are logged, not returned, so startup proceeds.
 func (s *Store) MarkInterruptedJobsFailed() []InterruptedRollout {
 	var total int64
 	for _, from := range []struct {

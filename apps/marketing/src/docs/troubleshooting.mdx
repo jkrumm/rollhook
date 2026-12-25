@@ -25,7 +25,7 @@ rollhook why my-api
 | `compose_up_failed`  | `docker compose up` failed.                                       | Read the `[rollout]` lines of the job log.                                                   |
 | `unhealthy`          | The new container failed its healthcheck.                         | `rollhook logs <job-id> --container`                                                         |
 | `health_timeout`     | The new container was not healthy in time.                        | Fix the start, or raise `ROLLHOOK_HEALTH_TIMEOUT_MS`.                                        |
-| `exited`             | The new container exited before it was healthy.                   | `rollhook logs <job-id> --container`                                                         |
+| `exited`             | The new container exited before it could take over.               | `rollhook logs <job-id> --container`                                                         |
 | `docker_unreachable` | RollHook cannot reach the Docker daemon.                          | Check `DOCKER_HOST`, the socket mount or the socket proxy.                                   |
 | `interrupted`        | A shutdown or restart cut the job off.                            | Deploy again.                                                                                |
 | `timeout`            | The job ran longer than the health timeout plus 5 minutes.        | Read the last line of the job log, fix that step, deploy again.                              |

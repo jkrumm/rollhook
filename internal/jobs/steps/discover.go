@@ -133,7 +133,7 @@ func resolveImageRefs(ctx context.Context, api dockerpkg.API, containers []docke
 	for i := range containers {
 		c := &containers[i]
 		project, service := c.Labels[labelProject], c.Labels[labelService]
-		if !dockerpkg.IsImageID(c.Image) || project == "" || service == "" {
+		if !dockerpkg.IsImageID(c.Image) || project == "" || service == "" || dockerpkg.IsOneOff(*c) {
 			continue
 		}
 		if (target.Project != "" && project != target.Project) || (target.Service != "" && service != target.Service) {
@@ -175,8 +175,8 @@ func ExtractImageName(imageTag string) string {
 //     "ghcr.io/org/myapp", "rg/myapp" and "evil.io/org/myapp" do not. A
 //     registry-qualified name therefore only ever matches its own registry.
 //
-// Containers outside target (when set) and containers not started by Compose
-// are ignored. The remaining candidates must all run the same repository and
+// Containers outside target (when set), containers not started by Compose and
+// one-off containers (`compose run`) are ignored. The remaining candidates must all run the same repository and
 // belong to the same Compose project/service — replicas of one service — or
 // ErrAmbiguousImage is returned instead of guessing. Among replicas the newest
 // container wins (ties broken by ID), so the result does not depend on the
@@ -194,6 +194,9 @@ func findContainer(containers []dockerpkg.Container, imageName string, target Ta
 		project, service := c.Labels[labelProject], c.Labels[labelService]
 		if project == "" || service == "" {
 			continue // not a Compose service — RollHook cannot roll it out
+		}
+		if dockerpkg.IsOneOff(*c) {
+			continue // a `compose run` container says nothing about where the service runs
 		}
 		candidates = append(candidates, candidate{
 			index: i, repo: ExtractImageName(c.Image), project: project, service: service,

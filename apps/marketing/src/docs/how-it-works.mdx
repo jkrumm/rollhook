@@ -21,7 +21,7 @@ RollHook receives an image, then replaces a service's containers.
 4. **Image check.** Your RollHook images must already be on the host. Others are pulled without registry credentials.
 5. **Scale up.** Compose doubles the replicas of this service only. Dependencies are not started.
 6. **Health.** Each new container must turn healthy within `ROLLHOOK_HEALTH_TIMEOUT_MS` (default 60 s).
-7. **Drain delay.** The proxy gets `ROLLHOOK_DRAIN_DELAY_MS` (default 5 s).
+7. **Drain delay.** The proxy gets `ROLLHOOK_DRAIN_DELAY_MS` (default 5 s). Then each new container must still be healthy.
 8. **Remove.** The old containers are stopped and removed.
 9. **Prune.** The newest `ROLLHOOK_IMAGE_KEEP_COUNT` unused images of the app stay (default 5).
 
@@ -33,6 +33,8 @@ A [rollback](/docs/rollback) or a deploy with an access token never pulls: run `
 
 If a new container turns unhealthy, exits or runs out of time, RollHook saves its output, removes it and keeps the old ones serving. Run `rollhook why my-api`.
 
+If that removal fails, the next start of RollHook tries it again.
+
 If an old container cannot be stopped, the deploy fails as `drain_failed` and the new ones stay.
 
 ## A restart mid-deploy
@@ -42,7 +44,7 @@ Unfinished deploys are marked `interrupted`. On the next start, RollHook removes
 ## How the image finds the service
 
 1. An exact repository wins. Otherwise whole path segments at the end count: `my-api` matches `rollhook.example.com/my-api`.
-2. A running container wins, then a stopped one, then a compose file under `ROLLHOOK_APPS_DIR`.
+2. A running container wins, then a stopped one, then a compose file under `ROLLHOOK_APPS_DIR`. A `docker compose run` container never counts, and a deploy leaves it alone.
 3. If several match, the deploy fails. Choose with `--project` and `--service`.
 
 ```bash
