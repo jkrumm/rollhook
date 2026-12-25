@@ -21,20 +21,20 @@ import {
 } from './setup/stack.ts'
 import { setup, teardown } from './setup/global.ts'
 
-// Measured seconds per file (a run on the dev host with the default drain delay), the weights of the split.
-// A file missing here counts as DEFAULT_SECONDS.
+// Measured seconds per file (one CI run of the whole suite, from the file's first line to the next file's), the
+// weights of the split. A file missing here counts as DEFAULT_SECONDS.
 const FILE_SECONDS: Record<string, number> = {
-  'tests/zero-downtime.test.ts': 39,
-  'tests/rollout-failure.test.ts': 21,
-  'tests/push.test.ts': 34,
+  'tests/cli.test.ts': 50,
+  'tests/first-deploy.test.ts': 35,
+  'tests/zero-downtime.test.ts': 33,
+  'tests/crash.test.ts': 25,
   'tests/shutdown.test.ts': 21,
-  'tests/crash.test.ts': 12,
-  'tests/deploy.test.ts': 7,
-  'tests/first-deploy.test.ts': 26,
-  'tests/services.test.ts': 20,
-  'tests/cli.test.ts': 20,
-  'tests/telemetry.test.ts': 6,
-  'tests/socket.test.ts': 12,
+  'tests/rollout-failure.test.ts': 20,
+  'tests/services.test.ts': 19,
+  'tests/telemetry.test.ts': 11,
+  'tests/push.test.ts': 7,
+  'tests/deploy.test.ts': 6,
+  'tests/socket.test.ts': 1,
 }
 const DEFAULT_SECONDS = 10
 // zero-downtime.test.ts measures dropped requests against the default drain window, so its stack keeps the default.
