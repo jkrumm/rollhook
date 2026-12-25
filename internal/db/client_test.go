@@ -29,7 +29,7 @@ func TestOpen_UpgradesVersion1(t *testing.T) {
 	if err := store.UpdateRollout("old", Rollout{Project: "shop", Service: "web", Containers: []string{"a"}}); err != nil {
 		t.Fatalf("store a rollout after the upgrade: %v", err)
 	}
-	if got := store.MarkInterruptedJobsFailed(); len(got) != 1 || got[0].JobID != "old" {
+	if _, got := store.MarkInterruptedJobsFailed(); len(got) != 1 || got[0].JobID != "old" {
 		t.Errorf("rollouts = %+v, want the one of the kept row", got)
 	}
 }

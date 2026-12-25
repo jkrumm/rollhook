@@ -101,6 +101,8 @@ type Params struct {
 	Timings Timings
 	// Interrupted are the rollouts a crash cut off; they are cleaned up before the first deploy runs.
 	Interrupted []db.InterruptedRollout
+	// InterruptedJobs are the ids of the jobs this start failed; each is logged and notified.
+	InterruptedJobs []string
 }
 
 // Server is the HTTP server with the executor and the push receiver behind it.
@@ -133,6 +135,8 @@ func New(p Params) (*Server, error) {
 	exec.Reconcile(p.Interrupted)
 
 	handler := routes(p, exec, rc)
+	// After the routes, which register what runs when a job finishes.
+	exec.ReportInterrupted(p.InterruptedJobs)
 	if p.Traced {
 		handler = telemetry.Handler(handler, untraced)
 	}

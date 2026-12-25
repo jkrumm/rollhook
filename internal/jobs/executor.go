@@ -82,6 +82,32 @@ func (e *Executor) Logs() *LogFeed {
 	return &e.feed
 }
 
+// ReportInterrupted gives each job a start found cut off what a failed job gets: its log
+// line, its "Deploy:" record and its notification. The process that ran it could send none.
+func (e *Executor) ReportInterrupted(ids []string) {
+	for _, id := range ids {
+		job, err := e.store.Get(id)
+		if err != nil || job == nil || job.Failure == nil {
+			slog.Error("report interrupted job: cannot read it", "job", id, "err", err)
+			continue
+		}
+		_ = db.AppendLog(db.LogPath(e.dataDir, id), "[executor] ERROR: "+job.Failure.Message)
+		ctx, span := startJob(context.Background(), trace.SpanContext{}, *job)
+		e.finish(ctx, span, *job, time.Now())
+		e.notifyAsync(notifyConfigFromEnv(), *job)
+	}
+}
+
+// startJob starts the span of job, in the trace of parent when that is one.
+func startJob(ctx context.Context, parent trace.SpanContext, job db.Job) (context.Context, trace.Span) {
+	return telemetry.StartDetached(ctx, parent, "deploy "+job.App,
+		attribute.String("deploy.service", job.App),
+		attribute.String("deploy.image_tag", job.ImageTag),
+		attribute.String("deploy.job_id", job.ID),
+		attribute.String("deploy.trigger", cmpOr(job.Trigger, db.TriggerDeploy)),
+	)
+}
+
 // NewJob builds a db.Job for the given imageTag with queued status.
 // Use together with Submit to schedule a deployment.
 func NewJob(imageTag string) db.Job {
@@ -158,12 +184,7 @@ func (e *Executor) run(ctx context.Context, job db.Job, parent trace.SpanContext
 	start := time.Now()
 
 	// The job is a span of the request that created it: same trace, its own lifetime.
-	ctx, span := telemetry.StartDetached(ctx, parent, "deploy "+job.App,
-		attribute.String("deploy.service", job.App),
-		attribute.String("deploy.image_tag", job.ImageTag),
-		attribute.String("deploy.job_id", job.ID),
-		attribute.String("deploy.trigger", cmpOr(job.Trigger, db.TriggerDeploy)),
-	)
+	ctx, span := startJob(ctx, parent, job)
 
 	// The jobs context is cancelled when the shutdown drain ran out. A job still waiting
 	// then never starts: it is failed as interrupted, like one a restart finds in the queue.

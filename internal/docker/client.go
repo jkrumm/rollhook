@@ -30,7 +30,7 @@ func NewClient() (*Engine, error) {
 }
 
 func newEngine(opts ...client.Opt) (*Engine, error) {
-	cli, err := client.New(opts...)
+	cli, err := client.New(append([]client.Opt{client.WithTraceOptions(traceOptions()...)}, opts...)...)
 	if err != nil {
 		return nil, err
 	}

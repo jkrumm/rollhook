@@ -417,11 +417,11 @@ func parseTime(s string) time.Time {
 
 // MarkInterruptedJobsFailed transitions jobs left 'running' or 'queued' to
 // 'failed'. Called on startup: the queue is in-memory, so neither state can
-// survive a restart. It returns the rollouts that are still stored, for the
-// caller to clean up: those of the jobs it failed, and one whose cleanup the
-// job or an earlier start did not finish. Errors are logged, not returned, so startup proceeds.
-func (s *Store) MarkInterruptedJobsFailed() []InterruptedRollout {
-	var total int64
+// survive a restart. It returns the ids of the jobs it failed, for the caller to
+// report, and the rollouts that are still stored, for it to clean up: those of
+// these jobs, and one whose cleanup the job or an earlier start did not finish.
+// Errors are logged, not returned, so startup proceeds.
+func (s *Store) MarkInterruptedJobsFailed() (failed []string, rollouts []InterruptedRollout) {
 	for _, from := range []struct {
 		status  JobStatus
 		message string
@@ -432,27 +432,43 @@ func (s *Store) MarkInterruptedJobsFailed() []InterruptedRollout {
 		col, err := failureJSON(&Failure{Kind: FailureInterrupted, Message: from.message, Hint: InterruptedHint})
 		if err != nil {
 			slog.Error("mark interrupted jobs failed", "err", err)
-			return nil
+			continue
 		}
-		res, err := s.db.ExecContext(context.Background(),
-			`UPDATE jobs SET status = 'failed', error = ?, failure = ?, updated_at = CURRENT_TIMESTAMP WHERE status = ?`,
-			from.message, col, from.status,
-		)
+		ids, err := s.failAll(from.status, from.message, col)
 		if err != nil {
 			slog.Error("mark interrupted jobs failed", "err", err)
-			return nil
 		}
-		n, _ := res.RowsAffected()
-		total += n
+		failed = append(failed, ids...)
 	}
-	if total > 0 {
-		slog.Warn("marked interrupted jobs failed", "count", total)
+	if len(failed) > 0 {
+		slog.Warn("marked interrupted jobs failed", "count", len(failed))
 	}
 	rollouts, err := s.storedRollouts()
 	if err != nil {
 		slog.Error("read interrupted rollouts: their containers are left alone", "err", err)
 	}
-	return rollouts
+	return failed, rollouts
+}
+
+// failAll fails every job in status from and returns their ids.
+func (s *Store) failAll(from JobStatus, message string, failure any) ([]string, error) {
+	rows, err := s.db.QueryContext(context.Background(),
+		`UPDATE jobs SET status = 'failed', error = ?, failure = ?, updated_at = CURRENT_TIMESTAMP WHERE status = ? RETURNING id`,
+		message, failure, from,
+	)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var ids []string
+	for rows.Next() {
+		var id string
+		if err := rows.Scan(&id); err != nil {
+			return ids, err
+		}
+		ids = append(ids, id)
+	}
+	return ids, rows.Err()
 }
 
 func (s *Store) storedRollouts() ([]InterruptedRollout, error) {

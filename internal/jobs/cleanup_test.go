@@ -53,7 +53,7 @@ func deployCrash(t *testing.T, scaleUp func(f *deployFixture, cli *dockertest.Fa
 func (c *crash) startAgain(t *testing.T) {
 	t.Helper()
 	c.e.queue = NewQueue(context.Background())
-	c.e.Reconcile(c.e.store.MarkInterruptedJobsFailed())
+	c.e.Reconcile(cutOff(c.e.store))
 	if !c.e.Drain(5 * time.Second) {
 		t.Fatal("the reconcile did not finish")
 	}
@@ -89,7 +89,7 @@ func TestCleanup_AFailedOneIsRetriedAfterARestart(t *testing.T) {
 	if got := c.left(); !slices.Equal(got, []string{"person1", "web1"}) {
 		t.Errorf("containers left = %v, want the old one and the one a person started", got)
 	}
-	if again := f.store.MarkInterruptedJobsFailed(); len(again) != 0 {
+	if again := cutOff(f.store); len(again) != 0 {
 		t.Errorf("a further start returned %+v, want nothing", again)
 	}
 	if got, err := f.store.Get(job.ID); err != nil || got.Failure == nil || got.Failure.Kind != db.FailureUnhealthy {
@@ -168,7 +168,7 @@ func TestReconcile_AnOlderStoredRolloutDoesNotUndoALaterDrain(t *testing.T) {
 		if err := errors.Join(hooks.Started([]string{"old1"}), hooks.Draining()); err != nil {
 			t.Error(err)
 		}
-		stored = c.e.store.MarkInterruptedJobsFailed() // killed here
+		stored = cutOff(c.e.store) // killed here
 		return nil
 	}
 	if err := c.e.Submit(t.Context(), NewJob(deployImage)); err != nil {
@@ -208,7 +208,7 @@ func TestReconcile_ACutLookupKeepsTheLastAnswer(t *testing.T) {
 	if want := "no container that ran before the interrupted rollout runs (old1)"; !strings.Contains(log, want) {
 		t.Errorf("job log = %q, want %q in it", log, want)
 	}
-	if again := c.e.store.MarkInterruptedJobsFailed(); len(again) != 0 {
+	if again := cutOff(c.e.store); len(again) != 0 {
 		t.Errorf("the next start returned %+v, want nothing: the daemon had answered", again)
 	}
 }

@@ -117,11 +117,11 @@ func TestDrain_ADeadlineEndsAStopThatHangs(t *testing.T) {
 func TestLongestStopGrace(t *testing.T) {
 	f := dockertest.New()
 	ids := []string{"a", "b"}
-	if got := longestStopGrace(f, ids); got != stopGraceDefault {
+	if got := longestStopGrace(context.Background(), f, ids); got != stopGraceDefault {
 		t.Errorf("no grace set: %s, want the default %s", got, stopGraceDefault)
 	}
 	f.SetStopTimeout("b", 45*time.Second)
-	if got := longestStopGrace(f, ids); got != 45*time.Second {
+	if got := longestStopGrace(context.Background(), f, ids); got != 45*time.Second {
 		t.Errorf("grace = %s, want 45s", got)
 	}
 }

@@ -39,7 +39,7 @@ If an old container cannot be stopped, the deploy fails as `drain_failed` and th
 
 ## A restart mid-deploy
 
-Unfinished deploys are marked `interrupted`. On the next start, RollHook removes the new containers of a half-done rollout if an old one still runs and none was being stopped. If the old ones were already being stopped, it stops and removes them once a new one runs healthy. Deploy again.
+Unfinished deploys are marked `interrupted`. On the next start, RollHook removes the new containers of a half-done rollout if an old one still runs and none was being stopped. If the old ones were already being stopped, it stops and removes them once a new one runs healthy. Deploy again. Each job that was running or queued at that point also sends one failure notification (webhook and ntfy).
 
 ## How the image finds the service
 

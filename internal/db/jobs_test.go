@@ -524,7 +524,7 @@ func TestMarkInterruptedJobsFailed_ReturnsTheRolloutsItCutOff(t *testing.T) {
 
 	// The second start stands for a crash before the cleanup was done: it gets the rollout again.
 	for range 2 {
-		got := store.MarkInterruptedJobsFailed()
+		_, got := store.MarkInterruptedJobsFailed()
 		if len(got) != 1 || got[0].JobID != "rolling" || got[0].Project != "shop" || got[0].Service != "web" || len(got[0].Containers) != 2 || !got[0].Draining {
 			t.Errorf("rollouts = %+v, want the running job's, as last stored", got)
 		}
@@ -532,7 +532,7 @@ func TestMarkInterruptedJobsFailed_ReturnsTheRolloutsItCutOff(t *testing.T) {
 	if err := store.ClearRollout("rolling"); err != nil {
 		t.Fatal(err)
 	}
-	if got := store.MarkInterruptedJobsFailed(); len(got) != 0 {
+	if _, got := store.MarkInterruptedJobsFailed(); len(got) != 0 {
 		t.Errorf("after the cleanup a start returned %+v, want nothing", got)
 	}
 }
@@ -560,7 +560,8 @@ func TestStartDrain_DropsTheOtherRolloutsOfTheService(t *testing.T) {
 		t.Fatal(err)
 	}
 	draining := map[string]bool{}
-	for _, r := range store.MarkInterruptedJobsFailed() {
+	_, rollouts := store.MarkInterruptedJobsFailed()
+	for _, r := range rollouts {
 		draining[r.JobID] = r.Draining
 	}
 	if want := map[string]bool{"worker": false, "blog": false, "now": true}; !maps.Equal(draining, want) {
