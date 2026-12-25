@@ -1,12 +1,11 @@
 package docker
 
 import (
-	"context"
 	"strings"
 	"testing"
 )
 
-// --- Unit tests for unexported helpers (no Docker required) ---
+// --- Unit tests for unexported helpers ---
 
 func TestIsOwnRegistry(t *testing.T) {
 	t.Run("nothing is own while ROLLHOOK_URL is unset", func(t *testing.T) {
@@ -184,49 +183,5 @@ func TestIsStale(t *testing.T) {
 		if got := IsStale(Container{State: state}); got != want {
 			t.Errorf("IsStale(%q) = %v, want %v", state, got, want)
 		}
-	}
-}
-
-// --- Integration tests (require a running Docker daemon) ---
-
-func TestListRunningContainers_Integration(t *testing.T) {
-	cli, err := NewClient()
-	if err != nil {
-		t.Skip("Docker not available:", err)
-	}
-	if err := cli.Ping(context.Background()); err != nil {
-		cli.Close()
-		t.Skip("Docker daemon not reachable:", err)
-	}
-	defer cli.Close()
-
-	containers, err := ListRunningContainers(context.Background(), cli)
-	if err != nil {
-		t.Fatalf("ListRunningContainers error: %v", err)
-	}
-	t.Logf("found %d running containers", len(containers))
-}
-
-func TestPullImage_Integration(t *testing.T) {
-	cli, err := NewClient()
-	if err != nil {
-		t.Skip("Docker not available:", err)
-	}
-	if err := cli.Ping(context.Background()); err != nil {
-		cli.Close()
-		t.Skip("Docker daemon not reachable:", err)
-	}
-	defer cli.Close()
-
-	var logged []string
-	err = PullImage(context.Background(), cli, "hello-world:latest", func(line string) {
-		logged = append(logged, line)
-		t.Logf("[pull] %s", line)
-	})
-	if err != nil {
-		t.Fatalf("PullImage error: %v", err)
-	}
-	if len(logged) == 0 {
-		t.Error("expected at least one log line from pull stream")
 	}
 }

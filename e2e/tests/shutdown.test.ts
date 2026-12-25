@@ -57,6 +57,8 @@ describe('docker stop in the middle of a rollout', () => {
 
     const job: JobResult = await pollJobUntilDone(job_id)
     expect(job.status).toBe('failed')
+    // The rollout ran to its own end: a server that drops the running job records another kind.
+    expect(job.failure?.kind).toBe('unhealthy')
     expect(getContainerCount()).toBe(1)
   }, 240_000)
 })
