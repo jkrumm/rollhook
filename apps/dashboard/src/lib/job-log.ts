@@ -2,6 +2,7 @@ import { createChannel } from 'basalt-ui/data'
 import { useEffect, useState } from 'react'
 import { tokenStore } from './token'
 
+// Throwaway: a dashboard-only change, to see job e2e skip the container suite.
 const DONE = '[DONE]'
 
 // The log of one job as it arrives: the server replays the file, then follows it until the job ends.
