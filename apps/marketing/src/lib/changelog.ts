@@ -20,7 +20,7 @@ const plain = (line: string) =>
   line
     .replace(/^[*-] /, '')
     .replace(/ ?\(\[[0-9a-f]{7,40}\]\([^)]*\)\)/g, '')
-    .replace(/,? closes \[#\d+\]\([^)]*\)/g, '')
+    .replace(/,? closes \[[^\]]*#[^\]]*\]\([^)]*\)/g, '')
     .replace(/\*\*(.+?)\*\*/g, '$1')
     .trim()
 

@@ -22,6 +22,23 @@ describe('the changelog page', () => {
     }
   })
 
+  test('drops the reference an old entry closes, whatever it names', () => {
+    const forms = ['#27272a', 'hi#signal', 'hi#level', '#1e1f25']
+    const [release] = parseChangelog(
+      [
+        '# [1.10.0](https://example.com/compare) (2026-03-17)',
+        '',
+        '### Features',
+        '',
+        ...forms.map(
+          (form) =>
+            `* serve it ([eea6ade](https://example.com/commit/eea6ade)), closes [${form}](https://example.com/issues/1)`,
+        ),
+      ].join('\n'),
+    )
+    expect(release?.groups[0]?.items).toEqual(forms.map(() => 'serve it'))
+  })
+
   test('reads both formats', () => {
     const [now, old] = parseChangelog(
       [

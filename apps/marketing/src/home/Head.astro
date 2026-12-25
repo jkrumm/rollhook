@@ -6,15 +6,13 @@ interface Props {
   title: string
   line: string
   id: string
-  level?: 'h2' | 'h3'
 }
 
-const { title, line, id, level: Heading = 'h2' } = Astro.props
-const size = Heading === 'h2' ? 'text-title @wide:text-headline' : 'text-lg @wide:text-title'
+const { title, line, id } = Astro.props
+const size = 'text-title @wide:text-headline'
 ---
 
-<header class={p.head} data-level={Heading}>
-  <Heading id={id} class={size}>{title}</Heading>
+<header class={p.head}>
+  <h2 id={id} class={size}>{title}</h2>
   <p class={size}>{line}</p>
-  <slot />
 </header>
