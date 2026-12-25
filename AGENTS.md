@@ -14,7 +14,7 @@ The container suite runs on the dev host, a MacBook and GitHub, never on the pro
 
 ## Deploy
 
-**The server image ships through CI, not from a checkout.** `.github/workflows/release.yml` (the **Make Release** workflow, manual `workflow_dispatch`) runs semantic-release on `master`, then builds and pushes `ghcr.io/jkrumm/rollhook:<version>` to GHCR, and `:latest` when that version is the highest tag. The VPS runs `ghcr.io/jkrumm/rollhook:latest`; Watchtower pulls it at the 04:00 sweep, and `make rollhook-update` in `~/SourceRoot/vps` takes a fresh release immediately. RollHook cannot deploy itself.
+**The server image ships through CI, not from a checkout.** `.github/workflows/release.yml` (the **Make Release** workflow, manual `workflow_dispatch`) runs the whole CI gate on its commit, then semantic-release on `master`, then builds and pushes `ghcr.io/jkrumm/rollhook:<version>` to GHCR, and `:latest` when that version is the highest tag. The VPS runs `ghcr.io/jkrumm/rollhook:latest`; Watchtower pulls it at the 04:00 sweep, and `make rollhook-update` in `~/SourceRoot/vps` takes a fresh release immediately. RollHook cannot deploy itself.
 
 **Release notes come from changie fragments, not commit subjects.** A minor or major release commits `.changes/unreleased/lead.md` before its workflow runs. Before cutting a release or writing a lead, read `docs/release.md`.
 

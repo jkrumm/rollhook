@@ -1,6 +1,6 @@
 name: CI
 
-# What every pull request and every master push must pass, and the job `ci` that says so. Master's ruleset names no
+# What every pull request, every master push and every release (release.yml calls this) must pass, and the job `ci` that says so. Master's ruleset names no
 # required check: the merge guard reads this run, whose conclusion is `ci`'s.
 #
 # Lanes by a file and a script, not by `paths:` here: a workflow a path filter skips never starts, while a job skipped
@@ -14,6 +14,8 @@ on:
   pull_request:
   push:
     branches: [master]
+  # release.yml's job gate. A called run has the caller's event, so every lane runs and `proven` is skipped.
+  workflow_call:
 
 permissions:
   contents: read
