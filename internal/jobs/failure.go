@@ -77,7 +77,7 @@ func hintFor(kind db.FailureKind, jobID string) string {
 	case db.FailureHealthTimeout:
 		return fmt.Sprintf("The new container was not healthy in time: read its own output with rollhook logs %s --container (a deploy token cannot: use a read or operate token), or raise ROLLHOOK_HEALTH_TIMEOUT_MS if the app needs longer to start.", jobID)
 	case db.FailureExited:
-		return fmt.Sprintf("The new container exited before it became healthy: read its exit code and output with rollhook logs %s --container (a deploy token cannot: use a read or operate token).", jobID)
+		return fmt.Sprintf("The new container exited before it could take over: read its exit code and output with rollhook logs %s --container (a deploy token cannot: use a read or operate token).", jobID)
 	case db.FailureDockerUnreachable:
 		return "RollHook cannot reach the Docker daemon: check DOCKER_HOST and the Docker socket (or socket proxy) of the RollHook container."
 	case db.FailureInterrupted:

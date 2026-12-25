@@ -392,6 +392,29 @@ func TestDiscover_RunningContainerWinsOverStopped(t *testing.T) {
 	}
 }
 
+// A `compose run` container is no place the service runs, whatever its state: it neither makes
+// the image ambiguous nor hides the replica.
+func TestDiscover_OneOffContainersAreIgnored(t *testing.T) {
+	oneOff := func(id, state string) docker.Container {
+		c := stopped(id, "ghcr.io/org/app:v1", "tools", "task")
+		c.State = state
+		c.Labels["com.docker.compose.oneoff"] = "True"
+		return c
+	}
+	cli := dockertest.New()
+	cli.AddContainer(oneOff("run1", "running"))
+	cli.AddContainer(oneOff("run2", "exited"))
+	if got, err := steps.Discover(context.Background(), cli, "ghcr.io/org/app:v2", steps.Target{}, ""); !errors.Is(err, steps.ErrServiceNotFound) {
+		t.Fatalf("Discover = %+v, %v; want ErrServiceNotFound with one-offs only", got, err)
+	}
+
+	cli.AddContainer(stopped("aaa", "ghcr.io/org/app:v1", "shop", "web"))
+	got, err := steps.Discover(context.Background(), cli, "ghcr.io/org/app:v2", steps.Target{}, "")
+	if err != nil || got.Service != "web" || got.Running {
+		t.Fatalf("Discover = %+v, %v; want the stopped web", got, err)
+	}
+}
+
 // Two stopped services of one image are ambiguous, as two running ones are.
 func TestDiscover_TwoStoppedServicesAreAmbiguous(t *testing.T) {
 	cli := dockertest.New()

@@ -237,6 +237,9 @@ func (f *Fake) InspectContainer(_ context.Context, id string) (docker.ContainerD
 	for _, c := range f.containers {
 		if c.ID == id {
 			detail.Labels = c.Labels
+			if detail.State == "" {
+				detail.State = c.State
+			}
 			detail.StartedAt = time.Unix(c.Created, 0)
 		}
 	}

@@ -31,7 +31,8 @@ var (
 	newContainerPollInterval = 500 * time.Millisecond
 	newContainerPollAttempts = 10
 	healthPollInterval       = pollIntervalMS * time.Millisecond
-	rollbackTimeout          = 30 * time.Second
+	// rollbackTimeout bounds the container list of a rollback, and apart from it each removal.
+	rollbackTimeout = 30 * time.Second
 
 	// composeTimeout bounds one docker compose call; composeWaitDelay is how long a call that was
 	// sent SIGTERM gets to exit before it is killed.
@@ -39,7 +40,7 @@ var (
 	composeWaitDelay = 15 * time.Second
 
 	// A drain gets drainSlack plus the longest stop grace of the old containers (stopGraceDefault
-	// for one that sets none: the daemon's own default).
+	// for one that sets none: the daemon's own default). The stops of a rollback get the same.
 	drainSlack       = 30 * time.Second
 	stopGraceDefault = 10 * time.Second
 )
@@ -78,6 +79,9 @@ type Hooks struct {
 	Draining func() error
 	// Report gets the new containers' state and output before a rollback removes them.
 	Report ReportFunc
+	// CleanupFailed is called when the rollback of a failed rollout did not finish. left are the
+	// new containers that may still be there; it is empty when the rollout does not know them.
+	CleanupFailed func(left []string)
 }
 
 // Rollout performs a zero-downtime rolling deploy:
@@ -134,19 +138,28 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, comp
 		}
 	}()
 
-	// From here on any failure may have left new containers behind. A failed drain is the
-	// exception: the new containers are healthy and serve, so they stay.
-	defer func() {
-		if err != nil && kindOfErr(err) != db.FailureDrainFailed {
-			_ = cleanupNewContainers(api, project, service, oldIDs, err.Error(), logFn, hooks.Report) // logged; the job reports err
-		}
-	}()
-
 	if hooks.Started != nil {
 		if err := hooks.Started(slices.Sorted(maps.Keys(oldIDs))); err != nil {
 			return fmt.Errorf("rollout: store the running containers: %w", err)
 		}
 	}
+
+	// From here on any failure may have left new containers behind. A failed drain is the
+	// exception: the new containers are healthy and serve, so they stay.
+	var newContainers []dockerpkg.Container
+	defer func() {
+		if err == nil || kindOfErr(err) == db.FailureDrainFailed {
+			return
+		}
+		left, cleanupErr := cleanupNewContainers(api, project, service, oldIDs, err.Error(), logFn, hooks.Report)
+		if cleanupErr == nil || hooks.CleanupFailed == nil {
+			return // a cleanup error is logged; the job reports err
+		}
+		if len(left) == 0 { // the daemon did not list them: name those the rollout had found
+			left = containerIDs(newContainers)
+		}
+		hooks.CleanupFailed(left)
+	}()
 
 	// 2. Scale up via docker compose subprocess. --pull never: the pull step has
 	// already ensured the image, and a compose file with pull_policy: always would
@@ -179,7 +192,7 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, comp
 	if expectedNew < 1 {
 		expectedNew = 1
 	}
-	newContainers, err := pollNewContainers(scaleCtx, api, project, service, oldIDs, expectedNew)
+	newContainers, err = pollNewContainers(scaleCtx, api, project, service, oldIDs, expectedNew)
 	telemetry.EndSpan(scaleSpan, err)
 	if err != nil {
 		return err
@@ -206,7 +219,14 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, comp
 		}
 	}
 
-	// 5. All new containers healthy — drain old containers.
+	// 5. One more look: a container that died during the delay must not cost the old ones.
+	if err := checkStillHealthy(drainCtx, api, newContainers); err != nil {
+		err = fmt.Errorf("rolling deploy failed: %w", err)
+		telemetry.EndSpan(drainSpan, err)
+		return err
+	}
+
+	// 6. All new containers healthy — drain old containers.
 	if hooks.Draining != nil {
 		if err := hooks.Draining(); err != nil {
 			err = fmt.Errorf("rollout: store the start of the drain: %w", err)
@@ -369,6 +389,26 @@ func waitAllHealthy(ctx context.Context, api dockerpkg.API, containers []dockerp
 	return firstErr
 }
 
+// checkStillHealthy inspects each container once and fails for the first that no longer
+// runs healthy. An inspect that fails keeps its own error.
+func checkStillHealthy(ctx context.Context, api dockerpkg.API, containers []dockerpkg.Container) error {
+	for _, c := range containers {
+		short := c.ID[:min(12, len(c.ID))]
+		detail, err := dockerpkg.InspectContainer(ctx, api, c.ID)
+		if err != nil {
+			return fmt.Errorf("container inspection failed: %w", err)
+		}
+		switch {
+		case detail.State == "running" && detail.Health == "healthy":
+		case detail.State == "running", detail.State == "paused":
+			return &FailError{Kind: db.FailureUnhealthy, Container: containerFailureOf(detail), Err: fmt.Errorf("container %s did not stay healthy until the old containers were to be stopped (state %s, health %s)", short, detail.State, detail.Health)}
+		default: // exited or dead, or restarting after an exit
+			return &FailError{Kind: db.FailureExited, Container: containerFailureOf(detail), Err: fmt.Errorf("container %s became healthy, then exited with code %d before the old containers were stopped (state %s)", short, detail.ExitCode, detail.State)}
+		}
+	}
+	return nil
+}
+
 // DrainOld stops and removes the containers ids as the drain of a rollout does, for a
 // rollout whose process died while draining. logFn must be goroutine-safe.
 func DrainOld(ctx context.Context, api dockerpkg.API, ids []string, logFn func(string)) error {
@@ -385,33 +425,51 @@ func idSet(ids []string) map[string]struct{} {
 
 // RollBackTo removes every container of the service that is not in oldIDs, for a
 // rollout whose process died before it could clean up. An error means that one of them
-// may still be there. logFn must be goroutine-safe.
-func RollBackTo(api dockerpkg.API, project, service string, oldIDs []string, reason string, logFn func(string), report ReportFunc) error {
+// may still be there: left names those it could not remove, none when the daemon did not
+// list them. logFn must be goroutine-safe.
+func RollBackTo(api dockerpkg.API, project, service string, oldIDs []string, reason string, logFn func(string), report ReportFunc) (left []string, err error) {
 	return cleanupNewContainers(api, project, service, idSet(oldIDs), reason, logFn, report)
 }
 
-// cleanupNewContainers rolls back every container that is not in oldIDs. It uses
+// RemoveLeftovers removes those of the containers ids that still exist, for a rollout whose
+// own cleanup could not. It touches no other container of the service. The results are those
+// of RollBackTo.
+func RemoveLeftovers(api dockerpkg.API, project, service string, ids []string, reason string, logFn func(string), report ReportFunc) (left []string, err error) {
+	return cleanup(api, project, service, func(id string) bool { return slices.Contains(ids, id) }, reason, logFn, report)
+}
+
+// cleanupNewContainers rolls back every container that is not in oldIDs.
+func cleanupNewContainers(api dockerpkg.API, project, service string, oldIDs map[string]struct{}, reason string, logFn func(string), report ReportFunc) (left []string, err error) {
+	return cleanup(api, project, service, func(id string) bool { _, isOld := oldIDs[id]; return !isOld }, reason, logFn, report)
+}
+
+// cleanup rolls back the containers of the service that remove selects. It uses
 // a fresh context so a cancelled deploy context does not skip the cleanup. Every
 // failure is logged; the error is for a caller that can try again.
-func cleanupNewContainers(api dockerpkg.API, project, service string, oldIDs map[string]struct{}, reason string, logFn func(string), report ReportFunc) error {
+func cleanup(api dockerpkg.API, project, service string, remove func(id string) bool, reason string, logFn func(string), report ReportFunc) (left []string, err error) {
 	lctx, cancel := context.WithTimeout(context.Background(), rollbackTimeout)
 	defer cancel()
-	created, err := findNewContainers(lctx, api, project, service, oldIDs)
+	all, err := dockerpkg.ListServiceContainers(lctx, api, project, service)
 	if err != nil {
 		logFn(fmt.Sprintf("[rollout] Rollback cleanup error: %s", err))
-		return err
+		return nil, err
 	}
+	created := slices.DeleteFunc(all, func(c dockerpkg.Container) bool { return !remove(c.ID) })
 	if len(created) == 0 {
-		return nil
+		return nil, nil
 	}
 	// Their output goes before they do: the rollback removes the container and
 	// its logs with it. Bounded, so it can never hold the rollback up.
 	reportContainers(api, created, report, logFn)
-	ids := make([]string, len(created))
-	for i, c := range created {
+	return rollbackContainers(api, containerIDs(created), reason, logFn)
+}
+
+func containerIDs(containers []dockerpkg.Container) []string {
+	ids := make([]string, len(containers))
+	for i, c := range containers {
 		ids[i] = c.ID
 	}
-	return rollbackContainers(api, ids, reason, logFn)
+	return ids
 }
 
 // scaleTarget returns the number of replicas to scale up to.
@@ -510,10 +568,10 @@ func truncateOutput(s string) string {
 }
 
 // rollbackContainers stops and removes the given container IDs.
-// Uses a background context with 30s timeout per container so cleanup completes even if
-// the parent context is cancelled, but doesn't hang indefinitely. It returns the errors
-// of the containers it could not remove.
-func rollbackContainers(cli dockerpkg.API, ids []string, reason string, logFn func(string)) error {
+// Uses background contexts so cleanup completes even if the parent context is cancelled,
+// but doesn't hang indefinitely: a stop gets as long as in a drain, a removal
+// rollbackTimeout of its own. It returns the containers it could not remove and their errors.
+func rollbackContainers(cli dockerpkg.API, ids []string, reason string, logFn func(string)) (left []string, err error) {
 	logFn(fmt.Sprintf("[rollout] Rollback triggered: %s", reason))
 	for _, id := range ids {
 		short := id[:min(12, len(id))]
@@ -522,26 +580,33 @@ func rollbackContainers(cli dockerpkg.API, ids []string, reason string, logFn fu
 
 	// Containers go in parallel, so the cleanup takes as long as the slowest one (Docker's
 	// 10 s stop grace) and not that times the replica count: the shutdown waits a fixed time for it.
-	// Each gets 30s, independent of the parent context.
+	stopTimeout := drainSlack + longestStopGrace(cli, ids)
 	var wg sync.WaitGroup
 	errs := make([]error, len(ids))
 	for i, id := range ids {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			bctx, cancel := context.WithTimeout(context.Background(), rollbackTimeout)
-			defer cancel()
-			if err := dockerpkg.StopContainer(bctx, cli, id); err != nil {
+			sctx, cancelStop := context.WithTimeout(context.Background(), stopTimeout)
+			defer cancelStop()
+			if err := dockerpkg.StopContainer(sctx, cli, id); err != nil {
 				logFn(fmt.Sprintf("[rollout] Rollback cleanup error: %s", err))
 			}
-			if err := dockerpkg.RemoveContainer(bctx, cli, id); err != nil {
+			rctx, cancelRemove := context.WithTimeout(context.Background(), rollbackTimeout)
+			defer cancelRemove()
+			if err := dockerpkg.RemoveContainer(rctx, cli, id); err != nil {
 				logFn(fmt.Sprintf("[rollout] Rollback cleanup error: %s", err))
 				errs[i] = err
 			}
 		}()
 	}
 	wg.Wait()
-	return errors.Join(errs...)
+	for i, err := range errs {
+		if err != nil {
+			left = append(left, ids[i])
+		}
+	}
+	return left, errors.Join(errs...)
 }
 
 // pollNewContainers retries findNewContainers up to 10 times with 500ms delays

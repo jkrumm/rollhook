@@ -211,8 +211,7 @@ func (e *Executor) run(ctx context.Context, job db.Job, parent trace.SpanContext
 	finalStatus := db.StatusSuccess
 	var finalErr *string
 	var failure *db.Failure
-	execErr := e.execute(jobCtx, job, log)
-	e.prune(ctx, job, log)
+	leftover, execErr := e.execute(jobCtx, job, log)
 	if err := execErr; err != nil {
 		finalStatus = db.StatusFailed
 		msg := err.Error()
@@ -224,14 +223,26 @@ func (e *Executor) run(ctx context.Context, job db.Job, parent trace.SpanContext
 			msg = "interrupted: server shut down while the job was running: " + msg
 		}
 		finalErr = &msg
-		log(fmt.Sprintf("[executor] ERROR: %s", msg))
+	}
+
+	// After the failure is classified: a deadline that passes during the prune is not why the job failed.
+	e.prune(ctx, job, log)
+
+	if failure != nil {
+		log(fmt.Sprintf("[executor] ERROR: %s", *finalErr))
 		log(fmt.Sprintf("[executor] FAILED (%s): %s", failure.Kind, failure.Hint))
 	} else {
 		log(fmt.Sprintf("[executor] Deployment successful: %s", job.App))
 	}
 
-	if err := e.store.UpdateOutcome(job.ID, finalStatus, finalErr, failure); err != nil {
-		slog.Error("update job status failed", "job", job.ID, "err", err)
+	var storeErr error
+	if leftover != nil {
+		storeErr = e.store.FailWithRollout(job.ID, finalErr, failure, *leftover)
+	} else {
+		storeErr = e.store.UpdateOutcome(job.ID, finalStatus, finalErr, failure)
+	}
+	if storeErr != nil {
+		slog.Error("update job status failed", "job", job.ID, "err", storeErr)
 	}
 	e.feed.Notify(job.ID)
 
@@ -370,13 +381,15 @@ func (e *Executor) reportTo(jobID string, log func(string)) steps.ReportFunc {
 	}
 }
 
-func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) error {
+// execute runs the steps of job. leftover is set when the job failed and the cleanup of its new
+// containers did too: what the next start needs to finish it.
+func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) (leftover *db.Rollout, err error) {
 	// Step 1: Discover
 	result, err := step(ctx, "discover", nil, func(ctx context.Context) (*steps.DiscoveryResult, error) {
 		return steps.Discover(ctx, e.docker, job.ImageTag, steps.Target{Project: job.TargetProject, Service: job.TargetService}, e.cfg.AppsDir)
 	})
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if err := e.store.UpdateDiscovery(job.ID, result.ComposePath, result.Service); err != nil {
 		slog.Warn("persist discovery failed", "job", job.ID, "err", err)
@@ -388,7 +401,7 @@ func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) er
 		return struct{}{}, steps.Validate(result.ComposePath, result.Service, job.ImageTag, log)
 	}); err != nil {
 		log("[validate] FAILED")
-		return err
+		return nil, err
 	}
 	log("[validate] OK")
 
@@ -401,7 +414,7 @@ func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) er
 		}
 		return struct{}{}, steps.Pull(ctx, e.docker, job.ImageTag, log)
 	}); err != nil {
-		return err
+		return nil, err
 	}
 
 	// Step 4: Rollout
@@ -411,11 +424,13 @@ func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) er
 			progress.Containers = oldIDs
 			return e.store.UpdateRollout(job.ID, progress)
 		},
-		Draining: func() error {
-			progress.Draining = true
-			return e.store.UpdateRollout(job.ID, progress)
+		Draining: func() error { return e.store.StartDrain(job.ID, progress) },
+		Report:   e.reportTo(job.ID, log),
+		CleanupFailed: func(left []string) {
+			progress.Leftovers = left
+			leftover = &progress
+			log("[rollout] The cleanup did not finish: the next start of RollHook tries again")
 		},
-		Report: e.reportTo(job.ID, log),
 	}
 	rollout := e.rollout
 	if rollout == nil {
@@ -424,9 +439,9 @@ func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) er
 	if _, err := step(ctx, "rollout", nil, func(ctx context.Context) (struct{}, error) {
 		return struct{}{}, rollout(ctx, e.docker, result.ComposePath, result.Service, result.Project, job.ImageTag, e.cfg.HealthTimeoutMS, e.cfg.DrainDelayMS, log, hooks)
 	}); err != nil {
-		return err
+		return leftover, err
 	}
-	return nil
+	return nil, nil
 }
 
 // pruneTimeout bounds the prune after a job. It runs on the server's context, not the

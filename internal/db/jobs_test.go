@@ -2,6 +2,7 @@ package db
 
 import (
 	"database/sql"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
@@ -533,6 +534,37 @@ func TestMarkInterruptedJobsFailed_ReturnsTheRolloutsItCutOff(t *testing.T) {
 	}
 	if got := store.MarkInterruptedJobsFailed(); len(got) != 0 {
 		t.Errorf("after the cleanup a start returned %+v, want nothing", got)
+	}
+}
+
+func TestStartDrain_DropsTheOtherRolloutsOfTheService(t *testing.T) {
+	store := newTestStore(t)
+	put := func(id, project, service string) {
+		if err := store.Insert(makeJob(id, "app", "app:v1")); err != nil {
+			t.Fatal(err)
+		}
+		if err := store.UpdateRollout(id, Rollout{Project: project, Service: service, Containers: []string{"a"}}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	put("older", "shop", "web")
+	put("worker", "shop", "worker")
+	put("blog", "blog", "web")
+	put("broken", "shop", "web")
+	put("now", "shop", "web")
+	if _, err := store.db.ExecContext(t.Context(), `UPDATE jobs SET rollout = 'x' WHERE id = 'broken'`); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := store.StartDrain("now", Rollout{Project: "shop", Service: "web", Containers: []string{"b"}}); err != nil {
+		t.Fatal(err)
+	}
+	draining := map[string]bool{}
+	for _, r := range store.MarkInterruptedJobsFailed() {
+		draining[r.JobID] = r.Draining
+	}
+	if want := map[string]bool{"worker": false, "blog": false, "now": true}; !maps.Equal(draining, want) {
+		t.Errorf("stored rollouts (draining) = %v, want %v", draining, want)
 	}
 }
 

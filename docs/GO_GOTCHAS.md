@@ -63,6 +63,9 @@ Scanning a nullable TEXT column into a plain `string` panics on NULL. Use `sql.N
 ### `reference` filter never matches untagged images
 Docker's `ImageList` `reference` filter only matches images that still carry a matching `RepoTag`. `All: true` does not change this — it surfaces stopped-container images, not dangling ones. An app deployed with a moving tag (e.g. `:latest`) untags its predecessor on every pull, leaving `<none>:<none>` images; a reference-filtered `ImageList` is structurally blind to them, so a pruner built on it (`internal/docker.PruneImages`) never sees them. Deliberately not fixed by widening the filter to dangling images — that would prune images RollHook doesn't own on a shared host. The one case that matters is handled where the id is known: after a successful rollout `RemoveSupersededImages` removes the image the drained containers ran when it has lost its tag and no container uses it. A failed job on a moving tag still leaves its pulled image behind once the next pull moves the tag.
 
+### A `compose run` container looks like a replica
+It carries the project and service labels of its service, so a label filter counts it. `docker.IsOneOff` reads `com.docker.compose.oneoff` ("True" on a one-off, "False" on a replica); `ListServiceContainers`, discovery and `GET /services` skip those containers in Go. Do not turn it into a label filter: a container without the label would vanish from the list.
+
 ---
 
 ## huma/v2
@@ -165,16 +168,18 @@ Two knobs change the failure shape; neither makes a dependency-driven healthchec
 
 ### The whole shutdown fits `stop_grace_period: 3m`
 
-Docker SIGKILLs the server when it runs past the grace period. A kill in the middle of a rollout leaves the old and the new containers running until the next start (below). The numbers are one const block in `internal/server/server.go`: 3 s for the proxy to see `/health` 503, a 120 s drain, 40 s for the rollout's cleanup after a cancel (it covers a drain in progress for the default 10 s stop grace; a service with a longer `stop_grace_period` can outlast it, and the old replicas the drain had not stopped stay up), 10 s for the HTTP server, 5 s to flush telemetry, 178 s in all (`TestShutdownFitsTheGracePeriod` keeps the sum under 180 s).
+Docker SIGKILLs the server when it runs past the grace period. A kill in the middle of a rollout leaves the old and the new containers running until the next start (below). The numbers are one const block in `internal/server/server.go`: 3 s for the proxy to see `/health` 503, a 120 s drain, 40 s for the rollout's cleanup after a cancel (it covers a drain or a rollback in progress for the default 10 s stop grace; a service with a longer `stop_grace_period` can outlast it, and the old replicas the drain had not stopped stay up), 10 s for the HTTP server, 5 s to flush telemetry, 178 s in all (`TestShutdownFitsTheGracePeriod` keeps the sum under 180 s).
 
 During the drain `POST /deploy` and a new upload or load (`POST .../blobs/uploads/`, `PUT .../manifests/<tag>`) answer 503 with `Retry-After`; a request that continues an upload or reads is let in, and a load already running finishes. When the drain runs out the job context is cancelled: the running rollout rolls back its new containers (`cleanupNewContainers`, its own context, all containers in parallel so one stop, not the replica count, bounds it), and jobs still queued are failed as `interrupted` without starting. `Executor.Shutdown` waits for that cleanup; `Queue.Drain` may be called twice and waits both times.
 
 ### A start after a kill cleans up the interrupted rollout
 
-A rollout stores the IDs of the containers that ran before it on the job row (`jobs.rollout`) before it creates one. The next start marks the job `interrupted` and, before the drain began, if one of those containers runs, stops and removes every container of the service that is not among them (`internal/jobs/reconcile.go`). It writes `[reconcile]` lines to the job log. The IDs stay on the row until the job has an outcome or that cleanup is done, so a second crash, or a daemon that refuses a removal, does not lose them: the next start tries again. A rollout that cannot store them, or the start of its drain, fails.
+A rollout stores the IDs of the containers that ran before it on the job row (`jobs.rollout`) before it creates one. The next start marks the job `interrupted` and, before the drain began, if one of those containers runs, stops and removes every container of the service that is not among them (`internal/jobs/reconcile.go`). It writes `[reconcile]` lines to the job log. The IDs stay on the row until the new containers are cleaned up or the job succeeds, so a second crash, or a daemon that refuses a removal, does not lose them: the next start tries again. A rollout that cannot store them, or the start of its drain, fails.
 
 - Without a running old container it removes nothing: the new ones may be all that serves. It waits up to 30 s for an old one to come up, since after a host reboot the daemon may start RollHook first.
 - A job killed during its drain goes forward: once a container outside the stored set runs healthy (or has no healthcheck), the stored ones that still exist are stopped and removed, since a host reboot starts both sets again. With none healthy within 30 s nothing is removed.
+- A failed job whose own cleanup failed keeps its rollout too (`Store.FailWithRollout`), with the new containers it could not remove as `leftovers`. The next start removes only those, since a person may have started others meanwhile. When the daemon did not list the containers, `leftovers` are the new ones the rollout had found; when it had found none, the next start works as after a crash.
+- The write that marks a rollout as draining drops every other stored rollout of the same service in the same transaction (`Store.StartDrain`). Left behind, an older one would make the next start remove the containers that serve now.
 - The cleanup is the first entry of the job queue. A deploy that ran beside it would lose its own new containers, which are not in the stored set.
 
 ## Dockerfile

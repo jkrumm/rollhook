@@ -93,6 +93,20 @@ func TestServices_ListsDeployableServicesOnly(t *testing.T) {
 	}
 }
 
+func TestServices_AOneOffContainerIsNoReplica(t *testing.T) {
+	srv, _, cli := fullServer(t)
+	compose := writeCompose(t, "web", "${IMAGE_TAG}")
+	cli.AddContainer(composeContainer("web1", "shop", "web", compose, appRepo+":v1", "sha256:web", "running", 10, nil))
+	cli.AddContainer(composeContainer("run1", "shop", "web", compose, appRepo+":v0", "sha256:web", "running", 20, map[string]string{"com.docker.compose.oneoff": "True"}))
+	cli.SetHealth("web1", "healthy")
+	cli.AddImage(dockerpkg.Image{ID: "sha256:web", RepoTags: []string{appRepo + ":v1"}})
+
+	got := getServices(t, srv, accessHeader(token.Read))
+	if len(got) != 1 || len(got[0].Replicas) != 1 || got[0].Replicas[0].ID != "web1" || got[0].Version != "v1" {
+		t.Errorf("services = %+v, want web with web1 alone", got)
+	}
+}
+
 func TestServices_DescribesWhatRuns(t *testing.T) {
 	srv, store, cli := fullServer(t)
 	compose := writeCompose(t, "web", "${IMAGE_TAG}")

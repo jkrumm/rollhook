@@ -21,8 +21,8 @@ var (
 	reconcilePoll = time.Second
 )
 
-// Reconcile rolls each service whose rollout a crash cut off back to the containers that
-// ran before it. It returns at once: the work is the first entry of the job queue, so a
+// Reconcile rolls each service whose rollout a crash cut off, or whose own cleanup failed,
+// back to the containers that ran before it. It returns at once: the work is the first entry of the job queue, so a
 // deploy that arrives meanwhile waits for it and its new containers are never mistaken
 // for leftovers. Call it before the executor takes jobs.
 func (e *Executor) Reconcile(rollouts []db.InterruptedRollout) {
@@ -46,7 +46,8 @@ func (e *Executor) Reconcile(rollouts []db.InterruptedRollout) {
 
 // reconcile removes the containers r's rollout created, as long as one it was to replace
 // still runs. Without one the new containers may be all that serves: nothing is removed.
-// A rollout that was already draining goes forward instead (finishDrain).
+// A rollout whose cleanup already failed once names the containers to remove, and only those
+// go. A rollout that was already draining goes forward instead (finishDrain).
 // It returns false when the daemon failed it, so that a later start can finish the work.
 func (e *Executor) reconcile(ctx context.Context, r db.InterruptedRollout) (done bool) {
 	log := func(line string) {
@@ -60,21 +61,39 @@ func (e *Executor) reconcile(ctx context.Context, r db.InterruptedRollout) (done
 	if r.Draining {
 		return e.finishDrain(ctx, r, log, keep)
 	}
-	if len(r.Containers) == 0 {
+	if len(r.Containers) == 0 && len(r.Leftovers) == 0 {
 		keep("no container ran before the interrupted rollout")
 		return true
 	}
-	left, err := e.awaitOld(ctx, r)
-	if err != nil {
-		keep(err.Error())
-		return errors.Is(err, errNoOldContainer)
+	// Leftovers of a first deploy have no old container to wait for: they failed, so they go.
+	if len(r.Containers) > 0 {
+		created, err := e.awaitOld(ctx, r)
+		if err != nil {
+			keep(err.Error())
+			return errors.Is(err, errNoOldContainer)
+		}
+		if created == 0 {
+			keep("the interrupted rollout left no new container")
+			return true
+		}
 	}
-	if left == 0 {
-		keep("the interrupted rollout left no new container")
-		return true
+
+	var left []string
+	var err error
+	if len(r.Leftovers) > 0 {
+		log(fmt.Sprintf("[reconcile] Removing the containers of %s that the cleanup of the failed rollout left", r.Service))
+		left, err = steps.RemoveLeftovers(e.docker, r.Project, r.Service, r.Leftovers, "the cleanup of the failed rollout did not finish", log, e.reportTo(r.JobID, log))
+	} else {
+		log(fmt.Sprintf("[reconcile] Rolling %s back to the containers that ran before the interrupted rollout", r.Service))
+		left, err = steps.RollBackTo(e.docker, r.Project, r.Service, r.Containers, "the server was killed during the rollout", log, e.reportTo(r.JobID, log))
 	}
-	log(fmt.Sprintf("[reconcile] Rolling %s back to the containers that ran before the interrupted rollout", r.Service))
-	return steps.RollBackTo(e.docker, r.Project, r.Service, r.Containers, "the server was killed during the rollout", log, e.reportTo(r.JobID, log)) == nil
+	if len(left) > 0 {
+		r.Leftovers = left
+		if err := e.store.UpdateRollout(r.JobID, r.Rollout); err != nil {
+			slog.Error("reconcile: store the containers left", "job", r.JobID, "err", err)
+		}
+	}
+	return err == nil
 }
 
 // finishDrain stops and removes the containers r's rollout was replacing, once a container
@@ -168,8 +187,13 @@ func (e *Executor) awaitOld(ctx context.Context, r db.InterruptedRollout) (left 
 	ctx, cancel := context.WithTimeout(ctx, reconcileWait)
 	defer cancel()
 	for {
-		all, err := dockerpkg.ListServiceContainers(ctx, e.docker, r.Project, r.Service)
-		if err == nil {
+		all, lerr := dockerpkg.ListServiceContainers(ctx, e.docker, r.Project, r.Service)
+		if lerr != nil {
+			// A lookup the deadline cut off says less than the answer before it.
+			if err == nil || ctx.Err() == nil {
+				err = lerr
+			}
+		} else {
 			old, running := 0, false
 			for _, c := range all {
 				if slices.Contains(r.Containers, c.ID) {
