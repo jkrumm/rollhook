@@ -93,11 +93,13 @@ function ServiceRow({
 function LaneFooter({
   scope,
   longest,
+  counted,
   now,
   phase,
 }: {
   scope: FocusScope<Job>
   longest: number
+  counted: boolean
   now: number
   phase: FooterPhase
 }) {
@@ -116,10 +118,13 @@ function LaneFooter({
               durationText(secondsOf(job, now) * 1000, f),
             ].join(', '),
           ),
-          end: {
-            label: 'Tallest',
-            value: phase === 'other' ? durationText(longest * 1000, f) : '',
-          },
+          end:
+            phase === 'other' && !counted
+              ? undefined
+              : {
+                  label: 'Tallest',
+                  value: phase === 'other' ? durationText(longest * 1000, f) : '',
+                },
         }}
       />
     </div>
@@ -166,7 +171,15 @@ export function Services({
           </div>
         </CardPhase>
       </Inset>
-      {phase !== 'error' && <LaneFooter scope={scope} longest={longest} now={now} phase={phase} />}
+      {phase !== 'error' && (
+        <LaneFooter
+          scope={scope}
+          longest={longest}
+          counted={jobs.length > 0}
+          now={now}
+          phase={phase}
+        />
+      )}
     </Card>
   )
 }

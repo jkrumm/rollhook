@@ -82,6 +82,8 @@ describe('the docs cover the code', () => {
     const sources = [
       ...files(docsDir),
       ...files('apps/marketing/src/lib/site.ts'),
+      ...files('apps/marketing/src/pages/index.astro'),
+      ...files('apps/marketing/src/home'),
       ...files('README.md'),
       ...files('compose.yml'),
       ...files('skills'),
