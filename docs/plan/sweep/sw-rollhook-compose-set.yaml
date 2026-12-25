@@ -5,21 +5,21 @@ after: [sw-rollhook-safe-drain]
 seat: {tier: opus, effort: medium, why: "Seat: opus because RollHook's own override is listed in the same label, so the obvious fix breaks every second deploy."}
 facts:
   why: |-
-    The rollout passes only the first config file and the default .env (internal/jobs/steps/discover.go:316, rollout.go:160): a stack started with an override file or --env-file gets replicas without those settings, and they replace the old ones. A stack started with -p gets its new replicas under another project; the rollout finds none and leaves them running (rollout.go:61). The parse cache also keeps a failed load until the compose file itself changes (composefiles.go:106-153). Read at 0f7451b, each claim judged by a second reader; re-check each line before acting.
+    The rollout passes only the first config file and the default .env (internal/jobs/steps/discover.go:316, rollout.go:160): a stack started with an override file or --env-file gets replicas without those settings, and they replace the old ones. A stack started with -p gets its new replicas under another project; the rollout finds none and leaves them running (rollout.go:61). The parse cache also keeps a failed load until the compose file itself changes (composefiles.go:106-153). Re-check each line first.
   what: |-
-    internal/jobs/steps/rollout.go, discover.go, composefiles.go, validate.go, internal/api/services.go, deploy.go, internal/composecheck/composecheck.go, internal/jobs/executor.go, their tests, the docs page on compose files, internal/db/jobs.go, internal/db/client.go, internal/cli/why.go, internal/composecheck/env.go.
+    internal/jobs/steps/rollout.go, discover.go, composefiles.go, validate.go, internal/api/services.go, deploy.go, internal/composecheck/composecheck.go, internal/jobs/executor.go, their tests, the docs page on compose files, internal/db/jobs.go, internal/db/client.go, internal/cli/why.go, internal/cli/client.go, internal/api/jobs.go, internal/composecheck/env.go.
   change: |-
     - Pass -p with the discovered project.
     - Pass the labelled config files and each labelled env file (both comma separated) in order, after dropping RollHook's own temp files, gone after their rollout: rollhook-override-* entries in the config files label, and rollhook-*.env entries under the temp directory in the env file label (versions before 1.29.0 passed --env-file, so their containers still name one). With no env file left, compose reads .env as today.
     - Validate the same merged set, in the job and in the dry run (internal/api/deploy.go:296 calls composecheck.CheckService itself). One file behaves as today.
     - Do not cache a load that returned a problem; keep the warning to once per stamp.
-    - The job row gets the project (a new column, null matches any): job history, prune and `why` filter by it, else two stacks from one compose file share rollback targets once -p works (internal/db/jobs.go:204).
-    - Validate and dry run load the file with IMAGE_TAG set, by the same helper the rollout uses (internal/composecheck/env.go:14); a listing uses a placeholder.
+    - The job row gets the project (new column, null matches any; bump schemaVersion, internal/db/client.go): job history, prune and `why` filter by it (GET /jobs gains the filter), else two stacks from one compose file share rollback targets once -p works (internal/db/jobs.go:204).
+    - Validate, dry run and CheckFile load with IMAGE_TAG set. A listing (composefiles.go:156) loads without it as today; only when that fails, again with `:unset`, which hasRepository rejects. Setting it on every listing would replace the image of each `${IMAGE_TAG:-image}` service and break first-deploy discovery.
   acceptance: |-
     - Tests, red before: two files in the label plus an old override entry; an env file label naming a removed rollhook-1.env in the temp directory still deploys; a project name unlike the directory; an env_file created after the first listing.
     - Two deploys in a row of a two-file stack in the container suite. `make check` passes.
     - Tests: two projects from one file see only their own jobs; a file with ${IMAGE_TAG:?} validates.
   decided: |-
-    - A file named in the label that no longer exists fails the deploy with its path: the sweep's.
+    - A file named in the label that no longer exists fails the deploy with its path, hinting to mount it into RollHook: the sweep's.
   not: |-
     New settings or labels.

@@ -5,15 +5,18 @@ after: [sw-rollhook-crash-notice, sw-rollhook-suite-trim]
 facts:
   why: |-
     - After each job the server keeps the five newest unused images by build date (internal/docker/api.go:174). Rollback offers only versions with a successful job and an image on the host (internal/api/services.go:512). Five failed builds, then one that is healthy but broken in use: the last good version is the sixth and is deleted.
-    - A waiting job has no service yet (internal/db/jobs.go:79), so `rollhook verify` never sees "queued" (internal/cli/verify.go:153) and answers failed, or runs into its timeout after a restart. (found by the depth reader, lines opened again)
-    - After a rollback from C to B a second `rollback` picks C again (internal/api/services.go:512), against three texts that promise the version before. The list also reads only the newest 100 jobs, so a run of failures empties it (services.go:33).
+    - A waiting job has no service yet (internal/db/jobs.go:79), so `rollhook verify` never sees "queued" (internal/cli/verify.go:153) and answers failed, or runs into its timeout after a restart.
+    - After a rollback from C to B a second `rollback` picks C again (internal/api/services.go:512). Only the newest 100 jobs are read (services.go:33).
   what: |-
-    internal/docker/api.go, internal/jobs/executor.go, internal/db/jobs.go, internal/api/deploy.go, internal/api/rollback.go, internal/docker/api_test.go, internal/db/jobs_test.go, internal/api/services.go (Service gets the compose path as an unexported field, for the rollback), apps/marketing/src/docs/how-it-works.mdx (the prune sentence).
+    internal/docker/api.go, internal/jobs/executor.go, internal/db/jobs.go, internal/api/deploy.go, internal/api/rollback.go, their tests, internal/api/services.go (Service gets an unexported compose path), apps/marketing/src/docs/how-it-works.mdx (prune sentence) and rollback.mdx, apps/dashboard/src/lib/services.ts and test, internal/cli/rollback.go, skills/rollhook/SKILL.md.
   change: |-
-    - Prune gets the tags of successful jobs. Of the images no container uses, the two newest successful ones (by job) are kept first, never the whole count; the other places go to the newest by build date as today, so an image pushed and not yet deployed stays. In-use images stay as today.
-    - Store compose path and service at insert where they are known: a deploy with a scoped token (internal/api/deploy.go:188) and a rollback (internal/api/rollback.go:95).
-    - Default target: the newest successful version whose job is older than the running version's newest deploy job; 409 when there is none. rollback_to and --to stay.
-    - Candidates come from successful jobs only, newest per tag, without the window of 100; last_job stays the newest row.
+    - Prune gets the tags of successful jobs. Of the images no container uses, the two newest successful ones (by job) are kept first, never the whole count; the other places go to the newest by build date as today, so an image pushed and not yet deployed stays.
+    - Store compose path, service and project (column from sw-rollhook-compose-set) at insert where known: a deploy with a scoped token (internal/api/deploy.go:188) and a rollback (internal/api/rollback.go:95).
+    - Default target: below the running version's newest successful deploy job (else any deploy job of it: drain_failed), the first successful job with another tag on the host, any trigger, not newest-per-tag; 409 if none. With no deploy job (hand-started), newest other version as today.
+    - PruneJobs (jobs.go:515) also keeps each kept tag's newest successful deploy job.
+    - rollback_to and --to stay, so its first entry may not be the default: the dashboard's rollbackCommand (lib/services.ts:80) adds `--to <rollback_to[0]>`.
+    - Fix texts saying newest or last 100 jobs: rollback.go:24, :46 (regenerate openapi.json and client), cli/rollback.go:18, rollback.mdx, SKILL.md.
+    - rollback_to comes from successful jobs only, newest per tag, without the window of 100; last_job stays the newest row.
   acceptance: |-
     - Test: five failed images and one replaced good one, the good one stays; five older successful images and one newer, never deployed: the new one stays.
     - Test: a queued job of a service shows as last_job, and one interrupted while waiting is named.
