@@ -154,12 +154,12 @@ func parsePullStream(r io.Reader, logFn func(string)) error {
 }
 
 // PruneImages removes stale images for the repository backing imageTag. Of the images no
-// container uses it keeps `keep`, plus the just-deployed imageTag itself: first the images of
-// the two newest successful jobs (successful is their image references, newest first), never
-// all `keep` places, then the newest by creation time, so an image pushed and not yet deployed
+// container uses it keeps `keep`, plus the just-deployed imageTag itself: first the images a
+// rollback without `to` returns to (targets), then those of the two newest successful jobs
+// (successful is their image references, newest first), neither ever all `keep` places, then the newest by creation time, so an image pushed and not yet deployed
 // stays. Never removes an image backing any container, running or stopped. keep <= 0 is a
 // no-op — the escape hatch for "keep every pulled image forever".
-func PruneImages(ctx context.Context, api API, imageTag string, keep int, successful []string, logFn func(string)) error {
+func PruneImages(ctx context.Context, api API, imageTag string, keep int, targets, successful []string, logFn func(string)) error {
 	if keep <= 0 {
 		return nil
 	}
@@ -189,14 +189,27 @@ func PruneImages(ctx context.Context, api API, imageTag string, keep int, succes
 		return candidates[i].Created > candidates[j].Created
 	})
 
-	// The last good versions may be older than every failed build pushed since.
+	// The rollback targets and the last good versions may be older than every failed build pushed since.
 	good := map[string]bool{}
+	// spare marks the image tagged tag, and reports whether there is one and it is spared.
+	spare := func(tag string) bool {
+		i := slices.IndexFunc(candidates, func(img Image) bool { return hasTag(img, tag) })
+		if i < 0 || (!good[candidates[i].ID] && len(good) >= keep-1) {
+			return false
+		}
+		good[candidates[i].ID] = true
+		return true
+	}
+	for _, tag := range targets {
+		spare(tag)
+	}
+	newest := map[string]bool{}
 	for _, tag := range successful {
-		if len(good) >= min(goodImagesKept, keep-1) {
+		if len(newest) >= goodImagesKept {
 			break
 		}
-		if i := slices.IndexFunc(candidates, func(img Image) bool { return hasTag(img, tag) }); i >= 0 {
-			good[candidates[i].ID] = true
+		if spare(tag) {
+			newest[tag] = true
 		}
 	}
 
@@ -347,6 +360,12 @@ func RegistryPath(repo string) string {
 		return path
 	}
 	return repo
+}
+
+// TagFromRef returns the tag of an image reference, or "" when it has none or only a digest.
+func TagFromRef(ref string) string {
+	ref, _, _ = strings.Cut(ref, "@")
+	return strings.TrimPrefix(strings.TrimPrefix(ref, RepoFromRef(ref)), ":")
 }
 
 // AppFromRef returns the app name of an image reference: the last path segment

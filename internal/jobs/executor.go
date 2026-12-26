@@ -248,7 +248,7 @@ func (e *Executor) run(ctx context.Context, job db.Job, parent trace.SpanContext
 	}
 
 	// After the failure is classified: a deadline that passes during the prune is not why the job failed.
-	e.prune(ctx, job, log)
+	e.prune(ctx, job, finalStatus, log)
 
 	if failure != nil {
 		log(fmt.Sprintf("[executor] ERROR: %s", *finalErr))
@@ -473,7 +473,7 @@ const pruneTimeout = time.Minute
 // prune removes the stale images of the job's repository after every outcome, so a broken
 // app that CI keeps pushing cannot grow the disk by one image a push. Best effort: it never
 // changes the job's outcome.
-func (e *Executor) prune(ctx context.Context, job db.Job, log func(string)) {
+func (e *Executor) prune(ctx context.Context, job db.Job, status db.JobStatus, log func(string)) {
 	if ctx.Err() != nil {
 		return
 	}
@@ -485,7 +485,13 @@ func (e *Executor) prune(ctx context.Context, job db.Job, log func(string)) {
 			// Without them the prune could delete the version to roll back to.
 			return struct{}{}, fmt.Errorf("read successful jobs: %w", err)
 		}
-		return struct{}{}, steps.Prune(ctx, e.docker, job.ImageTag, e.cfg.ImageKeepCount, successful, log)
+		var targets []string
+		if repo := dockerpkg.RepoFromRef(job.ImageTag); repo != "" && e.cfg.ImageKeepCount > 0 {
+			if targets, err = e.rollbackTargets(ctx, repo, job, status); err != nil {
+				return struct{}{}, fmt.Errorf("find rollback targets: %w", err)
+			}
+		}
+		return struct{}{}, steps.Prune(ctx, e.docker, job.ImageTag, e.cfg.ImageKeepCount, targets, successful, log)
 	}); err != nil {
 		log(fmt.Sprintf("[prune] WARNING: %s", err))
 	}

@@ -83,7 +83,7 @@ func RegisterRollback(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store,
 			if err != nil {
 				return nil, huma.NewError(http.StatusInternalServerError, "reading the job history failed: "+err.Error())
 			}
-			tag = defaultTarget(history, svc)
+			tag = jobspkg.DefaultRollbackTag(history, svc.Image, svc.Version, svc.RollbackTo)
 			if tag == "" {
 				return nil, huma.NewError(http.StatusConflict, fmt.Sprintf("no earlier version of %s/%s than %s is on the host; pass to with one of: %s", svc.Project, svc.Service, svc.Version, strings.Join(svc.RollbackTo, ", ")))
 			}
@@ -128,28 +128,4 @@ func RegisterRollback(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store,
 		}
 		return out, nil
 	})
-}
-
-// defaultTarget is the tag a rollback without `to` returns to: the first of svc.RollbackTo that a
-// successful job deployed before the running version's newest deploy job. history is newest first.
-// It is "" when there is none, and the newest of svc.RollbackTo when no job deployed the running version.
-func defaultTarget(history []db.ServiceRun, svc Service) string {
-	deployedRunning := func(r db.ServiceRun) bool {
-		return r.Trigger == db.TriggerDeploy && dockerpkg.RepoFromRef(r.ImageTag) == svc.Image && tagOf(r.ImageTag) == svc.Version
-	}
-	at := slices.IndexFunc(history, func(r db.ServiceRun) bool { return r.Status == db.StatusSuccess && deployedRunning(r) })
-	if at < 0 {
-		// A deploy that failed with drain_failed left its new containers serving.
-		at = slices.IndexFunc(history, deployedRunning)
-	}
-	if at < 0 {
-		return svc.RollbackTo[0]
-	}
-	for _, r := range history[at+1:] {
-		tag := tagOf(r.ImageTag)
-		if r.Status == db.StatusSuccess && dockerpkg.RepoFromRef(r.ImageTag) == svc.Image && slices.Contains(svc.RollbackTo, tag) {
-			return tag
-		}
-	}
-	return ""
 }

@@ -389,7 +389,7 @@ func (h *hostImages) tags(ctx context.Context, cli dockerpkg.API, repo string) (
 		for _, img := range images {
 			for _, ref := range img.RepoTags {
 				if dockerpkg.RepoFromRef(ref) == repo {
-					r.tags[tagOf(ref)] = true
+					r.tags[dockerpkg.TagFromRef(ref)] = true
 				}
 			}
 		}
@@ -499,7 +499,7 @@ func describeService(ctx context.Context, cli dockerpkg.API, store *db.Store, im
 		ref = image.RepoTags[0] // the container was created from an ID: name it by a tag it carries
 	}
 	svc.Image = dockerpkg.RepoFromRef(ref)
-	svc.Version = tagOf(ref)
+	svc.Version = dockerpkg.TagFromRef(ref)
 	svc.Digest = digestOf(image, svc.Image)
 
 	if store != nil && composePath != "" {
@@ -538,23 +538,8 @@ func addJobHistory(ctx context.Context, cli dockerpkg.API, store *db.Store, imag
 	if err != nil {
 		return err
 	}
-	seen := map[string]bool{svc.Version: true}
-	for _, job := range history {
-		tag := tagOf(job.ImageTag)
-		if job.Status != db.StatusSuccess || tag == "" || seen[tag] || dockerpkg.RepoFromRef(job.ImageTag) != svc.Image || !onHost[tag] {
-			continue
-		}
-		seen[tag] = true
-		svc.RollbackTo = append(svc.RollbackTo, tag)
-	}
+	svc.RollbackTo = jobspkg.RollbackTags(history, svc.Image, svc.Version, onHost)
 	return nil
-}
-
-// tagOf returns the tag of an image reference, or "" when it has none or only a digest.
-func tagOf(ref string) string {
-	ref, _, _ = strings.Cut(ref, "@")
-	repo := dockerpkg.RepoFromRef(ref)
-	return strings.TrimPrefix(strings.TrimPrefix(ref, repo), ":")
 }
 
 // digestOf returns the registry digest image carries for repo, or any registry
