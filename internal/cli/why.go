@@ -71,6 +71,7 @@ func runWhy(ctx context.Context, env *Env, args []string) error {
 	// The project and the compose file of the service's newest job tell it apart from a service of that name in
 	// another project. The compose file is still needed: a job from before the server recorded projects has none.
 	var failedJobs []Job
+	var composePath string
 	if svc.LastJob != nil {
 		latestJob, err := c.job(ctx, svc.LastJob.ID)
 		if err != nil {
@@ -78,7 +79,8 @@ func runWhy(ctx context.Context, env *Env, args []string) error {
 		}
 		query := jobsQuery{service: svc.Service, project: svc.Project, status: "failed", limit: 1}
 		if latestJob.ComposePath != nil {
-			query.composePath = *latestJob.ComposePath
+			composePath = *latestJob.ComposePath
+			query.composePath = composePath
 		}
 		if failedJobs, err = c.jobs(ctx, query); err != nil {
 			return env.fromError(err, "rollhook status "+p.args[0])
@@ -89,6 +91,9 @@ func runWhy(ctx context.Context, env *Env, args []string) error {
 		return env.printWhy(p.format, res)
 	}
 	job := failedJobs[0]
+	if isOtherJob(job, svc.Project, svc.Service, composePath) || job.Status != "failed" {
+		return env.olderServerAnswer()
+	}
 	res.Failed = true
 	res.Failure = job.Failure
 	if res.Failure == nil {

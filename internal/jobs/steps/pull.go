@@ -82,6 +82,10 @@ func retryTransientPull(ctx context.Context, delays []time.Duration, logFn func(
 	return err
 }
 
+// IsTransientPull reports whether a pull failed in transit (a timeout, a reset, a gateway error) and not on the
+// image itself: a deploy that pulls again can succeed.
+func IsTransientPull(err error) bool { return isTransientPullError(err) }
+
 func isTransientPullError(err error) bool {
 	msg := err.Error()
 	for _, part := range transientPullErrors {

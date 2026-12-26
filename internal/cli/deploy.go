@@ -7,6 +7,8 @@ import (
 	"fmt"
 	"io"
 	"strings"
+
+	"github.com/jkrumm/rollhook/internal/token"
 )
 
 func runDeploy(ctx context.Context, env *Env, args []string) error {
@@ -31,6 +33,10 @@ func runDeploy(ctx context.Context, env *Env, args []string) error {
 	c, err := env.client()
 	if err != nil {
 		return err
+	}
+	env.need = token.Operate // a deploy that queues a job changes a running service
+	if dryRun {
+		env.need = token.Read // the dry run creates no job and only reads
 	}
 	req := deployRequest{ImageTag: p.args[0], Project: project, Service: service}
 	if dryRun {
@@ -85,9 +91,21 @@ func (e *Env) dryRun(ctx context.Context, c *Client, format string, req deployRe
 		printProblems(e.Stdout, res.Problems)
 	}
 	if !res.OK {
-		return fail(ExitFailed, "fix what the problems say, then rerun: rollhook deploy "+req.ImageTag+" --dry-run", "deploy of %s would fail: %s", req.ImageTag, problemCount(len(res.Problems)))
+		return fail(ExitFailed, "fix what the problems say, then rerun: rollhook deploy "+req.ImageTag+serviceFlags(req.Project, req.Service)+" --dry-run", "deploy of %s would fail: %s", req.ImageTag, problemCount(len(res.Problems)))
 	}
 	return nil
+}
+
+// serviceFlags is the --project and --service a rerun line carries, so that it names the service it checked.
+func serviceFlags(project, service string) string {
+	flags := ""
+	if project != "" {
+		flags += " --project " + project
+	}
+	if service != "" {
+		flags += " --service " + service
+	}
+	return flags
 }
 
 func orDash(s string) string {

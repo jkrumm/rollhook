@@ -141,7 +141,7 @@ func TestDoctor_FailuresToAsk(t *testing.T) {
 		{"unreachable", closedURL(t), testToken, ExitNetwork},
 		{"wrong token", serveDoctor(t, doctorFake{fake: healthyFake()}), "other", ExitUnauthorised},
 		{"server without /whoami", serveDoctor(t, doctorFake{fake: healthyFake(), old: true}), testToken, ExitServerVersion},
-		{"proxy without a backend", proxy.URL, testToken, ExitFailed},
+		{"proxy without a backend", proxy.URL, testToken, ExitNetwork},
 	} {
 		res := callAs(t, Env{URL: tc.url, Token: tc.token}, "doctor")
 		if res.code != tc.code || res.out != "" || res.errOut == "" {

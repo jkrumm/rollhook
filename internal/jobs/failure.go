@@ -21,8 +21,14 @@ func classify(ctx context.Context, jobID string, err error) *db.Failure {
 		f.Container = fe.Container
 	}
 	f.Hint = hintFor(f.Kind, jobID)
+	if f.Kind == db.FailurePullFailed && steps.IsTransientPull(err) {
+		f.Hint = transferFailedHint
+	}
 	return f
 }
+
+// transferFailedHint is the hint of a pull that failed in transit even after its retries: the image may be fine.
+const transferFailedHint = "The transfer failed, deploy again: the registry or the network dropped the pull even after its retries; if it keeps failing, check that the image and tag exist and are public."
 
 // errJobDeadline is the cause of a job context that ran out of time, as opposed to one
 // a shutdown cancelled.

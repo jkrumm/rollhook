@@ -89,6 +89,21 @@ type Job struct {
 
 func (j Job) finished() bool { return j.Status == "success" || j.Status == "failed" }
 
+// isOtherJob reports whether a job the server returned is of another service, project or compose file than the
+// question names (an empty service, project or compose path is not asked). A field the job does not record is not held
+// against the question: a job from before the server recorded it has none.
+func isOtherJob(j Job, project, service, composePath string) bool {
+	switch {
+	case service != "" && j.Service != nil && *j.Service != service:
+		return true
+	case project != "" && j.Project != nil && *j.Project != project:
+		return true
+	case composePath != "" && j.ComposePath != nil && *j.ComposePath != composePath:
+		return true
+	}
+	return false
+}
+
 // DeployResult is the body of POST /deploy?async=true.
 type DeployResult struct {
 	JobID  string  `json:"job_id"`
