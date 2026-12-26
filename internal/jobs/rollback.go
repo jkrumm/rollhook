@@ -93,11 +93,14 @@ func (e *Executor) rollbackTargets(ctx context.Context, repo string, job db.Job,
 		if project == "" || service == "" || len(files) == 0 || dockerpkg.IsOneOff(c) || seen[[2]string{project, service}] {
 			continue
 		}
-		seen[[2]string{project, service}] = true
-		ref, err := e.createdFrom(ctx, c)
+		ref, err := e.containerRef(ctx, c)
 		if err != nil {
 			return nil, err
 		}
+		if ref == "" {
+			continue // gone since the list: the next replica names the version
+		}
+		seen[[2]string{project, service}] = true
 		if dockerpkg.RepoFromRef(ref) != repo {
 			continue
 		}
@@ -120,8 +123,8 @@ func (e *Executor) rollbackTargets(ctx context.Context, repo string, job db.Job,
 	return targets, nil
 }
 
-// createdFrom names the image of c: the list gives an ID once the tag it was created from moved.
-func (e *Executor) createdFrom(ctx context.Context, c dockerpkg.Container) (string, error) {
+// containerRef is ImageRefOf for c as the daemon has it now; "" when c or its image is gone.
+func (e *Executor) containerRef(ctx context.Context, c dockerpkg.Container) (string, error) {
 	if !dockerpkg.IsImageID(c.Image) {
 		return c.Image, nil
 	}
@@ -132,9 +135,6 @@ func (e *Executor) createdFrom(ctx context.Context, c dockerpkg.Container) (stri
 	if err != nil {
 		return "", fmt.Errorf("inspect container: %w", err)
 	}
-	if detail.Image != "" && !dockerpkg.IsImageID(detail.Image) {
-		return detail.Image, nil
-	}
 	image, err := e.docker.InspectImage(ctx, c.ImageID)
 	if errors.Is(err, dockerpkg.ErrNotFound) {
 		return "", nil
@@ -142,19 +142,20 @@ func (e *Executor) createdFrom(ctx context.Context, c dockerpkg.Container) (stri
 	if err != nil {
 		return "", fmt.Errorf("inspect image: %w", err)
 	}
-	if len(image.RepoTags) == 0 {
-		return "", nil
-	}
-	return image.RepoTags[0], nil
+	return ImageRefOf(c.Image, detail.Image, image.RepoTags), nil
 }
 
-// replicaRank sorts the containers that run or are about to before the rest.
-func replicaRank(c dockerpkg.Container) int {
-	switch c.State {
-	case "running", "restarting", "paused", "created":
-		return 0
+// ImageRefOf names the image of a container. The list gives listed, an ID once the tag the
+// container was created from moved: then createdFrom (its inspect) still names it, and for one
+// created from an ID a tag of repoTags does. GET /services and the prune both read it here.
+func ImageRefOf(listed, createdFrom string, repoTags []string) string {
+	switch {
+	case dockerpkg.IsImageID(listed) && createdFrom != "" && !dockerpkg.IsImageID(createdFrom):
+		return createdFrom
+	case dockerpkg.IsImageID(listed) && len(repoTags) > 0:
+		return repoTags[0]
 	}
-	return 1
+	return listed
 }
 
 func deref(s *string) string {
@@ -162,4 +163,12 @@ func deref(s *string) string {
 		return ""
 	}
 	return *s
+}
+
+// replicaRank sorts the containers that run or are about to before the rest.
+func replicaRank(c dockerpkg.Container) int {
+	if dockerpkg.IsReplica(c) {
+		return 0
+	}
+	return 1
 }

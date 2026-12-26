@@ -42,7 +42,7 @@ A tag is offered when all of these hold:
 - The image with that tag is still on the host.
 - It is not the running version.
 
-[`ROLLHOOK_IMAGE_KEEP_COUNT`](/docs/settings) (default 5) decides how many unused images of a repository stay. First kept is, for each service of the repository, the image a rollback without `to` returns to, then the images of the two newest successful jobs, so failed builds push out neither. Give every build its own tag, such as the commit. A reused tag like `latest` leaves nothing to return to.
+[`ROLLHOOK_IMAGE_KEEP_COUNT`](/docs/settings) (default 5) decides how many unused images of a repository stay. First kept is, for each service of the repository, the image a rollback without `to` returns to, then the images of the two newest successful jobs, so failed builds push out neither as long as the count has room for them and one more; with a smaller count the rollback targets come first. Give every build its own tag, such as the commit. A reused tag like `latest` leaves nothing to return to.
 
 ## What a rollback leaves alone
 

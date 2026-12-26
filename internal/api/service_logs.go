@@ -68,7 +68,7 @@ func replicaLogs(ctx context.Context, cli dockerpkg.API, group []dockerpkg.Conta
 	slices.SortFunc(group, newestFirst)
 	replicas := []ReplicaLogs{}
 	for _, c := range group {
-		if !isReplica(c) {
+		if !dockerpkg.IsReplica(c) {
 			continue
 		}
 		r := ReplicaLogs{ID: shortContainerID(c.ID), Lines: []string{}}
