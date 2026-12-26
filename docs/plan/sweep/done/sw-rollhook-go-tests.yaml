@@ -1,7 +1,9 @@
 title: "Delete Go tests that cannot fail or repeat a neighbour"
 kind: chore
 prio: 0
-after: [sw-rollhook-go-dead]
+after: [ sw-rollhook-go-dead ]
+issue: 11832
+outcome: done
 facts:
   why: |-
     validate_test.go repeats composecheck's fixtures through a wrapper (internal/jobs/steps/validate_test.go:1-221); some auth and oidc tests, TestShip_Tag, TestOpen_PingSucceeds, a notifier test and the maxActive counter prove nothing of their own. The fake daemon also ignores a cancelled context (internal/docker/dockertest/fake.go:192), so deadline bugs stay green. Read at 0f7451b; re-check each line before acting.
