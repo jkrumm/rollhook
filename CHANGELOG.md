@@ -2,6 +2,12 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.34.0 - 2026-12-26
+
+### Fixed
+
+* The dashboard no longer names a tallest deploy when there are no deploys.
+* A deploy no longer fails with 'has no healthcheck' when a container of the service is created but not yet started.
 ## 1.33.1 - 2026-12-25
 
 ### Fixed
