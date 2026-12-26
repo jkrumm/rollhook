@@ -2,6 +2,8 @@ title: "The CLI's advice is true: proxy errors, rerun lines, tokens, failed pull
 kind: chore
 prio: 10
 after: [sw-rollhook-go-tests]
+issue: 11918
+outcome: done
 facts:
   why: |-
     - With RollHook down behind a proxy, a 404 reads "server older than this CLI" and a 502 or 503 is a plain failure (internal/cli/cli.go:208).
