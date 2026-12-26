@@ -120,3 +120,31 @@ func TestRollbackTargets_CountsTheJobThatIsEnding(t *testing.T) {
 		t.Errorf("targets = %v, want %v", got, want)
 	}
 }
+
+// A container whose tag moved lists an image ID, and one can be gone before its inspect: the
+// first still names its version, the second leaves that to the next replica.
+func TestRollbackTargets_MovedTagAndVanishedReplica(t *testing.T) {
+	const compose = "/srv/compose.yml"
+	e, cli := rollbackExecutor(t, compose, "v0", "v1")
+	for i, tag := range []string{"v0", "v1"} {
+		storedJob(t, e, compose, i, db.TriggerDeploy, tag, db.StatusSuccess)
+	}
+	labels := map[string]string{
+		"com.docker.compose.project":              "shop",
+		"com.docker.compose.service":              "web",
+		"com.docker.compose.project.config_files": compose,
+	}
+	// Newer than web1 and first in line, but the daemon no longer knows it.
+	cli.AddContainer(dockerpkg.Container{ID: "gone", Image: "sha256:gone", ImageID: "v1", State: "running", Created: 9, Labels: labels})
+	cli.InspectErrs = map[string]error{"gone": dockerpkg.ErrNotFound}
+	// web1 lists an ID, and its image carries the tag it was created from.
+	cli.AddContainer(dockerpkg.Container{ID: "moved", Image: "sha256:v1", ImageID: "v1", State: "running", Created: 5, Labels: labels})
+
+	got, err := e.rollbackTargets(context.Background(), rollbackRepo, db.Job{ID: "none"}, db.StatusFailed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{rollbackRepo + ":v0"}; !slices.Equal(got, want) {
+		t.Errorf("targets = %v, want %v", got, want)
+	}
+}

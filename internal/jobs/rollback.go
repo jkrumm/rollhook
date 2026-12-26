@@ -66,14 +66,7 @@ func (e *Executor) rollbackTargets(ctx context.Context, repo string, job db.Job,
 	if err != nil {
 		return nil, fmt.Errorf("list images for %s: %w", repo, err)
 	}
-	onHost := map[string]bool{}
-	for _, img := range images {
-		for _, ref := range img.RepoTags {
-			if dockerpkg.RepoFromRef(ref) == repo {
-				onHost[dockerpkg.TagFromRef(ref)] = true
-			}
-		}
-	}
+	onHost := HostTags(repo, images)
 	// The job's outcome is stored after the prune, so its run is not in the history yet.
 	stored, err := e.store.Get(job.ID)
 	if err != nil {
@@ -82,9 +75,7 @@ func (e *Executor) rollbackTargets(ctx context.Context, repo string, job db.Job,
 
 	// Each service's version is that of its newest replica, or of its newest container when none
 	// runs, as GET /services reads it.
-	slices.SortFunc(containers, func(a, b dockerpkg.Container) int {
-		return cmp.Or(cmp.Compare(replicaRank(a), replicaRank(b)), cmp.Compare(b.Created, a.Created), cmp.Compare(a.ID, b.ID))
-	})
+	slices.SortFunc(containers, CurrentFirst)
 	var targets []string
 	seen := map[[2]string]bool{}
 	for _, c := range containers {
@@ -136,10 +127,7 @@ func (e *Executor) containerRef(ctx context.Context, c dockerpkg.Container) (str
 		return "", fmt.Errorf("inspect container: %w", err)
 	}
 	image, err := e.docker.InspectImage(ctx, c.ImageID)
-	if errors.Is(err, dockerpkg.ErrNotFound) {
-		return "", nil
-	}
-	if err != nil {
+	if err != nil && !errors.Is(err, dockerpkg.ErrNotFound) {
 		return "", fmt.Errorf("inspect image: %w", err)
 	}
 	return ImageRefOf(c.Image, detail.Image, image.RepoTags), nil
@@ -165,10 +153,27 @@ func deref(s *string) string {
 	return *s
 }
 
-// replicaRank sorts the containers that run or are about to before the rest.
-func replicaRank(c dockerpkg.Container) int {
-	if dockerpkg.IsReplica(c) {
-		return 0
+// CurrentFirst orders the containers of a service so that the first names its version: those that
+// run or are about to before the rest, the newest first. GET /services and the prune both sort by it.
+func CurrentFirst(a, b dockerpkg.Container) int {
+	rank := func(c dockerpkg.Container) int {
+		if dockerpkg.IsReplica(c) {
+			return 0
+		}
+		return 1
 	}
-	return 1
+	return cmp.Or(cmp.Compare(rank(a), rank(b)), cmp.Compare(b.Created, a.Created), cmp.Compare(a.ID, b.ID))
+}
+
+// HostTags is the tags of repo that images, a listing of the host, carry.
+func HostTags(repo string, images []dockerpkg.Image) map[string]bool {
+	tags := map[string]bool{}
+	for _, img := range images {
+		for _, ref := range img.RepoTags {
+			if dockerpkg.RepoFromRef(ref) == repo {
+				tags[dockerpkg.TagFromRef(ref)] = true
+			}
+		}
+	}
+	return tags
 }
