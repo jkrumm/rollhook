@@ -54,6 +54,15 @@ func IsOneOff(c Container) bool {
 	return c.Labels["com.docker.compose.oneoff"] == "True"
 }
 
+// IsReplica reports whether a container runs or is on its way to run.
+func IsReplica(c Container) bool {
+	switch c.State {
+	case "running", "restarting", "paused", "created":
+		return true
+	}
+	return false
+}
+
 // IsStale reports whether a container is a leftover that serves no traffic
 // (exited, created or dead) and must not count toward the live replica count.
 func IsStale(c Container) bool {

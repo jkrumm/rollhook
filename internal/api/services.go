@@ -416,15 +416,6 @@ func deployable(group []dockerpkg.Container, configFiles []string, service strin
 	return composecheck.ComposeServiceUsesImageTag(configFiles, service)
 }
 
-// isReplica reports whether a container runs or is on its way to run.
-func isReplica(c dockerpkg.Container) bool {
-	switch c.State {
-	case "running", "restarting", "paused", "created":
-		return true
-	}
-	return false
-}
-
 func newestFirst(a, b dockerpkg.Container) int {
 	if a.Created != b.Created {
 		return int(b.Created - a.Created)
@@ -441,7 +432,7 @@ func describeService(ctx context.Context, cli dockerpkg.API, store *db.Store, im
 	var createdFrom string // the reference the current replica was created from, by its inspect
 	for i := range group {
 		c := group[i]
-		if !isReplica(c) {
+		if !dockerpkg.IsReplica(c) {
 			continue
 		}
 		detail, err := cli.InspectContainer(ctx, c.ID)
@@ -491,13 +482,7 @@ func describeService(ctx context.Context, cli dockerpkg.API, store *db.Store, im
 	if err != nil && !errors.Is(err, dockerpkg.ErrNotFound) {
 		return Service{}, err
 	}
-	ref := current.Image
-	switch {
-	case dockerpkg.IsImageID(ref) && createdFrom != "" && !dockerpkg.IsImageID(createdFrom):
-		ref = createdFrom // the tag moved to another image: the container still names what it was created from
-	case dockerpkg.IsImageID(ref) && len(image.RepoTags) > 0:
-		ref = image.RepoTags[0] // the container was created from an ID: name it by a tag it carries
-	}
+	ref := jobspkg.ImageRefOf(current.Image, createdFrom, image.RepoTags)
 	svc.Image = dockerpkg.RepoFromRef(ref)
 	svc.Version = dockerpkg.TagFromRef(ref)
 	svc.Digest = digestOf(image, svc.Image)
