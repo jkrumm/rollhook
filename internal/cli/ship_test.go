@@ -37,6 +37,7 @@ type shipStack struct {
 	contextsLink              string
 	onPush                    func()
 	deployed                  deployRequest
+	whoamiStatus              int // GET /whoami answers this status when not 0
 }
 
 type exitError int
@@ -52,6 +53,12 @@ func newShipStack(t *testing.T) *shipStack {
 		job := Job{ID: idNew, App: "my-api", Status: s.jobStatus}
 		switch r.URL.Path {
 		case "/whoami":
+			if s.whoamiStatus != 0 {
+				w.Header().Set("Content-Type", "application/problem+json")
+				w.WriteHeader(s.whoamiStatus)
+				_, _ = w.Write([]byte(`{"detail":"token refused"}`))
+				return
+			}
 			writeJSON(w, whoami{Kind: "access", Scope: s.scope, Platform: s.platform})
 		case "/deploy/check":
 			problems := append([]Problem{{Kind: "image_not_on_host", Message: "m", Hint: "h"}}, s.problems...)
@@ -248,6 +255,7 @@ func TestShip_StopsBeforeABuild(t *testing.T) {
 		"no docker":     {func(s *shipStack) { s.noDocker = true }, ExitFailed, "docker is not on PATH"},
 		"daemon silent": {func(s *shipStack) { s.fails = "version" }, ExitFailed, "does not answer: boom"},
 		"operate token": {func(s *shipStack) { s.scope = "operate" }, ExitUnauthorised, "rollhook token create --scope push"},
+		"token refused": {func(s *shipStack) { s.whoamiStatus = 401 }, ExitUnauthorised, "rollhook token create --scope push"},
 		"server problem": {func(s *shipStack) {
 			s.problems = []Problem{{Kind: "discover", Message: "no service", Hint: "declare it"}}
 		}, ExitFailed, "1 problem"},

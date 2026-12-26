@@ -45,6 +45,11 @@ func runJobs(ctx context.Context, env *Env, args []string) error {
 	if err != nil {
 		return env.fromError(err, "rollhook status")
 	}
+	for _, j := range jobs {
+		if isOtherJob(j, "", service, "") || (app != "" && j.App != app) || (status != "" && j.Status != status) {
+			return env.olderServerAnswer()
+		}
+	}
 	if jobs == nil {
 		jobs = []Job{}
 	}

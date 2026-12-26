@@ -69,7 +69,7 @@ func runValidate(_ context.Context, env *Env, args []string) error {
 		}
 	}
 	if !res.OK {
-		return fail(ExitFailed, "fix what the problems say, then rerun: rollhook validate "+p.args[0], "%s has %s", p.args[0], problemCount(total))
+		return fail(ExitFailed, "fix what the problems say, then rerun: rollhook validate "+p.args[0]+serviceFlags("", service), "%s has %s", p.args[0], problemCount(total))
 	}
 	return nil
 }

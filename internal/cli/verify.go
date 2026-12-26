@@ -88,11 +88,20 @@ func runVerify(ctx context.Context, env *Env, args []string) error {
 		poll = defaultVerifyPoll
 	}
 
+	// next is the rerun line of an ambiguous service: it keeps the wait the user asked for.
+	next := "rollhook verify %s --sha " + sha
+	if wait {
+		next += " --wait"
+		if timeout != defaultVerifyTimeout {
+			next += " --timeout " + timeout.String()
+		}
+	}
+
 	var last verdict
 	var lastErr error // of the newest request, when a wait goes on after it
 	answered := false // the server has listed services once
 	for {
-		svc, err := lookupService(waitCtx, c, "rollhook verify %s --sha "+sha, p.args[0])
+		svc, err := lookupService(waitCtx, c, next, p.args[0])
 		switch {
 		case err == nil:
 			answered, lastErr = true, nil

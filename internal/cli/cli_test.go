@@ -58,6 +58,8 @@ type fake struct {
 	query        map[string]string
 	// servicesQuery is the raw query of the last GET /services.
 	servicesQuery string
+	// unfilteredJobs is an older server: GET /jobs ignores every filter and answers every job.
+	unfilteredJobs bool
 }
 
 func newFake() *fake {
@@ -139,9 +141,16 @@ func (f *fake) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			f.query[k] = r.URL.Query().Get(k)
 		}
 		f.mu.Unlock()
+		f.mu.Lock()
+		unfiltered := f.unfilteredJobs
+		f.mu.Unlock()
 		out := []Job{}
 		for _, id := range []string{idC, idA, idB} {
 			j := *f.jobs[id]
+			if unfiltered {
+				out = append(out, j)
+				continue
+			}
 			if app := r.URL.Query().Get("app"); app != "" && app != j.App {
 				continue
 			}

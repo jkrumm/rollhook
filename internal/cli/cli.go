@@ -9,6 +9,7 @@ package cli
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"flag"
 	"fmt"
@@ -34,6 +35,8 @@ type Env struct {
 	Exec func(ctx context.Context, c Command) error
 	// VerifyPoll is how long verify --wait waits before it looks again when no job runs; defaults to 5 s.
 	VerifyPoll time.Duration
+	// need is the scope the verb needs of the token: a 401 or 403 names it. Empty means read.
+	need token.Scope
 }
 
 // Usage lists the verbs, for the binary's own usage text.
@@ -188,6 +191,29 @@ func (e *Env) client() (*Client, error) {
 	return newClient(u.String(), strings.TrimSpace(e.Token), e.Version), nil
 }
 
+// scope is the scope the verb needs of the token.
+func (e *Env) scope() token.Scope {
+	if e.need == "" {
+		return token.Read
+	}
+	return e.need
+}
+
+// problemBody reports whether an answer is the problem document the server writes, not a proxy's page.
+func problemBody(raw []byte) bool {
+	var problem struct {
+		Detail string `json:"detail"`
+		Title  string `json:"title"`
+	}
+	return json.Unmarshal(raw, &problem) == nil && (problem.Detail != "" || problem.Title != "")
+}
+
+// olderServerAnswer is the failure of a job list that does not answer the question: the server predates the
+// filters of GET /jobs and ignores them, so it answered a job of another service, status or app.
+func (e *Env) olderServerAnswer() error {
+	return fail(ExitServerVersion, "curl -sS "+strings.TrimRight(e.URL, "/")+"/health", "GET /jobs answered a job that is not the one asked for: the server is older than this CLI and ignores its job filters")
+}
+
 // fromError turns what a request returned into the verb's error. next is the command that helps when
 // the server answers 404 or 409; the other kinds name their own.
 func (e *Env) fromError(err error, next string) error {
@@ -207,7 +233,13 @@ func (e *Env) fromError(err error, next string) error {
 	case errors.As(err, &ae):
 		switch ae.status {
 		case http.StatusUnauthorized, http.StatusForbidden:
-			return fail(ExitUnauthorised, "check ROLLHOOK_TOKEN, or mint one with: rollhook token create --scope operate", "not authorised (%d): %s", ae.status, ae.detail)
+			need := e.scope()
+			return fail(ExitUnauthorised, "check ROLLHOOK_TOKEN; the server's operator mints one with: rollhook token create --scope "+string(need), "not authorised (%d): %s; this command needs a %s token", ae.status, ae.detail, need)
+		case http.StatusBadGateway, http.StatusServiceUnavailable, http.StatusGatewayTimeout:
+			// A gateway answer that is no problem document of the server: the server was not reached.
+			if !problemBody(ae.body) {
+				return fail(ExitNetwork, "curl -sS "+strings.TrimRight(e.URL, "/")+"/health", "cannot reach the server: answered %d %s", ae.status, http.StatusText(ae.status))
+			}
 		case http.StatusNotFound:
 			return fail(ExitNotFound, next, "not found: %s", ae.detail)
 		case http.StatusConflict:
@@ -233,7 +265,7 @@ func (e *Env) servicesError(err error) error {
 		if strings.HasPrefix(ae.detail, "no service") {
 			return fail(ExitNotFound, "rollhook status", "%s", ae.detail)
 		}
-		return fail(ExitServerVersion, "curl -sS "+strings.TrimRight(e.URL, "/")+"/health", "the server has no GET /services: it is older than this CLI")
+		return fail(ExitServerVersion, "curl -sS "+strings.TrimRight(e.URL, "/")+"/health", "the server has no GET /services: it is older than this CLI, or a proxy in front of it has no route to it")
 	}
 	return e.fromError(err, "rollhook status")
 }

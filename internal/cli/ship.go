@@ -159,6 +159,7 @@ func parseShip(env *Env, args []string) (shipRequest, string, error) {
 }
 
 func runShip(ctx context.Context, env *Env, args []string) error {
+	env.need = token.Push // a ship pushes an image, so it needs a push token
 	req, format, err := parseShip(env, args)
 	if err != nil {
 		return err
@@ -199,7 +200,7 @@ func runShip(ctx context.Context, env *Env, args []string) error {
 	if err != nil {
 		var ae *apiError
 		if errors.As(err, &ae) && ae.status == 404 {
-			return fail(ExitServerVersion, "rollhook doctor", "the server has no GET /whoami: it is older than this CLI")
+			return fail(ExitServerVersion, "rollhook doctor", "the server has no GET /whoami: it is older than this CLI, or a proxy in front of it has no route to it")
 		}
 		return env.fromError(err, "rollhook doctor")
 	}

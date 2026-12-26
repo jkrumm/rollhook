@@ -136,7 +136,7 @@ func runDoctor(ctx context.Context, env *Env, args []string) error {
 func (e *Env) doctorError(err error) error {
 	var ae *apiError
 	if errors.As(err, &ae) && ae.status == http.StatusNotFound {
-		return fail(ExitServerVersion, "curl -sS "+strings.TrimRight(e.URL, "/")+"/health", "the server has no GET %s: it is older than this CLI, or ROLLHOOK_URL is not a RollHook", ae.path)
+		return fail(ExitServerVersion, "curl -sS "+strings.TrimRight(e.URL, "/")+"/health", "the server has no GET %s: it is older than this CLI, a proxy in front of it has no route to it, or ROLLHOOK_URL is not a RollHook", ae.path)
 	}
 	return e.fromError(err, "rollhook status")
 }

@@ -6,9 +6,12 @@ import (
 	"flag"
 	"fmt"
 	"net/http"
+
+	"github.com/jkrumm/rollhook/internal/token"
 )
 
 func runRollback(ctx context.Context, env *Env, args []string) error {
+	env.need = token.Operate // a rollback changes a running service
 	var wait bool
 	var project, to string
 	p, err := env.parse("rollback", "rollback <service> [--to <tag>] [--project <project>] [--wait] [--format json|plain]",
