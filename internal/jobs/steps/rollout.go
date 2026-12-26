@@ -104,6 +104,14 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, stac
 		rawLog(line)
 	}
 
+	// A process on the host that runs compose on this stack holds the lock meanwhile. Taken before
+	// the containers are listed and released after the cleanup, which is deferred later.
+	unlock, err := lockStack(ctx, stack.Dir(), logFn)
+	if err != nil {
+		return err
+	}
+	defer unlock()
+
 	// 1. Capture old container IDs before scale-up. Stale leftovers (exited/created/dead)
 	// are removed first: they do not serve traffic, must not inflate the replica count,
 	// and `compose up --no-recreate` would otherwise restart them as "new" replicas.

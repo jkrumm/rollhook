@@ -65,6 +65,22 @@ cd /srv/rollhook/apps/my-api
 IMAGE_TAG=rollhook.example.com/my-api:9f2c1ab docker compose up -d --no-recreate --scale my-api=3 my-api
 ```
 
+## Your own docker compose up
+
+Lock `.rollhook.lock` around your own `docker compose up`, so it never runs at the same time as a RollHook deploy of that service. Without the lock, both running at once can leave an extra replica, roll back a container, or put the previous image back.
+
+The file goes beside the first compose file:
+
+```bash
+cd /srv/rollhook/apps/my-api
+touch .rollhook.lock
+flock .rollhook.lock docker compose up -d my-api
+```
+
+While the file exists, every rollout of the stack holds an exclusive `flock` on it. A deploy that finds it locked waits and goes on once it is released. If the lock is still held at the job deadline, the deploy fails with `timeout` and creates no container. Other deploys wait behind a waiting one, so hold the lock only for the change itself.
+
+RollHook only reads the file, so user 999 needs read access, or the deploy fails with `compose_invalid`. Do not delete or replace the file while something holds the lock.
+
 ## Workers without HTTP
 
 A worker needs no proxy labels and no network to the proxy. It still needs a healthcheck, for example a command that checks a heartbeat file.
