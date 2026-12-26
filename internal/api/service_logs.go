@@ -10,6 +10,7 @@ import (
 
 	"github.com/danielgtaylor/huma/v2"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
+	jobspkg "github.com/jkrumm/rollhook/internal/jobs"
 	"github.com/jkrumm/rollhook/internal/jobs/steps"
 )
 
@@ -65,7 +66,7 @@ func registerServiceLogs(humaAPI huma.API, cli dockerpkg.API, appsDir string) {
 
 // replicaLogs reads the end of the output of each replica in group, newest first.
 func replicaLogs(ctx context.Context, cli dockerpkg.API, group []dockerpkg.Container, tail int) []ReplicaLogs {
-	slices.SortFunc(group, newestFirst)
+	slices.SortFunc(group, jobspkg.CurrentFirst)
 	replicas := []ReplicaLogs{}
 	for _, c := range group {
 		if !dockerpkg.IsReplica(c) {

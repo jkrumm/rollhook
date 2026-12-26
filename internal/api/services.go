@@ -385,14 +385,7 @@ func (h *hostImages) tags(ctx context.Context, cli dockerpkg.API, repo string) (
 			r.err = err
 			return
 		}
-		r.tags = map[string]bool{}
-		for _, img := range images {
-			for _, ref := range img.RepoTags {
-				if dockerpkg.RepoFromRef(ref) == repo {
-					r.tags[dockerpkg.TagFromRef(ref)] = true
-				}
-			}
-		}
+		r.tags = jobspkg.HostTags(repo, images)
 	})
 	return r.tags, r.err
 }
@@ -416,15 +409,8 @@ func deployable(group []dockerpkg.Container, configFiles []string, service strin
 	return composecheck.ComposeServiceUsesImageTag(configFiles, service)
 }
 
-func newestFirst(a, b dockerpkg.Container) int {
-	if a.Created != b.Created {
-		return int(b.Created - a.Created)
-	}
-	return strings.Compare(a.ID, b.ID)
-}
-
 func describeService(ctx context.Context, cli dockerpkg.API, store *db.Store, images *hostImages, project, service, composePath string, group []dockerpkg.Container) (Service, error) {
-	slices.SortFunc(group, newestFirst)
+	slices.SortFunc(group, jobspkg.CurrentFirst)
 
 	svc := Service{Project: project, Service: service, State: stateStopped, Replicas: []Replica{}, RollbackTo: []string{}}
 	var starting, unhealthy bool
