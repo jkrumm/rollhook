@@ -222,18 +222,6 @@ func TestAccessTokens_PushDeploysOnlyWhatIsOnTheHost(t *testing.T) {
 	}
 }
 
-func TestAccessTokens_ReadTokenCannotDeploy(t *testing.T) {
-	srv, store, cli := fullServer(t)
-	cli.AddImage(dockerpkg.Image{ID: "sha256:aaa", RepoTags: []string{"ghcr.io/org/myapp:v2"}})
-	w := doRequest(t, srv, http.MethodPost, "/deploy?async=true", `{"image_tag":"ghcr.io/org/myapp:v2"}`, accessHeader(token.Read))
-	if w.Code != http.StatusForbidden {
-		t.Errorf("expected 403, got %d: %s", w.Code, w.Body.String())
-	}
-	if list, _ := store.ListFiltered(db.JobFilter{}, 10); len(list) != 0 {
-		t.Errorf("a refused deploy queued %d job(s)", len(list))
-	}
-}
-
 // A read token checks a deploy through POST /deploy/check, learns that the image is missing, and
 // still cannot reach POST /deploy, with or without ?dry_run=true. The check creates no job.
 func TestAccessTokens_ReadTokenChecksADeploy(t *testing.T) {

@@ -105,6 +105,14 @@ describe('a version committed and never tagged, below the next one', () => {
   })
 })
 
+describe('a release without a fragment', () => {
+  it('is refused', () => {
+    const { cwd, context } = release()
+    rmSync(join(cwd, '.changes', 'unreleased', 'Fixed-20261201-120000.yaml'))
+    expect(() => generateNotes({}, context)).toThrow('a release needs one')
+  })
+})
+
 describe('release title', () => {
   it('puts the lead title on the version heading, out of the body, and names the release by it', () => {
     const { context } = release('# A title\n\nThe lead text.')

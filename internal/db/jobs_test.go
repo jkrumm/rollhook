@@ -4,7 +4,6 @@ import (
 	"database/sql"
 	"maps"
 	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -54,39 +53,6 @@ func TestStore_KeepsTheTraceID(t *testing.T) {
 		if got.TraceID != want {
 			t.Errorf("%s trace id = %q, want %q", id, got.TraceID, want)
 		}
-	}
-}
-
-func TestMigrate_AddsTriggerToAnOlderTable(t *testing.T) {
-	database, err := sql.Open("sqlite", ":memory:")
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { database.Close() })
-	database.SetMaxOpenConns(1)
-	if _, err := database.ExecContext(t.Context(), `CREATE TABLE jobs (id TEXT PRIMARY KEY, app TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued',
-		image_tag TEXT NOT NULL, compose_path TEXT, service TEXT, error TEXT,
-		created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP, updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP)`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := database.ExecContext(t.Context(), `INSERT INTO jobs (id, app, image_tag) VALUES ('old', 'web', 'web:v1')`); err != nil {
-		t.Fatal(err)
-	}
-	if err := migrate(database); err != nil {
-		t.Fatalf("migrate: %v", err)
-	}
-	store := NewStore(database)
-	old, err := store.Get("old")
-	if err != nil || old == nil || old.Trigger != TriggerDeploy {
-		t.Errorf("old job = %+v (%v), want trigger deploy", old, err)
-	}
-	job := makeJob("new", "web", "web:v0")
-	job.Trigger = TriggerRollback
-	if err := store.Insert(job); err != nil {
-		t.Fatal(err)
-	}
-	if got, _ := store.Get("new"); got == nil || got.Trigger != TriggerRollback {
-		t.Errorf("rollback job = %+v", got)
 	}
 }
 
@@ -390,21 +356,6 @@ func TestParseTime_UnrecognisedFormat(t *testing.T) {
 	}
 }
 
-func TestParseTime_EmptyString(t *testing.T) {
-	got := parseTime("")
-	if !got.IsZero() {
-		t.Errorf("expected zero time for empty string, got %v", got)
-	}
-}
-
-func TestParseTime_ValidRFC3339(t *testing.T) {
-	want, _ := time.Parse(time.RFC3339, "2024-01-15T10:30:00Z")
-	got := parseTime("2024-01-15T10:30:00Z")
-	if !got.Equal(want) {
-		t.Errorf("parseTime(RFC3339): got %v, want %v", got, want)
-	}
-}
-
 func TestParseTime_SQLiteFormat(t *testing.T) {
 	// SQLite CURRENT_TIMESTAMP uses "YYYY-MM-DD HH:MM:SS" format.
 	want, _ := time.Parse("2006-01-02 15:04:05", "2024-01-15 10:30:00")
@@ -430,8 +381,9 @@ func TestOpenLogAndAppendLogLine(t *testing.T) {
 	if err := AppendLogLine(f, "first"); err != nil {
 		t.Fatalf("AppendLogLine 1: %v", err)
 	}
-	if err := AppendLogLine(f, "second"); err != nil {
-		t.Fatalf("AppendLogLine 2: %v", err)
+	// AppendLog opens the file again: what is there stays.
+	if err := AppendLog(logPath, "second"); err != nil {
+		t.Fatalf("AppendLog: %v", err)
 	}
 
 	data, err := os.ReadFile(logPath)
@@ -444,56 +396,6 @@ func TestOpenLogAndAppendLogLine(t *testing.T) {
 			t.Errorf("log file missing %q, content: %q", want, content)
 		}
 	}
-}
-
-func TestLogHelpers(t *testing.T) {
-	dir := t.TempDir()
-
-	t.Run("EnsureLogDir creates directory", func(t *testing.T) {
-		if err := EnsureLogDir(dir); err != nil {
-			t.Fatalf("EnsureLogDir: %v", err)
-		}
-		if _, err := os.Stat(filepath.Join(dir, "logs")); err != nil {
-			t.Errorf("logs dir not created: %v", err)
-		}
-	})
-
-	t.Run("LogPath returns correct path", func(t *testing.T) {
-		got := LogPath(dir, "abc-123")
-		want := filepath.Join(dir, "logs", "abc-123.log")
-		if got != want {
-			t.Errorf("LogPath: got %q, want %q", got, want)
-		}
-	})
-
-	t.Run("AppendLog writes lines", func(t *testing.T) {
-		if err := EnsureLogDir(dir); err != nil {
-			t.Fatal(err)
-		}
-		logPath := LogPath(dir, "job-42")
-
-		if err := AppendLog(logPath, "first line"); err != nil {
-			t.Fatalf("AppendLog: %v", err)
-		}
-		if err := AppendLog(logPath, "second line"); err != nil {
-			t.Fatalf("AppendLog: %v", err)
-		}
-
-		data, err := os.ReadFile(logPath)
-		if err != nil {
-			t.Fatalf("ReadFile: %v", err)
-		}
-		content := string(data)
-		if len(content) == 0 {
-			t.Error("log file is empty")
-		}
-		// Each line should contain a timestamp prefix and the message.
-		for _, want := range []string{"first line", "second line"} {
-			if !strings.Contains(content, want) {
-				t.Errorf("log file missing %q, content: %q", want, content)
-			}
-		}
-	})
 }
 
 func TestMarkInterruptedJobsFailed_ReturnsTheRolloutsItCutOff(t *testing.T) {

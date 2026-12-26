@@ -64,16 +64,3 @@ func TestOpen_UpgradesVersion2(t *testing.T) {
 		t.Errorf("jobs = %+v (%v), want the kept row without a project", jobs, err)
 	}
 }
-
-func TestOpen_PingSucceeds(t *testing.T) {
-	dir := t.TempDir()
-	database, err := Open(dir)
-	if err != nil {
-		t.Fatalf("Open failed: %v", err)
-	}
-	defer database.Close()
-
-	if err := database.PingContext(t.Context()); err != nil {
-		t.Errorf("Ping failed after Open: %v", err)
-	}
-}

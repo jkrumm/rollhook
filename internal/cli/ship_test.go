@@ -305,25 +305,6 @@ func TestShip_RerunLineKeepsFlagsAndWords(t *testing.T) {
 
 func fixedNow() time.Time { return now }
 
-func TestShip_Tag(t *testing.T) {
-	for name, tc := range map[string]struct {
-		set  func(*shipStack)
-		want string
-	}{
-		"clean":  {func(*shipStack) {}, testSHA},
-		"dirty":  {func(s *shipStack) { s.status = " M main.go" }, testSHA[:12] + "-dirty-20261217T120000"},
-		"no git": {func(s *shipStack) { s.noGit = true }, "20261217T120000"},
-	} {
-		s := newShipStack(t)
-		tc.set(s)
-		env := Env{Exec: s.exec(t)}
-		env.Now = fixedNow
-		if got := env.sourceTag(t.Context(), "."); got != tc.want {
-			t.Errorf("%s: tag %q, want %q", name, got, tc.want)
-		}
-	}
-}
-
 // The same answers from a real git: no repository, a commit, then a change.
 func TestShip_TagFromGit(t *testing.T) {
 	dir := t.TempDir()
@@ -336,9 +317,14 @@ func TestShip_TagFromGit(t *testing.T) {
 			t.Fatalf("git %v: %v: %s", args, err, out)
 		}
 	}
+	head, err := exec.CommandContext(t.Context(), "git", "-C", dir, "rev-parse", "HEAD").Output()
+	if err != nil {
+		t.Fatalf("git rev-parse: %v", err)
+	}
+	sha := strings.TrimSpace(string(head))
 	t.Setenv("GIT_DIR", filepath.Join(t.TempDir(), "gone")) // as a git hook sets it, for its own repository
-	if got := env.sourceTag(t.Context(), dir); len(got) != 40 {
-		t.Errorf("clean: %q", got)
+	if got := env.sourceTag(t.Context(), dir); got != sha {
+		t.Errorf("clean: %q, want %q", got, sha)
 	}
 	if out, err := exec.CommandContext(t.Context(), "git", "config", "--file", filepath.Join(dir, ".git", "config"), "status.showUntrackedFiles", "no").CombinedOutput(); err != nil {
 		t.Fatalf("git config: %v: %s", err, out)
@@ -346,7 +332,7 @@ func TestShip_TagFromGit(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "new"), nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if got := env.sourceTag(t.Context(), dir); !strings.HasSuffix(got, "-dirty-20261217T120000") {
+	if got := env.sourceTag(t.Context(), dir); got != sha[:12]+"-dirty-20261217T120000" {
 		t.Errorf("dirty: %q", got)
 	}
 }

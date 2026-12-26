@@ -11,10 +11,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jkrumm/rollhook/internal/composecheck"
 	"github.com/jkrumm/rollhook/internal/config"
 	"github.com/jkrumm/rollhook/internal/db"
 	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 	"github.com/jkrumm/rollhook/internal/docker/dockertest"
+	"github.com/jkrumm/rollhook/internal/jobs/steps"
 	"github.com/jkrumm/rollhook/internal/notifier"
 )
 
@@ -45,16 +47,15 @@ func TestExecute_SkipPullNeverPulls(t *testing.T) {
 	}
 	t.Cleanup(func() { sqlDB.Close() })
 	e := &Executor{docker: cli, store: db.NewStore(sqlDB), cfg: config.Config{HealthTimeoutMS: 1000}}
-
-	// Cancelled up front: the fake daemon ignores it, but the rollout that follows a pull
-	// cannot start docker compose against the host's daemon.
-	ctx, cancel := context.WithCancel(context.Background())
-	cancel()
+	// The real rollout runs docker compose against the host's daemon.
+	e.rollout = func(context.Context, dockerpkg.API, composecheck.Stack, string, string, int, int, func(string), steps.Hooks) error {
+		return errors.New("no rollout in this test")
+	}
 
 	for _, skip := range []bool{true, false} {
 		var lines []string
 		job := db.Job{ID: "j", ImageTag: image, SkipPull: skip}
-		_, err := e.execute(ctx, job, func(l string) { lines = append(lines, l) })
+		_, err := e.execute(context.Background(), job, func(l string) { lines = append(lines, l) })
 		log := strings.Join(lines, "\n")
 		pulled := errors.Is(err, errPull) || strings.Contains(log, "[pull] Pulling")
 		if skip && (pulled || !strings.Contains(log, "not pulling")) {

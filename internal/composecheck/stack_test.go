@@ -69,9 +69,28 @@ func TestCheckService_ReadsTheStacksEnvFilesInsteadOfTheDotEnv(t *testing.T) {
 	if got := kindsOf(composecheck.CheckService(stack, "web", "app:v2")); got != composecheck.ProblemComposeInvalid {
 		t.Fatalf("without the variable: %q", got)
 	}
+	dotEnv := put(t, dir, ".env", "NEEDED=yes\n")
+	if got := kindsOf(composecheck.CheckService(stack, "web", "app:v2")); got != "" {
+		t.Errorf("with the .env: %q", got)
+	}
+	if err := os.Remove(dotEnv); err != nil {
+		t.Fatal(err)
+	}
 	stack.EnvFiles = []string{put(t, dir, "prod.env", "NEEDED=yes\n")}
 	if got := kindsOf(composecheck.CheckService(stack, "web", "app:v2")); got != "" {
 		t.Errorf("with the env file: %q", got)
+	}
+}
+
+func TestCheckService_BuildOnlyAndDisabledHealthcheck(t *testing.T) {
+	for name, tc := range map[string]struct{ content, want string }{
+		"build only":           {"services:\n  web:\n    build: .\n" + healthcheck, ""},
+		"healthcheck disabled": {bareWeb + "    healthcheck:\n      disable: true\n", composecheck.ProblemHealthcheck},
+	} {
+		path := put(t, t.TempDir(), "compose.yml", tc.content)
+		if got := kindsOf(composecheck.CheckService(composecheck.FileStack(path), "web", "app:v2")); got != tc.want {
+			t.Errorf("%s: problems %q, want %q", name, got, tc.want)
+		}
 	}
 }
 

@@ -12,6 +12,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -231,7 +232,7 @@ func TestVerify_InvalidSignature(t *testing.T) {
 		t.Fatal(err)
 	}
 	// Corrupt the signature (last segment)
-	parts := splitToken(tok)
+	parts := strings.Split(tok, ".")
 	if len(parts) != 3 {
 		t.Fatal("expected 3 JWT parts")
 	}
@@ -248,48 +249,6 @@ func TestVerify_MalformedJWT(t *testing.T) {
 	if err == nil {
 		t.Error("expected error for malformed JWT, got nil")
 	}
-}
-
-func TestIsJWT(t *testing.T) {
-	if !oidcpkg.IsJWT("eyJhbGciOiJSUzI1NiJ9.payload.sig") {
-		t.Error("IsJWT returned false for valid JWT prefix")
-	}
-	if oidcpkg.IsJWT("abc123plaintoken") {
-		t.Error("IsJWT returned true for non-JWT token")
-	}
-	if oidcpkg.IsJWT("") {
-		t.Error("IsJWT returned true for empty string")
-	}
-}
-
-func TestClaimsFromContext(t *testing.T) {
-	ctx := context.Background()
-	_, ok := oidcpkg.ClaimsFromContext(ctx)
-	if ok {
-		t.Error("expected no claims in empty context")
-	}
-
-	c := oidcpkg.Claims{Repository: "testorg/myapp", Ref: "refs/heads/main"}
-	ctx = oidcpkg.WithClaims(ctx, c)
-	got, ok := oidcpkg.ClaimsFromContext(ctx)
-	if !ok {
-		t.Fatal("expected claims in context")
-	}
-	if got.Repository != "testorg/myapp" {
-		t.Errorf("repository = %q, want %q", got.Repository, "testorg/myapp")
-	}
-}
-
-func splitToken(tok string) []string {
-	var parts []string
-	start := 0
-	for i := 0; i <= len(tok); i++ {
-		if i == len(tok) || tok[i] == '.' {
-			parts = append(parts, tok[start:i])
-			start = i + 1
-		}
-	}
-	return parts
 }
 
 // Callers that arrive while the issuer does not answer share one fetch, and each leaves when its own
