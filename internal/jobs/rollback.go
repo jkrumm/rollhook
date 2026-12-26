@@ -101,7 +101,7 @@ func (e *Executor) rollbackTargets(ctx context.Context, repo string, job db.Job,
 		}
 		// History holds every successful job and every failed deploy job.
 		if stored != nil && deref(stored.ComposePath) == files[0] && deref(stored.Service) == service && deref(stored.Project) == project {
-			run := db.ServiceRun{ImageTag: job.ImageTag, Trigger: cmpOr(job.Trigger, db.TriggerDeploy), Status: status}
+			run := db.ServiceRun{ImageTag: job.ImageTag, Trigger: cmp.Or(job.Trigger, db.TriggerDeploy), Status: status}
 			if run.Status == db.StatusSuccess || run.Trigger == db.TriggerDeploy {
 				history = append([]db.ServiceRun{run}, history...)
 			}

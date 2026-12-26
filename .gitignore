@@ -33,7 +33,6 @@ e2e/.stacks/
 # Env files
 .env
 .env.*
-!.env.example
 
 # Root-level server config (production credentials, never commit)
 /rollhook.config.yaml

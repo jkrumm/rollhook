@@ -11,7 +11,7 @@ import (
 )
 
 // Open opens (or creates) the SQLite database at dataDir/rollhook.db.
-// It enables WAL mode for concurrent reads and runs idempotent migrations.
+// It enables WAL mode and runs idempotent migrations.
 func Open(dataDir string) (*sql.DB, error) {
 	if err := os.MkdirAll(dataDir, 0o755); err != nil {
 		return nil, fmt.Errorf("create data dir: %w", err)
@@ -27,12 +27,12 @@ func Open(dataDir string) (*sql.DB, error) {
 		return nil, fmt.Errorf("open sqlite: %w", err)
 	}
 
-	// Single connection serializes all writes; SQLite WAL still allows concurrent reads.
-	// PRAGMA busy_timeout is per-connection and not inherited by pool connections,
-	// so limiting to 1 open connection is the correct pattern for write serialization.
+	// One connection serializes every query of the process, reads included. PRAGMA busy_timeout is
+	// per-connection and not inherited by a new pool connection, so a second one would fail with
+	// SQLITE_BUSY. A query therefore waits for open rows: close them before the next one.
 	database.SetMaxOpenConns(1)
 
-	// WAL mode allows concurrent reads (SSE log streaming) alongside writes.
+	// WAL lets another process (the sqlite3 shell) read while the server writes.
 	if _, err := database.ExecContext(ctx, "PRAGMA journal_mode=WAL"); err != nil {
 		return nil, fmt.Errorf("enable WAL: %w", err)
 	}

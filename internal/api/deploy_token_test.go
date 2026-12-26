@@ -78,7 +78,7 @@ func TestDeployToken_DeployOtherAppForbidden(t *testing.T) {
 	if w.Code != http.StatusForbidden {
 		t.Errorf("expected 403, got %d: %s", w.Code, w.Body.String())
 	}
-	if jobs, _ := store.List("", "", 10); len(jobs) != 0 {
+	if jobs, _ := store.ListFiltered(db.JobFilter{}, 10); len(jobs) != 0 {
 		t.Errorf("no job may be queued for an out-of-scope deploy, got %d", len(jobs))
 	}
 }
@@ -140,7 +140,7 @@ func TestDeployToken_DeployForeignRepoSameBaseNameForbidden(t *testing.T) {
 		if w.Code != http.StatusForbidden {
 			t.Errorf("%s: expected 403, got %d: %s", imageTag, w.Code, w.Body.String())
 		}
-		if jobs, _ := store.List("", "", 10); len(jobs) != 0 {
+		if jobs, _ := store.ListFiltered(db.JobFilter{}, 10); len(jobs) != 0 {
 			t.Errorf("%s: no job may be queued for an out-of-scope deploy, got %d", imageTag, len(jobs))
 		}
 	}
@@ -157,7 +157,7 @@ func TestDeployToken_DeployOtherServiceForbidden(t *testing.T) {
 		if w.Code != http.StatusForbidden {
 			t.Errorf("%s: expected 403, got %d: %s", body, w.Code, w.Body.String())
 		}
-		if jobs, _ := store.List("", "", 10); len(jobs) != 0 {
+		if jobs, _ := store.ListFiltered(db.JobFilter{}, 10); len(jobs) != 0 {
 			t.Errorf("%s: no job may be queued, got %d", body, len(jobs))
 		}
 	}

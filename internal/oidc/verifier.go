@@ -20,9 +20,6 @@ const (
 
 type claimsKey struct{}
 
-// ClaimsContextKey is the context key for OIDC claims, used with huma.WithValue.
-var ClaimsContextKey = claimsKey{}
-
 // Claims holds the GitHub Actions OIDC token claims relevant to deploy authorization.
 type Claims struct {
 	Repository      string `json:"repository"`

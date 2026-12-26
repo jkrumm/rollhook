@@ -58,6 +58,19 @@ describe('the docs cover the code', () => {
     expect(missing('troubleshooting', problems, code)).toEqual([])
   })
 
+  // A Go struct tag takes no constant, so the two enum tags repeat the list.
+  test('the failure kinds of openapi.json are the constants', () => {
+    const failures = found(goSources, /\bFailure[A-Za-z]+\s+FailureKind\s*=\s*"([a-z_]+)"/g)
+    const { schemas } = (
+      JSON.parse(read('apps/dashboard/openapi.json')) as {
+        components: { schemas: Record<string, { properties: { kind: { enum: string[] } } }> }
+      }
+    ).components
+    for (const schema of ['Failure', 'ServiceJobFailure']) {
+      expect(schemas[schema]?.properties.kind.enum.toSorted()).toEqual(failures.toSorted())
+    }
+  })
+
   test('cli names every verb and exit code', () => {
     const table = /var verbs = map\[string\]verb\{([\s\S]*?)\n\}/.exec(goSources)?.[1] ?? ''
     const verbs = found(table, /"([a-z]+)":/g)

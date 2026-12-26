@@ -73,7 +73,7 @@ func fullServerApps(t *testing.T, appsDir string) (http.Handler, *db.Store, *doc
 	cfg := config.Load()
 	cfg.DataDir = dataDir
 	ctx, cancel := context.WithCancel(context.Background())
-	exec := jobs.NewExecutor(ctx, store, cli, testSecret, cfg)
+	exec := jobs.NewExecutor(ctx, store, cli, cfg)
 	execs.Store(t, exec)
 	t.Cleanup(func() { execs.Delete(t) })
 	t.Cleanup(func() {
@@ -192,7 +192,7 @@ func TestAccessTokens_OperateDeploysOnlyWhatIsOnTheHost(t *testing.T) {
 	if w.Code != http.StatusConflict {
 		t.Fatalf("image not on the host: expected 409, got %d: %s", w.Code, w.Body.String())
 	}
-	if list, _ := store.List("", "", 10); len(list) != 0 {
+	if list, _ := store.ListFiltered(db.JobFilter{}, 10); len(list) != 0 {
 		t.Errorf("a refused deploy queued %d job(s)", len(list))
 	}
 
@@ -217,7 +217,7 @@ func TestAccessTokens_PushDeploysOnlyWhatIsOnTheHost(t *testing.T) {
 	if w.Code != http.StatusConflict {
 		t.Fatalf("image not on the host: expected 409, got %d: %s", w.Code, w.Body.String())
 	}
-	if list, _ := store.List("", "", 10); len(list) != 0 {
+	if list, _ := store.ListFiltered(db.JobFilter{}, 10); len(list) != 0 {
 		t.Errorf("a refused deploy queued %d job(s)", len(list))
 	}
 }
@@ -229,7 +229,7 @@ func TestAccessTokens_ReadTokenCannotDeploy(t *testing.T) {
 	if w.Code != http.StatusForbidden {
 		t.Errorf("expected 403, got %d: %s", w.Code, w.Body.String())
 	}
-	if list, _ := store.List("", "", 10); len(list) != 0 {
+	if list, _ := store.ListFiltered(db.JobFilter{}, 10); len(list) != 0 {
 		t.Errorf("a refused deploy queued %d job(s)", len(list))
 	}
 }
@@ -274,7 +274,7 @@ func TestAccessTokens_ReadTokenChecksADeploy(t *testing.T) {
 			t.Errorf("read token on POST %s: expected 403, got %d: %s", path, w.Code, w.Body.String())
 		}
 	}
-	if list, _ := store.List("", "", 10); len(list) != 0 {
+	if list, _ := store.ListFiltered(db.JobFilter{}, 10); len(list) != 0 {
 		t.Errorf("a check left %d job(s)", len(list))
 	}
 	if w := doRequest(t, srv, http.MethodPost, "/deploy/check", `{}`, read); w.Code != http.StatusUnprocessableEntity && w.Code != http.StatusBadRequest {

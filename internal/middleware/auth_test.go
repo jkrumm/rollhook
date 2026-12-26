@@ -172,7 +172,7 @@ type seenAuth struct {
 func (s *seenAuth) record(ctx context.Context) {
 	_, s.deploy = token.DeployFromContext(ctx)
 	_, s.access = token.AccessFromContext(ctx)
-	_, s.oidc = ctx.Value(oidcpkg.ClaimsContextKey).(oidcpkg.Claims)
+	_, s.oidc = oidcpkg.ClaimsFromContext(ctx)
 }
 
 // The huma adapter answers from authenticate, lets public operations through unchecked

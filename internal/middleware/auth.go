@@ -88,7 +88,7 @@ func withDecision(ctx context.Context, d decision) context.Context {
 		ctx = token.WithClaims(ctx, *d.claims)
 	}
 	if d.oidc != nil {
-		ctx = context.WithValue(ctx, oidcpkg.ClaimsContextKey, *d.oidc)
+		ctx = oidcpkg.WithClaims(ctx, *d.oidc)
 	}
 	return ctx
 }

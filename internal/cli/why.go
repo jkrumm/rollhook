@@ -62,9 +62,9 @@ func runWhy(ctx context.Context, env *Env, args []string) error {
 	if err != nil {
 		return err
 	}
-	svc, err := resolveService(ctx, env, c, "rollhook why ", p.args[0])
+	svc, err := lookupService(ctx, c, "rollhook why %s", p.args[0])
 	if err != nil {
-		return err
+		return env.servicesError(err)
 	}
 	res := WhyResult{Project: svc.Project, Service: svc.Service, State: svc.State, JobLog: []string{}}
 

@@ -58,7 +58,7 @@ func newTestServerExec(t *testing.T) (http.Handler, *db.Store, string, *jobs.Exe
 	cfg := config.Load()
 	cfg.DataDir = dataDir
 	ctx, cancel := context.WithCancel(context.Background())
-	exec := jobs.NewExecutor(ctx, store, cli, testSecret, cfg)
+	exec := jobs.NewExecutor(ctx, store, cli, cfg)
 	// Drain the queue before TempDir cleanup so in-flight jobs close their log
 	// files — otherwise RemoveAll fails on the non-empty logs/ directory.
 	t.Cleanup(func() {
@@ -118,7 +118,7 @@ func TestDeploy_RefusedWhileDraining(t *testing.T) {
 	if got := w.Header().Get("Retry-After"); got != state.RetryAfterSeconds {
 		t.Errorf("Retry-After = %q, want %q", got, state.RetryAfterSeconds)
 	}
-	if jobs, err := store.List("", "", 10); err != nil || len(jobs) != 0 {
+	if jobs, err := store.ListFiltered(db.JobFilter{}, 10); err != nil || len(jobs) != 0 {
 		t.Errorf("a refused deploy left jobs behind: %v (%v)", jobs, err)
 	}
 }
@@ -412,8 +412,7 @@ func TestStreamLogs_TerminalJobLogReaped(t *testing.T) {
 	_, store, dataDir := newTestServer(t)
 
 	// Insert a terminal job but never write its log file — simulates a job
-	// whose log was already removed by the retention reaper (db.PruneLogs
-	// deletes log files but keeps the job row).
+	// kept as a rollback target whose old log the retention sweep removed (db.PruneLogs).
 	j := db.Job{ID: "reaped-job", App: "reapedapp", Status: db.StatusSuccess, ImageTag: "reg/reapedapp:v1",
 		CreatedAt: time.Now(), UpdatedAt: time.Now()}
 	_ = store.Insert(j)

@@ -68,7 +68,7 @@ func (r *DiscoveryResult) Stack() composecheck.Stack {
 // first deploy of an app needs no container started by hand. A container always
 // wins over a file.
 func Discover(ctx context.Context, api dockerpkg.API, imageTag string, target Target, appsDir string) (*DiscoveryResult, error) {
-	imageName := ExtractImageName(imageTag)
+	imageName := dockerpkg.RepoFromRef(imageTag)
 
 	containers, err := dockerpkg.ListRunningContainers(ctx, api)
 	if err != nil {
@@ -127,7 +127,7 @@ func Discover(ctx context.Context, api dockerpkg.API, imageTag string, target Ta
 	if err != nil {
 		return nil, err
 	}
-	result.Image = ExtractImageName(match.Image)
+	result.Image = dockerpkg.RepoFromRef(match.Image)
 	result.ImageRef = match.Image
 	result.Running = running
 	return result, nil
@@ -170,17 +170,6 @@ func resolveImageRefs(ctx context.Context, api dockerpkg.API, containers []docke
 	return firstErr
 }
 
-// ExtractImageName strips the tag (and any digest) from an image reference,
-// preserving registry host:port prefixes. Delegates to the canonical parser
-// in the docker package.
-//
-//	"localhost:5000/app:v1" → "localhost:5000/app"
-//	"nginx:latest" → "nginx"
-//	"nginx" → "nginx"
-func ExtractImageName(imageTag string) string {
-	return dockerpkg.RepoFromRef(imageTag)
-}
-
 // FindMatchingContainer returns the running Compose container (one carrying
 // project and service labels) whose image repository matches imageName:
 //
@@ -213,7 +202,7 @@ func findContainer(containers []dockerpkg.Container, imageName string, target Ta
 			continue // a `compose run` container says nothing about where the service runs
 		}
 		candidates = append(candidates, candidate{
-			index: i, repo: ExtractImageName(c.Image), project: project, service: service,
+			index: i, repo: dockerpkg.RepoFromRef(c.Image), project: project, service: service,
 			unit: project + "/" + service, created: c.Created, id: c.ID,
 		})
 	}

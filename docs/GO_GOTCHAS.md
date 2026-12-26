@@ -40,7 +40,7 @@ SQLite's `CURRENT_TIMESTAMP` default writes `"YYYY-MM-DD HH:MM:SS"` (no T, no Z)
 ### `SetMaxOpenConns(1)` — not `busy_timeout` — fixes SQLITE_BUSY
 `PRAGMA busy_timeout=5000` is applied per-connection. New connections from `database/sql`'s pool don't inherit it.
 When two goroutines write concurrently, the second connection has no timeout → immediate `SQLITE_BUSY` → 500.
-**Fix:** `db.SetMaxOpenConns(1)`. Serializes all access through one connection. WAL mode ensures readers (SSE log streaming) don't block the single writer.
+**Fix:** `db.SetMaxOpenConns(1)`. Serializes all access through one connection, reads included: a query waits until open rows are closed. WAL mode only lets another process (the `sqlite3` shell) read while the server writes.
 
 ### `sql.NullString` required for nullable TEXT columns
 Scanning a nullable TEXT column into a plain `string` panics on NULL. Use `sql.NullString`, then convert: `if ns.Valid { s := ns.String; return &s }`.

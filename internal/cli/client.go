@@ -156,23 +156,20 @@ const requestTimeout = 30 * time.Second
 
 // Client talks to one RollHook server with one bearer token.
 type Client struct {
-	base    string
-	token   string
-	agent   string
-	httpc   *http.Client
-	timeout time.Duration
+	base  string
+	token string
+	agent string
+	httpc *http.Client
 }
 
-func newClient(base, token, version string, httpc *http.Client) *Client {
-	if httpc == nil {
-		httpc = &http.Client{Transport: &http.Transport{
-			Proxy:                 http.ProxyFromEnvironment,
-			DialContext:           (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
-			TLSHandshakeTimeout:   10 * time.Second,
-			ResponseHeaderTimeout: requestTimeout,
-		}}
-	}
-	return &Client{base: strings.TrimRight(base, "/"), token: token, agent: "rollhook-cli/" + version, httpc: httpc, timeout: requestTimeout}
+func newClient(base, token, version string) *Client {
+	httpc := &http.Client{Transport: &http.Transport{
+		Proxy:                 http.ProxyFromEnvironment,
+		DialContext:           (&net.Dialer{Timeout: 10 * time.Second}).DialContext,
+		TLSHandshakeTimeout:   10 * time.Second,
+		ResponseHeaderTimeout: requestTimeout,
+	}}
+	return &Client{base: strings.TrimRight(base, "/"), token: token, agent: "rollhook-cli/" + version, httpc: httpc}
 }
 
 func (c *Client) newRequest(ctx context.Context, method, path string, query url.Values, body any) (*http.Request, error) {
@@ -212,13 +209,18 @@ func (c *Client) newRequest(ctx context.Context, method, path string, query url.
 // traceparentPattern is the W3C Trace Context traceparent header; anything else is not sent.
 var traceparentPattern = regexp.MustCompile(`^[0-9a-f]{2}-[0-9a-f]{32}-[0-9a-f]{16}-[0-9a-f]{2}$`)
 
-// do sends one request and decodes a 2xx JSON body into out (nil: ignore the body).
+// do sends one request and decodes a 2xx JSON body into out (nil: ignore the body). A *string
+// out asks for plain text and takes the body as it is.
 func (c *Client) do(ctx context.Context, method, path string, query url.Values, body, out any) error {
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
+	ctx, cancel := context.WithTimeout(ctx, requestTimeout)
 	defer cancel()
 	req, err := c.newRequest(ctx, method, path, query, body)
 	if err != nil {
 		return err
+	}
+	text, plain := out.(*string)
+	if plain {
+		req.Header.Set("Accept", "text/plain")
 	}
 	res, err := c.httpc.Do(req)
 	if err != nil {
@@ -233,6 +235,10 @@ func (c *Client) do(ctx context.Context, method, path string, query url.Values, 
 		return &apiError{status: res.StatusCode, path: path, detail: errorDetail(res.StatusCode, raw), body: raw}
 	}
 	if out == nil {
+		return nil
+	}
+	if plain {
+		*text = string(raw)
 		return nil
 	}
 	if err := json.Unmarshal(raw, out); err != nil {
@@ -399,27 +405,9 @@ func (c *Client) job(ctx context.Context, id string) (Job, error) {
 // containerLogs reads GET /jobs/{id}/container-logs: the saved output of the containers a
 // failed rollout rolled back, as plain text.
 func (c *Client) containerLogs(ctx context.Context, id string) (string, error) {
-	ctx, cancel := context.WithTimeout(ctx, c.timeout)
-	defer cancel()
-	path := "/jobs/" + url.PathEscape(id) + "/container-logs"
-	req, err := c.newRequest(ctx, http.MethodGet, path, nil, nil)
-	if err != nil {
-		return "", err
-	}
-	req.Header.Set("Accept", "text/plain")
-	res, err := c.httpc.Do(req)
-	if err != nil {
-		return "", &networkError{err}
-	}
-	defer res.Body.Close()
-	raw, err := io.ReadAll(io.LimitReader(res.Body, 16<<20))
-	if err != nil {
-		return "", &networkError{err}
-	}
-	if res.StatusCode < 200 || res.StatusCode > 299 {
-		return "", &apiError{status: res.StatusCode, path: path, detail: errorDetail(res.StatusCode, raw)}
-	}
-	return string(raw), nil
+	var out string
+	err := c.do(ctx, http.MethodGet, "/jobs/"+url.PathEscape(id)+"/container-logs", nil, nil, &out)
+	return out, err
 }
 
 type deployRequest struct {

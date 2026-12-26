@@ -36,7 +36,7 @@ type API interface {
 	// RemoveImage never forces: an image in use returns ErrConflict.
 	RemoveImage(ctx context.Context, id string) error
 	// PullImage returns the daemon's NDJSON progress stream; the caller closes it.
-	PullImage(ctx context.Context, ref, registryAuth string) (io.ReadCloser, error)
+	PullImage(ctx context.Context, ref string) (io.ReadCloser, error)
 	// LoadImage loads a docker-save archive and returns the daemon's NDJSON
 	// stream; the caller closes it.
 	LoadImage(ctx context.Context, archive io.Reader) (io.ReadCloser, error)

@@ -56,7 +56,7 @@ func TestPruneJobs_KeepsTheRollbackTargetsOfEachProject(t *testing.T) {
 	if _, err := store.PruneJobs(t.TempDir(), 30, 1); err != nil {
 		t.Fatal(err)
 	}
-	left, err := store.List("", "", 0)
+	left, err := store.ListFiltered(JobFilter{}, 0)
 	if got, want := idsOf(left), []string{"b2", "a2", "none"}; err != nil || !slices.Equal(got, want) {
 		t.Errorf("jobs left = %v (%v), want %v", got, err, want)
 	}

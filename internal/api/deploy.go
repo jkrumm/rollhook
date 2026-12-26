@@ -178,7 +178,7 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 		// exact image repository — registry host included — to the service the
 		// token was issued for.
 		if scope, scoped := token.DeployFromContext(ctx); scoped {
-			if repo := steps.ExtractImageName(input.Body.ImageTag); repo != scope.Repo {
+			if repo := dockerpkg.RepoFromRef(input.Body.ImageTag); repo != scope.Repo {
 				return nil, huma.NewError(http.StatusForbidden, fmt.Sprintf("deploy token is scoped to repository %q, not %q", scope.Repo, repo))
 			}
 			if (job.TargetProject != "" && job.TargetProject != scope.Project) || (job.TargetService != "" && job.TargetService != scope.Service) {

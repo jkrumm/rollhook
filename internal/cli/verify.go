@@ -92,7 +92,7 @@ func runVerify(ctx context.Context, env *Env, args []string) error {
 	var lastErr error // of the newest request, when a wait goes on after it
 	answered := false // the server has listed services once
 	for {
-		svc, err := lookupService(waitCtx, c, p.args[0], sha)
+		svc, err := lookupService(waitCtx, c, "rollhook verify %s --sha "+sha, p.args[0])
 		switch {
 		case err == nil:
 			answered, lastErr = true, nil
@@ -123,10 +123,6 @@ func runVerify(ctx context.Context, env *Env, args []string) error {
 		case wait && passing(err, answered):
 			lastErr = err
 		default:
-			var ce *cliError
-			if errors.As(err, &ce) {
-				return ce
-			}
 			return env.servicesError(err)
 		}
 		select {
@@ -155,22 +151,6 @@ func passing(err error, answered bool) bool {
 		return answered && !strings.HasPrefix(ae.detail, "no service")
 	}
 	return ae.status == http.StatusTooManyRequests || ae.status >= http.StatusInternalServerError
-}
-
-// lookupService reads the one service name stands for.
-func lookupService(ctx context.Context, c *Client, name, sha string) (Service, error) {
-	all, err := c.services(ctx, name)
-	if err != nil {
-		return Service{}, err
-	}
-	found := matchServices(all, name)
-	switch len(found) {
-	case 0:
-		return Service{}, noService(name, all)
-	case 1:
-		return found[0], nil
-	}
-	return Service{}, fail(ExitUsage, "rollhook verify "+found[0].Project+"/"+found[0].Service+" --sha "+sha, "service %q exists in %d projects", name, len(found))
 }
 
 // judge says what one look at svc means for the sha.

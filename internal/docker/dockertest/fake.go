@@ -354,7 +354,7 @@ func (f *Fake) RemoveImage(_ context.Context, id string) error {
 	return nil
 }
 
-func (f *Fake) PullImage(context.Context, string, string) (io.ReadCloser, error) {
+func (f *Fake) PullImage(context.Context, string) (io.ReadCloser, error) {
 	if f.PullErr != nil {
 		return nil, f.PullErr
 	}

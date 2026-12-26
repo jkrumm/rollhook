@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"slices"
 	"strings"
 )
 
@@ -30,7 +31,7 @@ func runJobs(ctx context.Context, env *Env, args []string) error {
 	if len(p.args) > 0 {
 		return fail(ExitUsage, "rollhook jobs --help", "jobs takes no arguments, got %q", p.args[0])
 	}
-	if status != "" && !contains(jobStatuses, status) {
+	if status != "" && !slices.Contains(jobStatuses, status) {
 		return fail(ExitUsage, "rollhook jobs --help", "--status must be one of %s, got %q", strings.Join(jobStatuses, ", "), status)
 	}
 	if limit < 0 {
@@ -78,15 +79,6 @@ func runJobs(ctx context.Context, env *Env, args []string) error {
 	}
 	table(env.Stdout, rows)
 	return nil
-}
-
-func contains(list []string, s string) bool {
-	for _, v := range list {
-		if v == s {
-			return true
-		}
-	}
-	return false
 }
 
 // shortIDLen is how much of a job ID the plain tables show; logs takes it back.

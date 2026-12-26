@@ -115,7 +115,7 @@ func TestList_CapsTheLimit(t *testing.T) {
 		}
 	}
 	for limit, want := range map[int]int{0: DefaultListLimit, 5: 5, MaxListLimit: MaxListLimit, 100000: MaxListLimit} {
-		jobs, err := store.List("", "", limit)
+		jobs, err := store.ListFiltered(JobFilter{}, limit)
 		if err != nil || len(jobs) != want {
 			t.Errorf("limit %d: got %d jobs (%v), want %d", limit, len(jobs), err, want)
 		}

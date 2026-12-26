@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"cmp"
 	"context"
 	"crypto/rand"
 	"fmt"
@@ -31,7 +32,6 @@ type Executor struct {
 	docker  dockerpkg.API
 	queue   *Queue
 	feed    LogFeed
-	secret  string
 	dataDir string
 	cfg     config.Config
 
@@ -64,12 +64,11 @@ func (e *Executor) OnFinish(fn func()) {
 
 // NewExecutor creates an Executor with a started internal queue.
 // ctx is forwarded to the queue so SIGTERM can interrupt in-flight deploys.
-func NewExecutor(ctx context.Context, store *db.Store, cli dockerpkg.API, secret string, cfg config.Config) *Executor {
+func NewExecutor(ctx context.Context, store *db.Store, cli dockerpkg.API, cfg config.Config) *Executor {
 	e := &Executor{
 		store:   store,
 		docker:  cli,
 		queue:   NewQueue(ctx),
-		secret:  secret,
 		dataDir: cfg.DataDir,
 		cfg:     cfg,
 	}
@@ -104,7 +103,7 @@ func startJob(ctx context.Context, parent trace.SpanContext, job db.Job) (contex
 		attribute.String("deploy.service", job.App),
 		attribute.String("deploy.image_tag", job.ImageTag),
 		attribute.String("deploy.job_id", job.ID),
-		attribute.String("deploy.trigger", cmpOr(job.Trigger, db.TriggerDeploy)),
+		attribute.String("deploy.trigger", cmp.Or(job.Trigger, db.TriggerDeploy)),
 	)
 }
 
@@ -274,13 +273,6 @@ func (e *Executor) run(ctx context.Context, job db.Job, parent trace.SpanContext
 	notifyJob.Failure = failure
 	e.finish(ctx, span, notifyJob, start)
 	e.notifyAsync(notifyConfigFromEnv(), notifyJob)
-}
-
-func cmpOr(s, fallback string) string {
-	if s == "" {
-		return fallback
-	}
-	return s
 }
 
 // finish closes the job's span, records its duration and writes the one log record
@@ -491,7 +483,7 @@ func (e *Executor) prune(ctx context.Context, job db.Job, status db.JobStatus, l
 				return struct{}{}, fmt.Errorf("find rollback targets: %w", err)
 			}
 		}
-		return struct{}{}, steps.Prune(ctx, e.docker, job.ImageTag, e.cfg.ImageKeepCount, targets, successful, log)
+		return struct{}{}, dockerpkg.PruneImages(ctx, e.docker, job.ImageTag, e.cfg.ImageKeepCount, targets, successful, log)
 	}); err != nil {
 		log(fmt.Sprintf("[prune] WARNING: %s", err))
 	}

@@ -217,8 +217,8 @@ func (e *Engine) RemoveImage(ctx context.Context, id string) error {
 	return e.classify(err)
 }
 
-func (e *Engine) PullImage(ctx context.Context, ref, registryAuth string) (io.ReadCloser, error) {
-	resp, err := e.cli.ImagePull(ctx, ref, client.ImagePullOptions{RegistryAuth: registryAuth})
+func (e *Engine) PullImage(ctx context.Context, ref string) (io.ReadCloser, error) {
+	resp, err := e.cli.ImagePull(ctx, ref, client.ImagePullOptions{})
 	if err != nil {
 		return nil, e.classify(err)
 	}

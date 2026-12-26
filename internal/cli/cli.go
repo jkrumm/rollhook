@@ -30,7 +30,6 @@ type Env struct {
 	Stderr   io.Writer
 	Terminal bool             // Stdout is a terminal: --format defaults to plain, else json
 	Now      func() time.Time // defaults to time.Now
-	HTTP     *http.Client     // defaults to a client with connect and header timeouts
 	// Exec runs a docker or git call of ship; defaults to a child process.
 	Exec func(ctx context.Context, c Command) error
 	// VerifyPoll is how long verify --wait waits before it looks again when no job runs; defaults to 5 s.
@@ -186,7 +185,7 @@ func (e *Env) client() (*Client, error) {
 		return nil, fail(ExitUnauthorised, "export ROLLHOOK_TOKEN=<token>; the server's operator mints one with: rollhook token create --scope read",
 			"ROLLHOOK_TOKEN is not a token (rha_ or rhd_); ROLLHOOK_SECRET is not a login")
 	}
-	return newClient(u.String(), strings.TrimSpace(e.Token), e.Version, e.HTTP), nil
+	return newClient(u.String(), strings.TrimSpace(e.Token), e.Version), nil
 }
 
 // fromError turns what a request returned into the verb's error. next is the command that helps when
@@ -223,7 +222,12 @@ func (e *Env) fromError(err error, next string) error {
 
 // servicesError is fromError for GET /services. A 404 that names no service is the server's answer to a filter that
 // matches nothing; any other 404 means the server predates the route.
+// What lookupService says about the name itself is returned as it is.
 func (e *Env) servicesError(err error) error {
+	var ce *cliError
+	if errors.As(err, &ce) {
+		return ce
+	}
 	var ae *apiError
 	if errors.As(err, &ae) && ae.status == http.StatusNotFound {
 		if strings.HasPrefix(ae.detail, "no service") {

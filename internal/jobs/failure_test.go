@@ -243,7 +243,7 @@ func TestRun_FailedDeployKeepsErrorAndLog(t *testing.T) {
 			if stored.UpdatedAt.Before(stored.CreatedAt) {
 				t.Errorf("updated_at %v is before created_at %v", stored.UpdatedAt, stored.CreatedAt)
 			}
-			if failed, err := store.List("", string(db.StatusFailed), 10); err != nil || len(failed) != 1 || failed[0].ID != job.ID {
+			if failed, err := store.ListFiltered(db.JobFilter{Status: string(db.StatusFailed)}, 10); err != nil || len(failed) != 1 || failed[0].ID != job.ID {
 				t.Errorf("failed jobs = %v (%v), want only %s", failed, err, job.ID)
 			}
 			raw, err := os.ReadFile(db.LogPath(dataDir, job.ID))

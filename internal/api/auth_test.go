@@ -76,7 +76,7 @@ func newAuthTestServerApps(t *testing.T, claims *oidcpkg.Claims, cli docker.API,
 				_ = huma.WriteErr(humaAPI, ctx, http.StatusUnauthorized, "unauthorized")
 				return
 			}
-			next(huma.WithValue(ctx, oidcpkg.ClaimsContextKey, *claims))
+			next(huma.WithContext(ctx, oidcpkg.WithClaims(ctx.Context(), *claims)))
 		})
 	} else {
 		humaAPI.UseMiddleware(middleware.HumaAuth(humaAPI, testSecret, nil))
@@ -268,7 +268,7 @@ func TestAuthToken_RegistryTokenUsesPublicHost(t *testing.T) {
 	config.DocsPath = ""
 	humaAPI := humachi.New(r, config)
 	humaAPI.UseMiddleware(func(ctx huma.Context, next func(huma.Context)) {
-		next(huma.WithValue(ctx, oidcpkg.ClaimsContextKey, oidcpkg.Claims{Repository: "myorg/myapp", Ref: "refs/heads/main"}))
+		next(huma.WithContext(ctx, oidcpkg.WithClaims(ctx.Context(), oidcpkg.Claims{Repository: "myorg/myapp", Ref: "refs/heads/main"})))
 	})
 	api.RegisterAuthToken(humaAPI, testSecret, "https://rollhook.example.com", cli, "")
 
