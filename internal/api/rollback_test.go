@@ -62,7 +62,7 @@ func postRollback(t *testing.T, srv http.Handler, body, auth string, wantStatus 
 
 func jobCount(t *testing.T, store *db.Store) int {
 	t.Helper()
-	list, err := store.List("", "", 100)
+	list, err := store.ListFiltered(db.JobFilter{}, 100)
 	if err != nil {
 		t.Fatal(err)
 	}

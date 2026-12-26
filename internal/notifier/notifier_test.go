@@ -141,8 +141,9 @@ func TestNotifier_Ntfy_Success(t *testing.T) {
 
 func TestNotifier_Ntfy_Failure(t *testing.T) {
 	ts, c := newNtfyServer(t, http.StatusOK)
-	errMsg := "container exited"
-	Notify(context.Background(), Config{NtfyURL: ts.URL + "/updates"}, makeJob(db.StatusFailed, &errMsg))
+	job := makeJob(db.StatusFailed, nil)
+	job.Failure = &db.Failure{Kind: db.FailureExited, Message: "container exited"}
+	Notify(context.Background(), Config{NtfyURL: ts.URL + "/updates"}, job)
 
 	if got := c.header.Get("Title"); got != "Deployment failed: myapp" {
 		t.Errorf("Title = %q", got)
@@ -153,7 +154,7 @@ func TestNotifier_Ntfy_Failure(t *testing.T) {
 	if got := c.header.Get("Priority"); got != "high" {
 		t.Errorf("Priority = %q", got)
 	}
-	if want := "container exited\n\nmyapp:v2"; c.body != want {
+	if want := "exited: container exited\n\nmyapp:v2"; c.body != want {
 		t.Errorf("body = %q, want %q", c.body, want)
 	}
 }
@@ -170,10 +171,11 @@ func TestNotifier_Ntfy_ClickURL(t *testing.T) {
 
 func TestNotifier_Ntfy_TruncatesLongError(t *testing.T) {
 	ts, c := newNtfyServer(t, http.StatusOK)
-	errMsg := strings.Repeat("é", ntfyMaxErrorRunes+50)
-	Notify(context.Background(), Config{NtfyURL: ts.URL + "/updates"}, makeJob(db.StatusFailed, &errMsg))
+	job := makeJob(db.StatusFailed, nil)
+	job.Failure = &db.Failure{Kind: db.FailureExited, Message: strings.Repeat("é", ntfyMaxErrorRunes+50)}
+	Notify(context.Background(), Config{NtfyURL: ts.URL + "/updates"}, job)
 
-	want := strings.Repeat("é", ntfyMaxErrorRunes) + "…\n\nmyapp:v2"
+	want := "exited: " + strings.Repeat("é", ntfyMaxErrorRunes) + "…\n\nmyapp:v2"
 	if c.body != want {
 		t.Errorf("body has %d bytes, want %d", len(c.body), len(want))
 	}

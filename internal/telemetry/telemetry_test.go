@@ -19,8 +19,12 @@ import (
 	"github.com/jkrumm/rollhook/internal/telemetry/telemetrytest"
 )
 
-func resourceOf(env map[string]string) map[string]string {
-	res := telemetry.Resource(func(k string) string { return env[k] })
+func resourceOf(t *testing.T, env map[string]string) map[string]string {
+	t.Helper()
+	for _, k := range []string{"GIT_SHA", "OTEL_RESOURCE_ATTRIBUTES", "OTEL_SERVICE_NAME"} {
+		t.Setenv(k, env[k])
+	}
+	res := telemetry.Resource(t.Context())
 	out := map[string]string{}
 	for _, kv := range res.Attributes() {
 		out[string(kv.Key)] = kv.Value.String()
@@ -44,10 +48,12 @@ func TestResource(t *testing.T) {
 		{"values are percent-decoded and malformed pairs skipped", map[string]string{
 			"OTEL_RESOURCE_ATTRIBUTES": "region=eu%2Dwest, broken ,=novalue,zone=a",
 		}, map[string]string{"service.name": "rollhook", "service.namespace": "rollhook", "region": "eu-west", "zone": "a"}},
+		{"OTEL_SERVICE_NAME does not rename the service", map[string]string{"OTEL_SERVICE_NAME": "other"},
+			map[string]string{"service.name": "rollhook", "service.namespace": "rollhook"}},
 	}
 	for _, tc := range tests {
 		t.Run(tc.name, func(t *testing.T) {
-			got := resourceOf(tc.env)
+			got := resourceOf(t, tc.env)
 			if len(got) != len(tc.want) {
 				t.Errorf("attributes = %v, want %v", got, tc.want)
 			}
@@ -61,7 +67,7 @@ func TestResource(t *testing.T) {
 }
 
 func TestResource_InventsNoHostFacts(t *testing.T) {
-	for k := range resourceOf(nil) {
+	for k := range resourceOf(t, nil) {
 		if strings.HasPrefix(k, "host.") || strings.HasPrefix(k, "os.") || strings.HasPrefix(k, "process.") {
 			t.Errorf("resource carries %s: host facts are never invented", k)
 		}

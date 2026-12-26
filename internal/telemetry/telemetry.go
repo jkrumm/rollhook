@@ -14,7 +14,6 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
-	"net/url"
 	"os"
 	"strings"
 	"sync"
@@ -91,7 +90,7 @@ func Setup(ctx context.Context) (*Telemetry, error) {
 		slog.Warn("OTLP over gRPC is not supported: use http/protobuf or http/json", "protocol", p)
 	}
 
-	res := Resource(os.Getenv)
+	res := Resource(ctx)
 	t := &Telemetry{}
 
 	traceExp, err := otlptracehttp.New(ctx)
@@ -132,7 +131,8 @@ func (t *Telemetry) Shutdown(ctx context.Context) error {
 		return nil
 	}
 	var errs []error
-	// Providers stop in reverse of their start, so logs written while traces flush still go out.
+	// Providers stop in reverse of their start: logs, metrics, traces. A line logged while the
+	// later ones flush reaches stdout only.
 	for i := len(t.shutdowns) - 1; i >= 0; i-- {
 		errs = append(errs, t.shutdowns[i](ctx))
 	}
@@ -146,7 +146,7 @@ func (t *Telemetry) Shutdown(ctx context.Context) error {
 
 var (
 	stateMu sync.Mutex
-	// meterProvider is what the instruments were created from; nil until Use.
+	// instrumentsCur are the instruments of the current meter provider; nil until Use.
 	instrumentsCur *instruments
 )
 
@@ -199,48 +199,18 @@ func Use(p Providers) (restore func()) {
 // Resource is the resource every signal carries. service.name is fixed;
 // service.namespace and service.version (GIT_SHA) are defaults; OTEL_RESOURCE_ATTRIBUTES overrides any of
 // them except service.name. No host fact is added: nothing here guesses.
-func Resource(getenv func(string) string) *resource.Resource {
-	attrs := []attribute.KeyValue{attribute.String("service.name", ServiceName)}
-	index := map[string]int{"service.name": 0}
-	set := func(key, value string) {
-		if value == "" {
-			return
-		}
-		if i, ok := index[key]; ok {
-			attrs[i] = attribute.String(key, value)
-			return
-		}
-		index[key] = len(attrs)
-		attrs = append(attrs, attribute.String(key, value))
+func Resource(ctx context.Context) *resource.Resource {
+	defaults := []attribute.KeyValue{attribute.String("service.namespace", ServiceName)}
+	if sha := os.Getenv("GIT_SHA"); sha != "" {
+		defaults = append(defaults, attribute.String("service.version", sha))
 	}
-
-	set("service.namespace", ServiceName)
-	set("service.version", getenv("GIT_SHA"))
-	for _, kv := range parseResourceAttributes(getenv("OTEL_RESOURCE_ATTRIBUTES")) {
-		if kv[0] != "service.name" {
-			set(kv[0], kv[1])
-		}
-	}
-	return resource.NewSchemaless(attrs...)
-}
-
-// parseResourceAttributes parses OTEL_RESOURCE_ATTRIBUTES: comma-separated
-// key=value pairs with percent-encoded values; a malformed pair is skipped.
-func parseResourceAttributes(raw string) [][2]string {
-	var out [][2]string
-	for _, pair := range strings.Split(raw, ",") {
-		key, value, ok := strings.Cut(pair, "=")
-		key = strings.TrimSpace(key)
-		if !ok || key == "" {
-			continue
-		}
-		value = strings.TrimSpace(value)
-		if decoded, err := url.PathUnescape(value); err == nil {
-			value = decoded
-		}
-		out = append(out, [2]string{key, value})
-	}
-	return out
+	// The error names a malformed pair of OTEL_RESOURCE_ATTRIBUTES; the resource holds the others.
+	res, _ := resource.New(ctx,
+		resource.WithAttributes(defaults...),
+		resource.WithFromEnv(),
+		resource.WithAttributes(attribute.String("service.name", ServiceName)),
+	)
+	return res
 }
 
 // newErrorHandler logs an export failure to stdout once a minute, however many

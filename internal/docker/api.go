@@ -14,12 +14,6 @@ import (
 	"strings"
 )
 
-// pullLogPrefixes are the high-signal pull events forwarded to logFn.
-// A typical image with 20 layers emits 100+ lines; this filter keeps it to ~10.
-var pullLogPrefixes = []string{
-	"Status:",
-}
-
 // ListRunningContainers returns all running containers on the Docker host.
 func ListRunningContainers(ctx context.Context, api API) ([]Container, error) {
 	containers, err := api.ListContainers(ctx, ListContainersOptions{})
@@ -102,7 +96,7 @@ func RemoveContainer(ctx context.Context, api API, id string) error {
 // streaming high-signal log lines to logFn. It sends no credentials, so the image
 // must be public: a `docker login` on the host does not reach a pull over the API.
 func PullImage(ctx context.Context, api API, imageTag string, logFn func(string)) error {
-	reader, err := api.PullImage(ctx, imageTag, "")
+	reader, err := api.PullImage(ctx, imageTag)
 	if err != nil {
 		return fmt.Errorf("docker pull failed: %w", err)
 	}
@@ -134,7 +128,8 @@ type pullEvent struct {
 	Error  string `json:"error"`
 }
 
-// parsePullStream reads NDJSON pull output, forwarding high-signal events to logFn.
+// parsePullStream reads NDJSON pull output, forwarding the closing "Status:" line to logFn: the
+// layers of a typical image emit 100+ progress lines.
 // Returns an error if the stream contains a Docker pull error event.
 func parsePullStream(r io.Reader, logFn func(string)) error {
 	scanner := bufio.NewScanner(r)
@@ -150,13 +145,8 @@ func parsePullStream(r io.Reader, logFn func(string)) error {
 		if event.Error != "" {
 			return fmt.Errorf("docker pull failed: %s", event.Error)
 		}
-		if event.Status != "" {
-			for _, prefix := range pullLogPrefixes {
-				if strings.HasPrefix(event.Status, prefix) {
-					logFn(event.Status)
-					break
-				}
-			}
+		if strings.HasPrefix(event.Status, "Status:") {
+			logFn(event.Status)
 		}
 	}
 	return scanner.Err()
@@ -335,9 +325,8 @@ func imageLabel(img Image) string {
 
 // RepoFromRef returns the repository portion of an image reference, stripping
 // any digest and tag while preserving registry host:port prefixes. This is
-// the canonical image-reference parser — both docker.PruneImages and
-// steps.ExtractImageName use it, so registry-port and digest handling never
-// drifts between the two call sites.
+// the one image-reference parser, so registry-port and digest handling is the
+// same everywhere.
 //
 //	"registry.example.com:5000/app:v1" → "registry.example.com:5000/app"
 //	"registry.example.com:5000/app@sha256:deadbeef" → "registry.example.com:5000/app"

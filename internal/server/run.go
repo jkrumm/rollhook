@@ -131,7 +131,7 @@ func pingDocker(ctx context.Context, cli dockerpkg.API) {
 }
 
 // pruneLogs removes the finished jobs older than the retention with their logs (bar the rollback
-// targets of the images the host keeps), then the log files no job row owns.
+// targets of the images the host keeps), then every log file older than it, those of the kept rollback targets included.
 func pruneLogs(store *db.Store, cfg config.Config) {
 	dataDir, retentionDays := cfg.DataDir, cfg.LogRetentionDays
 	jobs, err := store.PruneJobs(dataDir, retentionDays, cfg.ImageKeepCount)

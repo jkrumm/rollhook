@@ -38,8 +38,8 @@ func TestFailure_RoundTripsWithItsStatus(t *testing.T) {
 	}
 
 	for name, get := range map[string]func() (*Job, error){
-		"Get":  func() (*Job, error) { return store.Get("j1") },
-		"List": func() (*Job, error) { jobs, err := store.List("", "", 0); return &jobs[0], err },
+		"Get":          func() (*Job, error) { return store.Get("j1") },
+		"ListFiltered": func() (*Job, error) { jobs, err := store.ListFiltered(JobFilter{}, 0); return &jobs[0], err },
 	} {
 		got, err := get()
 		if err != nil || got == nil {

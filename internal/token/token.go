@@ -99,7 +99,7 @@ type Claims struct {
 	Kind Kind
 
 	// Repo is the full image repository (registry host + path, no tag or digest, as
-	// steps.ExtractImageName returns it) of a Deploy token, or the "<host>/<path>"
+	// docker.RepoFromRef returns it) of a Deploy token, or the "<host>/<path>"
 	// a Registry token is bound to.
 	Repo string
 	// Project and Service are the com.docker.compose.project and .service labels of

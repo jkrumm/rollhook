@@ -4,6 +4,7 @@
 package server
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"io"
@@ -69,18 +70,11 @@ type Timings struct {
 
 func (t Timings) withDefaults() Timings {
 	return Timings{
-		ProxyWait:  cmpOr(t.ProxyWait, shutdownProxyWait),
-		Drain:      cmpOr(t.Drain, shutdownDrain),
-		CancelWait: cmpOr(t.CancelWait, shutdownCancelWait),
-		HTTP:       cmpOr(t.HTTP, shutdownHTTP),
+		ProxyWait:  cmp.Or(t.ProxyWait, shutdownProxyWait),
+		Drain:      cmp.Or(t.Drain, shutdownDrain),
+		CancelWait: cmp.Or(t.CancelWait, shutdownCancelWait),
+		HTTP:       cmp.Or(t.HTTP, shutdownHTTP),
 	}
-}
-
-func cmpOr(d, fallback time.Duration) time.Duration {
-	if d == 0 {
-		return fallback
-	}
-	return d
 }
 
 // Params is everything the server is built from.
@@ -119,7 +113,7 @@ func New(p Params) (*Server, error) {
 	// The jobs context is decoupled from the signal context so SIGTERM does not cancel a
 	// deploy in flight: it is cancelled only when the drain ran out.
 	jobCtx, cancelJobs := context.WithCancel(context.Background())
-	exec := jobs.NewExecutor(jobCtx, p.Store, p.Docker, p.Secret, p.Config)
+	exec := jobs.NewExecutor(jobCtx, p.Store, p.Docker, p.Config)
 
 	rc, err := receiver.New(receiver.Config{
 		Dir:       filepath.Join(p.Config.DataDir, "receiver"),
@@ -165,6 +159,24 @@ func routes(p Params, exec *jobs.Executor, rc *receiver.Receiver) http.Handler {
 	r := chi.NewRouter()
 	r.Use(telemetry.RoutePattern, telemetry.Recover)
 
+	r.Get("/openapi", serveScalar)
+	RegisterAPI(r, p, exec)
+
+	// OCI distribution routes: the push receiver loads a pushed image straight into Docker.
+	r.Handle("/v2", rc)
+	r.Handle("/v2/", rc)
+	r.Handle("/v2/*", rc)
+
+	if dashboard := dashboardHandler(p.DashboardDir); dashboard != nil {
+		r.NotFound(dashboard)
+		slog.Info("Dashboard enabled", "path", "/")
+	}
+	return r
+}
+
+// RegisterAPI registers every documented operation on r, and returns the API that describes them.
+// cmd/gendocs calls it with zero Params and a zero Executor: it reads the description and sends no request.
+func RegisterAPI(r chi.Router, p Params, exec *jobs.Executor) huma.API {
 	apiConfig := huma.DefaultConfig("RollHook API", "0.1.0")
 	apiConfig.Info.Description = "Webhook-driven rolling deployment orchestrator for Docker Compose stacks"
 	apiConfig.Components.SecuritySchemes = map[string]*huma.SecurityScheme{
@@ -178,8 +190,6 @@ func routes(p Params, exec *jobs.Executor, rc *receiver.Receiver) http.Handler {
 	// No Authorization header or a bearer that is no token is 401, a refused token 403.
 	humaAPI.UseMiddleware(middleware.HumaAuth(humaAPI, p.Secret, p.OIDC))
 
-	r.Get("/openapi", serveScalar)
-
 	cfg := p.Config
 	api.RegisterHealth(humaAPI)
 	api.RegisterWhoami(humaAPI, p.Docker)
@@ -191,20 +201,25 @@ func routes(p Params, exec *jobs.Executor, rc *receiver.Receiver) http.Handler {
 	api.RegisterJobsAPI(humaAPI, p.Store, cfg.DataDir)
 	api.RegisterServices(humaAPI, p.Docker, p.Store, cfg.AppsDir, cfg.DataDir, exec)
 
-	// The SSE log stream is registered on Chi to bypass huma's response wrapping.
-	r.With(middleware.ChiAuth(p.Secret, p.OIDC, "stream-job-logs")).
-		Get("/jobs/{id}/logs", api.StreamLogsHandler(p.Store, cfg.DataDir, exec.Logs()))
-
-	// OCI distribution routes: the push receiver loads a pushed image straight into Docker.
-	r.Handle("/v2", rc)
-	r.Handle("/v2/", rc)
-	r.Handle("/v2/*", rc)
-
-	if dashboard := dashboardHandler(p.DashboardDir); dashboard != nil {
-		r.NotFound(dashboard)
-		slog.Info("Dashboard enabled", "path", "/")
+	// The SSE log stream is registered on Chi to bypass huma's response wrapping, so it is described by hand.
+	streamLogs := &huma.Operation{
+		OperationID: "stream-job-logs",
+		Method:      http.MethodGet,
+		Path:        "/jobs/{id}/logs",
+		Summary:     "Stream job logs",
+		Description: "Streams deployment log lines as Server-Sent Events (`text/event-stream`). Each `data:` event carries a single log line. The stream ends with a `data: [DONE]` sentinel when the job reaches a terminal state.",
+		Tags:        []string{"Jobs"},
+		Security:    []map[string][]string{{"bearer": {}}},
+		Parameters:  []*huma.Param{{Name: "id", In: "path", Required: true, Description: "Job UUID", Schema: &huma.Schema{Type: "string"}}},
+		Responses: map[string]*huma.Response{"200": {
+			Description: "SSE log stream",
+			Content:     map[string]*huma.MediaType{"text/event-stream": {Schema: &huma.Schema{Type: "string"}}},
+		}},
 	}
-	return r
+	humaAPI.OpenAPI().AddOperation(streamLogs)
+	r.With(middleware.ChiAuth(p.Secret, p.OIDC, streamLogs.OperationID)).
+		Get(streamLogs.Path, api.StreamLogsHandler(p.Store, cfg.DataDir, exec.Logs()))
+	return humaAPI
 }
 
 // dashboardHandler serves the single-page dashboard from dir: a file that exists, else index.html.

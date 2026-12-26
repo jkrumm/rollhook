@@ -15,7 +15,7 @@ import (
 	"github.com/danielgtaylor/huma/v2"
 	"github.com/go-chi/chi/v5"
 	"github.com/jkrumm/rollhook/internal/db"
-	"github.com/jkrumm/rollhook/internal/jobs/steps"
+	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 	"github.com/jkrumm/rollhook/internal/token"
 )
 
@@ -24,7 +24,7 @@ import (
 // one they are scoped to — the same binding POST /deploy enforces.
 func jobVisible(ctx context.Context, job *db.Job) bool {
 	scope, scoped := token.DeployFromContext(ctx)
-	return !scoped || steps.ExtractImageName(job.ImageTag) == scope.Repo
+	return !scoped || dockerpkg.RepoFromRef(job.ImageTag) == scope.Repo
 }
 
 // redactForCaller drops what only an operator may read from job. A deploy token belongs to a
@@ -312,7 +312,7 @@ func StreamLogsHandler(store *db.Store, dataDir string, feed LogFeed) http.Handl
 				}
 			}
 			if reader == nil && finished {
-				// The retention reaper removes log files but keeps job rows, so this is not transient.
+				// Not transient: the retention sweep removes the old log of a job it keeps as a rollback target.
 				send("[log removed by retention policy — see ROLLHOOK_LOG_RETENTION_DAYS]")
 				send("[DONE]")
 				return

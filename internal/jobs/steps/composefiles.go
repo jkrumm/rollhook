@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/jkrumm/rollhook/internal/composecheck"
+	dockerpkg "github.com/jkrumm/rollhook/internal/docker"
 )
 
 // composeFileNames are the file names Compose looks for in a directory, in its order of preference.
@@ -181,7 +182,7 @@ func parseServices(path string) ([]FileService, *composecheck.Problem) {
 			ComposePath: path,
 			Project:     project.Name,
 			Service:     name,
-			Image:       ExtractImageName(svc.Image),
+			Image:       dockerpkg.RepoFromRef(svc.Image),
 			ImageRef:    svc.Image,
 			Labels:      map[string]string(svc.Labels),
 		})
@@ -192,7 +193,7 @@ func parseServices(path string) ([]FileService, *composecheck.Problem) {
 // hasRepository reports whether a resolved image names a repository, as opposed to an empty string or one that
 // starts with the separator of a missing repository.
 func hasRepository(image string) bool {
-	repo := ExtractImageName(image)
+	repo := dockerpkg.RepoFromRef(image)
 	return repo != "" && !strings.HasPrefix(repo, "/") && !strings.Contains(repo, "//") && !strings.HasSuffix(repo, "/") && !strings.HasPrefix(image, ":") && !strings.HasPrefix(image, "@")
 }
 

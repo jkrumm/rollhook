@@ -155,8 +155,7 @@ func sendWebhook(ctx context.Context, url string, job db.Job) error {
 }
 
 // failureBody is the text of a failed job's ntfy message: kind, message and the
-// hint that names the fix. A job without a failure (a reader of an old row) falls
-// back to its error text.
+// hint that names the fix; the status alone for a job without a failure.
 func failureBody(job db.Job) string {
 	if f := job.Failure; f != nil {
 		body := string(f.Kind) + ": " + truncate(f.Message, ntfyMaxErrorRunes)
@@ -164,9 +163,6 @@ func failureBody(job db.Job) string {
 			body += "\n" + f.Hint
 		}
 		return body
-	}
-	if job.Error != nil {
-		return truncate(*job.Error, ntfyMaxErrorRunes)
 	}
 	return string(job.Status)
 }

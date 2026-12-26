@@ -151,12 +151,13 @@ func tailText(text string, n int) string {
 	return strings.Join(lines, "")
 }
 
-// resolveService finds the one service name stands for: "service" in any project, or "project/service".
-// A name in more than one project is a usage error whose next step is cmd followed by "project/service".
-func resolveService(ctx context.Context, env *Env, c *Client, cmd, name string) (Service, error) {
+// lookupService reads the one service name stands for: "service" in any project, or "project/service".
+// A name in more than one project is a usage error whose next step is next with "project/service" in place of
+// its %s. The caller passes any error through servicesError.
+func lookupService(ctx context.Context, c *Client, next, name string) (Service, error) {
 	all, err := c.services(ctx, name)
 	if err != nil {
-		return Service{}, env.servicesError(err)
+		return Service{}, err
 	}
 	found := matchServices(all, name)
 	switch len(found) {
@@ -165,14 +166,14 @@ func resolveService(ctx context.Context, env *Env, c *Client, cmd, name string) 
 	case 1:
 		return found[0], nil
 	}
-	return Service{}, fail(ExitUsage, cmd+found[0].Project+"/"+found[0].Service, "service %q exists in %d projects", name, len(found))
+	return Service{}, fail(ExitUsage, fmt.Sprintf(next, found[0].Project+"/"+found[0].Service), "service %q exists in %d projects", name, len(found))
 }
 
 // printServiceLogs writes what the running replicas of a service print. With several replicas each line says which wrote it.
 func printServiceLogs(ctx context.Context, env *Env, c *Client, name string, tail int, format string) error {
-	svc, err := resolveService(ctx, env, c, "rollhook logs --service ", name)
+	svc, err := lookupService(ctx, c, "rollhook logs --service %s", name)
 	if err != nil {
-		return err
+		return env.servicesError(err)
 	}
 	logs, err := c.serviceLogs(ctx, svc.Project, svc.Service, tail)
 	if err != nil {

@@ -96,18 +96,11 @@ func (s *Store) Get(id string) (*Job, error) {
 	return scanRow(row)
 }
 
-// Job list sizes: List returns DefaultListLimit rows when asked for none and never more than MaxListLimit.
+// Job list sizes: ListFiltered returns DefaultListLimit rows when asked for none and never more than MaxListLimit.
 const (
 	DefaultListLimit = 50
 	MaxListLimit     = 200
 )
-
-// List returns jobs matching optional filters, ordered newest-first.
-// Zero/empty values mean no filter; limit <= 0 defaults to DefaultListLimit and
-// a larger one is cut to MaxListLimit.
-func (s *Store) List(app, status string, limit int) ([]Job, error) {
-	return s.ListFiltered(JobFilter{App: app, Status: status}, limit)
-}
 
 // JobFilter narrows ListFiltered; an empty field keeps everything.
 type JobFilter struct {
@@ -168,7 +161,7 @@ func (s *Store) ListFiltered(f JobFilter, limit int) ([]Job, error) {
 
 	var jobs []Job
 	for rows.Next() {
-		job, err := scanRows(rows)
+		job, err := scanJob(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -197,7 +190,7 @@ func (s *Store) ByPrefix(prefix string, limit int) ([]Job, error) {
 
 	var jobs []Job
 	for rows.Next() {
-		job, err := scanRows(rows)
+		job, err := scanJob(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -224,7 +217,7 @@ func (s *Store) ListForService(composePath, service, project string, limit int) 
 
 	var jobs []Job
 	for rows.Next() {
-		job, err := scanRows(rows)
+		job, err := scanJob(rows)
 		if err != nil {
 			return nil, err
 		}
@@ -451,11 +444,6 @@ func scanRow(row *sql.Row) (*Job, error) {
 	return j, err
 }
 
-// scanRows scans a *sql.Rows row into a Job.
-func scanRows(rows *sql.Rows) (*Job, error) {
-	return scanJob(rows)
-}
-
 // parseTime parses a stored datetime string, tolerating multiple formats.
 func parseTime(s string) time.Time {
 	for _, layout := range []string{time.RFC3339Nano, time.RFC3339, "2006-01-02 15:04:05"} {
@@ -596,8 +584,9 @@ func AppendLog(logPath, line string) error {
 // PruneLogs removes *.log files under $DATA_DIR/logs whose ModTime is older
 // than maxAgeDays. maxAgeDays <= 0 is a no-op. A missing logs dir is not an
 // error — nothing to prune. Per-file errors are logged and skipped rather
-// than aborting the sweep. It leaves the jobs table to PruneJobs and only
-// catches files whose row is already gone.
+// than aborting the sweep. It leaves the jobs table to PruneJobs and
+// asks no row: besides files without one it removes the old logs of the jobs PruneJobs keeps
+// as rollback targets.
 func PruneLogs(dataDir string, maxAgeDays int) (removed int, err error) {
 	if maxAgeDays <= 0 {
 		return 0, nil

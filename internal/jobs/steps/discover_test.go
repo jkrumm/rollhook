@@ -14,27 +14,6 @@ import (
 	"github.com/jkrumm/rollhook/internal/jobs/steps"
 )
 
-func TestExtractImageName(t *testing.T) {
-	cases := []struct {
-		input string
-		want  string
-	}{
-		{"nginx", "nginx"},
-		{"nginx:latest", "nginx"},
-		{"localhost:5000/app:v1", "localhost:5000/app"},
-		{"localhost:7700/rollhook-e2e-hello:v1", "localhost:7700/rollhook-e2e-hello"},
-		{"registry.example.com/org/app:sha256abc", "registry.example.com/org/app"},
-		{"myapp", "myapp"},
-		{"myapp:1.2.3", "myapp"},
-	}
-	for _, tc := range cases {
-		got := steps.ExtractImageName(tc.input)
-		if got != tc.want {
-			t.Errorf("ExtractImageName(%q) = %q, want %q", tc.input, got, tc.want)
-		}
-	}
-}
-
 // svc returns a running container started by Compose as project/service.
 func svc(id, image, project, service string) docker.Container {
 	return docker.Container{ID: id, Image: image, Names: []string{"/" + id}, Labels: map[string]string{

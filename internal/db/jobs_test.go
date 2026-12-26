@@ -253,7 +253,7 @@ func TestListFilters(t *testing.T) {
 	_ = s.UpdateStatus("j2", StatusFailed, strPtr("err"))
 
 	t.Run("all jobs", func(t *testing.T) {
-		list, err := s.List("", "", 0)
+		list, err := s.ListFiltered(JobFilter{}, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -263,7 +263,7 @@ func TestListFilters(t *testing.T) {
 	})
 
 	t.Run("filter by app", func(t *testing.T) {
-		list, err := s.List("app-a", "", 0)
+		list, err := s.ListFiltered(JobFilter{App: "app-a"}, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -278,7 +278,7 @@ func TestListFilters(t *testing.T) {
 	})
 
 	t.Run("filter by status", func(t *testing.T) {
-		list, err := s.List("", "success", 0)
+		list, err := s.ListFiltered(JobFilter{Status: "success"}, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -291,7 +291,7 @@ func TestListFilters(t *testing.T) {
 	})
 
 	t.Run("filter by app and status", func(t *testing.T) {
-		list, err := s.List("app-a", "failed", 0)
+		list, err := s.ListFiltered(JobFilter{App: "app-a", Status: "failed"}, 0)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -301,7 +301,7 @@ func TestListFilters(t *testing.T) {
 	})
 
 	t.Run("limit", func(t *testing.T) {
-		list, err := s.List("", "", 2)
+		list, err := s.ListFiltered(JobFilter{}, 2)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -329,7 +329,7 @@ func TestListOrderedNewestFirst(t *testing.T) {
 		}
 	}
 
-	list, err := s.List("", "", 0)
+	list, err := s.ListFiltered(JobFilter{}, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
