@@ -285,7 +285,7 @@ func dryRunDeploy(ctx context.Context, cli dockerpkg.API, appsDir string, job db
 	out := &DeployOutput{}
 	out.Status = http.StatusOK
 	problems := []composecheck.Problem{}
-	out.Body.Next = tagOf(job.ImageTag)
+	out.Body.Next = dockerpkg.TagFromRef(job.ImageTag)
 
 	disc, err := steps.Discover(ctx, cli, job.ImageTag, steps.Target{Project: job.TargetProject, Service: job.TargetService}, appsDir)
 	switch {
@@ -322,5 +322,5 @@ func runningTag(ctx context.Context, cli dockerpkg.API, ref string) string {
 		}
 		ref = image.RepoTags[0]
 	}
-	return tagOf(ref)
+	return dockerpkg.TagFromRef(ref)
 }
