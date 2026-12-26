@@ -2,6 +2,18 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.35.0 - 2026-12-26 — A deploy waits for your compose up
+RollHook can now keep a deploy off your own `docker compose up`: create `.rollhook.lock` beside the compose file and run your command under `flock`. This release also fixes a rollback target that could be pruned and command-line advice that did not match the cause.
+
+
+### Added
+
+* A deploy waits while a process on the host holds a flock on .rollhook.lock in the compose directory, so it no longer runs in the middle of your own docker compose up.
+
+### Fixed
+
+* The image a rollback returns to is no longer removed when failed builds follow two rollbacks.
+* The CLI's advice now matches the cause: a gateway error reads as an unreachable server, a 401 or 403 names the token scope the command needs, rerun lines keep their flags, a transient pull failure says to deploy again, and why and jobs refuse an older server's job list.
 ## 1.34.0 - 2026-12-26
 
 ### Fixed

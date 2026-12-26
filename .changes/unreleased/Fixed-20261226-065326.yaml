@@ -1,3 +1,0 @@
-kind: Fixed
-body: The image a rollback returns to is no longer removed when failed builds follow two rollbacks.
-time: 2026-12-26T06:53:26.281532+01:00

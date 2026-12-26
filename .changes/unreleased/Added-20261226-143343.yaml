@@ -1,3 +1,0 @@
-kind: Added
-body: A deploy waits while a process on the host holds a flock on .rollhook.lock in the compose directory, so it no longer runs in the middle of your own docker compose up.
-time: 2026-12-26T14:33:43.166669+01:00
