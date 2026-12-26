@@ -524,7 +524,10 @@ func waitHealthy(ctx context.Context, cli dockerpkg.API, id string, timeoutMS in
 			return &FailError{Kind: db.FailureExited, Container: containerFailureOf(detail), Err: fmt.Errorf("container %s exited with code %d before it became healthy", short, detail.ExitCode)}
 		}
 
-		if detail.Health == "" {
+		// The daemon sets a health status when a container starts. One that is only created,
+		// by this scale-up or by a second compose run beside it, says nothing about its
+		// healthcheck yet.
+		if detail.Health == "" && detail.State != "created" {
 			return fail(db.FailureComposeInvalid, fmt.Errorf("container %s has no healthcheck — add a HEALTHCHECK to your service for zero-downtime deploys", short))
 		}
 
