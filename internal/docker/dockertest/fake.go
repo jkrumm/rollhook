@@ -190,8 +190,11 @@ func (f *Fake) DaemonHost() string { return f.Host }
 
 func (f *Fake) Ping(context.Context) error { return f.PingErr }
 
-func (f *Fake) ListContainers(_ context.Context, opts docker.ListContainersOptions) ([]docker.Container, error) {
+func (f *Fake) ListContainers(ctx context.Context, opts docker.ListContainersOptions) ([]docker.Container, error) {
 	f.count("ListContainers")
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if f.ListErr != nil {
 		return nil, f.ListErr
 	}
@@ -220,8 +223,11 @@ func hasLabels(c docker.Container, want []string) bool {
 	return true
 }
 
-func (f *Fake) InspectContainer(_ context.Context, id string) (docker.ContainerDetail, error) {
+func (f *Fake) InspectContainer(ctx context.Context, id string) (docker.ContainerDetail, error) {
 	f.count("InspectContainer")
+	if err := ctx.Err(); err != nil {
+		return docker.ContainerDetail{}, err
+	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if err := f.InspectErrs[id]; err != nil {
@@ -269,6 +275,9 @@ func (f *Fake) ContainerLogs(ctx context.Context, id string, tail int) ([]byte, 
 }
 
 func (f *Fake) StopContainer(ctx context.Context, id string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if f.OnStop != nil {
 		if err := f.OnStop(ctx, id); err != nil {
 			return err
@@ -280,7 +289,10 @@ func (f *Fake) StopContainer(ctx context.Context, id string) error {
 	return nil
 }
 
-func (f *Fake) RemoveContainer(_ context.Context, id string) error {
+func (f *Fake) RemoveContainer(ctx context.Context, id string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if f.OnRemove != nil {
 		if err := f.OnRemove(id); err != nil {
 			return err

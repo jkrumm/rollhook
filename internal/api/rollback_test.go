@@ -170,14 +170,17 @@ func TestRollback_Tokens(t *testing.T) {
 	}
 }
 
-// A job started by a rollback carries the pull-free flag: the image on the host is
-// what runs, never what the registry serves under the tag today.
+// A job started by a rollback says so, on the row and in its log.
 func TestRollback_JobLogSaysRollback(t *testing.T) {
 	srv, _, _ := rollbackFixture(t)
 	out, _ := postRollback(t, srv, `{"service":"web"}`, authHeader(), http.StatusOK)
 	w := doRequest(t, srv, http.MethodGet, "/jobs/"+out.JobID, "", authHeader())
 	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), `"trigger":"rollback"`) {
 		t.Errorf("GET /jobs/{id}: %d %s", w.Code, w.Body.String())
+	}
+	log, err := os.ReadFile(db.LogPath(dataDirOf(t), out.JobID))
+	if err != nil || !strings.Contains(string(log), "[queue] Rollback queued") {
+		t.Errorf("job log: %v %q", err, log)
 	}
 }
 

@@ -20,10 +20,10 @@ const requested: string[] = []
 let checksums = ''
 let server: ReturnType<typeof Bun.serve>
 
-function archive(name: string, version: string): Uint8Array {
+function archive(name: string, version: string, run = `echo "rollhook ${version}"`): Uint8Array {
   const dir = join(work, 'release', name)
   mkdirSync(dir, { recursive: true })
-  writeFileSync(join(dir, 'rollhook'), `#!/bin/sh\necho "rollhook ${version}"\n`)
+  writeFileSync(join(dir, 'rollhook'), `#!/bin/sh\n${run}\n`)
   chmodSync(join(dir, 'rollhook'), 0o755)
   const out = join(work, 'release', `${name}-${version}.tar.gz`)
   Bun.spawnSync(['tar', '-C', dir, '-czf', out, 'rollhook'])
@@ -39,6 +39,7 @@ beforeAll(() => {
   for (const name of names) {
     releases.set(`/latest/download/${name}`, archive(name, '2.0.0'))
     releases.set(`/download/v1.32.0/${name}`, archive(name, '1.32.0'))
+    releases.set(`/download/v0.0.1/${name}`, archive(name, '0.0.1', 'exit 126'))
   }
   checksums = 'ok'
   server = Bun.serve({
@@ -126,6 +127,16 @@ describe('install.sh', () => {
     expect(run.code).toBe(0)
     expect(readFileSync(run.binary, 'utf8')).toContain('2.0.0')
     expect(run.stdout).not.toContain('not on PATH')
+    expect(readdirSync(dir)).toEqual(['rollhook'])
+  })
+
+  test('keeps the installed binary when the downloaded one does not run', async () => {
+    const dir = mkdtempSync(join(work, 'bin-'))
+    writeFileSync(join(dir, 'rollhook'), 'old')
+    const run = await install({ ROLLHOOK_INSTALL_DIR: dir, ROLLHOOK_VERSION: '0.0.1' })
+    expect(run.code).toBe(1)
+    expect(run.stderr).toContain('does not run')
+    expect(readFileSync(run.binary, 'utf8')).toBe('old')
     expect(readdirSync(dir)).toEqual(['rollhook'])
   })
 

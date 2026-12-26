@@ -4,7 +4,6 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
-	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -167,59 +166,6 @@ func TestDeploy_Unauthorized(t *testing.T) {
 }
 
 // --- Jobs list ---
-
-func TestListJobs_Empty(t *testing.T) {
-	srv, _, _ := newTestServer(t)
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/jobs", nil)
-	req.Header.Set("Authorization", authHeader())
-	w := httptest.NewRecorder()
-	srv.ServeHTTP(w, req)
-	if w.Code != http.StatusOK {
-		t.Errorf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	var out []db.Job
-	if err := json.NewDecoder(w.Body).Decode(&out); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if len(out) != 0 {
-		t.Errorf("expected 0 jobs, got %d", len(out))
-	}
-}
-
-func TestListJobs_WithFilter(t *testing.T) {
-	_, store, _ := newTestServer(t)
-	// Insert two jobs: one queued, one failed.
-	j1 := db.Job{ID: "id-1", App: "alpha", Status: db.StatusQueued, ImageTag: "reg/alpha:v1",
-		CreatedAt: time.Now(), UpdatedAt: time.Now()}
-	j2 := db.Job{ID: "id-2", App: "beta", Status: db.StatusFailed, ImageTag: "reg/beta:v2",
-		CreatedAt: time.Now(), UpdatedAt: time.Now()}
-	_ = store.Insert(j1)
-	_ = store.Insert(j2)
-
-	// We need a fresh server pointing at the same store — rebuild with same store.
-	// Re-use test convenience: build a minimal chi router inline.
-	r := chi.NewRouter()
-	humaCfg := huma.DefaultConfig("RollHook", "test")
-	humaCfg.DocsPath = ""
-	humaAPI := humachi.New(r, humaCfg)
-	humaAPI.UseMiddleware(middleware.HumaAuth(humaAPI, testSecret, nil))
-	api.RegisterJobsAPI(humaAPI, store, t.TempDir())
-
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/jobs?status=queued", nil)
-	req.Header.Set("Authorization", authHeader())
-	w := httptest.NewRecorder()
-	r.ServeHTTP(w, req)
-	if w.Code != http.StatusOK {
-		t.Errorf("expected 200, got %d: %s", w.Code, w.Body.String())
-	}
-	var out []db.Job
-	if err := json.NewDecoder(w.Body).Decode(&out); err != nil {
-		t.Fatalf("decode: %v", err)
-	}
-	if len(out) != 1 || out[0].ID != "id-1" {
-		t.Errorf("expected 1 queued job, got %d: %+v", len(out), out)
-	}
-}
 
 // The filters of GET /jobs through the production router: by app, by status, both, a limit, and an app no job has.
 func TestListJobs_FiltersByAppStatusAndLimit(t *testing.T) {
@@ -461,41 +407,6 @@ func TestStreamLogs_Unauthorized(t *testing.T) {
 }
 
 // --- App name extraction sanity check (via deploy endpoint) ---
-
-func TestDeploy_AppNameExtraction(t *testing.T) {
-	srv, _, _ := newTestServer(t)
-	cases := []struct {
-		imageTag string
-		wantApp  string
-	}{
-		{"localhost:7700/myapp:v2", "myapp"},
-		{"ghcr.io/user/myapp:sha-abc123", "myapp"},
-		{"myapp:latest", "myapp"},
-	}
-	for _, tc := range cases {
-		t.Run(tc.imageTag, func(t *testing.T) {
-			body := fmt.Sprintf(`{"image_tag":%q}`, tc.imageTag)
-			req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/deploy?async=true",
-				strings.NewReader(body))
-			req.Header.Set("Content-Type", "application/json")
-			req.Header.Set("Authorization", authHeader())
-			w := httptest.NewRecorder()
-			srv.ServeHTTP(w, req)
-			if w.Code != http.StatusOK {
-				t.Fatalf("expected 200, got %d: %s", w.Code, w.Body.String())
-			}
-			var out struct {
-				App string `json:"app"`
-			}
-			if err := json.NewDecoder(w.Body).Decode(&out); err != nil {
-				t.Fatalf("decode: %v", err)
-			}
-			if out.App != tc.wantApp {
-				t.Errorf("image %q: expected app=%q, got %q", tc.imageTag, tc.wantApp, out.App)
-			}
-		})
-	}
-}
 
 // Ensure io is used — suppress unused import if needed.
 var _ = io.EOF

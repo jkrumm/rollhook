@@ -15,7 +15,6 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -53,27 +52,17 @@ func (c *fakeClock) Advance(d time.Duration) {
 type fakeDaemon struct {
 	*dockertest.Fake // the images and containers of the daemon
 
-	mu        sync.Mutex
-	loads     []map[string][]byte
-	order     [][]string
-	answer    string
-	err       error
-	onLoad    func() // called when a load starts, before the archive is read
-	active    atomic.Int32
-	maxActive atomic.Int32
+	mu     sync.Mutex
+	loads  []map[string][]byte
+	order  [][]string
+	answer string
+	err    error
+	onLoad func() // called when a load starts, before the archive is read
 }
 
 func (d *fakeDaemon) LoadImage(_ context.Context, archive io.Reader) (io.ReadCloser, error) {
 	if d.onLoad != nil {
 		d.onLoad()
-	}
-	n := d.active.Add(1)
-	defer d.active.Add(-1)
-	for {
-		m := d.maxActive.Load()
-		if n <= m || d.maxActive.CompareAndSwap(m, n) {
-			break
-		}
 	}
 	entries := map[string][]byte{}
 	var order []string

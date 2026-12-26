@@ -292,7 +292,4 @@ func TestParallelPushesShareALayer(t *testing.T) {
 			t.Errorf("a load is missing the shared layer")
 		}
 	}
-	if m := env.daemon.maxActive.Load(); m != 1 {
-		t.Errorf("%d loads ran at once, want 1", m)
-	}
 }

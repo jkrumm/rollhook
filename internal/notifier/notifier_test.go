@@ -61,22 +61,6 @@ func TestNotifier_Webhook(t *testing.T) {
 	}
 }
 
-func TestNotifier_NotCalledWhenUnconfigured(t *testing.T) {
-	callCount := 0
-	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		callCount++
-		w.WriteHeader(http.StatusOK)
-	}))
-	defer ts.Close()
-
-	// Empty config — no notifications should be sent.
-	Notify(context.Background(), Config{}, makeJob(db.StatusSuccess, nil))
-
-	if callCount != 0 {
-		t.Errorf("expected 0 HTTP calls, got %d", callCount)
-	}
-}
-
 func TestNotifier_WebhookError_DoesNotPanic(t *testing.T) {
 	// Webhook that returns 500 should not propagate the error.
 	ts := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

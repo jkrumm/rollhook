@@ -31,5 +31,7 @@ describe('tools/step-image/Dockerfile', () => {
   test('every download is checked, and bun comes in as BUN', () => {
     expect(dockerfile).toContain('ARG BUN')
     expect(dockerfile.match(/sha256sum -c/g)?.length).toBeGreaterThanOrEqual(2)
+    // a new download fails here until it comes with its check
+    expect(dockerfile.match(/curl -/g)).toHaveLength(3)
   })
 })
