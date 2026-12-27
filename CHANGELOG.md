@@ -2,6 +2,11 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.35.1 - 2026-12-27
+
+### Fixed
+
+* Opening the dashboard with a token while the browser is offline now says at once that the server does not answer, instead of waiting for the connection.
 ## 1.35.0 - 2026-12-26 — A deploy waits for your compose up
 RollHook can now keep a deploy off your own `docker compose up`: create `.rollhook.lock` beside the compose file and run your command under `flock`. This release also fixes a rollback target that could be pruned and command-line advice that did not match the cause.
 
