@@ -4,7 +4,7 @@ import { RowList } from 'basalt-ui/cards'
 import { useFocusScope } from 'basalt-ui/charts'
 import { cn } from 'basalt-ui/core/cn'
 import { shotState } from 'basalt-ui/data'
-import { Page, PageBar } from 'basalt-ui/page'
+import { CardGrid, Page, PageBar } from 'basalt-ui/page'
 import { lazy, Suspense, useMemo, useState } from 'react'
 import type { Job } from '../api/generated/models/job'
 import { durationOf, jobVerdict, nameOf } from '../lib/deploys'
@@ -71,14 +71,11 @@ export function Dashboard() {
       {nothing ? (
         <FirstDeploy service={services.data[0]} />
       ) : (
-        <div className="grid gap-4 @wide:grid-cols-3">
-          <div className="min-w-0 @wide:col-start-3">
-            <LatestDeploy jobs={jobs} onOpen={open} />
-          </div>
+        <CardGrid split="2:1">
           {/* Failed, the card ends under its message instead of standing as tall as the column beside it. */}
           <div
             className={cn(
-              'min-w-0 @wide:col-span-2 @wide:col-start-1 @wide:row-span-2 @wide:row-start-1',
+              'order-2 min-w-0 @wide:order-none',
               isDown(services) && !services.data && '@wide:self-start',
             )}
           >
@@ -90,19 +87,29 @@ export function Dashboard() {
               onOpen={open}
             />
           </div>
-          <div className="min-w-0 @wide:col-start-3" data-shot="deploys" data-shot-absent="empty">
-            <RowList
-              title="Deploys"
-              phase={jobs}
-              items={(jobs.data ?? []).map((job) => jobRow(job, f, now, open))}
-              active={openId}
-              empty={{ cause: 'No deploy yet.' }}
-              lines={2}
-              bodyRows={feedRows(services.data?.length ?? 0)}
-              focus={{ focus: scope, id: jobId }}
-            />
+          {/* The side holds two cards: on a phone they read Latest deploy, Services, Deploys; from @wide they stack beside Services. */}
+          <div className="contents @wide:flex @wide:flex-col @wide:gap-4">
+            <div className="order-1 min-w-0 @wide:order-none">
+              <LatestDeploy jobs={jobs} onOpen={open} />
+            </div>
+            <div
+              className="order-3 min-w-0 @wide:order-none"
+              data-shot="deploys"
+              data-shot-absent="empty"
+            >
+              <RowList
+                title="Deploys"
+                phase={jobs}
+                items={(jobs.data ?? []).map((job) => jobRow(job, f, now, open))}
+                active={openId}
+                empty={{ cause: 'No deploy yet.' }}
+                lines={2}
+                bodyRows={feedRows(services.data?.length ?? 0)}
+                focus={{ focus: scope, id: jobId }}
+              />
+            </div>
           </div>
-        </div>
+        </CardGrid>
       )}
       {scope.live}
       {openId !== null && (
