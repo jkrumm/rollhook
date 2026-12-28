@@ -22,6 +22,7 @@ Every shipped part, grouped by the question it answers; open `node_modules/basal
 
 - `AppShell` (`basalt-ui/shell`): an app has more than one destination and wants one rail (or a top nav row), header and phone section bar from a single `defineNav`
 - `CommandPalette` (`basalt-ui/shell`): the app has commands, shortcuts or a destination list worth reaching from the keyboard
+- `Marked` (`basalt-ui/shell`): a text shown beside a search should mark the searched words, such as a palette preview
 
 ## Lay out a page, a panel or a record view
 
@@ -143,10 +144,15 @@ Every shipped part, grouped by the question it answers; open `node_modules/basal
 - `CodeBlock` (`basalt-ui/content`): a fenced or standalone block of source or terminal output is shown, highlighted, with a copy button
 - `DocumentViewer` (`basalt-ui/content`): a PDF or a scanned page is read beside other content, with a page number, a jump and a zoom
 
+## Read the changes of a file
+
+- `DiffView` (`basalt-ui/diff`): the change of a file is read: a commit, a pull request, an agent's edit
+
 ## Show a conversation with a model
 
 - `ApprovalCard` (`basalt-ui/ai`): a model's tool call must not run until the person says yes
 - `Composer` (`basalt-ui/ai`): a person writes a message that is sent: a chat prompt, a reply, a mail body
+- `Conversation` (`basalt-ui/ai`): the thread of a chat: messages that arrive, stream and grow while someone reads them
 - `Message` (`basalt-ui/ai`): one turn of a chat thread, the person's or the assistant's
 - `MessageActions` (`basalt-ui/ai`): the copy, regenerate, feedback and edit buttons of a message the app draws itself
 - `ModelPicker` (`basalt-ui/ai`): a person picks the model, or several to compare, that answers a prompt; it sits in the Composer's footer through `model`

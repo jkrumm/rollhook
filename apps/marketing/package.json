@@ -29,7 +29,7 @@
     "@tailwindcss/vite": "4.3.5",
     "@types/react": "19.3.4",
     "basalt-config": "2.1.0",
-    "basalt-ui": "3.60.0",
+    "basalt-ui": "3.68.0",
     "playwright": "1.66.1",
     "postcss-html": "2.0.1",
     "satori": "0.67.1",
