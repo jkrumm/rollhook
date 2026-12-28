@@ -7,7 +7,7 @@ basalt binds TanStack Form; the app owns its schema and its save. Props are in t
 - A submit form is `useAppForm` from `basalt-ui/form` (peer `@tanstack/react-form`) with a Standard Schema library (zod, valibot or arktype): `form.AppForm` around `form.Form`, each field a `form.AppField` rendering `f.FormField`, the actions in `form.Footer`. `form.Form` is the `<form noValidate>` that submits through `handleSubmit` and disables the fields while it submits, so a form never hand-writes either.
 - A long form splits into components with `withForm`, each rendering its part of the one form. A field draws its control from its binding, `{(bind) => <Input {...bind} />}`: a control of another value type does not compile, and in a group the binding goes on the inner input. An app's own control that recurs registers once with `createAppForm({ controls })` and is `f.<Name>` on fields of its value.
 - **One form API is taught: `useAppForm`** (`f.FormField`, `form.Footer`). The `FormField field={f}` and `FormFooter form={form}` of `basalt-ui/controls` are the structural port it binds; reach for them only where `@tanstack/react-form` is not installed. `FormField control={handle}` is the other source: a store handle, or a synced state's `field(key)`, that applies at once.
-- A form control sits in a [FormField](node_modules/basalt-ui/docs/form-field.md): label required, description and error beneath. A filter is not a form field; it is a `spec` in a [FilterSet](node_modules/basalt-ui/docs/filter-set.md).
+- A form control sits in a [FormField](node_modules/basalt-ui/docs/form-field.md): label required, description and error beneath. A filter is not a form field; it is a `filter` in a [FilterSet](node_modules/basalt-ui/docs/filter-set.md).
 
 ## Pick the shape
 
@@ -38,7 +38,7 @@ basalt binds TanStack Form; the app owns its schema and its save. Props are in t
 - A prefix or a unit outside the field edge (`https://`, `EUR`, a unit select) is an `InputGroup` with an `InputAddon`; the field's name says what the addon says ("Price in EUR").
 - A group sets `size` (and a ButtonGroup `variant`) for its children; a child that passes its own keeps it.
 
-- Options with a hint, price or picture: `variant="card"` or `"tile"` on `RadioGroup`/`CheckboxGroup`. A role grid: [CheckboxMatrix](node_modules/basalt-ui/docs/checkbox-matrix.md). Free values: [TagInput](node_modules/basalt-ui/docs/tag-input.md). A code: [OneTimeCode](node_modules/basalt-ui/docs/one-time-code.md), error on the whole code.
+- Options with a hint, price or picture: `variant="card"` or `"tile"` on `RadioGroup`/`CheckboxGroup` (a row: `orientation`). A role grid: [CheckboxMatrix](node_modules/basalt-ui/docs/checkbox-matrix.md). Free values: [TagInput](node_modules/basalt-ui/docs/tag-input.md). A code: [OneTimeCode](node_modules/basalt-ui/docs/one-time-code.md), error on the whole code.
 - One palette color: [SwatchPicker](node_modules/basalt-ui/docs/swatch-picker.md). Shortcut values beside a field: [QuickPicks](node_modules/basalt-ui/docs/quick-picks.md).
 
 ## Save

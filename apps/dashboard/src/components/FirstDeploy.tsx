@@ -21,7 +21,6 @@ export function FirstDeploy({ service }: { service: Service | undefined }) {
           <Button
             variant="link"
             size="sm"
-            nativeButton={false}
             render={<a href="https://rollhook.com/docs/quickstart">Quickstart</a>}
           >
             Quickstart
