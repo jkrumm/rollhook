@@ -28,7 +28,10 @@ COVER_PROFILE := $(CURDIR)/.cover.out
 OPENAPI_FRESH := $(CURDIR)/.openapi-fresh.json
 # gotestsum writes the Go JUnit file: the installed one (the step image has it), else go run fetches it.
 GOTESTSUM = $(if $(shell command -v gotestsum 2>/dev/null),gotestsum,go run gotest.tools/gotestsum@$(GOTESTSUM_VERSION))
-GO_TEST = $(if $(FACTORY_JUNIT_DIR),$(GOTESTSUM) --junitfile $(FACTORY_JUNIT_DIR)/go.xml --format pkgname -- -coverprofile=$(COVER_PROFILE) ./...,go test -coverprofile=$(COVER_PROFILE) ./...)
+# -vet=off: go-vet runs every analyzer of go test's vet beside it, and a second pass over modernc.org/sqlite/lib held
+# another ~700 MiB on a cold cache.
+GO_TEST_ARGS = -vet=off -coverprofile=$(COVER_PROFILE) ./...
+GO_TEST = $(if $(FACTORY_JUNIT_DIR),$(GOTESTSUM) --junitfile $(FACTORY_JUNIT_DIR)/go.xml --format pkgname -- $(GO_TEST_ARGS),go test $(GO_TEST_ARGS))
 
 .PHONY: help doctor check check-full check-js js-steps check-go go-steps check-fragment test-unit go-test go-vet go-lint go-deadcode go-openapi go-docs vuln lanes e2e image image-smoke step-image deploy verify logs
 
@@ -68,7 +71,8 @@ check-go: ## CI's job go: build, go mod tidy -diff, then test with the coverage 
 
 # Peak memory (the factory's budget for a step is 2048 MiB, the sum of the whole process tree): go compiles and links
 # one package per core, so the dev host linked a test binary of ~350 MiB in each of 12 places while deadcode held ~2 GiB.
-# Four places (a CI runner's own count), and deadcode on its own after the others.
+# Four places (a CI runner's own count) per go command, and deadcode on its own after the others. -p caps no sum over the
+# commands side by side: golangci-lint and deadcode are held by their own garbage collector settings below.
 go-steps: export GOFLAGS += -p=4
 go-steps:
 	go build ./...
@@ -85,11 +89,11 @@ go-vet:
 
 go-lint:
 	@golangci-lint --version | grep -q "version $(LINT_VERSION:v%=%) " || { echo "golangci-lint $(LINT_VERSION) required (found: $$(golangci-lint --version 2>&1)); make doctor names the install command"; exit 1; }
-	golangci-lint run
+	GOGC=50 golangci-lint run
 
 # Unreachable functions, tests counted as entry points (-test): the fakes in dockertest and telemetrytest are reached from tests.
 go-deadcode:
-	@out="$$(GOGC=50 go run golang.org/x/tools/cmd/deadcode@$(DEADCODE_VERSION) -test ./...)" || exit 1; test -z "$$out" || { echo "$$out"; echo "deadcode: unreachable functions above: delete them"; exit 1; }
+	@out="$$(GOGC=50 GOMEMLIMIT=1400MiB go run golang.org/x/tools/cmd/deadcode@$(DEADCODE_VERSION) -test ./...)" || exit 1; test -z "$$out" || { echo "$$out"; echo "deadcode: unreachable functions above: delete them"; exit 1; }
 
 # The script tests that read Go files: the docs name every setting, verb, exit code, failure kind and route of the code,
 # the website's demo prints the server's log lines, and the step image pins go.mod's toolchain. Here too, not only in the
