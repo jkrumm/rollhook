@@ -170,7 +170,7 @@ export default function JobSheet({
   return (
     <Sheet open onOpenChange={(open) => !open && onClose()}>
       <SheetContent
-        className="w-160"
+        className="w-160 max-w-full"
         title={job ? nameOf(job) : 'Deploy'}
         tag={(job && tagOf(job.image_tag)) || undefined}
       >
