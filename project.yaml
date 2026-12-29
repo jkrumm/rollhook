@@ -28,6 +28,16 @@ steps:
     { make: check-js, remote: true, dockerfile: tools/step-image/Dockerfile, needs: [git, network] }
   go:
     { make: check-go, remote: true, dockerfile: tools/step-image/Dockerfile, needs: [git, network] }
+  # The site build of a lead (`make marketing-build`); its `dist` comes back to the caller. The network is for the fonts:
+  # without it the build still exits 0 and leaves them out.
+  marketing-build:
+    {
+      make: marketing-build,
+      remote: true,
+      dockerfile: tools/step-image/Dockerfile,
+      needs: [network],
+      returns: [apps/marketing/dist],
+    }
 signals:
   github:
     author: jkrumm

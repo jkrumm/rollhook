@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# The image of the `js` and `go` steps on the factory's step hosts (project.yaml `steps.<name>.dockerfile`): Ubuntu 24.04 as
+# The image of the `js`, `go` and `marketing-build` steps on the factory's step hosts (project.yaml `steps.<name>.dockerfile`): Ubuntu 24.04 as
 # CI's `ubuntu-latest`, with what `make check-js` and `make check-go` run: git, jq and make, the pinned bun, Go and
 # golangci-lint, gotestsum for the JUnit files, and Node (changie's npm shim and the release-notes tests run it). Docker is not here:
 # the image and container suites (`make image-smoke`, `make e2e`) stay on the dev host, the MacBook and GitHub. The step host
