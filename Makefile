@@ -2,7 +2,7 @@
 # Self-documenting: `make` (or `make help`) lists every target below.
 # Go runs with the native toolchain: go.mod's `toolchain` line makes `go` fetch the exact version itself,
 # and golangci-lint is version-checked. `make check` needs no Docker. `make doctor` says what a machine lacks.
-# On the factory's step hosts the `js` and `go` steps run in tools/step-image/Dockerfile (project.yaml `steps`).
+# On the factory's step hosts the `js`, `go` and `marketing-build` steps run in tools/step-image/Dockerfile (project.yaml `steps`).
 
 .DEFAULT_GOAL := help
 
@@ -33,7 +33,7 @@ GOTESTSUM = $(if $(shell command -v gotestsum 2>/dev/null),gotestsum,go run gote
 GO_TEST_ARGS = -vet=off -coverprofile=$(COVER_PROFILE) ./...
 GO_TEST = $(if $(FACTORY_JUNIT_DIR),$(GOTESTSUM) --junitfile $(FACTORY_JUNIT_DIR)/go.xml --format pkgname -- $(GO_TEST_ARGS),go test $(GO_TEST_ARGS))
 
-.PHONY: help doctor check check-full check-js js-steps check-go go-steps check-fragment test-unit go-test go-vet go-lint go-deadcode go-openapi go-docs vuln lanes e2e image image-smoke step-image deploy verify logs
+.PHONY: help doctor check check-full marketing-build marketing-build-steps check-js js-steps check-go go-steps check-fragment test-unit go-test go-vet go-lint go-deadcode go-openapi go-docs vuln lanes e2e image image-smoke step-image deploy verify logs
 
 help: ## List available targets
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-8s\033[0m %s\n", $$1, $$2}'
@@ -64,6 +64,13 @@ js-steps:
 test-unit: ## Dashboard tests and the scripts' tests (the gate, the lanes, the release notes)
 	cd apps/dashboard && bun test $(call JUNIT_BUN,dashboard)
 	bun test scripts --timeout 60000 $(call JUNIT_BUN,scripts)
+
+marketing-build: ## Build rollhook.com into apps/marketing/dist (the step `marketing-build`)
+	bun install --frozen-lockfile
+	@$(call slot,marketing-build) make --no-print-directory marketing-build-steps
+
+marketing-build-steps:
+	cd apps/marketing && bun run build
 
 # CI's job go: build first, so the steps after it share a warm build cache; test, vet, lint and drift run side by side.
 check-go: ## CI's job go: build, go mod tidy -diff, then test with the coverage floor, vet, golangci-lint, OpenAPI drift and the script tests that read Go side by side, then deadcode (the step `go`)
