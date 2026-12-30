@@ -1,5 +1,7 @@
 title: "A failed deploy on the command line names its trace"
 prio: 50
+issue: 13469
+outcome: done
 facts:
   why: |-
     The owner asked for better wiring of RollHook's telemetry, 2026-12-30. The server stores each job's trace id and `GET /jobs/{id}` returns it, but a failed `rollhook deploy` prints only kind, message and hint, so whoever reads the CI log searches ClickStack by time.
