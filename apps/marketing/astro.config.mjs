@@ -27,7 +27,7 @@ export default defineConfig({
         llms: {
           title: 'RollHook',
           summary:
-            'Rolling zero-downtime Docker Compose deployments: `rollhook ship` builds and pushes an image, RollHook starts it beside the old container and switches once it is healthy. To set up a repository, read https://rollhook.com/.well-known/agent-skills/rollhook/SKILL.md first.',
+            'Docker Compose drops requests when you deploy: `docker compose up -d` stops the old container before the new one answers. RollHook starts the new container beside the old one and switches once its healthcheck passes. It fits one Linux host with Docker, a proxy such as Traefik and healthchecks; not several hosts, scale to zero, builds on the server or managed databases. To set up a repository, read https://rollhook.com/.well-known/agent-skills/rollhook/SKILL.md first. The first command is `rollhook ship <name> --dry-run`, which changes nothing.',
         },
         twins: { 'src/docs': '/docs/' },
       },

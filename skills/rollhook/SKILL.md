@@ -1,6 +1,6 @@
 ---
 name: rollhook
-description: Set up a repository to deploy with RollHook, deploy, check, debug a failed deploy, and roll back a Docker Compose service. Use when a repository or server uses RollHook, the rollhook CLI or jkrumm/rollhook-action.
+description: Deploy a Docker Compose app without downtime on one Linux host with a proxy and healthchecks. docker compose up -d drops requests, so RollHook starts the new container beside the old one and switches once it is healthy. The first command is `rollhook ship <name> --dry-run`, which changes nothing. Use to set up a repository for it, deploy, check, debug a failed deploy or roll back. Not for several hosts, scale to zero, builds on the server or managed databases. Use also when a repository or server uses RollHook, the rollhook CLI or jkrumm/rollhook-action.
 ---
 
 # RollHook
