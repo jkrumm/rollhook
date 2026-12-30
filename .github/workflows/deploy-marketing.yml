@@ -19,6 +19,7 @@ on:
       - skills/**
       - CHANGELOG.md
       - docs/assets/**
+      - e2e/bench/compose-gap.json
       - package.json
       - bun.lock
       - tsconfig.json

@@ -1,0 +1,219 @@
+{
+  "date": "2026-12-30",
+  "command": "make bench-gap",
+  "load": {
+    "requestsPerSecond": 100,
+    "secondsAfterNewVersion": 10
+  },
+  "host": {
+    "os": "linux",
+    "arch": "x64",
+    "cpus": 4,
+    "memoryGiB": 16,
+    "githubRunner": true
+  },
+  "versions": {
+    "docker": "28.0.4",
+    "compose": "2.38.2",
+    "composeInRollhook": "5.8.1",
+    "traefik": "3.7.23",
+    "rollhook": "v1.35.1",
+    "serverCommitsSinceRelease": 0
+  },
+  "scenarios": [
+    {
+      "tool": "docker compose up -d",
+      "bootSeconds": 1,
+      "median": {
+        "sent": 1820,
+        "failed": 421,
+        "secondsWithoutAnswer": 4.21
+      },
+      "runs": [
+        {
+          "sent": 1820,
+          "failed": 413,
+          "secondsWithoutAnswer": 4.13,
+          "errors": {
+            "HTTP 503": 222,
+            "HTTP 404": 191
+          }
+        },
+        {
+          "sent": 1824,
+          "failed": 425,
+          "secondsWithoutAnswer": 4.25,
+          "errors": {
+            "HTTP 503": 220,
+            "HTTP 404": 205
+          }
+        },
+        {
+          "sent": 1820,
+          "failed": 421,
+          "secondsWithoutAnswer": 4.21,
+          "errors": {
+            "HTTP 503": 224,
+            "HTTP 404": 197
+          }
+        },
+        {
+          "sent": 1821,
+          "failed": 422,
+          "secondsWithoutAnswer": 4.21,
+          "errors": {
+            "HTTP 503": 218,
+            "HTTP 404": 204
+          }
+        },
+        {
+          "sent": 1820,
+          "failed": 415,
+          "secondsWithoutAnswer": 4.14,
+          "errors": {
+            "HTTP 503": 213,
+            "HTTP 404": 202
+          }
+        }
+      ]
+    },
+    {
+      "tool": "rollhook",
+      "bootSeconds": 1,
+      "median": {
+        "sent": 1526,
+        "failed": 0,
+        "secondsWithoutAnswer": 0
+      },
+      "runs": [
+        {
+          "sent": 1526,
+          "failed": 0,
+          "secondsWithoutAnswer": 0,
+          "errors": {}
+        },
+        {
+          "sent": 1525,
+          "failed": 0,
+          "secondsWithoutAnswer": 0,
+          "errors": {}
+        },
+        {
+          "sent": 1525,
+          "failed": 0,
+          "secondsWithoutAnswer": 0,
+          "errors": {}
+        },
+        {
+          "sent": 1536,
+          "failed": 0,
+          "secondsWithoutAnswer": 0,
+          "errors": {}
+        },
+        {
+          "sent": 1526,
+          "failed": 0,
+          "secondsWithoutAnswer": 0,
+          "errors": {}
+        }
+      ]
+    },
+    {
+      "tool": "docker compose up -d",
+      "bootSeconds": 5,
+      "median": {
+        "sent": 2150,
+        "failed": 748,
+        "secondsWithoutAnswer": 7.48
+      },
+      "runs": [
+        {
+          "sent": 2152,
+          "failed": 752,
+          "secondsWithoutAnswer": 7.51,
+          "errors": {
+            "HTTP 503": 221,
+            "HTTP 404": 531
+          }
+        },
+        {
+          "sent": 2150,
+          "failed": 747,
+          "secondsWithoutAnswer": 7.48,
+          "errors": {
+            "HTTP 503": 225,
+            "HTTP 404": 522
+          }
+        },
+        {
+          "sent": 2147,
+          "failed": 747,
+          "secondsWithoutAnswer": 7.47,
+          "errors": {
+            "HTTP 503": 217,
+            "HTTP 404": 530
+          }
+        },
+        {
+          "sent": 2153,
+          "failed": 755,
+          "secondsWithoutAnswer": 7.55,
+          "errors": {
+            "HTTP 503": 228,
+            "HTTP 404": 527
+          }
+        },
+        {
+          "sent": 2148,
+          "failed": 748,
+          "secondsWithoutAnswer": 7.48,
+          "errors": {
+            "HTTP 503": 220,
+            "HTTP 404": 528
+          }
+        }
+      ]
+    },
+    {
+      "tool": "rollhook",
+      "bootSeconds": 5,
+      "median": {
+        "sent": 1929,
+        "failed": 0,
+        "secondsWithoutAnswer": 0
+      },
+      "runs": [
+        {
+          "sent": 1939,
+          "failed": 0,
+          "secondsWithoutAnswer": 0,
+          "errors": {}
+        },
+        {
+          "sent": 1929,
+          "failed": 0,
+          "secondsWithoutAnswer": 0,
+          "errors": {}
+        },
+        {
+          "sent": 1931,
+          "failed": 0,
+          "secondsWithoutAnswer": 0,
+          "errors": {}
+        },
+        {
+          "sent": 1927,
+          "failed": 0,
+          "secondsWithoutAnswer": 0,
+          "errors": {}
+        },
+        {
+          "sent": 1927,
+          "failed": 0,
+          "secondsWithoutAnswer": 0,
+          "errors": {}
+        }
+      ]
+    }
+  ]
+}
