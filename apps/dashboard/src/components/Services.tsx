@@ -24,6 +24,7 @@ import { byActivity, replicasText, serviceVerdict } from '../lib/services'
 import { isDown } from '../queries/is-down'
 
 const LANE_HEIGHT = 40
+const PHONE_ROW = 56
 
 type FooterPhase = NonNullable<Parameters<typeof CardFooter>[0]['phase']>
 type LaneProps = {
@@ -49,16 +50,23 @@ function Lane({ service, jobs, slow, longest, scope, now }: LaneProps & { servic
   )
 }
 
-// Six services before they arrive: the row of a service at its height.
+// Eight services before they arrive. On a phone a row is taller: its message takes two lines.
 function Loading() {
   return (
-    <DividedList label="Services">
-      {[1, 2, 3, 4, 5, 6].map((row) => (
-        <DividedItem key={row} className="flex flex-col justify-center gap-1">
-          <Skeleton height={LANE_HEIGHT} />
-        </DividedItem>
-      ))}
-    </DividedList>
+    <div className="@container">
+      <DividedList label="Services" padding="default">
+        {[1, 2, 3, 4, 5, 6, 7, 8].map((row) => (
+          <DividedItem key={row}>
+            <div className="@regular:hidden">
+              <Skeleton height={PHONE_ROW} />
+            </div>
+            <div className="hidden @regular:block">
+              <Skeleton height={LANE_HEIGHT} />
+            </div>
+          </DividedItem>
+        ))}
+      </DividedList>
+    </div>
   )
 }
 
