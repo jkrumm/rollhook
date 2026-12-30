@@ -1,18 +1,15 @@
 ---
-/** A section's head: what it is in ink, what it does on the next line in the muted ink, at one size. */
+/** A section's head: what it is, in one line. */
 import p from './page.module.css'
 
 interface Props {
   title: string
-  line: string
   id: string
 }
 
-const { title, line, id } = Astro.props
-const size = 'text-title @wide:text-headline'
+const { title, id } = Astro.props
 ---
 
 <header class={p.head}>
-  <h2 id={id} class={size}>{title}</h2>
-  <p class={size}>{line}</p>
+  <h2 id={id} class="text-title @wide:text-headline">{title}</h2>
 </header>

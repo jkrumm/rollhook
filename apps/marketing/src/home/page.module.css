@@ -28,23 +28,23 @@
   margin-block-end: calc(var(--basalt-space) * 10);
 }
 
-.head h2,
-.head p {
+.head h2 {
   margin: 0;
   font-family: var(--basalt-font-head);
   font-stretch: var(--basalt-font-head-stretch);
   font-weight: var(--basalt-weight-strong);
   letter-spacing: var(--basalt-tracking-head);
   text-wrap: balance;
-}
-
-.head h2 {
   color: var(--basalt-ink);
 }
 
-.head p {
-  padding-block-start: calc(var(--basalt-space) * 3);
-  color: var(--basalt-ink-faint);
+/* How the two figures were measured. */
+.load {
+  max-inline-size: 40rem;
+  margin: calc(var(--basalt-space) * -4) 0 calc(var(--basalt-space) * 14);
+  font-size: var(--basalt-text-sm);
+  line-height: var(--basalt-text-sm-lh);
+  color: var(--basalt-ink-muted);
 }
 
 .more {
@@ -221,6 +221,14 @@
   gap: calc(var(--basalt-space) * 3);
 }
 
+.figures code {
+  display: block;
+  font-family: var(--basalt-font-mono);
+  font-size: var(--basalt-text-xs);
+  white-space: nowrap;
+  color: var(--basalt-ink);
+}
+
 .figures dt {
   font-size: var(--basalt-text-md);
   line-height: var(--basalt-text-md-lh);
@@ -390,7 +398,6 @@
   .head {
     margin-block-end: calc(var(--basalt-space) * 14);
   }
-
   .hero {
     padding-block: calc(var(--basalt-space) * 12) calc(var(--basalt-space) * 20);
   }
@@ -438,6 +445,10 @@
 
   .figures small {
     font-size: var(--text-headline);
+  }
+
+  .figures code {
+    font-size: var(--basalt-text-md);
   }
 
   .bars {
