@@ -39,6 +39,22 @@ type Commit struct {
 	URL     string `json:"url,omitempty" doc:"https link to the commit"`
 }
 
+// The steps of a deploy, in the order they run; the dashboard names them the same.
+const (
+	StepQueue  = "queue"  // waiting for the jobs before it
+	StepCheck  = "check"  // discovery and compose check
+	StepImage  = "image"  // image pull
+	StepStart  = "start"  // new containers
+	StepHealth = "health" // waiting for them to be healthy
+	StepDrain  = "drain"  // old containers out
+)
+
+// JobStep is how long one step of a job took.
+type JobStep struct {
+	Name string `json:"name" enum:"queue,check,image,start,health,drain"`
+	MS   int64  `json:"ms" doc:"Duration in milliseconds"`
+}
+
 // commitColumns are the jobs columns of a Commit, in commitRow's order.
 const commitColumns = "commit_sha, commit_message, commit_author, commit_url"
 
@@ -57,7 +73,7 @@ func (r commitRow) commit() *Commit {
 }
 
 // jobColumns is the column list every job read selects, in scanJob's order.
-const jobColumns = "id, app, status, image_tag, trigger, compose_path, service, project, error, failure, trace_id, " + commitColumns + ", created_at, updated_at"
+const jobColumns = "id, app, status, image_tag, trigger, compose_path, service, project, error, failure, trace_id, steps, " + commitColumns + ", created_at, updated_at"
 
 // Job represents a deployment job record.
 type Job struct {
@@ -72,7 +88,8 @@ type Job struct {
 	Error       *string   `json:"error,omitempty"`
 	Commit      *Commit   `json:"commit,omitempty" doc:"Commit the deploy was sent with, or for a rollback the one of the version it returns to; absent when none was sent"`
 	// Failure is set on a failed job: the kind, message, hint and failing container.
-	Failure *Failure `json:"failure,omitempty"`
+	Failure *Failure  `json:"failure,omitempty"`
+	Steps   []JobStep `json:"steps,omitempty" nullable:"false" doc:"Time each step took, in the order they ran, on a finished job; a failed job ends with the step it failed in. Absent on an unfinished job, one a restart cut off and one from before RollHook recorded it"`
 	// TraceID is the OpenTelemetry trace of the request that created the job; empty when telemetry is off.
 	TraceID   string    `json:"trace_id,omitempty" doc:"OpenTelemetry trace id of the request that created the job; absent when telemetry is off"`
 	CreatedAt time.Time `json:"created_at"`
@@ -348,6 +365,16 @@ func (s *Store) updateOutcome(id string, status JobStatus, errMsg *string, failu
 	return err
 }
 
+// UpdateSteps stores how long the steps of a job took.
+func (s *Store) UpdateSteps(id string, steps []JobStep) error {
+	raw, err := json.Marshal(steps)
+	if err != nil {
+		return fmt.Errorf("encode steps: %w", err)
+	}
+	_, err = s.db.ExecContext(context.Background(), `UPDATE jobs SET steps = ? WHERE id = ?`, string(raw), id)
+	return err
+}
+
 // UpdateDiscovery sets compose_path, service and project after the discover step completes.
 func (s *Store) UpdateDiscovery(id string, composePath, service, project string) error {
 	_, err := s.db.ExecContext(context.Background(),
@@ -435,12 +462,12 @@ type rowScanner interface {
 // scanJob scans a row into a Job using the shared column order.
 func scanJob(s rowScanner) (*Job, error) {
 	var j Job
-	var composePath, service, project, errMsg, failure, traceID sql.NullString
+	var composePath, service, project, errMsg, failure, traceID, steps sql.NullString
 	var createdAt, updatedAt string
 
 	var commit commitRow
 	dest := []any{&j.ID, &j.App, &j.Status, &j.ImageTag, &j.Trigger,
-		&composePath, &service, &project, &errMsg, &failure, &traceID}
+		&composePath, &service, &project, &errMsg, &failure, &traceID, &steps}
 	dest = append(append(dest, commit.dest()...), &createdAt, &updatedAt)
 	if err := s.Scan(dest...); err != nil {
 		return nil, err
@@ -461,6 +488,11 @@ func scanJob(s rowScanner) (*Job, error) {
 		j.Error = &errMsg.String
 	}
 	j.Failure = decodeFailure(failure)
+	if steps.Valid {
+		if err := json.Unmarshal([]byte(steps.String), &j.Steps); err != nil {
+			slog.Warn("unreadable steps", "job", j.ID, "err", err)
+		}
+	}
 	j.CreatedAt = parseTime(createdAt)
 	j.UpdatedAt = parseTime(updatedAt)
 	return &j, nil

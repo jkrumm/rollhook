@@ -77,11 +77,24 @@ type Hooks struct {
 	Started func(oldIDs []string) error
 	// Draining is called when the new containers are healthy, before the first old one is stopped.
 	Draining func() error
+	// Waiting is called when the new containers exist and the wait for their health begins.
+	Waiting func()
+	// Healthy is called when they are all healthy and the drain begins, its delay included.
+	Healthy func()
+	// RollingBack is called when a failed rollout starts to remove its new containers.
+	RollingBack func()
 	// Report gets the new containers' state and output before a rollback removes them.
 	Report ReportFunc
 	// CleanupFailed is called when the rollback of a failed rollout did not finish. left are the
 	// new containers that may still be there; it is empty when the rollout does not know them.
 	CleanupFailed func(left []string)
+}
+
+// call runs a hook that may be nil.
+func call(hook func()) {
+	if hook != nil {
+		hook()
+	}
 }
 
 // Rollout performs a zero-downtime rolling deploy:
@@ -159,6 +172,7 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, stac
 		if err == nil || kindOfErr(err) == db.FailureDrainFailed {
 			return
 		}
+		call(hooks.RollingBack)
 		left, cleanupErr := cleanupNewContainers(ctx, api, project, service, oldIDs, err.Error(), logFn, hooks.Report)
 		if cleanupErr == nil || hooks.CleanupFailed == nil {
 			return // a cleanup error is logged; the job reports err
@@ -206,9 +220,12 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, stac
 	}
 
 	// 4. Wait for all new containers in parallel against one shared deadline.
+	call(hooks.Waiting)
 	if err := waitAllHealthy(ctx, api, newContainers, healthTimeoutMS, logFn); err != nil {
 		return fmt.Errorf("rolling deploy failed: %w", err)
 	}
+
+	call(hooks.Healthy)
 
 	// A reverse proxy only routes to a new container after its own discovery lag
 	// (e.g. Traefik's provider throttle), while it drops a SIGTERMed old one within

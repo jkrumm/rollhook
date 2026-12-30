@@ -182,6 +182,9 @@ func (e *Executor) run(ctx context.Context, job db.Job, parent trace.SpanContext
 	logPath := db.LogPath(e.dataDir, job.ID)
 	start := time.Now()
 
+	// The first step is the wait since the job was made.
+	clock := &stepClock{name: db.StepQueue, since: job.CreatedAt}
+
 	// The job is a span of the request that created it: same trace, its own lifetime.
 	ctx, span := startJob(ctx, parent, job)
 
@@ -191,6 +194,7 @@ func (e *Executor) run(ctx context.Context, job db.Job, parent trace.SpanContext
 		msg := "interrupted: server shut down before the job started"
 		_ = db.AppendLog(logPath, "[executor] ERROR: "+msg)
 		failure := interrupted(job.ID, msg)
+		e.saveSteps(job.ID, clock)
 		if err := e.store.UpdateOutcome(job.ID, db.StatusFailed, &msg, failure); err != nil {
 			slog.Error("fail interrupted job", "job", job.ID, "err", err)
 		}
@@ -232,7 +236,8 @@ func (e *Executor) run(ctx context.Context, job db.Job, parent trace.SpanContext
 	finalStatus := db.StatusSuccess
 	var finalErr *string
 	var failure *db.Failure
-	leftover, execErr := e.execute(jobCtx, job, log)
+	leftover, execErr := e.execute(jobCtx, job, log, clock)
+	clock.end(time.Now()) // the prune below is no step of the deploy
 	if err := execErr; err != nil {
 		finalStatus = db.StatusFailed
 		msg := err.Error()
@@ -256,6 +261,7 @@ func (e *Executor) run(ctx context.Context, job db.Job, parent trace.SpanContext
 		log(fmt.Sprintf("[executor] Deployment successful: %s", job.App))
 	}
 
+	e.saveSteps(job.ID, clock)
 	var storeErr error
 	if leftover != nil {
 		storeErr = e.store.FailWithRollout(job.ID, finalErr, failure, *leftover)
@@ -397,8 +403,9 @@ func (e *Executor) reportTo(jobID string, log func(string)) steps.ReportFunc {
 
 // execute runs the steps of job. leftover is set when the job failed and the cleanup of its new
 // containers did too: what the next start needs to finish it.
-func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) (leftover *db.Rollout, err error) {
+func (e *Executor) execute(ctx context.Context, job db.Job, log func(string), clock *stepClock) (leftover *db.Rollout, err error) {
 	// Step 1: Discover
+	clock.enter(db.StepCheck)
 	result, err := step(ctx, "discover", nil, func(ctx context.Context) (*steps.DiscoveryResult, error) {
 		return steps.Discover(ctx, e.docker, job.ImageTag, steps.Target{Project: job.TargetProject, Service: job.TargetService}, e.cfg.AppsDir)
 	})
@@ -421,6 +428,7 @@ func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) (l
 
 	// Step 3: Pull — never for a job that deploys what is already on the host: a
 	// pull would fetch whatever the registry serves under that tag today.
+	clock.enter(db.StepImage)
 	if _, err := step(ctx, "image", []attribute.KeyValue{attribute.Bool("image.pull", !job.SkipPull)}, func(ctx context.Context) (struct{}, error) {
 		if job.SkipPull {
 			log(fmt.Sprintf("[pull] %s is already on the host, not pulling", job.ImageTag))
@@ -432,6 +440,7 @@ func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) (l
 	}
 
 	// Step 4: Rollout
+	clock.enter(db.StepStart)
 	progress := db.Rollout{Project: result.Project, Service: result.Service}
 	hooks := steps.Hooks{
 		Started: func(oldIDs []string) error {
@@ -439,7 +448,11 @@ func (e *Executor) execute(ctx context.Context, job db.Job, log func(string)) (l
 			return e.store.UpdateRollout(job.ID, progress)
 		},
 		Draining: func() error { return e.store.StartDrain(job.ID, progress) },
-		Report:   e.reportTo(job.ID, log),
+		Waiting:  func() { clock.enter(db.StepHealth) },
+		Healthy:  func() { clock.enter(db.StepDrain) },
+		// The cleanup of a failed rollout is not part of the step that failed.
+		RollingBack: func() { clock.end(time.Now()) },
+		Report:      e.reportTo(job.ID, log),
 		CleanupFailed: func(left []string) {
 			progress.Leftovers = left
 			leftover = &progress

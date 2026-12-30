@@ -55,8 +55,8 @@ func Open(dataDir string) (*sql.DB, error) {
 
 // schemaVersion is the PRAGMA user_version of the current schema. Version 2 added jobs.rollout,
 // version 3 jobs.project,
-// version 4 the commit columns.
-const schemaVersion = 4
+// version 4 the commit columns, version 5 jobs.steps.
+const schemaVersion = 5
 
 // migrate brings the database to schemaVersion. A database without a version is either new
 // (CREATE TABLE builds the whole table) or one from before versions existed; that one and one of an
@@ -89,6 +89,7 @@ func migrate(db *sql.DB) error {
 			commit_message TEXT,
 			commit_author  TEXT,
 			commit_url     TEXT,
+			steps        TEXT,
 			created_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
 			updated_at   DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 		)
@@ -122,6 +123,7 @@ var laterColumns = []struct{ name, def string }{
 	{"commit_message", "TEXT"},
 	{"commit_author", "TEXT"},
 	{"commit_url", "TEXT"},
+	{"steps", "TEXT"},
 }
 
 // addMissingColumns adds the columns of laterColumns that the jobs table lacks.
