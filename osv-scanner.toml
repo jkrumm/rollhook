@@ -1,0 +1,6 @@
+# Read by the Security workflow. Every entry has an end date and says why the finding is wrong.
+
+[[IgnoredVulns]]
+id = "GHSA-fjhj-hvgg-j937"
+effectiveUntil = 2027-01-31
+reason = "False positive: GitHub limits the otlptrace base module to < 1.3.0, the OSV record lost that bound and flags 1.48.0."
