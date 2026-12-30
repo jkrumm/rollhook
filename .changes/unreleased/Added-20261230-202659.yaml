@@ -1,0 +1,3 @@
+kind: Added
+body: A failed deploy or rollback with --wait ends its error with the job's trace id, so the request is found in the collector.
+time: 2026-12-30T20:26:59.598051+01:00

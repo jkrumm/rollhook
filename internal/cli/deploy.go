@@ -134,8 +134,8 @@ func printProblems(w io.Writer, problems []Problem) {
 }
 
 // failedJob is the error a failed job ends deploy or rollback --wait with: the kind, the message, the hint
-// that names the fix, and the command that shows more: the new container's own output when the
-// rollout kept one, else the job log.
+// that names the fix, the trace id that finds the request in a collector, and the command that shows more:
+// the new container's own output when the rollout kept one, else the job log.
 func failedJob(what string, job Job) error {
 	next := "rollhook logs " + job.ID
 	if f := job.Failure; f != nil {
@@ -146,13 +146,22 @@ func failedJob(what string, job Job) error {
 		if f.Container != nil {
 			next += " --container"
 		}
-		return &cliError{code: ExitFailed, msg: msg, next: next}
+		return &cliError{code: ExitFailed, msg: withTrace(msg, job), next: next}
 	}
 	reason := "no reason recorded"
 	if job.Error != nil && *job.Error != "" {
 		reason = firstLine(*job.Error, 200)
 	}
-	return fail(ExitFailed, next, "%s of %s failed: %s", what, job.App, reason)
+	return &cliError{code: ExitFailed, msg: withTrace(fmt.Sprintf("%s of %s failed: %s", what, job.App, reason), job), next: next}
+}
+
+// withTrace ends a failure message with the job's trace id, when the server recorded one (telemetry on).
+// Without one the message is returned as it is.
+func withTrace(msg string, job Job) string {
+	if job.TraceID == "" {
+		return msg
+	}
+	return msg + " (trace " + job.TraceID + ")"
 }
 
 func (e *Env) printQueued(format string, res DeployResult) error {
