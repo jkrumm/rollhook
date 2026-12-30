@@ -30,6 +30,8 @@ type ServiceJob struct {
 	Status     string     `json:"status"`
 	ImageTag   string     `json:"image_tag"`
 	FinishedAt *time.Time `json:"finished_at,omitempty"`
+	// Commit is the commit the job's image was built from, as the deploy sent it; absent when none was sent.
+	Commit *Commit `json:"commit,omitempty"`
 	// Failure is why a failed job failed: the kind and the fix.
 	Failure *ServiceJobFailure `json:"failure,omitempty"`
 	// HasContainerLog is true when `rollhook logs <id> --container` has output to show.
@@ -77,6 +79,7 @@ type Job struct {
 	Status      string    `json:"status"`
 	ImageTag    string    `json:"image_tag"`
 	Trigger     string    `json:"trigger,omitempty"`
+	Commit      *Commit   `json:"commit,omitempty"`
 	ComposePath *string   `json:"compose_path,omitempty"`
 	Service     *string   `json:"service,omitempty"`
 	Project     *string   `json:"project,omitempty"`
@@ -102,6 +105,14 @@ func isOtherJob(j Job, project, service, composePath string) bool {
 		return true
 	}
 	return false
+}
+
+// Commit is the commit an image was built from: what ship sends with its deploy, and what a job or a service reports.
+type Commit struct {
+	SHA     string `json:"sha,omitempty"`
+	Message string `json:"message,omitempty"`
+	Author  string `json:"author,omitempty"`
+	URL     string `json:"url,omitempty"`
 }
 
 // DeployResult is the body of POST /deploy?async=true.
@@ -429,6 +440,8 @@ type deployRequest struct {
 	ImageTag string `json:"image_tag"`
 	Project  string `json:"project,omitempty"`
 	Service  string `json:"service,omitempty"`
+	// Commit is sent with POST /deploy only: POST /deploy/check takes no commit, so ship sets it after the check.
+	Commit *Commit `json:"commit,omitempty"`
 }
 
 // deploy queues a deploy and returns at once with the job.

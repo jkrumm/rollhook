@@ -36,6 +36,8 @@ Exit 0 means the version is live, 1 that it is not. The token never reaches your
 
 The tag is the commit, marked when there are uncommitted changes. `--tag` sets your own.
 
+The deploy carries the commit too: its sha, first message line, author and, on GitHub or GitLab, a link. `status` and `jobs` show the message.
+
 ### Build options
 
 Flags after `--` go to `docker build`:

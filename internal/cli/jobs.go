@@ -62,15 +62,26 @@ func runJobs(ctx context.Context, env *Env, args []string) error {
 		}
 		fmt.Fprintf(env.Stderr, "rollhook: no job matches %s: rollhook status\n", strings.Join(filters, " "))
 	}
-	if p.format == formatJSON {
+	return env.printJobs(p.format, jobs, full)
+}
+
+// printJobs writes the jobs: json as the server gives them (--full adds the fields it leaves out otherwise); plain as a
+// table, with the message of each job's commit beside its version.
+func (e *Env) printJobs(format string, jobs []Job, full bool) error {
+	if format == formatJSON {
 		if !full {
 			for i := range jobs {
 				jobs[i].ComposePath, jobs[i].Project, jobs[i].TraceID = nil, nil, ""
 			}
 		}
-		return printJSON(env.Stdout, jobs)
+		return printJSON(e.Stdout, jobs)
 	}
-	rows := [][]string{{"ID", "APP", "STATUS", "VERSION", "WHEN", "KIND", "HINT"}}
+	showMessage := slices.ContainsFunc(jobs, func(j Job) bool { return shownMessage(j.Commit) != "" })
+	header := []string{"ID", "APP", "STATUS", "VERSION", "WHEN", "KIND", "HINT"}
+	if showMessage {
+		header = slices.Insert(header, 4, "MESSAGE") // beside VERSION, which is the fourth column
+	}
+	rows := [][]string{header}
 	for _, j := range jobs {
 		version := imageTag(j.ImageTag)
 		if version == "" {
@@ -80,9 +91,13 @@ func runJobs(ctx context.Context, env *Env, args []string) error {
 		if j.Failure != nil {
 			kind, hint = j.Failure.Kind, j.Failure.Hint
 		}
-		rows = append(rows, []string{short(j.ID, shortIDLen), j.App, j.Status, version, age(env.Now(), j.UpdatedAt), kind, hint})
+		row := []string{short(j.ID, shortIDLen), j.App, j.Status, version, age(e.Now(), j.UpdatedAt), kind, hint}
+		if showMessage {
+			row = slices.Insert(row, 4, shownMessage(j.Commit))
+		}
+		rows = append(rows, row)
 	}
-	table(env.Stdout, rows)
+	table(e.Stdout, rows)
 	return nil
 }
 

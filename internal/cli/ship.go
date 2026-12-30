@@ -9,6 +9,7 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"net/http"
 	"net/url"
 	"os"
 	"os/exec"
@@ -211,8 +212,9 @@ func runShip(ctx context.Context, env *Env, args []string) error {
 	ref := host + "/" + req.name + ":" + tag
 
 	env.step("checking the deploy of " + ref)
-	deploy := deployRequest{ImageTag: ref, Project: req.project, Service: req.service}
-	check, err := c.deployDryRun(ctx, deploy)
+	// The check and the deploy share the target; only the deploy carries the commit.
+	target := deployRequest{ImageTag: ref, Project: req.project, Service: req.service}
+	check, err := c.deployDryRun(ctx, target)
 	if err != nil {
 		return env.fromError(err, "rollhook status")
 	}
@@ -255,7 +257,17 @@ func runShip(ctx context.Context, env *Env, args []string) error {
 	}
 
 	env.step("deploying " + ref)
+	deploy := target
+	if req.image == "" {
+		deploy.Commit = env.sourceCommit(ctx, req.dir)
+	}
 	res, err := c.deploy(ctx, deploy)
+	var ae *apiError
+	if deploy.Commit != nil && errors.As(err, &ae) && ae.status == http.StatusUnprocessableEntity {
+		// A server from before the commit field refuses the unknown field: the deploy goes once more without it.
+		deploy.Commit = nil
+		res, err = c.deploy(ctx, deploy)
+	}
 	if err != nil {
 		return env.fromError(err, "rollhook status")
 	}
@@ -300,11 +312,7 @@ func (e *Env) stamp() string { return e.Now().UTC().Format(stampFormat) }
 // clean; a tag that says so when it is not; a time when dir has no commit.
 func (e *Env) sourceTag(ctx context.Context, dir string) string {
 	stamp := e.stamp()
-	git := func(args ...string) (string, error) {
-		var out bytes.Buffer
-		err := e.Exec(ctx, Command{Args: append([]string{"git", "-C", dir}, args...), Stdout: &out, Stderr: io.Discard})
-		return strings.TrimSpace(out.String()), err
-	}
+	git := func(args ...string) (string, error) { return e.git(ctx, dir, args...) }
 	sha, err := git("rev-parse", "--verify", "HEAD")
 	if err != nil || len(sha) < 12 {
 		return stamp
@@ -314,6 +322,63 @@ func (e *Env) sourceTag(ctx context.Context, dir string) string {
 		return sha[:12] + "-dirty-" + stamp
 	}
 	return sha
+}
+
+// git runs one git command in dir and returns its standard output, trimmed.
+func (e *Env) git(ctx context.Context, dir string, args ...string) (string, error) {
+	var out bytes.Buffer
+	err := e.Exec(ctx, Command{Args: append([]string{"git", "-C", dir}, args...), Stdout: &out, Stderr: io.Discard})
+	return strings.TrimSpace(out.String()), err
+}
+
+// sourceCommit is the commit dir holds, as ship sends it with the deploy: its sha, the first line of its message, the
+// name of its author and, when origin is on GitHub or GitLab, a link to it. Nil when dir has no commit.
+func (e *Env) sourceCommit(ctx context.Context, dir string) *Commit {
+	out, err := e.git(ctx, dir, "log", "-1", "--format=%H%x00%an%x00%B")
+	fields := strings.SplitN(out, "\x00", 3)
+	if err != nil || len(fields) != 3 || fields[0] == "" {
+		return nil
+	}
+	subject, _, _ := strings.Cut(strings.TrimSpace(fields[2]), "\n")
+	c := &Commit{SHA: fields[0], Message: strings.TrimSpace(subject), Author: fields[1]}
+	if remote, err := e.git(ctx, dir, "remote", "get-url", "origin"); err == nil {
+		c.URL = commitLink(remote, c.SHA)
+	}
+	return c
+}
+
+// commitLink is the page of sha on GitHub or GitLab, for a remote in any of git's forms: https, ssh:// or scp-like
+// ([user@]host:path). The link is built from the host and the path only, so no credential reaches it; "" for any other host.
+func commitLink(remote, sha string) string {
+	remote = strings.TrimSpace(remote)
+	var host, path string
+	if strings.Contains(remote, "://") {
+		u, err := url.Parse(remote)
+		if err != nil {
+			return ""
+		}
+		host, path = u.Hostname(), u.Path
+	} else {
+		hostPart, rest, ok := strings.Cut(remote, ":")
+		if !ok {
+			return ""
+		}
+		if i := strings.LastIndex(hostPart, "@"); i >= 0 {
+			hostPart = hostPart[i+1:]
+		}
+		host, path = hostPart, rest
+	}
+	path = strings.TrimSuffix(strings.Trim(path, "/"), ".git")
+	if path == "" || strings.ContainsAny(path, " ?#@\\") || strings.Contains(path, "..") {
+		return ""
+	}
+	switch strings.ToLower(host) {
+	case "github.com":
+		return "https://github.com/" + path + "/commit/" + sha
+	case "gitlab.com":
+		return "https://gitlab.com/" + path + "/-/commit/" + sha
+	}
+	return ""
 }
 
 func (e *Env) build(ctx context.Context, req shipRequest, ref, platform string, ownPlatform bool) error {

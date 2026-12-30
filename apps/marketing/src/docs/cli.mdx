@@ -68,23 +68,23 @@ JSON is the default when output is not a terminal.
 
 <div data-wide>
 
-| Command                            | Shape                                                                                            |
-| ---------------------------------- | ------------------------------------------------------------------------------------------------ |
-| `status`                           | `[{name, version, state, replicas, replicas_healthy, last_job}]`                                 |
-| `status <service>`, `--full`       | `[{project, service, image, version, digest, state, replicas, last_job, rollback_to}]`           |
-| `doctor`                           | `{server_version, cli_version, scope, docker, services}`                                         |
-| `deploy`                           | `{job_id, app, status}`                                                                          |
-| `ship`                             | The finished job                                                                                 |
-| `ship --dry-run`                   | `{ok, service, compose_path, current, next, problems, image, platform, context, from}`           |
-| `rollback`                         | `{job_id, app, image_tag, status}`                                                               |
-| `deploy --wait`, `rollback --wait` | The finished job                                                                                 |
-| `deploy --dry-run`                 | `{ok, service, compose_path, current, next, problems}`                                           |
-| `validate`                         | `{file, ok, services}`                                                                           |
-| `jobs`                             | `[{id, app, status, image_tag, trigger, service, error, failure, created_at, updated_at}]`       |
-| `logs`                             | One object a line: `{ts, step, msg}`; container output `{msg}`; `--service` `{replica, msg}`     |
-| `why`                              | `{project, service, state, failed, summary, job, failure, job_log, container_output}`            |
-| `verify`                           | `{project, service, sha, version, state, replicas, replicas_healthy, verified, reason, failure}` |
-| `version`                          | `{version}`                                                                                      |
+| Command                            | Shape                                                                                              |
+| ---------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `status`                           | `[{name, version, state, replicas, replicas_healthy, last_job}]`                                   |
+| `status <service>`, `--full`       | `[{project, service, image, version, digest, state, replicas, last_job, rollback_to}]`             |
+| `doctor`                           | `{server_version, cli_version, scope, docker, services}`                                           |
+| `deploy`                           | `{job_id, app, status}`                                                                            |
+| `ship`                             | The finished job                                                                                   |
+| `ship --dry-run`                   | `{ok, service, compose_path, current, next, problems, image, platform, context, from}`             |
+| `rollback`                         | `{job_id, app, image_tag, status}`                                                                 |
+| `deploy --wait`, `rollback --wait` | The finished job                                                                                   |
+| `deploy --dry-run`                 | `{ok, service, compose_path, current, next, problems}`                                             |
+| `validate`                         | `{file, ok, services}`                                                                             |
+| `jobs`                             | `[{id, app, status, image_tag, trigger, service, error, failure, commit, created_at, updated_at}]` |
+| `logs`                             | One object a line: `{ts, step, msg}`; container output `{msg}`; `--service` `{replica, msg}`       |
+| `why`                              | `{project, service, state, failed, summary, job, failure, job_log, container_output}`              |
+| `verify`                           | `{project, service, sha, version, state, replicas, replicas_healthy, verified, reason, failure}`   |
+| `version`                          | `{version}`                                                                                        |
 
 </div>
 

@@ -72,7 +72,7 @@ rollhook ship my-api --image my-api:dev   # an image that is already built
 rollhook verify my-api --sha "$(git rev-parse HEAD)" --wait   # is this commit live, for a deploy CI runs
 ```
 
-Commit first: the tag is the commit, which `verify --sha` compares, and a dirty tree gets a tag that is no commit. `--clean` refuses a dirty tree. `rollhook
+Commit first: the tag is the commit, which `verify --sha` compares, and a dirty tree gets a tag that is no commit. `--clean` refuses a dirty tree. `ship` also sends the commit (sha, first line of the message, author, a link on GitHub or GitLab), which `status` and `jobs` show. `rollhook
 deploy <image>` deploys an image already on the server and never pulls. A `docker push` alone deploys nothing. If the image matches several services, add `--project` and `--service`.
 
 ## When a deploy failed
