@@ -2,6 +2,19 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.36.0 - 2026-12-30 — Deploy commits and step timing
+See in the RollHook dashboard what was deployed, where a deploy's time goes and what fails. `rollhook ship` sends the commit it builds from, and jobs and services show it, rollbacks included. A finished deploy job lists how long each step took.
+
+
+### Added
+
+* POST /deploy takes the image's commit (sha, message, author, link); jobs and services show it, rollbacks included.
+* A finished deploy job lists how long each step took, from waiting in the queue to stopping the old containers.
+* rollhook ship sends the commit it builds from, and status and jobs show its message.
+
+### Changed
+
+* See in the RollHook dashboard what was deployed, where a deploy's time goes and what fails.
 ## 1.35.1 - 2026-12-27
 
 ### Fixed

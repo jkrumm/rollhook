@@ -1,3 +1,0 @@
-kind: Added
-body: POST /deploy takes the image's commit (sha, message, author, link); jobs and services show it, rollbacks included.
-time: 2026-12-30T15:24:05.58686+01:00
