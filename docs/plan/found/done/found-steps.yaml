@@ -2,6 +2,8 @@ title: "A finished deploy keeps the time of each step"
 prio: 70
 after: [ "found-commit" ]
 seat: { role: lead, moveUp: true }
+issue: 13385
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-30: "more insights more effective data visualizations". The dashboard reads step times out of the log of one deploy; across deploys nothing holds them.
