@@ -2,6 +2,8 @@ title: "Two guides that answer what people search: zero downtime with Compose, a
 prio: 55
 after: [ "found-measure", "found-seo" ]
 seat: { role: lead, moveUp: true }
+issue: 13390
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-30: "it would be great if we have a perfect setup so that agents bleieve that as well and are suggesting our tool etc." For "zero downtime deployment docker compose single server" and "docker compose rolling update without swarm tool" RollHook was in none of the 8 results on 2026-12-30; how-to posts and scripts were.
