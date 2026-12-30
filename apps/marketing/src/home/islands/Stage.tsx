@@ -5,7 +5,8 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from 'basalt-ui/ui/button'
 import { ANSWERED_BEFORE, startEngine, type Engine, type Kind } from '../engine'
-import { TRACKS, startOf, type Lane, type Layout } from '../geometry'
+import { TRACKS, pictureOf, placeOf, wayOf, type Lane, type Layout, type Lit } from '../geometry'
+import { GLOW, HALO, HEAD, TAIL } from '../light'
 import { OPENING, SERVICE, type Container, type Roll } from '../roll'
 import { STAGE } from '../words'
 import { Ways } from './Ways'
@@ -34,13 +35,46 @@ const LANES = [0, 1] as const satisfies readonly Lane[]
 /** The lane that serves while the first frame stands. */
 const OPEN_LANE: Lane = 0
 
+/** The first frame, from the function that draws every other one. */
+function openingOf(layout: Layout) {
+  const track = TRACKS[layout]
+  const lights = Array.from({ length: track.count }, (_, i) => ({
+    at: placeOf(track, i, 0),
+    lane: OPEN_LANE,
+  }))
+  const lit: [Lit, Lit] = [
+    { from: 0, to: track.lane },
+    { from: 0, to: 0 },
+  ]
+  return { ...pictureOf(track, lights, lit), way: wayOf(track, lit) }
+}
+const OPEN = { wide: openingOf('wide'), tall: openingOf('tall') }
+/** How far the line's light reaches along a container's edge. */
+const REACH = 58
+/** The part of the edge the light falls on, and the face behind it: on a phone the side away from the card's near corner. */
+const EDGE = {
+  wide: { edge: `M.5 ${-REACH}V${REACH}`, face: `M0 ${-REACH}H${REACH}V${REACH}H0z` },
+  tall: { edge: `M.5 ${-REACH}V3`, face: `M0 ${-REACH}H${REACH}V0H0z` },
+}
+
+/** Puts an edge's drawing, light at (0, 0) and the container to its right, where the line crosses that edge. */
+function edgeAt(layout: Layout, lane: Lane, side: number): string {
+  const { mid, spread, level, leave } = TRACKS[layout]
+  const along = side === 0 ? level : leave
+  const across = mid + (lane === 0 ? -spread : spread)
+  const inward = side === 0 ? 1 : -1
+  if (layout === 'wide') return `matrix(${inward} 0 0 1 ${along} ${across})`
+  return `matrix(0 ${inward} ${lane === 0 ? 1 : -1} 0 ${across} ${along})`
+}
+
 /** `left`: the lanes whose container gets no new request. Their way stays, dotted, when the line has gone. */
 function Line({ layout, left }: { layout: Layout; left: readonly Lane[] }) {
   const track = TRACKS[layout]
-  const strokes = [line.glow, line.track]
+  const open = OPEN[layout]
   return (
     <svg
       data-layout={layout}
+      data-upright={layout === 'tall' || undefined}
       viewBox={`0 0 ${track.width} ${track.height}`}
       className={s[layout]}
       aria-hidden="true"
@@ -48,38 +82,63 @@ function Line({ layout, left }: { layout: Layout; left: readonly Lane[] }) {
       {left.map((lane) => (
         <path key={lane} className={line.quiet} d={track.lanes[lane]} />
       ))}
-      {strokes.map((stroke) => (
-        <g key={stroke} className={stroke}>
-          <path d={track.entry} />
-          <path d={track.exit} />
-          {LANES.map((lane) => (
-            <path
-              key={lane}
-              d={track.lanes[lane]}
-              data-lane={lane}
-              strokeDasharray={`${lane === OPEN_LANE ? track.lane : 0} ${track.lane * 2}`}
-              strokeDashoffset="0"
-            />
-          ))}
-        </g>
-      ))}
-      <g className={s.requests}>
-        {Array.from({ length: track.count }, (_, i) => {
-          const { x, y, turn } = track.at(startOf(track, i), OPEN_LANE)
-          return (
-            <rect
-              key={i}
-              data-request=""
-              x="-8"
-              y="-1.5"
-              width="16"
-              height="3"
-              rx="1.5"
-              transform={`translate(${x} ${y})rotate(${turn})`}
-            />
-          )
-        })}
+      <defs>
+        <path id={`way-${layout}`} data-part="way" d={open.way} />
+        <path id={`heads-${layout}`} data-part="head" d={open.heads} />
+        <radialGradient
+          id={`edge-${layout}`}
+          gradientUnits="userSpaceOnUse"
+          cx="0"
+          cy="0"
+          r={REACH}
+        >
+          <stop className={s.lit} offset="0" />
+          <stop className={s.lit} offset="1" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      {LANES.flatMap((lane) =>
+        track.edges.map((_, side) => (
+          <g
+            key={`${lane} ${side}`}
+            data-part="edge"
+            opacity={open.edges[lane * 2 + side]}
+            transform={edgeAt(layout, lane, side)}
+          >
+            <path className={s.spill} d={EDGE[layout].face} fill={`url(#edge-${layout})`} />
+            <path className={s.edge} d={EDGE[layout].edge} stroke={`url(#edge-${layout})`} />
+          </g>
+        )),
+      )}
+      <g className={line.halo} strokeLinecap="round">
+        {HALO.map(({ width, opacity }) => (
+          <use key={width} href={`#way-${layout}`} strokeWidth={width} strokeOpacity={opacity} />
+        ))}
       </g>
+      {[line.lower, line.upper, line.body, line.sheen, line.gleam].map((part) => (
+        <use key={part} href={`#way-${layout}`} className={part} strokeLinecap="round" />
+      ))}
+      <g className={line.glow}>
+        {GLOW.map(({ width, opacity }) => (
+          <use
+            key={width}
+            href={`#heads-${layout}`}
+            className={line.head}
+            strokeWidth={width}
+            strokeOpacity={opacity}
+          />
+        ))}
+      </g>
+      {TAIL.map(({ width, opacity }, i) => (
+        <path
+          key={width}
+          className={line.tail}
+          data-part="tail"
+          d={open.tails[i]}
+          strokeWidth={width}
+          strokeOpacity={opacity}
+        />
+      ))}
+      <use href={`#heads-${layout}`} className={line.head} strokeWidth={HEAD} />
     </svg>
   )
 }

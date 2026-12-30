@@ -77,13 +77,13 @@
   fill: var(--basalt-ink);
 }
 
-/* The requests that meet nobody: the same dashes as on the line, in the bad color, and no line under them. */
+/* The requests that meet nobody: heads without a tail, in the bad color, and no line under them. */
 .refused {
   fill: none;
   stroke: var(--basalt-bad);
-  stroke-width: 3;
+  stroke-width: 5;
   stroke-linecap: round;
-  stroke-dasharray: 13 41 13 71 13 57;
+  stroke-dasharray: 0 34 0 52 0 27 0 61 0 40;
 }
 
 @container (width >= 52rem) {

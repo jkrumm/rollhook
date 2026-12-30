@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { TRACKS } from '../apps/marketing/src/home/geometry'
+import { TRACKS, placeOf } from '../apps/marketing/src/home/geometry'
 import {
   OPENING,
   STILL,
@@ -67,6 +67,22 @@ describe('the demo tells what RollHook does', () => {
     expect(STILL.route).toBe(1)
     expect(STILL.lanes.map((one) => one?.state)).toEqual(['draining', 'serving'])
   })
+})
+
+describe('the requests do not repeat within ten seconds', () => {
+  for (const [name, track] of Object.entries(TRACKS)) {
+    test(name, () => {
+      const seconds = (time: number) =>
+        Array.from({ length: track.count }, (_, i) => placeOf(track, i, time * track.speed)).sort(
+          (a, b) => a - b,
+        )
+      const first = seconds(0)
+      for (let time = 1; time <= 10; time += 0.1) {
+        const off = seconds(time).map((place, i) => Math.abs(place - first[i]!))
+        expect(Math.max(...off)).toBeGreaterThan(track.step / 2)
+      }
+    })
+  }
 })
 
 describe('the line has no gap', () => {

@@ -41,8 +41,18 @@
   overflow: visible;
 }
 
-.requests {
-  fill: var(--basalt-ink);
+/* Where the line passes a container: its light on the edge and, weaker, on the face behind it. */
+.lit {
+  stop-color: color-mix(in srgb, var(--basalt-brand-fill) 70%, var(--basalt-on-brand));
+}
+
+.edge {
+  fill: none;
+  stroke-width: 2;
+}
+
+.spill {
+  opacity: 0.35;
 }
 
 /* A container */

@@ -3,7 +3,7 @@
  * frame loop that stops off screen, so no timer outlives the picture. The figures are counted from the picture: a request is
  * answered when it leaves a container, and failed when it meets a lane with no container that serves.
  */
-import { TRACKS, startOf, type Lane, type Layout } from './geometry'
+import { TRACKS, lengthOf, pictureOf, placeOf, wayOf, type Lane, type Layout } from './geometry'
 import {
   BROKEN,
   OPENING,
@@ -22,6 +22,8 @@ const STILL_DRAIN_MS = 1200
 const LONGEST_FRAME_MS = 64
 /** The way to a new container opens faster than the requests that take it, so the line never stands half drawn. */
 const OPENS = 4
+/** The way to an old container goes out behind its last request, and catches up with it at this pace. */
+const CLOSES = 2
 /** A visitor waits for the run before theirs: its steps go by faster, the requests keep their pace. */
 const HURRY = 3
 
@@ -65,7 +67,10 @@ export function startEngine(root: HTMLElement, show: Show): Engine {
   let failed = 0
   let layout: Layout = 'wide'
   let marks: SVGElement[] = []
-  let paths: SVGElement[][] = [[], []]
+  let heads: SVGElement[] = []
+  let edges: SVGElement[] = []
+  let way: SVGElement[] = []
+  let next: Lane = 0
   let requests: Request[] = []
   let lit: [Lit, Lit] = [
     { on: false, from: 0, to: 0 },
@@ -74,23 +79,27 @@ export function startEngine(root: HTMLElement, show: Show): Engine {
 
   const track = () => TRACKS[layout]
   const uses = (lane: Lane) => roll.route === 'both' || roll.route === lane
-  const choose = (at: number): Lane => (roll.route === 'both' ? (at % 2 === 0 ? 0 : 1) : roll.route)
+  /** While both serve, the proxy gives each container every second request. */
+  const choose = (): Lane => {
+    if (roll.route !== 'both') return roll.route
+    next = next === 0 ? 1 : 0
+    return next
+  }
   const serves = (lane: Lane) =>
     ['healthy', 'serving', 'draining'].includes(roll.lanes[lane]?.state ?? '')
 
   const draw = () => {
-    const { at, loop, lane } = track()
-    requests.forEach((request, i) => {
-      const place = at((startOf(track(), i) + travelled) % loop, request.lane ?? 0)
-      marks[i]?.setAttribute('transform', `translate(${place.x} ${place.y})rotate(${place.turn})`)
-    })
-    paths.forEach((pair, i) => {
-      const { from, to } = lit[i as Lane]
-      for (const path of pair) {
-        path.setAttribute('stroke-dasharray', `${Math.max(0, to - from)} ${lane * 2}`)
-        path.setAttribute('stroke-dashoffset', String(-from))
-      }
-    })
+    const picture = pictureOf(
+      track(),
+      requests.map(({ last, lane }) => ({ at: last, lane })),
+      lit,
+    )
+    marks.forEach((mark, i) => mark.setAttribute('d', picture.tails[i]!))
+    heads.forEach((mark) => mark.setAttribute('d', picture.heads))
+    edges.forEach((edge, i) => edge.setAttribute('opacity', String(picture.edges[i])))
+    // The channel is drawn anew only while a way opens or closes.
+    const drawn = wayOf(track(), lit)
+    for (const path of way) if (path.getAttribute('d') !== drawn) path.setAttribute('d', drawn)
   }
 
   /** Reads the drawing the width shows, and puts every request where the server drew it, in the lane that serves. */
@@ -100,12 +109,15 @@ export function startEngine(root: HTMLElement, show: Show): Engine {
     )
     if (shown === undefined) return
     layout = shown.dataset['layout'] === 'tall' ? 'tall' : 'wide'
-    marks = [...shown.querySelectorAll<SVGElement>('[data-request]')]
-    paths = [0, 1].map((lane) => [...shown.querySelectorAll<SVGElement>(`[data-lane="${lane}"]`)])
-    const { toFork, lane, loop } = track()
-    requests = marks.map((_, i) => {
-      const last = (startOf(track(), i) + travelled) % loop
-      return { last, lane: last < toFork ? null : choose(i) }
+    const all = (part: string) => [...shown.querySelectorAll<SVGElement>(`[data-part=${part}]`)]
+    marks = all('tail')
+    heads = all('head')
+    edges = all('edge')
+    way = all('way')
+    const { toFork, lane, count } = track()
+    requests = Array.from({ length: count }, (_, i) => {
+      const last = placeOf(track(), i, travelled)
+      return { last, lane: last < toFork ? null : choose() }
     })
     lit = [0, 1].map((which) => ({
       on: uses(which as Lane),
@@ -116,23 +128,31 @@ export function startEngine(root: HTMLElement, show: Show): Engine {
   }
 
   const move = (ms: number) => {
-    const { speed, toFork, lane, loop, fork, level } = track()
-    const way = (speed * ms) / 1000
-    travelled += way
+    const { speed, toFork, lane, edges: doors } = track()
+    const run = (speed * ms) / 1000
+    travelled += run
     requests.forEach((request, i) => {
-      const now = (startOf(track(), i) + travelled) % loop
+      const now = placeOf(track(), i, travelled)
       if (now < request.last) request.lane = null
-      if (now >= toFork && request.lane === null) request.lane = choose(i)
-      const door = toFork + level - fork
+      if (now >= toFork && request.lane === null) request.lane = choose()
+      const door = toFork + doors[0]
       if (request.last < door && now >= door && request.lane !== null && !serves(request.lane))
         failed++
       if (request.last < toFork + lane && now >= toFork + lane) answered++
       request.last = now
     })
-    for (const one of lit) {
-      if (one.on) one.to = Math.min(lane, one.to + way * OPENS)
-      else one.from = Math.min(one.to, one.from + way)
-    }
+    lit.forEach((one, i) => {
+      if (one.on) {
+        one.to = Math.min(lane, one.to + run * OPENS)
+        return
+      }
+      const behind = requests.map((request, at) =>
+        request.lane === i && request.last < toFork + lane
+          ? request.last - toFork - lengthOf(track(), at)
+          : lane,
+      )
+      one.from = Math.max(one.from, Math.min(one.to, one.from + run * CLOSES, ...behind))
+    })
     draw()
     show.tally(answered, failed)
   }
