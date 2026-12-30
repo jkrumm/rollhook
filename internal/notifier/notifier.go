@@ -130,7 +130,9 @@ func truncate(s string, maxRunes int) string {
 	return string(r[:maxRunes]) + "…"
 }
 
+// sendWebhook posts the job without its commit: a notification records none of it.
 func sendWebhook(ctx context.Context, url string, job db.Job) error {
+	job.Commit = nil
 	body, err := json.Marshal(job)
 	if err != nil {
 		return err

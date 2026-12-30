@@ -1,6 +1,50 @@
 {
   "components": {
     "schemas": {
+      "Commit": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "description": "Commit author",
+            "type": "string"
+          },
+          "message": {
+            "description": "First line of the commit message",
+            "type": "string"
+          },
+          "sha": {
+            "description": "Commit hash, hexadecimal",
+            "type": "string"
+          },
+          "url": {
+            "description": "https link to the commit",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
+      "CommitInput": {
+        "additionalProperties": false,
+        "properties": {
+          "author": {
+            "description": "Commit author, cut to 100 characters",
+            "type": "string"
+          },
+          "message": {
+            "description": "Commit message; its first line is kept, cut to 200 characters",
+            "type": "string"
+          },
+          "sha": {
+            "description": "Commit hash, hexadecimal, at most 64 characters; anything else is left out",
+            "type": "string"
+          },
+          "url": {
+            "description": "https link to the commit; any other link, one with credentials or one over 2000 characters is left out",
+            "type": "string"
+          }
+        },
+        "type": "object"
+      },
       "ContainerFailure": {
         "additionalProperties": false,
         "properties": {
@@ -64,6 +108,10 @@
             "format": "uri",
             "readOnly": true,
             "type": "string"
+          },
+          "commit": {
+            "$ref": "#/components/schemas/CommitInput",
+            "description": "Commit the image was built from, shown with the job. Every field is optional; a value outside its limit is cut or left out and never fails the deploy"
           },
           "image_tag": {
             "description": "Full Docker image reference to deploy (e.g. registry.example.com/app:sha256)",
@@ -304,6 +352,10 @@
           },
           "app": {
             "type": "string"
+          },
+          "commit": {
+            "$ref": "#/components/schemas/Commit",
+            "description": "Commit the deploy was sent with, or for a rollback the one of the version it returns to; absent when none was sent"
           },
           "compose_path": {
             "type": "string"
@@ -622,6 +674,10 @@
       "ServiceJob": {
         "additionalProperties": false,
         "properties": {
+          "commit": {
+            "$ref": "#/components/schemas/Commit",
+            "description": "Commit the job carries; absent when none was sent"
+          },
           "failure": {
             "$ref": "#/components/schemas/ServiceJobFailure",
             "description": "Why the job failed; present only when status is failed"

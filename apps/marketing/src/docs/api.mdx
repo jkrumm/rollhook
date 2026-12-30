@@ -50,7 +50,32 @@ curl -X POST "https://rollhook.example.com/deploy?async=true" \
   -d '{"image_tag":"rollhook.example.com/my-api:9f2c1ab"}'
 ```
 
-The body takes `image_tag` and optional `project` and `service`. The answer is `{job_id, app, status}`. Without `async` the request waits and answers 500 if the job fails, or if it has not finished in time; that answer names the job to ask `GET /jobs/{id}` about. Operate and push tokens deploy only images on the host.
+The body takes `image_tag` and optional `project`, `service` and `commit`. The answer is `{job_id, app, status}`. Without `async` the request waits and answers 500 if the job fails, or if it has not finished in time; that answer names the job to ask `GET /jobs/{id}` about. Operate and push tokens deploy only images on the host.
+
+### Commit
+
+A deploy can carry the commit its image was built from, and the job shows it. RollHook reads it from the request and never asks a forge, so any CI and private repository works.
+
+```json
+{
+  "image_tag": "rollhook.example.com/my-api:9f2c1ab",
+  "commit": {
+    "sha": "9f2c1ab",
+    "message": "fix: retry the mail send",
+    "author": "Sam Doe",
+    "url": "https://github.com/myorg/my-api/commit/9f2c1ab"
+  }
+}
+```
+
+`GET /jobs`, `GET /jobs/{id}` and a service's `last_job` return `commit`. A rollback job carries its target version's commit if an earlier successful deploy of that version sent one. All fields are optional; a value outside its limit is cut or omitted and never fails the deploy.
+
+| Field     | Kept                                                         |
+| --------- | ------------------------------------------------------------ |
+| `sha`     | Hexadecimal, at most 64 characters                           |
+| `message` | The first line, at most 200 characters                       |
+| `author`  | At most 100 characters                                       |
+| `url`     | An `https` link without credentials, at most 2000 characters |
 
 ## Log stream
 

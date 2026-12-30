@@ -30,8 +30,34 @@ const (
 	TriggerRollback = "rollback"
 )
 
+// Commit is the commit a job's image was built from, as the sender of the deploy told it: RollHook
+// reads no forge. Every field is optional, plain text, and recorded in neither telemetry nor notifications.
+type Commit struct {
+	SHA     string `json:"sha,omitempty" doc:"Commit hash, hexadecimal"`
+	Message string `json:"message,omitempty" doc:"First line of the commit message"`
+	Author  string `json:"author,omitempty" doc:"Commit author"`
+	URL     string `json:"url,omitempty" doc:"https link to the commit"`
+}
+
+// commitColumns are the jobs columns of a Commit, in commitRow's order.
+const commitColumns = "commit_sha, commit_message, commit_author, commit_url"
+
+// commitRow scans commitColumns.
+type commitRow struct{ sha, message, author, url sql.NullString }
+
+func (r *commitRow) dest() []any { return []any{&r.sha, &r.message, &r.author, &r.url} }
+
+// commit is the row's Commit, nil when the job records none.
+func (r commitRow) commit() *Commit {
+	c := Commit{SHA: r.sha.String, Message: r.message.String, Author: r.author.String, URL: r.url.String}
+	if c == (Commit{}) {
+		return nil
+	}
+	return &c
+}
+
 // jobColumns is the column list every job read selects, in scanJob's order.
-const jobColumns = "id, app, status, image_tag, trigger, compose_path, service, project, error, failure, trace_id, created_at, updated_at"
+const jobColumns = "id, app, status, image_tag, trigger, compose_path, service, project, error, failure, trace_id, " + commitColumns + ", created_at, updated_at"
 
 // Job represents a deployment job record.
 type Job struct {
@@ -44,6 +70,7 @@ type Job struct {
 	Service     *string   `json:"service,omitempty"`
 	Project     *string   `json:"project,omitempty" doc:"Compose project discovery found the service in; absent before discovery and on a job from before RollHook recorded it"`
 	Error       *string   `json:"error,omitempty"`
+	Commit      *Commit   `json:"commit,omitempty" doc:"Commit the deploy was sent with, or for a rollback the one of the version it returns to; absent when none was sent"`
 	// Failure is set on a failed job: the kind, message, hint and failing container.
 	Failure *Failure `json:"failure,omitempty"`
 	// TraceID is the OpenTelemetry trace of the request that created the job; empty when telemetry is off.
@@ -77,10 +104,15 @@ func (s *Store) Insert(job Job) error {
 	if trigger == "" {
 		trigger = TriggerDeploy
 	}
+	var commit Commit
+	if job.Commit != nil {
+		commit = *job.Commit
+	}
 	_, err := s.db.ExecContext(context.Background(),
-		`INSERT INTO jobs (id, app, status, image_tag, trigger, compose_path, service, project, trace_id, created_at, updated_at)
-		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+		`INSERT INTO jobs (id, app, status, image_tag, trigger, compose_path, service, project, trace_id, `+commitColumns+`, created_at, updated_at)
+		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 		job.ID, job.App, job.Status, job.ImageTag, trigger, job.ComposePath, job.Service, job.Project, nullIfEmpty(job.TraceID),
+		nullIfEmpty(commit.SHA), nullIfEmpty(commit.Message), nullIfEmpty(commit.Author), nullIfEmpty(commit.URL),
 		job.CreatedAt.UTC().Format(time.RFC3339),
 		job.UpdatedAt.UTC().Format(time.RFC3339),
 	)
@@ -231,13 +263,14 @@ type ServiceRun struct {
 	ImageTag string
 	Trigger  string
 	Status   JobStatus
+	Commit   *Commit
 }
 
 // History returns every successful job and every failed deploy job of one Compose service, newest
 // first: what ListForService matches, without a limit.
 func (s *Store) History(composePath, service, project string) ([]ServiceRun, error) {
 	rows, err := s.db.QueryContext(context.Background(),
-		`SELECT image_tag, trigger, status
+		`SELECT image_tag, trigger, status, `+commitColumns+`
 		 FROM jobs WHERE compose_path = ? AND service = ? AND (project IS NULL OR project = ?)
 		   AND (status = ? OR (status = ? AND trigger = ?))
 		 ORDER BY created_at DESC, rowid DESC`,
@@ -250,9 +283,11 @@ func (s *Store) History(composePath, service, project string) ([]ServiceRun, err
 	var runs []ServiceRun
 	for rows.Next() {
 		var r ServiceRun
-		if err := rows.Scan(&r.ImageTag, &r.Trigger, &r.Status); err != nil {
+		var commit commitRow
+		if err := rows.Scan(append([]any{&r.ImageTag, &r.Trigger, &r.Status}, commit.dest()...)...); err != nil {
 			return nil, err
 		}
+		r.Commit = commit.commit()
 		runs = append(runs, r)
 	}
 	return runs, rows.Err()
@@ -403,10 +438,14 @@ func scanJob(s rowScanner) (*Job, error) {
 	var composePath, service, project, errMsg, failure, traceID sql.NullString
 	var createdAt, updatedAt string
 
-	if err := s.Scan(&j.ID, &j.App, &j.Status, &j.ImageTag, &j.Trigger,
-		&composePath, &service, &project, &errMsg, &failure, &traceID, &createdAt, &updatedAt); err != nil {
+	var commit commitRow
+	dest := []any{&j.ID, &j.App, &j.Status, &j.ImageTag, &j.Trigger,
+		&composePath, &service, &project, &errMsg, &failure, &traceID}
+	dest = append(append(dest, commit.dest()...), &createdAt, &updatedAt)
+	if err := s.Scan(dest...); err != nil {
 		return nil, err
 	}
+	j.Commit = commit.commit()
 	j.TraceID = traceID.String
 
 	if composePath.Valid {

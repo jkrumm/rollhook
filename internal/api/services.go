@@ -51,6 +51,7 @@ type ServiceJob struct {
 	ID         string             `json:"id" doc:"Job UUID, as GET /jobs/{id} takes it"`
 	Status     string             `json:"status" enum:"queued,running,success,failed"`
 	ImageTag   string             `json:"image_tag" doc:"Full image reference the job deployed"`
+	Commit     *db.Commit         `json:"commit,omitempty" doc:"Commit the job carries; absent when none was sent"`
 	FinishedAt *time.Time         `json:"finished_at,omitempty" doc:"When the job ended; absent while queued or running"`
 	Failure    *ServiceJobFailure `json:"failure,omitempty" doc:"Why the job failed; present only when status is failed"`
 	// HasContainerLog is read from the logs directory when the listing is built, so a job whose retention ran reads false.
@@ -492,7 +493,7 @@ func addJobHistory(ctx context.Context, cli dockerpkg.API, store *db.Store, imag
 		return nil
 	}
 	last := jobs[0]
-	svc.LastJob = &ServiceJob{ID: last.ID, Status: string(last.Status), ImageTag: last.ImageTag}
+	svc.LastJob = &ServiceJob{ID: last.ID, Status: string(last.Status), ImageTag: last.ImageTag, Commit: last.Commit}
 	if last.Status == db.StatusFailed && last.Failure != nil {
 		svc.LastJob.Failure = &ServiceJobFailure{Kind: last.Failure.Kind, Hint: last.Failure.Hint}
 	}

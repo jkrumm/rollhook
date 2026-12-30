@@ -26,6 +26,8 @@ type DeployInput struct {
 		ImageTag string `json:"image_tag" required:"true" doc:"Full Docker image reference to deploy (e.g. registry.example.com/app:sha256)"`
 		Project  string `json:"project,omitempty" doc:"Compose project (com.docker.compose.project) of the service to deploy. Only needed when the image runs in more than one Compose service."`
 		Service  string `json:"service,omitempty" doc:"Compose service (com.docker.compose.service) to deploy. Only needed when the image runs in more than one Compose service."`
+		// Commit is stored with the job as sent, within CommitInput's limits.
+		Commit *CommitInput `json:"commit,omitempty" doc:"Commit the image was built from, shown with the job. Every field is optional; a value outside its limit is cut or left out and never fails the deploy"`
 	}
 }
 
@@ -157,6 +159,7 @@ func RegisterDeploy(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store, c
 
 		job := jobspkg.NewJob(input.Body.ImageTag)
 		job.TargetProject, job.TargetService = strings.TrimSpace(input.Body.Project), strings.TrimSpace(input.Body.Service)
+		job.Commit = input.Body.Commit.commit()
 
 		// Operate- and push-token callers deploy what is on the host and nothing else: the image
 		// must already be there, and the job does not pull, so a registry cannot

@@ -6,6 +6,8 @@
  * OpenAPI spec version: 0.1.0
  */
 
+export * from './commit.ts';
+export * from './commitInput.ts';
 export * from './containerFailure.ts';
 export * from './containerFailure';
 export * from './deployCheckInputBody.ts';
