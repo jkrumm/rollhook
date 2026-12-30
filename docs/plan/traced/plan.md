@@ -15,8 +15,8 @@ Read on 2026-12-30, production since 2026-12-17: RollHook exports traces, logs a
 
 What that lead had to reconstruct: the Issue said only "1 meets or exceeds 1"; the rollback has no span of its own; the `scale up` span says 1 to 2 replicas although two new containers were waited for, and the lead wrote "inferred ... not traced". A red deploy job in an app's repository prints the error text only, no job trace.
 
-Decided: "the telemetry library" is `internal/telemetry`, improved in place; no library shared with other repositories, since no other Go service of ours exports OpenTelemetry. Revert: plan the extraction as its own row.
+Shared library or not: asked as decision_01a2c864-5d78-75fa-9aa8-447f70ee2ca6 and settled by its default, not chosen by the owner: the telemetry code stays in `internal/telemetry` and is improved in place (no other Go service of ours exports OpenTelemetry). If he changes it, the extraction is its own row.
 
-Decided: the RollHook alert stays routed to `rollhook` for every app. An app's own fault already reaches that app's repository through its red deploy job, which row tr-action-trace gives the trace id. Revert: change the door route with `factory door route-set`.
+Kept as today (no behaviour change): the RollHook alert stays routed to `rollhook` for every app. An app's own fault already reaches that app's repository through its red deploy job, which row tr-action-trace gives the trace id. Another route is one `factory door route-set`.
 
 Not looked at: metrics and dashboard tiles beyond the two alerts; browser-side telemetry of the dashboard.
