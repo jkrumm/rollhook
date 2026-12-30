@@ -61,7 +61,7 @@ const SPANS = [
     <SiteFeature title={trace.title} description={trace.text} span="wide" body="bleed" href={DOCS.monitoring}>
       <SiteTrace label={trace.label} unit="s" total={12} spans={SPANS} />
     </SiteFeature>
-    <SiteFeature title={size.title} description={size.text} body="bleed">
+    <SiteFeature title={size.title} body="bleed">
       <dl class={b.size}>
         {size.rows.map((row) => (
           <div style={{ '--size': `${(row.size / 24) * 100}%` }}><dt>{row.label}</dt><dd class="text-headline">{row.value}</dd></div>

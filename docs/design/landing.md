@@ -6,7 +6,7 @@
 
 ## The page
 
-`apps/marketing/src/home/`, drawn from the arm "roll" on the owner's words about the live page (verdicts v6 to v11). The signature is one line of requests from edge to edge: it runs through the hero's containers, breaks at `docker compose up -d` and nowhere else. The hero's card holds every way to ship, and each of them plays the same deploy. The other two arms, "ship" and "agent", are in pull request 189.
+`apps/marketing/src/home/`, drawn from the arm "roll" on the owner's words about the live page (verdicts v6 to v11). The signature is one line of requests from edge to edge: it runs through the hero's containers, breaks at `docker compose up -d` and nowhere else. The section under the hero opens with the measured gap, two figures read from `e2e/bench/compose-gap.json` at the faster app boot, with the drawing under them. A section head is one line. The hero's card holds every way to ship, and each of them plays the same deploy. The other two arms, "ship" and "agent", are in pull request 189.
 
 ## Claims and their sources
 
@@ -20,7 +20,7 @@ A sentence on the page that states a fact has a row here. Nothing else is claime
 |An alias pushes, then ships; a hook works too|`git config alias` with `!`, and git's `githooks` manual, `pre-push`|
 |Simple, lightweight; no logins, no gateways, no accounts|the owner, 16 Dec 2026 (verdicts v1)|
 |The new container starts beside the old one and must pass its healthcheck before the old one stops|`internal/jobs/steps/rollout.go` (`waitAllHealthy`, `drainOld`)|
-|At 100 requests a second, `docker compose up -d` failed about 420 requests (4 s without an answer) with a 1 s app boot and about 750 (7.5 s) with 5 s; RollHook failed none. Always with: one host, Traefik, an app that drains 3 s on SIGTERM, measured 30 Dec 2026|`e2e/bench/compose-gap.json` (medians; `make bench-gap`, limits in `e2e/bench/README.md`)|
+|At 100 requests a second, `docker compose up -d` failed about 420 requests (4 s without an answer) with a 1 s app boot and about 750 (7.5 s) with 5 s; RollHook failed none. Always with: one host, Traefik, an app that drains 3 s on SIGTERM, measured 30 Dec 2026|`e2e/bench/compose-gap.json` (medians; `make bench-gap`, limits in `e2e/bench/README.md`). The page shows the failed and sent requests of the 1 s boot runs from that file (`home/gap.ts`)|
 |No failed request during a deploy and during a rollback, one request every 50 ms|`e2e/tests/zero-downtime.test.ts`; say "in the test suite", never "guaranteed"|
 |A version that does not get healthy is removed and the old one keeps serving|`rollout.go` (`cleanupNewContainers`); `e2e/tests/rollout-failure.test.ts`|
 |`docker push` puts the image straight into the Docker of the host; no registry runs|`internal/receiver/load.go`|
@@ -47,3 +47,7 @@ Never claimed: a user count, a rating, a logo wall, a testimonial, "production r
 One host. Traefik is the proxy of the reference stack; others need a healthcheck-aware setup. RollHook writes to the Docker socket. It builds nothing: CI or your machine does.
 
 Why RollHook does not build is said in `/docs/ship`. Sign-in stays GitHub OIDC or a token: SSH keys would be a second identity system for the same right.
+
+## Shot rounds
+
+- 2026-12-30 shots-3: detect 100 (P0 0, P1 0); reviewer findings (P1 0)

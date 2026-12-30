@@ -16,3 +16,6 @@ The owner's verdicts on this product's look and words, one row per point, in his
 |v10|2026-12-22|changelog, footer|"nice UI in our. Change log from GitHub into the page itself"; "at the footer, we could link my personal website"|applied|
 |v11|2026-12-22|setup prompt|"we also want to suggest a setup prompt. I don't know why there is always this rollhook.example.com"|applied: the prompt has the agent ask for the address|
 |v12|2026-12-22|docs|"I like the performance of switching the. Articles and docs and everything … really nice and beautiful, and it works really good"|keep|
+|v13|2026-12-30|landing, section heads|"Many subheadings are unecessary AI Slop text"|applied: no section has a second headline|
+|v14|2026-12-30|landing, the gap|"we are not yet delivering how much pain RollHook solves for using with DockerCompose"|applied: the measured failed requests stand under the hero|
+|v15|2026-12-30|landing, motion|"The animations coudl be way more imprssivevily rendered those blue flowing bars are a good idea but can be more beatoiful"|open: plan row found-line|

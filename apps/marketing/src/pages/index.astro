@@ -13,6 +13,7 @@ import Line from '../home/Line.astro'
 import Loop from '../home/Loop.astro'
 import { COMPOSE, COMPOSE_FILE, PROMPT, WORKFLOW, WORKFLOW_FILE } from '../home/code'
 import { FASTEST, MEDIAN, SECONDS, SLOWEST } from '../home/deploys'
+import { BOOT, COMPOSE_GAP, DAY, RATE, ROLLHOOK_GAP, RUNS } from '../home/gap'
 import { Stage } from '../home/islands/Stage'
 import { AGENT, BENTO, CLOSE, COMPARE, CTA, HERO, META, PROOF, RELEASE, SCREEN, SETUP } from '../home/words'
 import p from '../home/page.module.css'
@@ -42,15 +43,20 @@ const latest = RELEASES.find((release) => release.title !== undefined && release
 
     <section class={p.section} aria-labelledby="gap" data-stream>
       <div class={p.frame}>
-        <Head id="gap" title={COMPARE.title} line={COMPARE.line} />
+        <Head id="gap" title={COMPARE.title} />
+        <dl class={p.figures}>
+          <div><dt>{COMPARE.figure(COMPOSE_GAP.sent)} <code>{COMPARE.before.command}</code></dt><dd class="text-headline @wide:text-masthead">{COMPOSE_GAP.failed}</dd></div>
+          <div><dt>{COMPARE.figure(ROLLHOOK_GAP.sent)} <code>{COMPARE.after.command}</code></dt><dd class="text-headline @wide:text-masthead">{ROLLHOOK_GAP.failed}</dd></div>
+        </dl>
+        <p class={p.load}>{COMPARE.load(RATE, BOOT, RUNS, DAY)}</p>
         <Compare />
-        <p class={p.more}><a href={COMPARE.more.href}>{COMPARE.more.label}</a></p>
+        <p class={p.more}><a href={COMPARE.method.href}>{COMPARE.method.label}</a><a href={COMPARE.more.href}>{COMPARE.more.label}</a></p>
       </div>
     </section>
 
     <section class={p.section} aria-labelledby="setup" data-stream>
       <div class={p.frame}>
-        <Head id="setup" title={SETUP.title} line={SETUP.line} />
+        <Head id="setup" title={SETUP.title} />
         <div class={p.files} data-basalt-follow>
           <Code name=".github/workflows/deploy.yml" rows={WORKFLOW} file={WORKFLOW_FILE} copy={SETUP.copyWorkflow} />
           <Line viewBox="0 0 56 64" d="M28 -2V66" class={p.link} />
@@ -64,20 +70,20 @@ const latest = RELEASES.find((release) => release.title !== undefined && release
     <section class={p.section} aria-labelledby="agents" data-stream>
       <div class={p.frame}>
         <div class={p.ask}>
-          <Head id="agents" title={AGENT.title} line={AGENT.line} />
+          <Head id="agents" title={AGENT.title} />
           <SiteCodeBlock copyLabel={AGENT.copy} copiedLabel={CTA.copied} action={AGENT.copy} className={p.prompt}><pre>{PROMPT}</pre></SiteCodeBlock>
         </div>
         <Loop />
         <div class={p.facts}>
           {AGENT.facts.map((fact) => (<div><h3>{fact.title}</h3><p>{fact.text}</p><code>{fact.code}</code></div>))}
         </div>
-        <p class={p.more}><a href={AGENT.more.href}>{AGENT.more.label}</a></p>
+        <p class={p.more}><span>{AGENT.text}</span><a href={AGENT.more.href}>{AGENT.more.label}</a></p>
       </div>
     </section>
 
     <section class={p.section} aria-labelledby="screen">
       <div class={p.frame}>
-        <Head id="screen" title={SCREEN.title} line={SCREEN.line} />
+        <Head id="screen" title={SCREEN.title} />
         <div class={p.desk}>
           <SiteWindow>
             <SitePicture alt={SCREEN.alt} light={light} dark={dark} />
@@ -88,18 +94,18 @@ const latest = RELEASES.find((release) => release.title !== undefined && release
             <SitePicture alt={SCREEN.alt} light={phoneLight} dark={phoneDark} />
           </SitePhoneFrame>
         </div>
-        <p class={p.more}><a href={SCREEN.demo.href}>{SCREEN.demo.label}</a><span>{SCREEN.demo.note}</span></p>
+        <p class={p.more}><a href={SCREEN.demo.href}>{SCREEN.demo.label}</a><span>{SCREEN.demo.note}</span><span>{SCREEN.text}</span></p>
       </div>
     </section>
 
     <section class={p.section} aria-labelledby="bento" data-stream>
-      <div class={p.frame}><Head id="bento" title={BENTO.title} line={BENTO.line} /></div>
+      <div class={p.frame}><Head id="bento" title={BENTO.title} /></div>
       <Bento />
     </section>
 
     <section class={p.section} aria-labelledby="proof" data-stream>
       <div class={p.frame}>
-        <Head id="proof" title={PROOF.title} line={PROOF.line} />
+        <Head id="proof" title={PROOF.title} />
         <dl class={p.figures}>
           <div><dt>{PROOF.median}</dt><dd class="text-headline @wide:text-masthead">{MEDIAN} <small>{PROOF.unit}</small></dd></div>
           <div><dt>{PROOF.row}</dt><dd class="text-headline @wide:text-masthead">{SECONDS.length}</dd></div>
@@ -111,7 +117,7 @@ const latest = RELEASES.find((release) => release.title !== undefined && release
           <div style={{ position: 'absolute', insetInline: 0, insetBlockEnd: `${(MEDIAN / TOP) * 100}%` }}><Line class={p.median} /></div>
         </div>
         <p class={p.axis}><span>{PROOF.from}</span><span>{PROOF.key(MEDIAN)}</span><span>{PROOF.until}</span></p>
-        <p class={p.test}>{PROOF.test} <a href={PROOF.source.href}>{PROOF.source.label}</a></p>
+        <p class={p.test}>{PROOF.runs} {PROOF.test} <a href={PROOF.source.href}>{PROOF.source.label}</a></p>
       </div>
     </section>
 

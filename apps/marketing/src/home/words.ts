@@ -16,6 +16,7 @@ export const DOCS = {
 } as const
 
 const TEST = 'https://github.com/jkrumm/rollhook/blob/master/e2e/tests/zero-downtime.test.ts'
+const METHOD = 'https://github.com/jkrumm/rollhook/blob/master/e2e/bench/README.md'
 
 export const META = {
   title: 'RollHook | Rolling zero-downtime Docker Compose deployments',
@@ -64,10 +65,13 @@ export const STAGE = {
 
 export const COMPARE = {
   title: 'No gap between versions',
-  line: 'Compose stops the old container first. RollHook stops it last.',
+  figure: (sent: string) => `of ${sent} requests failed`,
+  load: (rate: number, boot: number, runs: number, day: string) =>
+    `Measured on ${day}: ${rate} requests a second during one deploy, behind Traefik on one host, to an app that takes ${boot} s to start and drains for 3 s. Medians of ${runs} runs.`,
+  method: { href: METHOD, label: 'How it was measured' },
   before: {
     command: 'docker compose up -d',
-    text: 'Requests fail until the new container is up.',
+    text: 'Compose stops the old container first, so requests fail until the new one is up.',
     label: 'Nothing answers',
   },
   after: {
@@ -81,8 +85,8 @@ export const COMPARE = {
 
 export const SETUP = {
   title: 'One step in your workflow',
-  line: 'And a compose file with a healthcheck and one label.',
-  joint: 'RollHook finds the service by its image.',
+  joint:
+    'The compose file needs a healthcheck and one label. RollHook finds the service by its image.',
   copyWorkflow: 'Copy the workflow file',
   copyCompose: 'Copy the compose file',
   more: [
@@ -93,7 +97,6 @@ export const SETUP = {
 
 export const BENTO = {
   title: 'Rollback, alerts and traces',
-  line: 'One container beside your apps.',
   rollback: {
     title: 'Rollback',
     text: 'One command returns to an earlier version. Five images stay on the host.',
@@ -137,7 +140,6 @@ export const BENTO = {
   },
   size: {
     title: 'Download size',
-    text: 'The server and the command line.',
     rows: [
       { label: 'Server image', value: '24 MB', size: 24 },
       { label: 'Command line', value: '4 MB', size: 4 },
@@ -147,7 +149,7 @@ export const BENTO = {
 
 export const AGENT = {
   title: 'Your agent sets it up',
-  line: 'Paste the prompt. It asks for your server and writes the two files.',
+  text: 'Paste the prompt. It asks for your server and writes the two files.',
   copy: 'Copy the prompt',
   loop: {
     label: 'An agent ships a version, checks it and reads why it failed',
@@ -181,7 +183,7 @@ export const AGENT = {
 
 export const SCREEN = {
   title: 'One screen',
-  line: 'What runs, what was deployed and why it failed.',
+  text: 'It shows what runs, what was deployed and why a deploy failed.',
   alt: 'The RollHook dashboard: eight services, the deploy that runs now with its steps, and a failed deploy with its reason and the next command',
   demo: {
     label: 'Open the demo',
@@ -197,7 +199,6 @@ export const RELEASE = {
 
 export const PROOF = {
   title: 'Measured on my server',
-  line: 'It runs Free Planning Poker and basalt-ui.com.',
   median: 'median deploy',
   row: 'deploys in a row without a failure',
   range: 'fastest and slowest',
@@ -208,6 +209,7 @@ export const PROOF = {
   key: (median: number) => `Each bar is one deploy. The line is the median, ${median} s.`,
   chart: (count: number, median: number, fastest: number, slowest: number) =>
     `${count} deploys, ${fastest} to ${slowest} seconds, median ${median} seconds`,
+  runs: 'The server runs Free Planning Poker and basalt-ui.com.',
   test: 'In the test suite a request goes out every 50 ms during a deploy and a rollback. None fails.',
   source: { href: TEST, label: 'Read the test' },
 }
