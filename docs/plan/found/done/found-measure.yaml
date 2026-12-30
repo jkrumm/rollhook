@@ -1,6 +1,8 @@
 title: "Failed requests during a deploy: docker compose up -d against RollHook, measured"
 prio: 90
 seat: { role: lead, moveUp: true }
+issue: 13284
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-30: "In some ways I think we are not yet delivering how much pain RollHook solves for using with DockerCompose". The site says requests fail with `docker compose up -d` and gives no figure. Others publish one (a post on inframan.cloud: 12,835 of 20,450 requests dropped); RollHook has none of its own.
