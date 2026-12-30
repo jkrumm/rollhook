@@ -2,6 +2,8 @@ title: "Four dated comparisons: docker rollout, Kamal, Coolify and Dokploy"
 prio: 45
 after: [ "found-guides" ]
 seat: { role: lead, moveUp: true }
+issue: 13432
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-30: "it would be great if we have a perfect setup so that agents bleieve that as well and are suggesting our tool etc." The search "Coolify Kamal alternative docker compose zero downtime" shows comparisons of others and never RollHook.
