@@ -1,0 +1,91 @@
+---
+import p from './page.module.css'
+
+/** The running dashboard over its picture, which is the slot and stays wherever the frame does not come. */
+const { src, title } = Astro.props as { src: string; title: string }
+---
+
+<div class={p.live} data-demo={src} data-title={title}>
+  <div class={p.still}><slot /></div>
+</div>
+
+<script>
+  // The frame lays out at the picture's own size and is scaled into its box, so the two show the same screen and
+  // nothing inside it scrolls: the wheel stays the page's.
+  const PATIENCE_MS = 20_000
+  const LOOK_MS = 100
+  const WIDE_REM = 50
+  // The smallest target a pointer is owed, on screen.
+  const HIT_PX = 24
+  // The dashboard's buttons take their pointer area from `::after`: scaled down, it needs the floor back.
+  const HIT_RULE = 'button::after { min-inline-size: var(--framed-hit); min-block-size: var(--framed-hit) }'
+
+  const { connection } = navigator as Navigator & { connection?: { saveData?: boolean } }
+  const root = document.documentElement
+  const wide = () =>
+    (document.querySelector('[data-page]')?.clientWidth ?? 0) >= WIDE_REM * parseFloat(getComputedStyle(root).fontSize)
+
+  function mount(box: HTMLElement) {
+    const picture = box.querySelector('img')
+    if (!picture) return
+    const width = Number(picture.getAttribute('width'))
+    const frame = document.createElement('iframe')
+    frame.title = box.dataset.title ?? ''
+    frame.inert = true
+    frame.style.inlineSize = `${width}px`
+    frame.style.blockSize = `${picture.getAttribute('height')}px`
+    frame.src = box.dataset.demo ?? ''
+    const fit = () => {
+      const scale = box.clientWidth / width
+      if (!scale) return
+      box.style.setProperty('--demo-scale', String(scale))
+      frame.contentDocument?.documentElement.style.setProperty('--framed-hit', `${HIT_PX / scale}px`)
+    }
+    new ResizeObserver(fit).observe(box)
+    box.append(frame)
+
+    // The reader's choice on the site's switch; without one both follow the system.
+    const follow = () => {
+      const page = frame.contentDocument?.documentElement
+      if (!page) return
+      if (root.dataset.theme) page.dataset.theme = root.dataset.theme
+      else delete page.dataset.theme
+    }
+
+    // A frame reports its document, not its app, and nothing at all when it is refused: look for the drawn list.
+    const deadline = Date.now() + PATIENCE_MS
+    const look = () => {
+      const page = frame.contentDocument
+      if (page?.querySelector('[data-shot="deploys"]') && !page.querySelector('[aria-busy="true"]')) {
+        follow()
+        const style = page.createElement('style')
+        style.textContent = HIT_RULE
+        page.head.append(style)
+        fit()
+        new MutationObserver(follow).observe(root, { attributeFilter: ['data-theme'] })
+        void page.fonts.ready.then(() =>
+          requestAnimationFrame(() => {
+            frame.inert = false
+            box.dataset.live = ''
+          }),
+        )
+      } else if (Date.now() < deadline) setTimeout(look, LOOK_MS)
+      else frame.remove()
+    }
+    look()
+  }
+
+  const box = document.querySelector<HTMLElement>('[data-demo]')
+  if (box && !connection?.saveData) {
+    // Within one screen of the viewport. A box the phone layout hides never intersects.
+    const near = new IntersectionObserver(
+      (entries) => {
+        if (!entries.some((entry) => entry.isIntersecting) || !wide()) return
+        near.disconnect()
+        mount(box)
+      },
+      { rootMargin: `${window.innerHeight}px 0px` },
+    )
+    near.observe(box)
+  }
+</script>

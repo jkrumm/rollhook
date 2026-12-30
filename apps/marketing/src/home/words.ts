@@ -189,6 +189,7 @@ export const SCREEN = {
     label: 'Open the demo',
     href: '/demo',
     note: 'Dashboard in your browser, on recorded data.',
+    frame: 'The RollHook dashboard, running on recorded data',
   },
 }
 

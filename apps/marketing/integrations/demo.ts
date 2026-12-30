@@ -13,7 +13,8 @@ const viewTransition = (): Plugin => ({
   ],
 })
 
-/** Builds the dashboard on its recorded data (apps/dashboard/src/demo) into the site at `/demo`. */
+/** Builds the dashboard on its recorded data (apps/dashboard/src/demo) into the site at `/demo`, which the home page
+ * also frames (src/home/Demo.astro). */
 export function demo(): AstroIntegration {
   return {
     name: 'rollhook:demo',
