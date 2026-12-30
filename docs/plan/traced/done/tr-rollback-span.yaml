@@ -1,5 +1,7 @@
 title: "A failed deploy's trace shows the rollback and how many containers the scale-up made"
 prio: 60
+issue: 13470
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-30: "lets imrpove on the RollHook telemtry". In the trace of the failed deploy of 25 Dec (trace a005e8be8164206280784b9d60f26e2a) the rollback's Docker calls lie flat under `rollout`, and `scale up` said replicas 1 to 2 while two new containers were waited for. The lead of Issue 11635 wrote the cause as "inferred, not traced".
