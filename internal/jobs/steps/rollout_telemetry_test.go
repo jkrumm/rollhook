@@ -48,6 +48,44 @@ func TestRollout_Spans(t *testing.T) {
 	}
 }
 
+// A failed rollout rolls its new containers back under a rollback span, a child of the rollout
+// span with how many it removed; the scale up span says how many new containers it found.
+func TestRollout_RollbackSpan(t *testing.T) {
+	fastTiming(t)
+	rec := telemetrytest.Install(t)
+	f := newFake()
+	add(f, "old1", "running")
+	add(f, "old2", "running")
+
+	ctx, parent := telemetry.StartSpan(context.Background(), "rollout")
+	err := runRollout(t, ctx, f, func(context.Context, string, []string, ...string) ([]byte, error) {
+		add(f, "new1", "running")
+		add(f, "new2", "running")
+		f.SetHealth("new1", "healthy")
+		f.SetHealth("new2", "unhealthy")
+		return nil, nil
+	})
+	parent.End()
+	if err == nil {
+		t.Fatal("rollout succeeded with an unhealthy replica")
+	}
+
+	root := rec.Span(t, "rollout")
+	rb := rec.Span(t, "rollback")
+	if rb.Parent().SpanID() != root.SpanContext().SpanID() {
+		t.Error("the rollback span is not a child of the rollout span")
+	}
+	if rb.Status().Code == codes.Error {
+		t.Errorf("a finished rollback ended with status %+v", rb.Status())
+	}
+	if got, _ := telemetrytest.Attr(rb.Attributes(), "containers.removed"); got != "2" {
+		t.Errorf("containers.removed = %q, want 2", got)
+	}
+	if got, _ := telemetrytest.Attr(rec.Span(t, "scale up").Attributes(), "containers.new"); got != "2" {
+		t.Errorf("containers.new = %q, want 2", got)
+	}
+}
+
 func TestRollout_WaitSpanPerContainerAndKindOnFailure(t *testing.T) {
 	fastTiming(t)
 	rec := telemetrytest.Install(t)

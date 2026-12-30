@@ -173,7 +173,12 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, stac
 			return
 		}
 		call(hooks.RollingBack)
-		left, cleanupErr := cleanupNewContainers(ctx, api, project, service, oldIDs, err.Error(), logFn, hooks.Report)
+		rbCtx, rbSpan := telemetry.StartSpan(ctx, "rollback")
+		left, selected, cleanupErr := cleanupNewContainers(rbCtx, api, project, service, oldIDs, err.Error(), logFn, hooks.Report)
+		if selected >= 0 {
+			rbSpan.SetAttributes(attribute.Int("containers.removed", selected-len(left)))
+		}
+		telemetry.EndSpan(rbSpan, cleanupErr)
 		if cleanupErr == nil || hooks.CleanupFailed == nil {
 			return // a cleanup error is logged; the job reports err
 		}
@@ -214,6 +219,9 @@ func rollout(ctx context.Context, api dockerpkg.API, compose composeRunner, stac
 		expectedNew = 1
 	}
 	newContainers, err = pollNewContainers(scaleCtx, api, project, service, oldIDs, expectedNew)
+	if err == nil {
+		scaleSpan.SetAttributes(attribute.Int("containers.new", len(newContainers)))
+	}
 	telemetry.EndSpan(scaleSpan, err)
 	if err != nil {
 		return err
@@ -466,40 +474,44 @@ func idSet(ids []string) map[string]struct{} {
 // may still be there: left names those it could not remove, none when the daemon did not
 // list them. logFn must be goroutine-safe.
 func RollBackTo(ctx context.Context, api dockerpkg.API, project, service string, oldIDs []string, reason string, logFn func(string), report ReportFunc) (left []string, err error) {
-	return cleanupNewContainers(ctx, api, project, service, idSet(oldIDs), reason, logFn, report)
+	left, _, err = cleanupNewContainers(ctx, api, project, service, idSet(oldIDs), reason, logFn, report)
+	return left, err
 }
 
 // RemoveLeftovers removes those of the containers ids that still exist, for a rollout whose
 // own cleanup could not. It touches no other container of the service. The results are those
 // of RollBackTo.
 func RemoveLeftovers(ctx context.Context, api dockerpkg.API, project, service string, ids []string, reason string, logFn func(string), report ReportFunc) (left []string, err error) {
-	return cleanup(ctx, api, project, service, func(id string) bool { return slices.Contains(ids, id) }, reason, logFn, report)
+	left, _, err = cleanup(ctx, api, project, service, func(id string) bool { return slices.Contains(ids, id) }, reason, logFn, report)
+	return left, err
 }
 
 // cleanupNewContainers rolls back every container that is not in oldIDs.
-func cleanupNewContainers(ctx context.Context, api dockerpkg.API, project, service string, oldIDs map[string]struct{}, reason string, logFn func(string), report ReportFunc) (left []string, err error) {
+func cleanupNewContainers(ctx context.Context, api dockerpkg.API, project, service string, oldIDs map[string]struct{}, reason string, logFn func(string), report ReportFunc) (left []string, selected int, err error) {
 	return cleanup(ctx, api, project, service, func(id string) bool { _, isOld := oldIDs[id]; return !isOld }, reason, logFn, report)
 }
 
 // cleanup rolls back the containers of the service that remove selects. It uses
 // ctx for its trace only, so a cancelled deploy does not skip the cleanup. Every
-// failure is logged; the error is for a caller that can try again.
-func cleanup(ctx context.Context, api dockerpkg.API, project, service string, remove func(id string) bool, reason string, logFn func(string), report ReportFunc) (left []string, err error) {
+// failure is logged; the error is for a caller that can try again. selected is how many containers
+// it chose to remove, -1 when the daemon did not list them.
+func cleanup(ctx context.Context, api dockerpkg.API, project, service string, remove func(id string) bool, reason string, logFn func(string), report ReportFunc) (left []string, selected int, err error) {
 	lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rollbackTimeout)
 	defer cancel()
 	all, err := dockerpkg.ListServiceContainers(lctx, api, project, service)
 	if err != nil {
 		logFn(fmt.Sprintf("[rollout] Rollback cleanup error: %s", err))
-		return nil, err
+		return nil, -1, err
 	}
 	created := slices.DeleteFunc(all, func(c dockerpkg.Container) bool { return !remove(c.ID) })
 	if len(created) == 0 {
-		return nil, nil
+		return nil, 0, nil
 	}
 	// Their output goes before they do: the rollback removes the container and
 	// its logs with it. Bounded, so it can never hold the rollback up.
 	reportContainers(ctx, api, created, report, logFn)
-	return rollbackContainers(ctx, api, containerIDs(created), reason, logFn)
+	left, err = rollbackContainers(ctx, api, containerIDs(created), reason, logFn)
+	return left, len(created), err
 }
 
 func containerIDs(containers []dockerpkg.Container) []string {
