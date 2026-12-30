@@ -59,7 +59,7 @@ const latest = RELEASES.find((release) => release.title !== undefined && release
         <Head id="setup" title={SETUP.title} />
         <div class={p.files} data-basalt-follow>
           <Code name=".github/workflows/deploy.yml" rows={WORKFLOW} file={WORKFLOW_FILE} copy={SETUP.copyWorkflow} />
-          <Line viewBox="0 0 56 64" d="M28 -2V66" class={p.link} />
+          <Line upright viewBox="0 0 56 64" d="M28 -2V66" class={p.link} />
           <Code name="compose.yml" rows={COMPOSE} file={COMPOSE_FILE} copy={SETUP.copyCompose} />
           <Line viewBox="0 0 96 400" d="M-3000 260H0C56 260 40 116 96 116H3000" class={p.joint} />
         </div>
@@ -114,7 +114,7 @@ const latest = RELEASES.find((release) => release.title !== undefined && release
         <div class={p.chart} role="img" aria-label={PROOF.chart(SECONDS.length, MEDIAN, FASTEST, SLOWEST)}>
           <svg class={p.bars} viewBox={`0 0 ${SECONDS.length} ${TOP}`} preserveAspectRatio="none"><path d={bars} /></svg>
           <span class={p.slowest} style={{ insetInlineStart: `${((SECONDS.indexOf(SLOWEST) + 0.5) / SECONDS.length) * 100}%`, insetBlockEnd: `${(SLOWEST / TOP) * 100}%` }}>{SLOWEST} {PROOF.unit}</span>
-          <div style={{ position: 'absolute', insetInline: 0, insetBlockEnd: `${(MEDIAN / TOP) * 100}%` }}><Line class={p.median} /></div>
+          <div style={{ position: 'absolute', insetInline: 0, insetBlockEnd: `${(MEDIAN / TOP) * 100}%` }}><Line fine class={p.median} /></div>
         </div>
         <p class={p.axis}><span>{PROOF.from}</span><span>{PROOF.key(MEDIAN)}</span><span>{PROOF.until}</span></p>
         <p class={p.test}>{PROOF.runs} {PROOF.test} <a href={PROOF.source.href}>{PROOF.source.label}</a></p>

@@ -1,6 +1,8 @@
 /*
- * The line: one unbroken stream of requests, drawn the same way in every section. A soft band, a thin line on it and the
- * requests that run along it. A picture sets the path; `rest` on its section stops it off screen (the page's script).
+ * The line: one unbroken stream of requests, drawn the same way in every section. A lit channel with a halo that falls off,
+ * and the requests that run in it as small lights (light.ts holds the weights). Every color is the brand's fill, mixed with
+ * light, so no scheme gets a grey or a dark stain. A picture sets the path; `rest` on its section stops it off screen (the
+ * page's script).
  */
 /* Without weight, so a picture's own class may place or hide its stretch. */
 :where(.svg) {
@@ -11,26 +13,154 @@
 :where(.straight) {
   inline-size: 100%;
   block-size: calc(var(--basalt-space) * 3.5);
-  overflow: hidden;
 }
 
-.glow,
-.track,
-.flow,
+.halo,
+.lower,
+.upper,
+.body,
+.sheen,
+.gleam,
+.out,
+.tail,
+.head,
 .quiet {
   fill: none;
+}
+
+.head,
+.quiet {
   stroke-linecap: round;
 }
 
-.glow {
-  stroke: color-mix(in srgb, var(--basalt-brand) 13%, transparent);
-  stroke-width: 14;
-  stroke-linecap: butt;
+.head {
+  --share: 0;
 }
 
-.track {
-  stroke: var(--basalt-brand);
+.stretch path {
+  vector-effect: non-scaling-stroke;
+}
+
+/* The halo lies a little lower than the channel: light from above. */
+.halo {
+  stroke: var(--basalt-brand-fill);
+  opacity: 0.34;
+  translate: 0 2px;
+}
+
+.lower {
+  stroke: var(--basalt-brand-fill);
+  stroke-width: 7;
+  translate: 0 0.75px;
+}
+
+.upper {
+  stroke: color-mix(in srgb, var(--basalt-brand-fill) 48%, var(--basalt-on-brand));
+  stroke-width: 7;
+  translate: 0 -0.75px;
+}
+
+.body {
+  stroke: color-mix(in srgb, var(--basalt-brand-fill) 88%, var(--basalt-on-brand));
+  stroke-width: 6;
+}
+
+/* The upper half of the channel, lighter towards its edge. */
+.sheen,
+.gleam {
+  stroke: color-mix(in srgb, var(--basalt-on-brand) 20%, transparent);
+  stroke-width: 4;
+  translate: 0 -1px;
+}
+
+.gleam {
   stroke-width: 2;
+  translate: 0 -2px;
+}
+
+[data-upright] .halo {
+  translate: 2px 0;
+}
+
+[data-upright] .lower {
+  translate: 0.75px 0;
+}
+
+[data-upright] .upper {
+  translate: -0.75px 0;
+}
+
+[data-upright] .sheen {
+  translate: -1px 0;
+}
+
+[data-upright] .gleam {
+  translate: -2px 0;
+}
+
+.fine .halo {
+  opacity: 0.22;
+}
+
+.fine .lower,
+.fine .upper {
+  stroke-width: 3;
+}
+
+.fine .body {
+  stroke-width: 2.5;
+}
+
+.fine .sheen,
+.fine .gleam,
+.fine .glow {
+  display: none;
+}
+
+.fine .tail {
+  stroke-width: 1.5;
+}
+
+.fine .head {
+  stroke-width: 3.5;
+}
+
+/* More contrast: a plain channel, and requests in the ink that reads on it (a dark one in dark, where a glow would be a stain). */
+@media (prefers-contrast: more) {
+  .lower,
+  .upper,
+  .body {
+    stroke: var(--basalt-brand-fill);
+  }
+
+  .sheen,
+  .gleam,
+  .glow {
+    display: none;
+  }
+}
+
+/* The channel with its light gone. */
+.out {
+  stroke: color-mix(in srgb, var(--basalt-brand-fill) 28%, transparent);
+  stroke-width: 7;
+}
+
+.tail {
+  stroke: var(--basalt-on-brand);
+}
+
+.head {
+  stroke: var(--basalt-on-brand);
+}
+
+.glow {
+  opacity: 0.75;
+}
+
+/* What the light keeps on its way out, by the mask's opacity and not its color. */
+.dying {
+  mask-type: alpha;
 }
 
 .quiet {
@@ -39,20 +169,46 @@
   stroke-dasharray: 2 6;
 }
 
-.flow {
-  stroke: var(--basalt-ink);
-  stroke-width: 3;
-  stroke-dasharray: 13 41 13 71 13 57;
+/*
+ * Two streams of requests. Each pair of dashes is a tail and the way to the next one, and a head is a tail of no length; the
+ * heads stay where they are for every share of a tail. A stream takes about ten seconds for its period, and the two do not
+ * meet the same way again while somebody looks.
+ */
+.calm path {
+  --at: calc(62px * var(--share) - 90px);
+  --period: 1180px;
+  --beats: 27;
+  stroke-dasharray: calc(62px * var(--share)) calc(124px - 38px * var(--share))
+    calc(38px * var(--share)) calc(188px - 84px * var(--share)) calc(84px * var(--share))
+    calc(103px - 46px * var(--share)) calc(46px * var(--share)) calc(211px - 70px * var(--share))
+    calc(70px * var(--share)) calc(122px - 34px * var(--share)) calc(34px * var(--share))
+    calc(204px - 90px * var(--share)) calc(90px * var(--share)) calc(228px - 62px * var(--share));
+}
+
+.brisk path {
+  --at: calc(54px * var(--share) - 300px);
+  --period: 1460px;
+  --beats: 25.5;
+  stroke-dasharray: calc(54px * var(--share)) calc(312px - 96px * var(--share))
+    calc(96px * var(--share)) calc(318px - 40px * var(--share)) calc(40px * var(--share))
+    calc(230px - 72px * var(--share)) calc(72px * var(--share)) calc(232px - 58px * var(--share))
+    calc(58px * var(--share)) calc(368px - 54px * var(--share));
+}
+
+.calm path,
+.brisk path {
+  stroke-dashoffset: var(--at);
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .flow {
-    animation: flow calc(var(--basalt-dur-slow) * 4) var(--basalt-ease-linear) infinite;
+  .calm path,
+  .brisk path {
+    animation: flow calc(var(--basalt-dur-slow) * var(--beats)) var(--basalt-ease-linear) infinite;
   }
 }
 
 @keyframes flow {
   to {
-    stroke-dashoffset: -208;
+    stroke-dashoffset: calc(var(--at) - var(--period));
   }
 }

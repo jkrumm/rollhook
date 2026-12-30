@@ -3,6 +3,7 @@
  * A stretch of the page's line. Without `d` it is straight and as wide as its box. `stretch` lets a path in per cent of the
  * width follow a fluid box: the strokes keep their weight.
  */
+import { FINE_HALO, GLOW, HALO, HEAD, TAIL, shareOf } from './light'
 import line from './line.module.css'
 
 interface Props {
@@ -11,20 +12,58 @@ interface Props {
   stretch?: boolean
   /** The line without requests on it: a way, not traffic. */
   quiet?: boolean
+  /** The line runs down: its light comes from the side. */
+  upright?: boolean
+  /** The line is a mark in a chart: thin, so the bars under it can be read. */
+  fine?: boolean
+  /** From where to where along x the light goes out. */
+  dies?: readonly [number, number]
   class?: string
 }
 
-const { d = 'M0 7H6000', viewBox, stretch = false, quiet = false, class: className } = Astro.props
-const effect = stretch ? 'non-scaling-stroke' : undefined
+const { d = 'M0 7H6000', viewBox, stretch = false, quiet = false, upright = false, fine = false, dies, class: className } = Astro.props
+/** Two streams, each at its own pace (line.module.css). */
+const STREAMS = [line.calm, line.brisk]
+const mask = dies && `dies-${dies[1]}`
 ---
 
 <svg
-  class:list={[line.svg, d === 'M0 7H6000' && viewBox === undefined && line.straight, className]}
+  class:list={[line.svg, stretch && line.stretch, fine && line.fine, d === 'M0 7H6000' && viewBox === undefined && line.straight, className]}
   viewBox={viewBox}
   preserveAspectRatio={stretch ? 'none' : undefined}
+  data-upright={upright || undefined}
   aria-hidden="true"
 >
-  {!quiet && <path class={line.glow} d={d} vector-effect={effect} />}
-  <path class={quiet ? line.quiet : line.track} d={d} vector-effect={effect} />
-  {!quiet && <path class={line.flow} d={d} vector-effect={effect} />}
+  {quiet && <path class={line.quiet} d={d} />}
+  {dies && (
+    <defs>
+      <linearGradient id={`${mask}-light`} gradientUnits="userSpaceOnUse" x1={dies[0]} x2={dies[1]} y1="0" y2="0">
+        <stop offset="0" />
+        <stop offset="1" stop-opacity="0" />
+      </linearGradient>
+      <mask id={mask} class={line.dying} maskUnits="userSpaceOnUse" x="-3000" y="-40" width={3040 + dies[1]} height="200">
+        <rect x="-3000" y="-40" width={3040 + dies[1]} height="200" fill={`url(#${mask}-light)`} />
+      </mask>
+    </defs>
+  )}
+  {dies && <path class={line.out} d={d} />}
+  {!quiet && (
+    <g mask={mask && `url(#${mask})`}>
+      <g class={line.halo}>
+        {(fine ? FINE_HALO : HALO).map(({ width, opacity }) => <path d={d} stroke-width={width} stroke-opacity={opacity} />)}
+      </g>
+      {[line.lower, line.upper, line.body, line.sheen, line.gleam].map((part) => <path class={part} d={d} />)}
+      {STREAMS.map((stream) => (
+        <g class={stream}>
+          <g class={line.glow}>
+            {GLOW.map(({ width, opacity }) => <path class={line.head} d={d} stroke-width={width} stroke-opacity={opacity} />)}
+          </g>
+          {TAIL.map(({ width, opacity }, part) => (
+            <path class={line.tail} d={d} stroke-width={width} stroke-opacity={opacity} style={{ '--share': shareOf(part) }} />
+          ))}
+          <path class={line.head} d={d} stroke-width={HEAD} />
+        </g>
+      ))}
+    </g>
+  )}
 </svg>

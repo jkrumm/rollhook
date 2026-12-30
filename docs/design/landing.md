@@ -6,7 +6,7 @@
 
 ## The page
 
-`apps/marketing/src/home/`, drawn from the arm "roll" on the owner's words about the live page (verdicts v6 to v11). The signature is one line of requests from edge to edge: it runs through the hero's containers, breaks at `docker compose up -d` and nowhere else. The section under the hero opens with the measured gap, two figures read from `e2e/bench/compose-gap.json` at the faster app boot, with the drawing under them. A section head is one line. The hero's card holds every way to ship, and each of them plays the same deploy. The other two arms, "ship" and "agent", are in pull request 189.
+`apps/marketing/src/home/`, drawn from the arm "roll" on the owner's words about the live page (verdicts v6 to v11). The signature is one line of requests from edge to edge: it runs through the hero's containers, breaks at `docker compose up -d` and nowhere else. The line is a lit channel: a wide halo that falls off, a body light above and darker below, and each request a small light with a bright head and a fading tail (`light.ts` holds the weights). Only the deploy chart draws it thin, as the median. The section under the hero opens with the measured gap, two figures read from `e2e/bench/compose-gap.json` at the faster app boot, with the drawing under them. A section head is one line. The hero's card holds every way to ship, and each of them plays the same deploy. The other two arms, "ship" and "agent", are in pull request 189.
 
 ## Claims and their sources
 
@@ -50,4 +50,5 @@ Why RollHook does not build is said in `/docs/ship`. Sign-in stays GitHub OIDC o
 
 ## Shot rounds
 
+- 2026-12-30 shots-2: detect 100 (P0 0, P1 0); reviewer findings (P1 0), the request line
 - 2026-12-30 shots-3: detect 100 (P0 0, P1 0); reviewer findings (P1 0)
