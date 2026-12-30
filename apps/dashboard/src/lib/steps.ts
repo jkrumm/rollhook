@@ -1,12 +1,12 @@
 import type { Job } from '../api/generated/models/job'
-import { isBusy } from './deploys'
+import { isBusy, median, sameService } from './deploys'
 
-type StepId = 'queue' | 'check' | 'image' | 'start' | 'health' | 'drain' | 'undo'
+export type StepId = 'queue' | 'check' | 'image' | 'start' | 'health' | 'drain' | 'undo'
 type StepState = 'done' | 'active' | 'failed' | 'pending'
 
 export type Step = { id: StepId; label: string; state: StepState; startedAt?: number; ms?: number }
 
-const LABELS: Record<StepId, string> = {
+export const LABELS: Record<StepId, string> = {
   queue: 'Queue',
   check: 'Compose check',
   image: 'Image',
@@ -69,3 +69,32 @@ export function stepsOf(lines: readonly string[], status: Job['status'], now: nu
   const ahead = STARTS.map(([id]) => id).filter((id) => id !== 'undo' && !starts.has(id))
   return [...steps, ...ahead.map((id): Step => ({ id, label: LABELS[id], state: 'pending' }))]
 }
+
+// The steps the server recorded when the job ended; a failed job ends with the step it failed in.
+export function recordedSteps(job: Pick<Job, 'status' | 'steps'>): Step[] {
+  const steps = job.steps ?? []
+  return steps.map(({ name, ms }, i): Step => {
+    const state = job.status === 'failed' && i === steps.length - 1 ? 'failed' : 'done'
+    return { id: name, label: LABELS[name], state, ms }
+  })
+}
+
+// The steps the server names, in the order they run.
+export const SERVER_STEPS = ['queue', 'check', 'image', 'start', 'health', 'drain'] as const
+
+// The median time of each step over the successful deploys among `jobs`.
+export function stepMedians(jobs: readonly Job[]): Partial<Record<StepId, number>> {
+  const done = jobs.filter((job) => job.status === 'success')
+  return Object.fromEntries(
+    SERVER_STEPS.flatMap((id) => {
+      const usual = median(
+        done.flatMap((job) => job.steps?.filter((s) => s.name === id).map((s) => s.ms) ?? []),
+      )
+      return usual === undefined ? [] : [[id, usual]]
+    }),
+  )
+}
+
+// The base each step of a deploy is read against: the same service's other successful deploys.
+export const usualSteps = (job: Job, jobs: readonly Job[]): Partial<Record<StepId, number>> =>
+  stepMedians(jobs.filter((other) => other.id !== job.id && sameService(job, other)))

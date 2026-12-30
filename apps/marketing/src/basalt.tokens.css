@@ -1,2 +1,51 @@
 /* @generated basalt-ui — do not edit; regenerate with the command on the next line */
 /* basalt-ui 3.75.0 — `basalt-ui tokens:css --extra <file>` */
+:root,
+:root[data-theme='light'] {
+  --basalt-step-queue: #a1a1aa;
+  --basalt-step-queue-ink: #616169;
+  --basalt-step-check: #52525b;
+  --basalt-step-check-ink: #52525b;
+  --basalt-step-image: #50918c;
+  --basalt-step-image-ink: #296c67;
+  --basalt-step-start: #4374a6;
+  --basalt-step-start-ink: #316596;
+  --basalt-step-health: #6650a8;
+  --basalt-step-health-ink: #6650a8;
+  --basalt-step-drain: #509846;
+  --basalt-step-drain-ink: #267021;
+}
+@media not print {
+  :root[data-theme='dark'] {
+    --basalt-step-queue: #71717a;
+    --basalt-step-queue-ink: #adadb7;
+    --basalt-step-check: #d4d4d8;
+    --basalt-step-check-ink: #d4d4d8;
+    --basalt-step-image: #76b7b2;
+    --basalt-step-image-ink: #79bab5;
+    --basalt-step-start: #7ba9de;
+    --basalt-step-start-ink: #84b2e7;
+    --basalt-step-health: #9981de;
+    --basalt-step-health-ink: #b99fff;
+    --basalt-step-drain: #6b9c64;
+    --basalt-step-drain-ink: #89bb81;
+  }
+}
+@media not print {
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme]) {
+      --basalt-step-queue: #71717a;
+      --basalt-step-queue-ink: #adadb7;
+      --basalt-step-check: #d4d4d8;
+      --basalt-step-check-ink: #d4d4d8;
+      --basalt-step-image: #76b7b2;
+      --basalt-step-image-ink: #79bab5;
+      --basalt-step-start: #7ba9de;
+      --basalt-step-start-ink: #84b2e7;
+      --basalt-step-health: #9981de;
+      --basalt-step-health-ink: #b99fff;
+      --basalt-step-drain: #6b9c64;
+      --basalt-step-drain-ink: #89bb81;
+    }
+  }
+}

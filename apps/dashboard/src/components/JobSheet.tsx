@@ -7,7 +7,15 @@ import { Status } from 'basalt-ui/ui/status'
 import type { ReactNode } from 'react'
 import type { Job } from '../api/generated/models/job'
 import type { Service } from '../api/generated/models/service'
-import { durationOf, isBusy, jobVerdict, nameOf, tagOf, usualDuration } from '../lib/deploys'
+import {
+  durationOf,
+  isBusy,
+  jobVerdict,
+  nameOf,
+  tagOf,
+  titleOf,
+  usualDuration,
+} from '../lib/deploys'
 import { useJobLog } from '../lib/job-log'
 import { age, durationText } from '../lib/rows'
 import {
@@ -19,9 +27,10 @@ import {
   sentence,
   stillServes,
 } from '../lib/services'
-import { parseLine, stepsOf } from '../lib/steps'
+import { parseLine, recordedSteps, stepsOf, usualSteps } from '../lib/steps'
 import { containerLogQuery, jobQuery, serviceLogQuery } from '../queries/deploys'
 import { Command } from './Command'
+import { CommitLine } from './CommitLine'
 import { DeploySteps } from './DeploySteps'
 import { Output } from './Output'
 
@@ -87,7 +96,7 @@ function JobDetail({ job, services, jobs }: Context & { job: Job }) {
   const log = useJobLog(job.id)
   const verdict = jobVerdict(job)
   const usual = usualDuration(job, jobs)
-  const steps = stepsOf(log.lines, job.status, now)
+  const steps = job.steps?.length ? recordedSteps(job) : stepsOf(log.lines, job.status, now)
   // Only the newest deploy of a service speaks for what runs now.
   const service = services.find((s) => s.last_job?.id === job.id)
   const took = durationText(busy ? now - Date.parse(job.created_at) : durationOf(job), f)
@@ -125,6 +134,8 @@ function JobDetail({ job, services, jobs }: Context & { job: Job }) {
   return (
     <div className="flex min-w-0 flex-col gap-6">
       <div className="flex min-w-0 flex-col gap-2">
+        {job.commit?.message && <Heading level={3}>{titleOf(job)}</Heading>}
+        {job.commit && <CommitLine job={job} now={now} />}
         <Status tone={verdict.tone}>{verdict.label}</Status>
         {job.failure ? (
           <>
@@ -139,7 +150,7 @@ function JobDetail({ job, services, jobs }: Context & { job: Job }) {
       <ContainerOutput job={job} service={service} />
       {steps.length > 0 && (
         <Part title="Steps">
-          <DeploySteps steps={steps} />
+          <DeploySteps steps={steps} usual={usualSteps(job, jobs)} />
         </Part>
       )}
       {!faulty && nextStep}

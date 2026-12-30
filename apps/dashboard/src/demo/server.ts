@@ -52,6 +52,7 @@ function serviceAt(data: DemoData, service: Service, now: number): Service {
         id: job.id,
         image_tag: job.image_tag,
         status: 'success',
+        commit: job.commit,
         finished_at: settled.updated_at,
       },
     }
