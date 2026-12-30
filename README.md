@@ -10,22 +10,20 @@ Rolling zero-downtime Docker Compose deployments.
 Built with [Basalt UI](https://basalt-ui.com).
 <!-- about:end -->
 
+A deploy with `docker compose up -d` drops requests: at a one-second boot it failed 421 of 1,820, and at five seconds 748 of 2,150. RollHook failed none in either run (100 requests a second, one host). [Method and every run](https://rollhook.com/guides/zero-downtime-docker-compose).
+
 ```bash
 rollhook ship my-api
 ```
 
+The command builds the image, pushes it to your own server and starts it beside the running container. The old one is removed once the new one is healthy, and your CI gets a live log. RollHook is one 24 MB container, with no logins and no accounts.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/assets/dashboard-dark.webp">
-  <img src="docs/assets/dashboard-light.webp" alt="The RollHook dashboard: eight services, the deploy that runs now with its steps, and a failed deploy with its reason and the next command">
+  <img src="docs/assets/dashboard-light.webp" alt="The RollHook dashboard: services, a deploy that runs, and a failed deploy with its reason">
 </picture>
 
 [Open the demo](https://rollhook.com/demo) to try the RollHook dashboard with recorded data.
-
-One command builds your image, pushes it to your own server and starts it beside the running container. The old one is removed when the new one is healthy. Your server keeps its compose files; your CI gets a live log and a step that fails when the deploy does. RollHook is one 24 MB container with no accounts, no registry and no config file. It runs on one Linux host behind a proxy such as Traefik.
-
-Ship from wherever you work: a terminal, a [GitHub workflow without a deploy secret](https://rollhook.com/docs/github-actions), `git ship`, any CI, one API request or a coding agent. [Ways to ship](https://rollhook.com/docs/ship)
-
-## Start
 
 ```bash
 curl -fsSL https://rollhook.com/install.sh | sh
@@ -39,9 +37,8 @@ Read https://rollhook.com/.well-known/agent-skills/rollhook/SKILL.md first.
 Ask me for the address of my RollHook server and the domain of this app.
 ```
 
-**[Quickstart](https://rollhook.com/docs/quickstart)** · [Docs](https://rollhook.com/docs/introduction) · [GitHub Action](https://github.com/jkrumm/rollhook-action) · [Changelog](https://rollhook.com/changelog)
-
-## Two files
+<details>
+<summary>The two files: a compose file and a workflow</summary>
 
 A compose file with a healthcheck and one label:
 
@@ -70,24 +67,14 @@ steps:
       image_name: my-api
 ```
 
-## Command line
-
-```bash
-rollhook ship my-api                # build, push, deploy, follow the log
-rollhook status                     # what runs: version, state, replicas, last deploy
-rollhook why my-api                 # why the last deploy failed, in one answer
-rollhook rollback my-api --wait     # back to the version before the running one
-rollhook doctor                     # is production fine? exit 0 yes, 1 no
-```
-
-Away from a terminal every command prints JSON, exit codes are fixed, and an error is one line that names the next command. Tokens carry one of three scopes: `read`, `operate` or `push`. [Command line](https://rollhook.com/docs/cli) · [Coding agents](https://rollhook.com/docs/agents)
+</details>
 
 ## What it does not do
 
-RollHook drives one Docker host, builds nothing and manages no databases. It needs write access to the Docker socket. [How it works](https://rollhook.com/docs/how-it-works)
+It drives one Docker host: no builds on the server, no databases, no scale to zero, no several hosts. It needs write access to the Docker socket.
 
-## Develop
+Develop with `make help`; `make check` runs what CI runs.
 
-`make help` lists the targets and `make check` runs what CI runs. The server is Go (`cmd/`, `internal/`), the dashboard and rollhook.com are in `apps/`, and the docs are [`apps/marketing/src/docs`](apps/marketing/src/docs).
+**[Quickstart](https://rollhook.com/docs/quickstart)** · [Docs](https://rollhook.com/docs/introduction) · [GitHub Action](https://github.com/jkrumm/rollhook-action) · [Changelog](https://rollhook.com/changelog)
 
 [GPL-3.0](LICENSE)
