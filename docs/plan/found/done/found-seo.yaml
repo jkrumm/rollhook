@@ -1,5 +1,7 @@
 title: "The sitemap has real dates and every page is linked"
 prio: 70
+issue: 13285
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-30: "We maybe want to heavily optimize SEO and sitemap and indexing (see Argo)". On 2026-12-30 Google had 13 of 18 pages; missing are /changelog, /docs/rollback, /docs/server, /docs/cli and /docs/github-actions. The sitemap has no dates.
