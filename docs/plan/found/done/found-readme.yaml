@@ -1,6 +1,8 @@
 title: "A shorter README: the pain, one command, one picture"
 prio: 50
 after: [ "found-measure", "found-insight" ]
+issue: 13424
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-30: "We maybe want to improve the GitHub readme to be more effective for humans and concise".
