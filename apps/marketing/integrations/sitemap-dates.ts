@@ -8,8 +8,9 @@ const SITE = fileURLToPath(new URL('../', import.meta.url))
 /** What a page of the site is written in, relative to the site's directory. */
 function sources(pathname: string): string[] {
   if (pathname === '/') return ['src/pages/index.astro', 'src/home']
-  const doc = /^\/docs\/(.+)$/.exec(pathname)?.[1]
-  return [doc === undefined ? `src/pages${pathname}.astro` : `src/docs/${doc}.mdx`]
+  if (pathname === '/guides') return ['src/pages/guides/index.astro', 'src/guides']
+  const [, folder, page] = /^\/(docs|guides)\/(.+)$/.exec(pathname) ?? []
+  return [page === undefined ? `src/pages${pathname}.astro` : `src/${folder}/${page}.mdx`]
 }
 
 /** The committer date of the last commit that touched the paths; none without the whole history. */

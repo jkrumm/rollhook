@@ -13,4 +13,15 @@ const docs = defineCollection({
   }),
 })
 
-export const collections = { docs }
+const guides = defineCollection({
+  loader: glob({ pattern: '**/*.mdx', base: './src/guides' }),
+  schema: z.object({
+    title: z.string(),
+    description: z.string(),
+    /** The day the commands and the sources on the page were last checked. */
+    date: z.coerce.date(),
+    order: z.number(),
+  }),
+})
+
+export const collections = { docs, guides }

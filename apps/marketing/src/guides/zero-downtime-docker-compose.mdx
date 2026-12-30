@@ -1,0 +1,245 @@
+---
+title: Zero-downtime deploys with Docker Compose on one server
+description: 'Why docker compose up -d drops requests, what the app must do, and two tested ways to deploy on one server without the gap.'
+date: 2026-12-30
+order: 1
+---
+
+import gap from '../../../../e2e/bench/compose-gap.json'
+
+export const median = (tool, boot) =>
+  gap.scenarios.find((s) => s.tool === tool && s.bootSeconds === boot).median
+
+<Lead>
+  You can deploy on one server without dropping requests. It takes a proxy, a healthcheck, a
+  graceful stop and a short script.
+</Lead>
+
+## Why up -d drops requests
+
+When the image or the config changed, Compose stops the container and creates a new one ([compose up reference](https://docs.docker.com/reference/cli/docker/compose/up/), read 30 Dec 2026). Until the new one answers, the proxy has nowhere to send requests.
+
+## How big the gap is
+
+At a boot time of one second, `up -d` failed {median('docker compose up -d', 1).failed} of the {median('docker compose up -d', 1).sent} requests sent to the fast app. The fast app went {median('docker compose up -d', 1).secondsWithoutAnswer} seconds without an answer.
+
+At a boot time of five seconds, the slow app lost {median('docker compose up -d', 5).failed} requests out of {median('docker compose up -d', 5).sent} under `up -d`. Its gap lasted {median('docker compose up -d', 5).secondsWithoutAnswer} seconds.
+
+With RollHook, the fast run ended with {median('rollhook', 1).failed} failures in {median('rollhook', 1).sent} requests. The slow run ended with a failure count of {median('rollhook', 5).failed}, from {median('rollhook', 5).sent} requests in total.
+
+Method: {gap.load.requestsPerSecond} requests a second against one app behind Traefik, one v1 to v2 change, medians of 5 runs on a {gap.host.cpus}-core GitHub runner, measured 30 Dec 2026. The test used RollHook {gap.versions.rollhook} and Traefik {gap.versions.traefik} on Docker {gap.versions.docker} with Compose {gap.versions.compose} installed.
+
+Under Compose the requests got HTTP 503 while the old container shut down, then HTTP 404 while Traefik had no container. The test app drains for 3 seconds on SIGTERM, and that time counts as failure. An app that exits at once shows a shorter gap.
+
+Not measured: image pulls, long requests, WebSockets, database migrations, several replicas. The [method and every run](https://github.com/jkrumm/rollhook/tree/master/e2e/bench) are in the repository.
+
+## What the app must do
+
+The healthcheck answers 200 only when the app can serve. On SIGTERM, the app does this:
+
+1. Fail `/health` first.
+2. Keep serving a few seconds, so the proxy takes the app out.
+3. Finish open requests and exit inside `stop_grace_period` ([services reference](https://docs.docker.com/reference/compose-file/services/), read 30 Dec 2026).
+
+Set Traefik's healthcheck interval low, because its default is 30 s ([Traefik load balancing](https://doc.traefik.io/traefik/reference/routing-configuration/http/load-balancing/service/), read 30 Dec 2026).
+
+## The example app
+
+The example is a small Bun server, its Dockerfile and a `compose.yml` with Traefik. The service has no `ports` and no `container_name`: Compose cannot run two copies of a service with a fixed name ([services reference](https://docs.docker.com/reference/compose-file/services/), read 30 Dec 2026).
+
+```ts title="server.ts"
+const version = process.env.VERSION ?? 'v1'
+let shuttingDown = false
+
+const server = Bun.serve({
+  port: 3000,
+  fetch(req) {
+    if (new URL(req.url).pathname === '/health')
+      return new Response('health', { status: shuttingDown ? 503 : 200 })
+    return new Response(version)
+  },
+})
+
+process.on('SIGTERM', async () => {
+  shuttingDown = true
+  await new Promise((resolve) => setTimeout(resolve, 3000))
+  await server.stop()
+  process.exit(0)
+})
+```
+
+```dockerfile title="Dockerfile"
+FROM oven/bun:1.5.0-slim
+WORKDIR /app
+COPY server.ts .
+ARG VERSION=v1
+ENV VERSION=$VERSION
+CMD ["bun", "server.ts"]
+```
+
+```yaml title="compose.yml"
+services:
+  traefik:
+    image: traefik:v3
+    command:
+      - --providers.docker=true
+      - --providers.docker.exposedbydefault=false
+      - --entrypoints.web.address=:80
+    ports: ['8080:80']
+    volumes: ['/var/run/docker.sock:/var/run/docker.sock:ro']
+
+  my-api:
+    image: ${IMAGE_TAG:-my-api:v1}
+    healthcheck:
+      test:
+        [
+          CMD,
+          bun,
+          -e,
+          "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1))",
+        ]
+      interval: 2s
+      start_period: 10s
+    stop_grace_period: 30s
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.my-api.rule=PathPrefix(`/`)
+      - traefik.http.services.my-api.loadbalancer.server.port=3000
+      - traefik.http.services.my-api.loadbalancer.healthcheck.path=/health
+      - traefik.http.services.my-api.loadbalancer.healthcheck.interval=1s
+```
+
+```bash
+docker build -t my-api:v1 .
+docker build -t my-api:v2 --build-arg VERSION=v2 .
+docker compose up -d --wait
+```
+
+In a second terminal, count the answers. The loop runs for about 30 seconds:
+
+```bash probe
+for i in $(seq 300); do
+  curl -s -m 2 -o /dev/null -w '%{http_code}\n' http://localhost:8080/
+  sleep 0.1
+done | sort | uniq -c
+```
+
+While it runs, deploy with plain `up -d`:
+
+```bash
+IMAGE_TAG=my-api:v2 docker compose up -d
+```
+
+Our run got 404 and 503 answers among the 200s.
+
+## Deploy by hand
+
+The script starts a second container beside the old one, waits for its healthcheck, then stops the old one. If the new one never gets healthy, it is removed and the old one keeps serving.
+
+The script assumes one replica. It writes the running image into `.env`, so a later `up -d` keeps it.
+
+```bash title="deploy.sh"
+#!/usr/bin/env bash
+# Usage: ./deploy.sh my-api:v2
+set -euo pipefail
+export IMAGE_TAG=$1
+old=$(docker compose ps -q my-api)
+
+# Start one new container beside the old one and wait for its healthcheck.
+if ! docker compose up -d --no-deps --no-recreate --scale my-api=2 --wait my-api; then
+  for id in $(docker compose ps -aq my-api); do
+    [ "$id" = "$old" ] || docker rm -f "$id"
+  done
+  exit 1
+fi
+
+sleep 5 # time for Traefik to take up the new container
+docker stop "$old"
+docker rm "$old"
+echo "IMAGE_TAG=$1" > .env
+```
+
+Go back to v1 first:
+
+```bash
+docker compose up -d --wait   # back to v1
+chmod +x deploy.sh
+```
+
+Start the count again in the second terminal:
+
+```bash probe
+for i in $(seq 300); do
+  curl -s -m 2 -o /dev/null -w '%{http_code}\n' http://localhost:8080/
+  sleep 0.1
+done | sort | uniq -c
+```
+
+Then run the script:
+
+```bash
+./deploy.sh my-api:v2
+```
+
+In our run, every request answered 200.
+
+## Deploy with RollHook
+
+RollHook is a small server on the same host that does this on each deploy. It has a registry built in, a healthcheck gate and a log per deploy. It needs the Docker socket, which is root access to the host.
+
+Put this file beside `compose.yml` to run the example locally:
+
+```yaml title="rollhook.yml"
+services:
+  rollhook:
+    image: ghcr.io/jkrumm/rollhook:latest
+    environment:
+      ROLLHOOK_SECRET: ${ROLLHOOK_SECRET}
+      ROLLHOOK_URL: http://localhost:7700
+    ports: ['127.0.0.1:7700:7700']
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ${PWD}:${PWD}:ro # RollHook reads compose.yml at the same path
+      - rollhook-data:/data
+    stop_grace_period: 3m
+
+volumes:
+  rollhook-data:
+```
+
+Start it, install the CLI and create a token. The last two commands restart the app once under its registry name, so that step is not gap-free.
+
+```bash
+export ROLLHOOK_SECRET=$(openssl rand -hex 32)
+docker compose -p rollhook -f rollhook.yml up -d --wait
+curl -fsSL https://rollhook.com/install.sh | sh
+export PATH="$HOME/.local/bin:$PATH" ROLLHOOK_URL=http://localhost:7700
+export ROLLHOOK_TOKEN=$(docker compose -p rollhook -f rollhook.yml exec -T rollhook rollhook token create --scope push --name me)
+
+# RollHook finds the app by its registry name, so start it under that name once.
+docker tag my-api:v1 localhost:7700/my-api:v1
+IMAGE_TAG=localhost:7700/my-api:v1 docker compose up -d --wait
+```
+
+Start the count again in the second terminal:
+
+```bash probe
+for i in $(seq 300); do
+  curl -s -m 2 -o /dev/null -w '%{http_code}\n' http://localhost:8080/
+  sleep 0.1
+done | sort | uniq -c
+```
+
+Then deploy:
+
+```bash
+rollhook ship my-api -- --build-arg VERSION=v3
+```
+
+In our run, every request answered 200. For a real server with TLS, follow the [quickstart](/docs/quickstart).
+
+## When to use something else
+
+RollHook and this script drive one Docker host. Use another tool for several hosts with failover, scale to zero, builds on the server or managed databases.
+
+Next: compare [the other ways to update without Swarm](/guides/docker-compose-rolling-update-without-swarm).

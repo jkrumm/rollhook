@@ -1,0 +1,55 @@
+---
+/** A page of a collection: the reading column, its section's nav, the outline and the pager. */
+import { render, type CollectionEntry } from 'astro:content'
+import { SiteArticle, SiteNav, SitePager, siteDocsNav, siteMdxComponents } from 'basalt-ui/static'
+import { LABELS } from '../lib/site'
+import Layout, { type Props as LayoutProps } from './Layout.astro'
+
+interface Props extends Omit<LayoutProps, 'title' | 'description' | 'breadcrumbs'> {
+  entry: CollectionEntry<'docs'> | CollectionEntry<'guides'>
+  /** Every page of the section, in reading order. */
+  pages: Parameters<typeof siteDocsNav>[0]
+  section: { label: string; href: string }
+  /** The line under the description. */
+  meta?: string
+  /** Tags the section's MDX uses beside the shipped ones. */
+  extra?: Record<string, unknown>
+}
+
+const { entry, pages, section, meta, extra, ...head } = Astro.props
+const { title, description } = entry.data
+const { Content, headings } = await render(entry)
+const { groups, prev, next } = siteDocsNav(pages, `${section.href}/${entry.id}`)
+const toc = headings.map((h) => ({ id: h.slug, label: h.text, level: h.depth }))
+const components = {
+  ...siteMdxComponents({ copyLabel: LABELS.copy, copiedLabel: LABELS.copied }),
+  ...extra,
+}
+---
+
+<Layout
+  {...head}
+  title={`${title} | RollHook`}
+  description={description}
+  breadcrumbs={[{ label: LABELS.home, href: '/' }, section, { label: title }]}
+>
+  <SiteArticle
+    title={title}
+    description={description}
+    toc={toc}
+    tocLabel={LABELS.toc}
+    navLabel={section.label}
+  >
+    <span slot={meta === undefined ? 'no-meta' : 'meta'}>{meta}</span>
+    <SiteNav slot="nav" groups={groups} />
+    <Content components={components} />
+    <SitePager
+      slot="footer"
+      label={LABELS.pages}
+      prevLabel={LABELS.previous}
+      nextLabel={LABELS.next}
+      prev={prev}
+      next={next}
+    />
+  </SiteArticle>
+</Layout>

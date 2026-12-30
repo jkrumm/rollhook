@@ -1,0 +1,155 @@
+---
+title: Rolling updates with Docker Compose, without Swarm
+description: 'Four ways to roll a Docker Compose service: by hand, docker rollout, Swarm and RollHook, with what each needs and where it stops.'
+date: 2026-12-30
+order: 2
+---
+
+<Lead>
+  `docker compose up` has no rolling update, so you add one yourself. Every way of doing that needs
+  a reverse proxy and a healthcheck.
+</Lead>
+
+`up` stops and recreates a changed container ([compose up reference](https://docs.docker.com/reference/cli/docker/compose/up/), read 30 Dec 2026). The `deploy.update_config` keys describe rolling updates ([deploy reference](https://docs.docker.com/reference/compose-file/deploy/), read 30 Dec 2026). Docker documents them for [Swarm services](https://docs.docker.com/engine/swarm/services/) (read 30 Dec 2026).
+
+## The four ways
+
+The table shows what each way needs and where it stops.
+
+| Way            | It needs                        | Where it stops                      |
+| -------------- | ------------------------------- | ----------------------------------- |
+| By hand        | A proxy and a script            | You own rollback, logs and replicas |
+| docker rollout | A proxy and a CLI plugin        | No server, API or deploy history    |
+| Docker Swarm   | Swarm mode and a stack file     | A registry once you add nodes       |
+| RollHook       | A server with the Docker socket | One host                            |
+
+## Scale by hand
+
+Run `docker compose up` with `--scale` and `--no-recreate` to start a new container beside the old one. Wait until it is healthy, then remove the old one.
+
+The full script and the example app are in [zero-downtime deploys with Compose](/guides/zero-downtime-docker-compose). The commands below use the same `server.ts`, `Dockerfile` and `compose.yml`.
+
+## The docker rollout plugin
+
+This Docker CLI plugin scales to twice the replicas, waits until the new ones are healthy and removes the old ones ([README](https://github.com/Wowu/docker-rollout), read 30 Dec 2026).
+
+```bash
+mkdir -p ~/.docker/cli-plugins
+curl https://raw.githubusercontent.com/wowu/docker-rollout/main/docker-rollout -o ~/.docker/cli-plugins/docker-rollout
+chmod +x ~/.docker/cli-plugins/docker-rollout
+```
+
+```bash
+docker build -t my-api:v1 .
+docker build -t my-api:v2 --build-arg VERSION=v2 .
+docker compose up -d --wait
+```
+
+Count the answers in a second terminal:
+
+```bash probe
+for i in $(seq 300); do
+  curl -s -m 2 -o /dev/null -w '%{http_code}\n' http://localhost:8080/
+  sleep 0.1
+done | sort | uniq -c
+```
+
+While it runs, roll the service out:
+
+```bash
+IMAGE_TAG=my-api:v2 docker rollout my-api
+```
+
+In our run, every request answered 200.
+
+The service cannot set `ports` or `container_name`. To avoid cutting requests in flight, the app needs draining, which the [README](https://github.com/Wowu/docker-rollout#readme) describes. It is a plugin script with no server, API or deploy history, and you run it on the host yourself ([README](https://github.com/Wowu/docker-rollout#readme), read 30 Dec 2026).
+
+## Docker Swarm
+
+Swarm is a mode of the Docker engine, and a single node is enough to start. `docker stack deploy` reads the legacy version 3 Compose format instead of the current specification, and it ignores `build`. Once you add nodes, a registry has to distribute your images to them ([stack deploy](https://docs.docker.com/engine/swarm/stack-deploy/), read 30 Dec 2026).
+
+`order: start-first` starts the new task before it stops the old one. The default is `stop-first` ([deploy reference](https://docs.docker.com/reference/compose-file/deploy/), read 30 Dec 2026).
+
+Traefik needs its [Swarm provider](https://doc.traefik.io/traefik/reference/install-configuration/providers/swarm/), with labels under `deploy`. The label `traefik.swarm.lbswarm=true` [hands balancing to Swarm](https://doc.traefik.io/traefik/reference/routing-configuration/other-providers/swarm/) (both read 30 Dec 2026).
+
+```yaml title="stack.yml"
+services:
+  traefik:
+    image: traefik:v3
+    command:
+      - --providers.swarm=true
+      - --providers.swarm.exposedbydefault=false
+      - --entrypoints.web.address=:80
+    ports: ['8080:80']
+    volumes: ['/var/run/docker.sock:/var/run/docker.sock:ro']
+
+  my-api:
+    image: my-api:v1
+    healthcheck:
+      test:
+        [
+          CMD,
+          bun,
+          -e,
+          "fetch('http://localhost:3000/health').then(r => process.exit(r.ok ? 0 : 1))",
+        ]
+      interval: 2s
+      start_period: 10s
+    stop_grace_period: 30s
+    deploy:
+      update_config:
+        order: start-first
+        failure_action: rollback
+      labels:
+        - traefik.enable=true
+        - traefik.http.routers.my-api.rule=PathPrefix(`/`)
+        - traefik.http.services.my-api.loadbalancer.server.port=3000
+        - traefik.swarm.lbswarm=true
+```
+
+```bash
+docker compose down
+docker swarm init
+docker stack deploy -c stack.yml demo
+until curl -sf http://localhost:8080/ >/dev/null; do sleep 1; done
+```
+
+Count the answers in a second terminal:
+
+```bash probe
+for i in $(seq 300); do
+  curl -s -m 2 -o /dev/null -w '%{http_code}\n' http://localhost:8080/
+  sleep 0.1
+done | sort | uniq -c
+```
+
+While it runs, update the service:
+
+```bash
+docker service update --image my-api:v2 demo_my-api
+```
+
+In our run, every request answered 200. Remove the stack and leave Swarm mode:
+
+```bash
+docker stack rm demo
+docker swarm leave --force
+```
+
+## RollHook
+
+RollHook is a server that runs beside your apps, and your `compose.yml` stays. You push an image, and it replaces the container after the healthcheck passes.
+
+It has rollback, a deploy log, a dashboard and a CLI. It needs the Docker socket, which means root access to the host, and it works on one host.
+
+The [first guide has the commands to run it locally](/guides/zero-downtime-docker-compose#deploy-with-rollhook). See also [how it works](/docs/how-it-works).
+
+## What every way needs
+
+Every way runs the old and the new version at the same time. A healthcheck decides when the new container takes over, and a graceful stop lets the old one finish its requests. A database change has to work with both versions. None of the four ways takes care of that for you, so make schema changes in two releases: first add, deploy, and remove only later.
+
+## When to pick none
+
+For several hosts with scheduling and failover, use Swarm or another orchestrator. With one replica, where a few seconds of errors are fine, plain `up -d` will do.
+
+If you only want one command on the host, start with docker rollout. For RollHook, follow the [quickstart](/docs/quickstart).

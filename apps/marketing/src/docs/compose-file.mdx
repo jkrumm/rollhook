@@ -55,6 +55,7 @@ Mount each file's directory into RollHook at the same path. A missing file fails
 ## Several replicas
 
 The first deploy starts one replica. Later deploys keep the number that runs.
+The guide on [zero-downtime deploys](/guides/zero-downtime-docker-compose) shows such a rollout by hand, for one replica.
 
 To change the number, write the image as `${IMAGE_TAG:-rollhook.example.com/my-api:latest}` and name the running version on the host:
 

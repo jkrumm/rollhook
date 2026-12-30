@@ -1,0 +1,30 @@
+---
+import { getCollection } from 'astro:content'
+import Article from '../../layouts/Article.astro'
+import { AUTHORS, formatDay, LABELS } from '../../lib/site'
+
+export async function getStaticPaths() {
+  const guides = (await getCollection('guides')).toSorted((a, b) => a.data.order - b.data.order)
+  const pages = guides.map((entry) => ({
+    ...entry.data,
+    group: LABELS.guides,
+    href: `/guides/${entry.id}`,
+  }))
+  return guides.map((entry) => ({ params: { slug: entry.id }, props: { entry, pages } }))
+}
+
+const { entry, pages } = Astro.props
+const { title, date } = entry.data
+---
+
+<Article
+  entry={entry}
+  pages={pages}
+  section={{ label: LABELS.guides, href: '/guides' }}
+  meta={`${LABELS.checked} ${formatDay(date)}`}
+  headline={title}
+  type="article"
+  published={date}
+  modified={date}
+  authors={AUTHORS}
+/>

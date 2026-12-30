@@ -33,7 +33,7 @@ GOTESTSUM = $(if $(shell command -v gotestsum 2>/dev/null),gotestsum,go run gote
 GO_TEST_ARGS = -vet=off -coverprofile=$(COVER_PROFILE) ./...
 GO_TEST = $(if $(FACTORY_JUNIT_DIR),$(GOTESTSUM) --junitfile $(FACTORY_JUNIT_DIR)/go.xml --format pkgname -- $(GO_TEST_ARGS),go test $(GO_TEST_ARGS))
 
-.PHONY: help doctor check check-full marketing-build marketing-build-steps check-js js-steps check-go go-steps check-fragment test-unit go-test go-vet go-lint go-deadcode go-openapi go-docs vuln lanes e2e bench-gap image image-smoke step-image deploy verify logs
+.PHONY: help doctor check check-full marketing-build marketing-build-steps check-js js-steps check-go go-steps check-fragment test-unit go-test go-vet go-lint go-deadcode go-openapi go-docs vuln lanes e2e bench-gap guides-verify image image-smoke step-image deploy verify logs
 
 help: ## List available targets
 	@grep -hE '^[a-zA-Z_-]+:.*?## ' $(MAKEFILE_LIST) | awk 'BEGIN{FS=":.*?## "}{printf "  \033[36m%-8s\033[0m %s\n", $$1, $$2}'
@@ -126,6 +126,9 @@ lanes: ## Which CI lanes this branch touches against origin/master (.github/lane
 e2e: ## The container suite (Docker); builds the server image from the checkout unless CI already built it
 	bun install --frozen-lockfile
 	cd e2e && bun run test
+
+guides-verify: ## Run the commands of the website's guides as written, each in a throwaway Docker daemon (Docker)
+	bun e2e/guides/verify.ts
 
 bench-gap: ## Measure failed requests during a deploy, docker compose up -d against RollHook (Docker; writes e2e/bench/compose-gap.json)
 	bun install --frozen-lockfile
