@@ -2,6 +2,8 @@ title: "The dashboard shows what was deployed, where the time goes and what fail
 prio: 60
 after: [ "found-steps" ]
 seat: { role: lead, moveUp: true }
+issue: 13388
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-30: "it self may also be improved greatly. E.g. not showing commit sha but commit message of deplyoment and more insights more effective data visualizations a more professional technical rich ui while being small and effective and lgihtweight".
