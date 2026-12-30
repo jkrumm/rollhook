@@ -7,6 +7,7 @@ import { basaltAstro, basaltSearch, basaltShiki } from 'basalt-ui/astro'
 import { agentSkills } from './integrations/agent-skills.ts'
 import { cspHashes } from './integrations/csp-hashes.ts'
 import { demo } from './integrations/demo.ts'
+import { lastModified } from './integrations/sitemap-dates.ts'
 
 export default defineConfig({
   site: 'https://rollhook.com',
@@ -32,7 +33,10 @@ export default defineConfig({
       },
     }),
     basaltSearch(),
-    sitemap({ filter: (page) => !/^\/docs\/?$/.test(new URL(page).pathname) }),
+    sitemap({
+      filter: (page) => !/^\/docs\/?$/.test(new URL(page).pathname),
+      serialize: (item) => ({ ...item, lastmod: lastModified(new URL(item.url).pathname) }),
+    }),
     mdx(),
     agentSkills(),
     // The dashboard on recorded data, at /demo. Before cspHashes: its page has inline scripts.

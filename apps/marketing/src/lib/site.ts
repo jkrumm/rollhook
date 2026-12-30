@@ -48,6 +48,8 @@ export const FOOTER: readonly SiteLinkGroup[] = [
       { href: '/docs/cli', label: 'Command line' },
       { href: '/docs/settings', label: 'Settings' },
       { href: '/docs/api', label: 'HTTP API' },
+      { href: '/docs/rollback', label: 'Roll back' },
+      { href: '/docs/server', label: 'Run the server' },
     ],
   },
   {
