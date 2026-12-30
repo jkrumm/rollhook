@@ -480,6 +480,32 @@
   }
 }
 
+/* The running demo lies over its picture and fades in once it has drawn (Demo.astro). */
+.live {
+  position: relative;
+  overflow: hidden;
+}
+
+.live iframe {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+  border: 0;
+  scale: var(--demo-scale);
+  transform-origin: 0 0;
+  opacity: 0;
+  transition: opacity var(--basalt-dur-slow) var(--basalt-ease);
+}
+
+.live[data-live] iframe {
+  opacity: 1;
+}
+
+.live[data-live] .still {
+  visibility: hidden;
+  transition: visibility 0s var(--basalt-dur-slow);
+}
+
 /* Off screen a section rests (the page's script). */
 .page [data-rest],
 .page [data-rest] * {

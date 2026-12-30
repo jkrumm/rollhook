@@ -8,6 +8,7 @@ import Actions from '../home/Actions.astro'
 import Bento from '../home/Bento.astro'
 import Code from '../home/Code.astro'
 import Compare from '../home/Compare.astro'
+import Demo from '../home/Demo.astro'
 import Head from '../home/Head.astro'
 import Line from '../home/Line.astro'
 import Loop from '../home/Loop.astro'
@@ -86,7 +87,9 @@ const latest = RELEASES.find((release) => release.title !== undefined && release
         <Head id="screen" title={SCREEN.title} />
         <div class={p.desk}>
           <SiteWindow>
-            <SitePicture alt={SCREEN.alt} light={light} dark={dark} />
+            <Demo src={SCREEN.demo.href} title={SCREEN.demo.frame}>
+              <SitePicture alt={SCREEN.alt} light={light} dark={dark} />
+            </Demo>
           </SiteWindow>
         </div>
         <div class={p.phone}>

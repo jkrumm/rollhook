@@ -15,6 +15,13 @@ const play = (from: Roll, beats: readonly Beat[]) =>
   beats.reduce((now, beat) => beat.step(now), from)
 const READY: Roll = play(OPENING.roll, OPENING.rest)
 
+test('the home page frame waits for a list the dashboard still marks', () => {
+  const read = (path: string) => readFileSync(new URL(`../apps/${path}`, import.meta.url), 'utf8')
+  const marker = 'data-shot="deploys"'
+  expect(read('marketing/src/home/Demo.astro')).toContain(marker)
+  expect(read('dashboard/src/components/Dashboard.tsx')).toContain(marker)
+})
+
 describe('the demo tells what RollHook does', () => {
   const root = new URL('../internal/jobs', import.meta.url).pathname
   const source = ['executor.go', 'steps/rollout.go', 'steps/pull.go']
