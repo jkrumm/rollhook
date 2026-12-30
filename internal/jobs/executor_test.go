@@ -55,7 +55,7 @@ func TestExecute_SkipPullNeverPulls(t *testing.T) {
 	for _, skip := range []bool{true, false} {
 		var lines []string
 		job := db.Job{ID: "j", ImageTag: image, SkipPull: skip}
-		_, err := e.execute(context.Background(), job, func(l string) { lines = append(lines, l) })
+		_, err := e.execute(context.Background(), job, func(l string) { lines = append(lines, l) }, &stepClock{})
 		log := strings.Join(lines, "\n")
 		pulled := errors.Is(err, errPull) || strings.Contains(log, "[pull] Pulling")
 		if skip && (pulled || !strings.Contains(log, "not pulling")) {

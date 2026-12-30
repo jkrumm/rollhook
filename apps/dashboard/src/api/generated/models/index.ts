@@ -34,6 +34,8 @@ export * from './healthOutputBody.ts';
 export * from './healthOutputBody';
 export * from './job.ts';
 export * from './job';
+export * from './jobStep.ts';
+export * from './jobStepName.ts';
 export * from './postDeployParams.ts';
 export * from './postDeployParams';
 export * from './postRollbackParams.ts';

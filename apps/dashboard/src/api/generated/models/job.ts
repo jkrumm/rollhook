@@ -7,6 +7,7 @@
  */
 import type { Commit } from './commit.ts';
 import type { Failure } from './failure.ts';
+import type { JobStep } from './jobStep.ts';
 
 export interface Job {
   /** A URL to the JSON Schema for this object. */
@@ -24,6 +25,8 @@ export interface Job {
   project?: string;
   service?: string;
   status: string;
+  /** Time each step took, in the order they ran, on a finished job; a failed job ends with the step it failed in. Absent on an unfinished job, one a restart cut off and one from before RollHook recorded it */
+  steps?: JobStep[];
   /** OpenTelemetry trace id of the request that created the job; absent when telemetry is off */
   trace_id?: string;
   /** What started the job: deploy or rollback */

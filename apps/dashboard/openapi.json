@@ -386,6 +386,13 @@
           "status": {
             "type": "string"
           },
+          "steps": {
+            "description": "Time each step took, in the order they ran, on a finished job; a failed job ends with the step it failed in. Absent on an unfinished job, one a restart cut off and one from before RollHook recorded it",
+            "items": {
+              "$ref": "#/components/schemas/JobStep"
+            },
+            "type": "array"
+          },
           "trace_id": {
             "description": "OpenTelemetry trace id of the request that created the job; absent when telemetry is off",
             "type": "string"
@@ -407,6 +414,32 @@
           "trigger",
           "created_at",
           "updated_at"
+        ],
+        "type": "object"
+      },
+      "JobStep": {
+        "additionalProperties": false,
+        "properties": {
+          "ms": {
+            "description": "Duration in milliseconds",
+            "format": "int64",
+            "type": "integer"
+          },
+          "name": {
+            "enum": [
+              "queue",
+              "check",
+              "image",
+              "start",
+              "health",
+              "drain"
+            ],
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "ms"
         ],
         "type": "object"
       },

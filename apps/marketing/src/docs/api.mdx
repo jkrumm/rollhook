@@ -77,6 +77,21 @@ A deploy can carry the commit its image was built from, and the job shows it. Ro
 | `author`  | At most 100 characters                                       |
 | `url`     | An `https` link without credentials, at most 2000 characters |
 
+### Step times
+
+A finished job lists how long each step of the deploy took. `GET /jobs` and `GET /jobs/{id}` return this in the `steps` field, shaped `[{name, ms}]`, in the order the steps ran.
+
+| Name     | Time spent                                        |
+| -------- | ------------------------------------------------- |
+| `queue`  | Waiting for jobs before it                        |
+| `check`  | Finding the service and checking its Compose file |
+| `image`  | Pulling the image                                 |
+| `start`  | Creating the new containers                       |
+| `health` | Waiting for the new containers to be healthy      |
+| `drain`  | The drain delay and stopping the old containers   |
+
+A failed job lists the steps it reached, ending with the one where it failed; removing the new containers again is not counted. `steps` is missing on a job cut off by a server restart, and on one from before RollHook recorded steps.
+
 ## Log stream
 
 Each line is an SSE event, `data: ...`. The stream ends with `data: [DONE]`. A quiet stream sends a keep-alive comment every 15 seconds.
