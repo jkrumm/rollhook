@@ -4,6 +4,7 @@ import (
 	"context"
 	"flag"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 )
@@ -65,6 +66,7 @@ type statusJob struct {
 	ID         string     `json:"id"`
 	Status     string     `json:"status"`
 	FinishedAt *time.Time `json:"finished_at,omitempty"`
+	Commit     *Commit    `json:"commit,omitempty"`
 }
 
 func slimStatus(services []Service) []statusLine {
@@ -72,7 +74,7 @@ func slimStatus(services []Service) []statusLine {
 	for _, s := range services {
 		line := statusLine{Name: serviceLabel(services, s), Version: s.Version, State: s.State, Replicas: len(s.Replicas), ReplicasHealthy: healthyReplicas(s)}
 		if j := s.LastJob; j != nil {
-			line.LastJob = &statusJob{ID: j.ID, Status: j.Status, FinishedAt: j.FinishedAt}
+			line.LastJob = &statusJob{ID: j.ID, Status: j.Status, FinishedAt: j.FinishedAt, Commit: j.Commit}
 		}
 		out = append(out, line)
 	}
@@ -97,13 +99,20 @@ func (e *Env) printStatus(format string, services []Service, full bool) error {
 		}
 		return printJSON(e.Stdout, slimStatus(services))
 	}
+	showMessage := slices.ContainsFunc(services, func(s Service) bool { return shownMessage(versionCommit(s)) != "" })
 	header := []string{"SERVICE", "STATE", "VERSION", "REPLICAS", "LAST DEPLOY"}
+	if showMessage {
+		header = slices.Insert(header, 3, "MESSAGE")
+	}
 	if full {
 		header = append(header, "IMAGE", "DIGEST", "STARTED", "ROLLBACK TO")
 	}
 	rows := [][]string{header}
 	for _, s := range services {
 		row := []string{serviceLabel(services, s), s.State, serviceVersion(s), fmt.Sprintf("%d/%d", healthyReplicas(s), len(s.Replicas)), lastDeploy(e, s)}
+		if showMessage {
+			row = slices.Insert(row, 3, shownMessage(versionCommit(s)))
+		}
 		if full {
 			row = append(row, orDash(s.Image), orDash(short(strings.TrimPrefix(s.Digest, "sha256:"), 12)), newestStart(e, s), orDash(strings.Join(s.RollbackTo, ", ")))
 		}
@@ -169,6 +178,27 @@ func serviceVersion(s Service) string {
 		return short(d, 12)
 	}
 	return "-"
+}
+
+// messageWidth is how many characters of a commit message the tables show.
+const messageWidth = 60
+
+// shownMessage is the first line of the message of c as a table shows it, cut to messageWidth; "" without a commit.
+func shownMessage(c *Commit) string {
+	if c == nil {
+		return ""
+	}
+	return firstLine(c.Message, messageWidth)
+}
+
+// versionCommit is the commit of the version the service runs: that of its last job, when that job deployed this
+// version. A job of another version says nothing about the running one.
+func versionCommit(s Service) *Commit {
+	j := s.LastJob
+	if j == nil || s.Version == "" || imageTag(j.ImageTag) != s.Version {
+		return nil
+	}
+	return j.Commit
 }
 
 func lastDeploy(env *Env, s Service) string {

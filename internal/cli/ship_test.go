@@ -37,8 +37,15 @@ type shipStack struct {
 	contextsLink              string
 	onPush                    func()
 	deployed                  deployRequest
-	whoamiStatus              int // GET /whoami answers this status when not 0
+	deploys                   []deployRequest // every POST /deploy body, in order
+	checkBody                 string          // the raw body of POST /deploy/check
+	log, remote               string          // what git log and git remote get-url origin print
+	rejectCommit              bool            // POST /deploy answers 422 to a body with a commit, as a server from before the field
+	whoamiStatus              int             // GET /whoami answers this status when not 0
 }
+
+// testLog is what git log -1 prints for the commit of newShipStack: sha, author name and message, NUL-separated.
+const testLog = testSHA + "\x00jkrumm\x00Fix the login redirect\n\nThe body is not sent.\n"
 
 type exitError int
 
@@ -47,7 +54,7 @@ func (e exitError) ExitCode() int { return int(e) }
 
 func newShipStack(t *testing.T) *shipStack {
 	t.Helper()
-	s := &shipStack{scope: "push", platform: "linux/arm64", jobStatus: "success", rev: testSHA}
+	s := &shipStack{scope: "push", platform: "linux/arm64", jobStatus: "success", rev: testSHA, log: testLog, remote: "git@github.com:jkrumm/rollhook.git"}
 	s.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.calls = append(s.calls, r.Method+" "+r.URL.Path)
 		job := Job{ID: idNew, App: "my-api", Status: s.jobStatus}
@@ -61,10 +68,21 @@ func newShipStack(t *testing.T) *shipStack {
 			}
 			writeJSON(w, whoami{Kind: "access", Scope: s.scope, Platform: s.platform})
 		case "/deploy/check":
+			raw, _ := io.ReadAll(r.Body)
+			s.checkBody = string(raw)
 			problems := append([]Problem{{Kind: "image_not_on_host", Message: "m", Hint: "h"}}, s.problems...)
 			writeJSON(w, DryRunResult{Service: "api", Current: "v1", Next: "v2", Problems: problems})
 		case "/deploy":
-			_ = json.NewDecoder(r.Body).Decode(&s.deployed)
+			var body deployRequest
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			s.deploys = append(s.deploys, body)
+			if s.rejectCommit && body.Commit != nil {
+				w.Header().Set("Content-Type", "application/problem+json")
+				w.WriteHeader(http.StatusUnprocessableEntity)
+				_, _ = w.Write([]byte(`{"detail":"unknown field commit"}`))
+				return
+			}
+			s.deployed = body
 			writeJSON(w, DeployResult{JobID: idNew, App: "my-api", Status: "queued"})
 		case "/jobs/" + idNew + "/logs":
 			w.Header().Set("Content-Type", "text/event-stream")
@@ -87,6 +105,13 @@ func (s *shipStack) exec(t *testing.T) func(context.Context, Command) error {
 				return exitError(128)
 			case c.Args[3] == "rev-parse":
 				_, _ = io.WriteString(c.Stdout, s.rev+"\n")
+			case c.Args[3] == "log":
+				_, _ = io.WriteString(c.Stdout, s.log)
+			case c.Args[3] == "remote":
+				if s.remote == "" {
+					return exitError(2) // no origin
+				}
+				_, _ = io.WriteString(c.Stdout, s.remote+"\n")
 			default:
 				_, _ = io.WriteString(c.Stdout, s.status)
 			}
