@@ -1,0 +1,16 @@
+title: "RollHook's telemetry has a volume ceiling"
+prio: 30
+repo: vps
+facts:
+  why: |-
+    The registry entry of `rollhook` in observability/services.yaml says "No budget yet: the ceilings need a week of traffic". The traffic has been there since 17 Dec (4059 spans on 29 Dec), so a noisy new release would raise no finding.
+  what: |-
+    observability/services.yaml (the `rollhook` entry).
+  change: |-
+    Set `budget` from the figures `python3 scripts/telemetry-lint.py --seed-budgets` prints for `rollhook` (3x the 7-day daily average; run it the way `make telemetry-lint` does, which has the yaml module) and replace the "No budget yet" sentence with the measured figure and its date.
+  acceptance: |-
+    `grep -c 'name: rollhook, .*budget:' observability/services.yaml` prints 1 (today 0). `make telemetry-lint` has no finding for rollhook. `make check` passes.
+  decided: |-
+    The lint's own seed rule of 3x, as for the other services: this plan, 2026-12-30.
+  not: |-
+    The alert: tr-alert-app.

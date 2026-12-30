@@ -1,0 +1,17 @@
+title: "A failed deploy's trace shows the rollback and how many containers the scale-up made"
+prio: 60
+facts:
+  why: |-
+    The owner, 2026-12-30: "lets imrpove on the RollHook telemtry". In the trace of the failed deploy of 25 Dec (trace a005e8be8164206280784b9d60f26e2a) the rollback's Docker calls lie flat under `rollout`, and `scale up` said replicas 1 to 2 while two new containers were waited for. The lead of Issue 11635 wrote the cause as "inferred, not traced".
+  what: |-
+    internal/jobs/steps/rollout.go: the `scale up` span (line 191, ended after `pollNewContainers`) and the deferred rollback that calls `cleanupNewContainers` (lines 171 to 184). internal/jobs/steps/rollout_telemetry_test.go.
+  change: |-
+    - `scale up` gets the int attribute `containers.new`, set only when `pollNewContainers` succeeds: how many new containers it returned.
+    - The deferred rollback runs inside a span `rollback`, child of `rollout`, with the int attribute `containers.removed`. `cleanup` (near line 487) also returns how many containers it selected for removal; the attribute is that number minus `len(left)`, and is left unset when listing them failed. Update the other callers of `cleanup` (`RollBackTo`, `RemoveLeftovers`, `cleanupNewContainers`). Its Docker calls are children of it. A rollback that did not finish ends the span with status Error. Pass the span's context to the cleanup so the calls join it.
+    - No container output, env value or error text in any attribute or status.
+  acceptance: |-
+    `go test ./internal/jobs/steps -run 'RollbackSpan' -v` prints `--- PASS: TestRollout_RollbackSpan`: a rollout with an unhealthy replica has a `rollback` span under `rollout` with `containers.removed`, and `scale up` has `containers.new`. `make check` passes. The release fragment is in the commit.
+  decided: |-
+    Two counts and one span, no container ids beyond those the spans already carry: this plan, 2026-12-30.
+  not: |-
+    CLI and action output: tr-cli-trace and tr-action-trace. The alert: tr-alert-app. Cutting a release.

@@ -1,0 +1,15 @@
+title: "A failed deploy on the command line names its trace"
+prio: 50
+facts:
+  why: |-
+    The owner asked for better wiring of RollHook's telemetry, 2026-12-30. The server stores each job's trace id and `GET /jobs/{id}` returns it, but a failed `rollhook deploy` prints only kind, message and hint, so whoever reads the CI log searches ClickStack by time.
+  what: |-
+    internal/cli/deploy.go (`failedJob`, line 136), internal/cli/failure_test.go.
+  change: |-
+    When the failed job has a `trace_id`, the error message of `deploy` and `rollback` with `--wait` ends with `(trace <id>)`. Without one (telemetry off) the message stays exactly as today. Change no other output and no JSON field. Update the page in apps/marketing/src/docs that describes this message, if one does.
+  acceptance: |-
+    `go test ./internal/cli -run 'FailureNamesTrace' -v` prints `--- PASS: TestDeploy_Wait_FailureNamesTrace`, with a case with and without a trace id. `make check` passes. The release fragment is in the commit.
+  decided: |-
+    The bare id, no link: RollHook does not know where a collector's user interface is. This plan, 2026-12-30.
+  not: |-
+    The GitHub Action: tr-action-trace. Span changes: tr-rollback-span.

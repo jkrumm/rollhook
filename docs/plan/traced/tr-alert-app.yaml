@@ -1,0 +1,18 @@
+title: "A failed deploy's alert names the app and the failure kind"
+prio: 70
+repo: vps
+facts:
+  why: |-
+    The owner asked for better wiring of RollHook's telemetry into the factory, 2026-12-30. The alert `rollhook error logs >= 1 (15m)` counts all failed deploys as one number, so its Issue (11635, 26 Dec) said "1 meets or exceeds 1" and named neither app nor kind.
+  what: |-
+    observability/dashboards/apps-errors.json (tile `6af05722806c09282b9e1990`, `rollhook error logs (count)`, displayType number), observability/alerts/rollhook-error-logs-1-15m.json, docs/observability.md (the RollHook deploy telemetry section).
+  change: |-
+    - Make the alert fire per group: the tile gets `displayType: line` and `groupBy` `concat(LogAttributes['deploy.service'], ' ', LogAttributes['deploy.failure.kind'])`, like the grouped tiles of observability/dashboards/infra-hosts.json. A number tile cannot group. Remove `color` and `colorRules` from the tile: a line tile drops them. Keep the tile id, the alert name, the threshold and the interval: the factory's door route matches the name, and the group (first line of the alert body, `Group: "<expression>:<app> <kind>"`) becomes the subject `<name> [<group>]` (software-factory apps/door/src/parsers.ts, `hyperdxGroup`).
+    - Apply with `make hyperdx-apply ENV=prod FILES=observability/dashboards/apps-errors.json`; without `ENV=prod` it writes to dev. The alert file does not change.
+    - State the new behaviour in docs/observability.md.
+  acceptance: |-
+    `jq -e '.. | objects | select(.id? == "6af05722806c09282b9e1990") | .config.groupBy' observability/dashboards/apps-errors.json` prints the expression (today: `null`, exit 1). `make check` passes. The live alert, read with `agw hdx query clickstack_get_alert`, keeps its name and webhook and is in state OK. `factory door routes` still lists the name with repo rollhook.
+  decided: |-
+    One alert subject per app and kind, all routed to rollhook; one that fires during an open vps incident joins that Issue: this plan, 2026-12-30.
+  not: |-
+    The silence alert. Telemetry budgets: tr-budget.

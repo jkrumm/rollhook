@@ -1,0 +1,17 @@
+title: "A red deploy job says why it failed and names its trace"
+prio: 55
+repo: rollhook-action
+facts:
+  why: |-
+    The owner asked for better wiring of RollHook's telemetry into the factory, 2026-12-30. A red deploy job reaches the factory as an Issue of the app's repository with the end of its log, and src/index.ts line 569 prints only `job.error ?? 'Deployment failed'`.
+  what: |-
+    src/index.ts (the `Job` type near line 10 and the failed branch near line 569), a new src/failure.ts with src/failure.test.ts, dist/index.js.
+  change: |-
+    - `GET /jobs/{id}` answers `failure {kind, message, hint}` and `trace_id`; both are absent on older servers. Add them to the `Job` type as optional.
+    - A function in src/failure.ts builds the failure message: the text of today, then `kind: <kind>`, `hint: <hint>` and `trace: <trace_id>`, each on its own line and only when present. `core.setFailed` prints it.
+  acceptance: |-
+    `node --test` cases in src/failure.test.ts (an old server's job, a job with all fields) are run by `npm test`; `make check` passes with a fresh dist/.
+  decided: |-
+    No new input or output of the action. A `feat:` commit, since `@v1` users get it only through a release: this plan, 2026-12-30.
+  not: |-
+    The CLI: tr-cli-trace in rollhook.
