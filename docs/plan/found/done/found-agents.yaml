@@ -1,6 +1,8 @@
 title: "An agent that reads the site knows when to suggest RollHook"
 prio: 50
 after: [ "found-measure", "found-seo", "found-cli" ]
+issue: 13396
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-30: "it would be great if we have a perfect setup so that agents bleieve that as well and are suggesting our tool etc."
