@@ -5,7 +5,7 @@ group: Operate
 order: 90
 ---
 
-A token is a credential signed with `ROLLHOOK_SECRET` that gives a person, script or agent one scope.
+A token is one scope's signed credential. Mint one after [running the server](/docs/server).
 
 <Steps>
 
@@ -25,6 +25,8 @@ A token is a credential signed with `ROLLHOOK_SECRET` that gives a person, scrip
 </Steps>
 
 ## Scopes
+
+The `operate` scope also [rolls back](/docs/rollback) a service.
 
 | Call                                                          | read | operate | push |
 | ------------------------------------------------------------- | ---- | ------- | ---- |
@@ -48,7 +50,7 @@ RollHook stores no tokens, so you cannot revoke one alone. Change `ROLLHOOK_SECR
 
 ## Dashboard link
 
-With `ROLLHOOK_URL` set, `token create` also prints a link that opens the dashboard with the token. Treat it like the token.
+With `ROLLHOOK_URL` set, `token create` also prints a dashboard link. Treat it like the token.
 
 ## GitHub Actions
 
@@ -57,3 +59,22 @@ CI needs no stored token. GitHub's OIDC token is exchanged for a 15-minute push 
 ## The secret
 
 `ROLLHOOK_SECRET` is the signing key and nothing else. Sent as a bearer token or as a Docker password, it gets a 401. Mint a token instead.
+
+<ForAgents>
+
+```text title="Prompt"
+Give this repository a RollHook token with the narrowest scope that does the job.
+Read https://rollhook.com/docs/tokens.md first.
+Ask me for the address of my server and whether you only read or also deploy.
+```
+
+```bash
+docker compose exec rollhook rollhook token create --scope read --name my-agent --ttl 720h
+export ROLLHOOK_URL=https://<your-domain>
+export ROLLHOOK_TOKEN=<the token it printed>
+rollhook doctor
+```
+
+It worked when `rollhook doctor` exits 0 with matching JSON `scope`.
+
+</ForAgents>

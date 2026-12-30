@@ -5,40 +5,40 @@ group: Operate
 order: 110
 ---
 
-The server is one container behind a reverse proxy, next to your apps on the same Docker host.
+RollHook is one container behind your reverse proxy, next to your apps.
 
 ```bash
 curl -fsSLO https://raw.githubusercontent.com/jkrumm/rollhook/master/compose.yml
 ```
 
-Put `ROLLHOOK_HOST`, `ROLLHOOK_SECRET` and `ACME_EMAIL` in a `.env` file beside it, then run `docker compose up -d`. The [quickstart](/docs/quickstart) has every step.
+Put `ROLLHOOK_HOST`, `ROLLHOOK_SECRET` and `ACME_EMAIL` in a `.env` file beside `compose.yml`, then run `docker compose up -d`. See the [quickstart](/docs/quickstart).
 
 ## What the stack holds
 
-- Traefik terminates TLS and shares the `proxy` network with your apps.
+- Traefik terminates TLS and shares the proxy network with your apps.
 - RollHook listens on port 7700.
 - `/srv/rollhook/apps` is mounted read-only at the same path, because Compose reads your files there.
 - `rollhook-data` is mounted at `/data`.
 
-Keep `stop_grace_period: 3m`. A shorter one can kill a rollout halfway and leave old and new containers running until the next start.
+Keep `stop_grace_period: 3m`: a shorter one can kill a rollout halfway, leaving old and new containers running until the next start.
 
 ## The Docker socket
 
-The image starts as root, reads the group of the socket, and drops to uid and gid 999. A `user:` line in compose turns this off, and you add the socket group yourself.
+The image starts as root, reads the socket's group and drops to uid and gid 999. A `user:` line in compose turns this off; add the socket group yourself.
 
-A socket proxy is the alternative. Set `DOCKER_HOST=tcp://socket-proxy:2375` and remove the socket mount. The proxy must allow write access to containers, images and networks.
+Or use a socket proxy: set `DOCKER_HOST=tcp://socket-proxy:2375` and remove the socket mount. The proxy must allow write access to containers, images and networks.
 
 ## Other reverse proxies
 
-`compose.yml` names Traefik, HAProxy and nginx-proxy as supported, and Caddy with the caddy-docker-proxy plugin. The proxy must discover containers and balance across replicas, because apps publish no ports.
+`compose.yml` supports Traefik, HAProxy, nginx-proxy and Caddy (with the caddy-docker-proxy plugin). Your proxy must discover containers and balance across replicas, because apps publish no ports.
 
 ## Disk
 
-RollHook keeps 5 unused images per app and 30 days of jobs. The push cache is capped at 2 GiB and drops blobs unused for 7 days. An app that stops deploying keeps its images. See [settings](/docs/settings).
+RollHook keeps 5 unused images per app and 30 days of jobs. The push cache is capped at 2 GiB and drops blobs unused for 7 days. A stopped app keeps its images. See [settings](/docs/settings).
 
 ## Back up
 
-`/data` holds the database, job logs and push cache. Copy it with the server stopped, and keep `.env` and your compose files too.
+`/data` holds the database, job logs and push cache. Copy it with the server stopped, and keep `.env` and compose files too.
 
 ```bash
 docker compose stop rollhook
@@ -48,6 +48,8 @@ docker compose start rollhook
 
 ## Upgrade
 
+Undo a bad upgrade by pinning the previous `ghcr.io/jkrumm/rollhook:<tag>` in compose.yml. [Rollback](/docs/rollback) covers your apps, not the server.
+
 ```bash
 docker compose pull rollhook
 docker compose up -d
@@ -56,6 +58,28 @@ docker compose up -d
 ### From 1.24 or earlier
 
 - Take the current `compose.yml`. `group_add` and `DOCKER_GID` are no longer needed, and `ROLLHOOK_URL` is required.
-- RollHook no longer serves images. Stop other services pulling from it.
-- `DATA_DIR/registry` can be deleted.
-- Pushover and Slack settings are ignored. Use `NOTIFICATION_WEBHOOK_URL`.
+- RollHook no longer serves images, so stop other services pulling from it.
+- Delete `DATA_DIR/registry`.
+- Replace the ignored Pushover and Slack settings with `NOTIFICATION_WEBHOOK_URL`.
+
+<ForAgents>
+
+```text title="Prompt"
+Set up RollHook on my server with its reference compose.yml.
+Read https://rollhook.com/docs/server.md first.
+Ask me for the domain of the server and the ACME email. Tell me which steps I have to do myself.
+```
+
+```bash
+curl -fsSLO https://raw.githubusercontent.com/jkrumm/rollhook/master/compose.yml
+# write a .env beside it with ROLLHOOK_HOST, ROLLHOOK_SECRET and ACME_EMAIL
+docker compose up -d
+docker compose exec rollhook rollhook token create --scope read --name agent
+export ROLLHOOK_URL=https://<your-domain>
+export ROLLHOOK_TOKEN=<the token printed above>
+rollhook doctor
+```
+
+It worked when `rollhook doctor` exits 0 and `https://<your-domain>/ready` answers `"docker":"ok"`.
+
+</ForAgents>

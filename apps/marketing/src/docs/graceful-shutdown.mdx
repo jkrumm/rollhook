@@ -5,7 +5,7 @@ group: Your app
 order: 50
 ---
 
-Graceful shutdown means your app finishes its requests when Docker sends `SIGTERM` to the old container.
+With graceful shutdown, your app finishes its requests when Docker sends `SIGTERM` to the old container. Use the exec form of `CMD` so your app receives it.
 
 <Steps>
 
@@ -100,13 +100,9 @@ func main() {
 </Tab>
 </Tabs>
 
-Run your app as the container's main process, so it receives the signal. Use the exec form of `CMD`.
-
 ## Timing
 
-`ROLLHOOK_DRAIN_DELAY_MS` (default 5000) is how long RollHook waits after the new containers are healthy before it stops the old ones. It gives the proxy time to find the new ones.
-
-Your wait covers the time the proxy needs to drop the old one. Make it longer than the proxy's health check interval:
+Make your wait longer than the proxy's health check interval, so the proxy drops the old container. RollHook stops old containers `ROLLHOOK_DRAIN_DELAY_MS` (default 5000) after the new ones are healthy, giving the proxy time to find them.
 
 ```yaml title="compose.yml"
 labels:

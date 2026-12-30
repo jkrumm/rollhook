@@ -5,18 +5,18 @@ group: Operate
 order: 100
 ---
 
-RollHook has one probe for the proxy and one for your uptime monitor.
+RollHook has one probe for your proxy and one for your uptime monitor.
 
 | Probe     | Answers 503 when                                       | Use it for                       |
 | --------- | ------------------------------------------------------ | -------------------------------- |
 | `/health` | The server is shutting down.                           | Container and proxy healthchecks |
 | `/ready`  | Docker is unreachable, or the server is shutting down. | Uptime monitoring                |
 
-Point your monitor at `/ready` and expect `"docker":"ok"`. Keep the proxy on `/health`: an unhealthy container loses its route, and a Docker fault would take RollHook offline.
+Point your monitor at `/ready`, expecting `"docker":"ok"`. Keep the proxy on `/health`: unhealthy containers lose routes, so Docker faults would take RollHook offline.
 
 ## Check from a script
 
-Both need a read [token](/docs/tokens) and exit 1 when something is wrong.
+Both checks need a read [token](/docs/tokens) and exit 1 on a fault.
 
 ```bash
 rollhook doctor
@@ -27,13 +27,13 @@ A service is fine when it runs healthy and its last deploy did not fail. A servi
 
 ## Notifications
 
-Set `NOTIFICATION_WEBHOOK_URL` to receive each finished job as JSON, the shape of `GET /jobs/{id}`. Set `NTFY_URL`, and `NTFY_TOKEN` if the topic needs it, for [ntfy](https://ntfy.sh) messages. A failed send is logged by the server, is not retried and does not fail the deploy.
+`NOTIFICATION_WEBHOOK_URL` receives finished jobs as `GET /jobs/{id}` JSON. `NTFY_URL` (and `NTFY_TOKEN`, if needed) sends [ntfy](https://ntfy.sh) messages. Failed sends are logged, not retried, and never fail deploys.
 
 ## OpenTelemetry
 
 Set `OTEL_EXPORTER_OTLP_ENDPOINT` to send traces, metrics and logs over OTLP/HTTP. gRPC is not supported.
 
-A deploy is a span `deploy my-api` with children `discover`, `validate`, `image`, `rollout` and `prune`.
+A deploy is the span `deploy my-api` with children discover, validate, image, rollout and prune.
 
 | Metric                         | Attributes                          |
 | ------------------------------ | ----------------------------------- |
@@ -53,3 +53,21 @@ Each finished job writes one log record with these attributes:
 | `deploy.failure.kind`, `deploy.failure.message`, `deploy.failure.hint` | On failure            |
 
 Tokens, headers, environment values and container output are never recorded.
+
+<ForAgents>
+
+```text title="Prompt"
+Check that my RollHook server is healthy and that my uptime monitor watches its /ready address.
+Read https://rollhook.com/docs/monitoring.md first.
+Ask me for the address of my server and the name of my uptime monitor.
+```
+
+```bash
+rollhook doctor
+rollhook status --check
+curl -fsS https://<your-domain>/ready
+```
+
+It worked when `rollhook status --check` exits 0 and `/ready` answers `"docker":"ok"`.
+
+</ForAgents>

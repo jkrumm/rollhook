@@ -5,7 +5,7 @@ group: Operate
 order: 80
 ---
 
-Start with `why`, which reads the last failed deploy of a service: its kind, a hint, the job log and the container output.
+Run `rollhook why` first: the failure kind of the last failed deploy says what to fix.
 
 ```bash
 rollhook why my-api
@@ -36,7 +36,7 @@ rollhook why my-api
 
 ## Dry run and validate problems
 
-`rollhook deploy <image> --dry-run` and `rollhook validate` report problems without creating a job.
+`rollhook deploy <image> --dry-run` and `rollhook validate` create no job.
 
 | Problem                 | What to do                                                   |
 | ----------------------- | ------------------------------------------------------------ |
@@ -54,20 +54,20 @@ rollhook why my-api
 ## 401 or 403 in GitHub Actions
 
 - The workflow needs `permissions: id-token: write`.
-- The action's `url` must equal `ROLLHOOK_URL` exactly, because it is the audience of the OIDC token.
-- The service needs `rollhook.allowed_repos=myorg/my-api`.
+- Match the action's `url`, the OIDC audience, to `ROLLHOOK_URL` exactly.
+- Set `rollhook.allowed_repos=myorg/my-api` on the service.
 - Only `main` and `master` may deploy unless `rollhook.allowed_refs` says otherwise. Pull request refs are always refused.
-- A 403 `service not found` means no container or apps-directory file runs the image, or that the service does not allow this repository or ref. The RollHook server log says which; the answer does not, because a CI log can be public.
+- 403 `service not found`: no container or apps-directory file runs the image, or the service disallows this repository or ref. The RollHook server log says which. The answer does not, because a CI log can be public.
 
 See [GitHub Actions](/docs/github-actions).
 
 ## 409 ambiguous
 
-Two services run the image. The action has no project or service input, so give each service its own image name.
+Two services run the image. The action has no `project` or `service` input, so give each service its own image name.
 
 ## Exit code 5
 
-The server answered 409: an operate token deploying an image that is not on the host, a rollback with nothing to return to or a service name two projects share, or a job ID prefix that matches several jobs.
+The server answered 409. Causes: an `operate` token deploying an image not on the host, a [rollback](/docs/rollback) with nothing to return to, a service name two projects share, or an ambiguous job ID prefix.
 
 ## A push fails
 
@@ -85,4 +85,23 @@ The server answered 409: an operate token deploying an image that is not on the 
 
 ## /ready returns 503
 
-The Docker daemon is unreachable, or the server is shutting down. Send a read [token](/docs/tokens) as the bearer token to see `docker_host` and `detail`.
+The Docker daemon is unreachable, or the server is shutting down. A read [token](/docs/tokens) as bearer token shows `docker_host` and `detail`. See [the Docker socket](/docs/server#the-docker-socket).
+
+<ForAgents>
+
+```text title="Prompt"
+My RollHook deploy of my-api failed. Find the cause and fix it.
+Read https://rollhook.com/docs/troubleshooting.md first.
+Start with rollhook why my-api. Fix the cause in this repository, then deploy again.
+```
+
+```bash
+rollhook why my-api
+rollhook validate compose.yml          # compose_invalid
+rollhook logs <job-id> --container     # unhealthy or exited
+rollhook deploy <image> --wait
+```
+
+It worked when `rollhook deploy <image> --wait` exits 0.
+
+</ForAgents>

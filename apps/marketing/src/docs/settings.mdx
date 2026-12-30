@@ -5,14 +5,14 @@ group: Reference
 order: 140
 ---
 
-RollHook is configured by environment variables, and only `ROLLHOOK_SECRET` and `ROLLHOOK_URL` are required for the server.
+RollHook is configured by environment variables. Only `ROLLHOOK_SECRET` and `ROLLHOOK_URL` are required for the server.
 
 ```bash title=".env"
 ROLLHOOK_HOST=rollhook.example.com
 ROLLHOOK_SECRET=<32 or more random characters>
 ```
 
-`ROLLHOOK_HOST` is used by the reference `compose.yml` to build `ROLLHOOK_URL`, and `ACME_EMAIL` by its Traefik service.
+The reference `compose.yml` builds `ROLLHOOK_URL` from `ROLLHOOK_HOST`, and its Traefik service uses `ACME_EMAIL`. See [the server](/docs/server).
 
 ## Required
 

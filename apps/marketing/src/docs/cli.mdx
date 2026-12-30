@@ -5,7 +5,7 @@ group: Reference
 order: 130
 ---
 
-`rollhook` is the client that reads and deploys through your server's API.
+rollhook is the client that reads and deploys through your server's API.
 
 ## Install
 
@@ -13,14 +13,14 @@ order: 130
 curl -fsSL https://rollhook.com/install.sh | sh
 ```
 
-It puts one binary for macOS or Linux (arm64 and amd64) in `~/.local/bin` after checking its checksum. On Windows, run it in WSL. Run it again to update.
+This puts one binary for macOS or Linux (arm64 and amd64) in `~/.local/bin` after checking its checksum. On Windows, run it in WSL. Run it again to update.
 
 | Variable               | Effect                                   |
 | ---------------------- | ---------------------------------------- |
 | `ROLLHOOK_VERSION`     | Installs this release, such as `1.32.0`. |
 | `ROLLHOOK_INSTALL_DIR` | Installs into this directory.            |
 
-Then set the server and a [token](/docs/tokens):
+Then set the server and a token:
 
 ```bash
 export ROLLHOOK_URL=https://rollhook.example.com
@@ -30,7 +30,7 @@ rollhook doctor
 
 ## Commands
 
-Flags and arguments go in any order. Every client command takes `--format json|plain` and `--help`. `status`, `why`, `verify` and `logs --service` also take `project/my-api`; `rollback` and `deploy` take `--project` instead, and `jobs --service` takes the name alone.
+Flags and arguments go in any order. Every client command takes `--format json` or `plain`, and `--help`. `status`, `why`, `verify` and `logs --service` take `project/my-api`; `rollback` and `deploy` take `--project`; `jobs --service` takes the name alone.
 
 <div data-wide>
 
@@ -56,7 +56,7 @@ Flags and arguments go in any order. Every client command takes `--format json|p
 
 </div>
 
-`serve` and `token create` exist only in the server image. A job ID may be a prefix of 4 characters or more. `--sha` takes at least 7 hex characters and is compared with the image tag. `verify --wait` looks again when the server does not answer or answers 429 or 5xx, and its timeout message carries the last error.
+`serve` and `token create` exist only in the server image. A job ID may be a prefix of 4+ characters. `--sha` takes at least 7 hex characters, compared with the image tag. `verify --wait` retries when the server does not answer or answers 429 or 5xx; its timeout message carries the last error.
 
 ```bash
 rollhook verify my-api --sha 9f2c1ab --wait
