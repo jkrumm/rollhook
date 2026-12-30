@@ -55,6 +55,30 @@ func TestDeploy_Wait_FailureWithoutContainerPointsAtTheJobLog(t *testing.T) {
 	}
 }
 
+func TestDeploy_Wait_FailureNamesTrace(t *testing.T) {
+	const traceID = "4bf92f3577b34da6a3ce929d0e0e4736"
+	for _, c := range []struct{ name, trace, suffix string }{
+		{"with a trace id", traceID, " (trace " + traceID + ")"},
+		{"without a trace id", "", ""},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			f := newFake()
+			f.newJob.Status, f.newJob.Error, f.newJob.Failure = "failed", sp("container abc became unhealthy"), unhealthyFailure()
+			f.newJob.TraceID = c.trace
+			res := call(t, serve(t, f), "deploy", "ghcr.io/acme/web:9f2c1ab", "--wait")
+
+			if res.code != ExitFailed {
+				t.Errorf("exit code = %d, want %d", res.code, ExitFailed)
+			}
+			last := res.errOut[strings.LastIndex(strings.TrimSuffix(res.errOut, "\n"), "\n")+1:]
+			want := "rollhook: deploy of web failed (unhealthy): container abc became unhealthy — Read the container output." + c.suffix + ": rollhook logs " + idNew + " --container\n"
+			if last != want {
+				t.Errorf("last stderr line %q, want %q", last, want)
+			}
+		})
+	}
+}
+
 func TestJobs_ShowKindAndHint(t *testing.T) {
 	f := newFake()
 	f.jobs[idB].Failure = unhealthyFailure()
