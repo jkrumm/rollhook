@@ -2,6 +2,8 @@ title: "The landing page opens with the measured gap and loses its second headli
 prio: 80
 after: [ "found-measure" ]
 seat: { role: lead, moveUp: true }
+issue: 13391
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-30: "Many subheadings are unecessary AI Slop text" and "we are not yet delivering how much pain RollHook solves for using with DockerCompose". Every section head carries a second grey headline of the same size.
