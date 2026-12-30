@@ -9,7 +9,7 @@ RollHook receives an image, then replaces a service's containers.
 
 ## The push
 
-`docker push` uploads to RollHook on `/v2/*`, which loads the tagged image into the host's Docker. Pulls get `404`. A push deploys nothing by itself.
+`docker push` uploads to `/v2/*`, and RollHook loads the image into the host's Docker. Pulls get `404`. A push alone deploys nothing.
 
 ## The deploy
 
@@ -17,34 +17,32 @@ RollHook receives an image, then replaces a service's containers.
 
 1. **Queue.** Deploys run one at a time.
 2. **Discover.** RollHook finds the Compose service that runs the image.
-3. **Validate.** The service needs a healthcheck, and must set no `ports` and no `container_name`.
-4. **Image check.** Your RollHook images must already be on the host. Others are pulled without registry credentials.
-5. **Scale up.** Compose doubles the replicas of this service only. Dependencies are not started.
+3. **Validate.** The service needs a healthcheck and no `ports` or `container_name`.
+4. **Image check.** RollHook images must be on the host. Others are pulled without credentials.
+5. **Scale up.** Compose doubles this service's replicas and starts no dependencies.
 6. **Health.** Each new container must turn healthy within `ROLLHOOK_HEALTH_TIMEOUT_MS` (default 60 s).
-7. **Drain delay.** The proxy gets `ROLLHOOK_DRAIN_DELAY_MS` (default 5 s). Then each new container must still be healthy.
+7. **Drain delay.** After `ROLLHOOK_DRAIN_DELAY_MS` (default 5 s) for the proxy, each new container must still be healthy.
 8. **Remove.** The old containers are stopped and removed.
 9. **Prune.** `ROLLHOOK_IMAGE_KEEP_COUNT` unused images of the app stay (default 5): each service's default rollback target and then those of the two newest successful jobs, the rest the newest by build date.
 
 </Steps>
 
-A [rollback](/docs/rollback) or a deploy with an access token never pulls: run `docker pull` on the server first to deploy an image of another registry by hand. Only the deploy token of the [GitHub Action](/docs/github-actions) pulls.
+Only the deploy token of the [GitHub Action](/docs/github-actions) pulls. A deploy with an access token or a [rollback](/docs/rollback) never does: to deploy another registry's image by hand, run `docker pull` on the server first.
 
 ## When the new container is not healthy
 
-If a new container turns unhealthy, exits or runs out of time, RollHook saves its output, removes it and keeps the old ones serving. Run `rollhook why my-api`.
-
-If that removal fails, the next start of RollHook tries it again.
+A new container that turns unhealthy, exits or times out is removed after RollHook saves its output; the old ones keep serving. Run `rollhook why my-api`. A removal that fails is retried at RollHook's next start.
 
 If an old container cannot be stopped, the deploy fails as `drain_failed` and the new ones stay.
 
 ## A restart mid-deploy
 
-Unfinished deploys are marked `interrupted`. On the next start, RollHook removes the new containers of a half-done rollout if an old one still runs and none was being stopped. If the old ones were already being stopped, it stops and removes them once a new one runs healthy. Deploy again. Each job that was running or queued at that point also sends one failure notification (webhook and ntfy).
+Unfinished deploys are marked `interrupted`; deploy again. Each running or queued job sends one failure notification (webhook and ntfy). On its next start, RollHook removes the new containers of a half-done rollout if an old one still runs and none was being stopped. If old ones were already being stopped, it stops and removes them once a new one runs healthy.
 
 ## How the image finds the service
 
-1. An exact repository wins. Otherwise whole path segments at the end count: `my-api` matches `rollhook.example.com/my-api`.
-2. A running container wins, then a stopped one, then a compose file under `ROLLHOOK_APPS_DIR`. A `docker compose run` container never counts, and a deploy leaves it alone.
+1. An exact repository wins, else whole path segments at the end: `my-api` matches `rollhook.example.com/my-api`.
+2. A running container wins, then a stopped one, then a compose file under `ROLLHOOK_APPS_DIR`. A deploy ignores `docker compose run` containers.
 3. If several match, the deploy fails. Choose with `--project` and `--service`.
 
 ```bash

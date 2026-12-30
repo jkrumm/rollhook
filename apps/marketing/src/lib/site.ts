@@ -90,6 +90,7 @@ export const LABELS = {
   feed: 'Follow the releases by feed',
   home: 'Home',
   docs: 'Docs',
+  forAgents: 'For agents',
   pages: 'Pages',
   previous: 'Previous',
   next: 'Next',

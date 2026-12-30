@@ -5,7 +5,7 @@ group: Your app
 order: 60
 ---
 
-`jkrumm/rollhook-action` builds your image, pushes it to RollHook, deploys it and streams the log into the job.
+`jkrumm/rollhook-action` builds, pushes and deploys your image, with the log in the job.
 
 ## Set up
 
@@ -36,13 +36,13 @@ jobs:
           image_name: my-api
 ```
 
-The image is tagged with the commit SHA. A runner builds for its own CPU, so use an arm64 runner for an arm64 host.
+The tag is the commit SHA. For an arm64 host, use an arm64 runner.
 
 ## Who may deploy
 
-GitHub signs an OIDC token for the job. RollHook exchanges it for a push credential for this one repository and a 30-minute deploy token for this one service. No secret is stored in GitHub.
+RollHook exchanges the job's GitHub OIDC token for a push credential for this repository and a 30-minute deploy token for this service. GitHub stores no secret.
 
-`rollhook.allowed_repos` must list the repository. `rollhook.allowed_refs` defaults to `refs/heads/main` and `refs/heads/master`, and matches full refs exactly. Pull request refs are always refused.
+`rollhook.allowed_repos` must list the repository. `rollhook.allowed_refs` matches full refs exactly and defaults to `refs/heads/main` and `refs/heads/master`. Pull request refs are always refused.
 
 ## Inputs
 
@@ -72,7 +72,7 @@ GitHub signs an OIDC token for the job. RollHook exchanges it for a push credent
 
 ## An image from another registry
 
-Set `image_tag`, for example `ghcr.io/myorg/my-api:9f2c1ab`, and keep `image_name: my-api`. The service's `image` must use the same repository. RollHook pulls the image without credentials, so it must be public. For a private image, push it to RollHook.
+Set `image_tag`, such as `ghcr.io/myorg/my-api:9f2c1ab`, and keep `image_name: my-api`. The service's `image` must use the same repository. RollHook pulls without credentials: push a private image to RollHook instead.
 
 ## Purge Cloudflare
 
@@ -82,8 +82,31 @@ cloudflare_purge_hosts: |
 cloudflare_api_token: ${{ secrets.CLOUDFLARE_PURGE_TOKEN }}
 ```
 
-The token needs Zone Read and Cache Purge. The purge runs after a successful deploy. A failed purge fails the job, and the deploy stays live.
+The token needs Zone Read and Cache Purge. It runs only after a successful deploy. A failed purge fails the job; the deploy stays live.
 
 ## Another CI
 
-Store a push token as the CI secret `ROLLHOOK_TOKEN` and run `rollhook ship`. [Ways to ship](/docs/ship#another-ci) has the job.
+Run `rollhook ship` with a push token. [Ways to ship](/docs/ship#another-ci) has the job.
+
+<ForAgents>
+
+```text title="Prompt"
+Deploy this repository with RollHook from GitHub Actions.
+Read https://rollhook.com/docs/github-actions.md first.
+Ask me for the address of my RollHook server and the domain of this app.
+```
+
+From the repository, on `main`. `verify` needs `ROLLHOOK_URL` and a `read` `ROLLHOOK_TOKEN`:
+
+```bash
+rollhook validate compose.yml
+gh variable set ROLLHOOK_URL --body https://rollhook.example.com
+git add .github/workflows/deploy.yml
+git commit -m "ci: deploy with RollHook"
+git push
+rollhook verify my-api --sha "$(git rev-parse HEAD)" --wait --timeout 15m
+```
+
+It worked when `rollhook verify` exits 0 and its JSON says `"verified": true`.
+
+</ForAgents>
