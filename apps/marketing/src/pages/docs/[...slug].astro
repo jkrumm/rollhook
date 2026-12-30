@@ -3,6 +3,7 @@ import { getCollection, render } from 'astro:content'
 import { SiteArticle, SiteNav, SitePager, siteDocsNav, siteMdxComponents } from 'basalt-ui/static'
 import Layout from '../../layouts/Layout.astro'
 import { LABELS } from '../../lib/site'
+import ForAgents from './_ForAgents.astro'
 
 export async function getStaticPaths() {
   const docs = (await getCollection('docs')).toSorted((a, b) => a.data.order - b.data.order)
@@ -15,7 +16,10 @@ const { title, description } = entry.data
 const { Content, headings } = await render(entry)
 const { groups, prev, next } = siteDocsNav(pages, `/docs/${entry.id}`)
 const toc = headings.map((h) => ({ id: h.slug, label: h.text, level: h.depth }))
-const components = siteMdxComponents({ copyLabel: LABELS.copy, copiedLabel: LABELS.copied })
+const components = {
+  ...siteMdxComponents({ copyLabel: LABELS.copy, copiedLabel: LABELS.copied }),
+  ForAgents,
+}
 ---
 
 <Layout

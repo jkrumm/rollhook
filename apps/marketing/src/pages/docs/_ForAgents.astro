@@ -1,0 +1,10 @@
+---
+// A task page's part for a coding agent: a native details, so it opens without script and the search indexes its text.
+// The tag stays in the page's Markdown twin with its content, so the twin prints it open.
+import { LABELS } from '../../lib/site'
+---
+
+<details id="for-agents">
+  <summary>{LABELS.forAgents}</summary>
+  <slot />
+</details>

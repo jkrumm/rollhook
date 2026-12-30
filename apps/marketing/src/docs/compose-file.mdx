@@ -5,9 +5,7 @@ group: Your app
 order: 40
 ---
 
-Your app's `compose.yml` tells RollHook which service to replace and how to know the new one works.
-
-Put it in `/srv/rollhook/apps/my-api/compose.yml`:
+Your app's `compose.yml` names the service to replace and how to tell the new one works. Put it in `/srv/rollhook/apps/my-api/compose.yml`:
 
 ```yaml title="compose.yml" {3-7,9}
 services:
@@ -38,27 +36,27 @@ networks:
 | `rollhook.allowed_refs`  | Optional. Full refs, separated by commas. The default is `refs/heads/main` and `refs/heads/master`.                             |
 | `networks`               | The network your proxy shares. The reference stack creates `proxy`.                                                             |
 
-These two are all the `rollhook.*` labels. Do not set `ports` or `container_name`: a second container could not start.
+There are no other `rollhook.*` labels. Do not set `ports` or `container_name`: a second container could not start.
 
-GitHub deploys check the labels of the running container. Changed labels count after the next deploy, which you can run with a [token](/docs/quickstart).
+GitHub deploys check the running container's labels, so changed labels count after the next deploy, which a [token](/docs/quickstart) can run.
 
 ## First deploy
 
-With `ROLLHOOK_APPS_DIR` set (the reference stack uses `/srv/rollhook/apps`), RollHook reads this file before any container exists. It looks in that directory and one level below. The file must carry `rollhook.allowed_repos` or use the `${IMAGE_TAG:-...}` form. Mount the directory into RollHook at the same path.
+With `ROLLHOOK_APPS_DIR` set (`/srv/rollhook/apps` in the reference stack), RollHook finds this file there or one level below before any container exists. It must carry `rollhook.allowed_repos` or use the `${IMAGE_TAG:-...}` form. Mount the directory into RollHook at the same path.
 
-RollHook reads the `.env` beside the file as user 999, so give that user or group read access. Start databases and other dependencies yourself.
+Give user 999, which RollHook runs as, read access to the `.env` beside it. Start databases and other dependencies yourself.
 
 ## Several compose files
 
-A deploy uses the same project name (`-p`), compose files and env files the running stack was started with. That covers every `-f` file, a `compose.override.yml` Compose found itself, and every `--env-file`. Without `--env-file`, RollHook reads the `.env` beside the first compose file.
+A deploy reuses the running stack's project name (`-p`), every `-f` file, a `compose.override.yml` Compose found itself and every `--env-file`, or else the `.env` beside the first compose file.
 
-Mount the directory of each of these files into RollHook at the same path. If one is missing, the deploy fails with `compose_invalid` and names the path.
+Mount each file's directory into RollHook at the same path. A missing file fails the deploy with `compose_invalid` and its path.
 
 ## Several replicas
 
 The first deploy starts one replica. Later deploys keep the number that runs.
 
-To change the number, write the image as `${IMAGE_TAG:-rollhook.example.com/my-api:latest}`. Then name the running version on the host:
+To change the number, write the image as `${IMAGE_TAG:-rollhook.example.com/my-api:latest}` and name the running version on the host:
 
 ```bash
 cd /srv/rollhook/apps/my-api
@@ -67,7 +65,7 @@ IMAGE_TAG=rollhook.example.com/my-api:9f2c1ab docker compose up -d --no-recreate
 
 ## Your own docker compose up
 
-Lock `.rollhook.lock` around your own `docker compose up`, so it never runs at the same time as a RollHook deploy of that service. Without the lock, both running at once can leave an extra replica, roll back a container, or put the previous image back.
+Run next to a RollHook deploy of the same service, your own `docker compose up` can leave an extra replica, roll back a container or put the previous image back. Lock `.rollhook.lock` around it.
 
 The file goes beside the first compose file:
 
@@ -77,13 +75,13 @@ touch .rollhook.lock
 flock .rollhook.lock docker compose up -d my-api
 ```
 
-While the file exists, every rollout of the stack holds an exclusive `flock` on it. A deploy that finds it locked waits and goes on once it is released. If the lock is still held at the job deadline, the deploy fails with `timeout` and creates no container. Other deploys wait behind a waiting one, so hold the lock only for the change itself.
+While the file exists, every rollout of the stack holds an exclusive `flock` on it. A deploy that finds it locked waits; still locked at the job deadline, it fails with `timeout` and creates no container. Other deploys queue behind it, so hold the lock only for your change.
 
-RollHook only reads the file, so user 999 needs read access, or the deploy fails with `compose_invalid`. Do not delete or replace the file while something holds the lock.
+User 999 needs read access, or the deploy fails with `compose_invalid`. Do not delete or replace a locked file.
 
 ## Workers without HTTP
 
-A worker needs no proxy labels and no network to the proxy. It still needs a healthcheck, for example a command that checks a heartbeat file.
+A worker needs no proxy labels and no network to the proxy, but still a healthcheck, such as a command that checks a heartbeat file.
 
 ## Check the file
 
@@ -99,4 +97,24 @@ A worker needs no proxy labels and no network to the proxy. It still needs a hea
 | `healthcheck`           | The service has no healthcheck, or disables it.                  |
 | `no_deployable_service` | No service has `rollhook.allowed_repos` or an `IMAGE_TAG` image. |
 
-The server also reports `compose_path` when it gets a path that is not absolute.
+The server also reports `compose_path` for a path that is not absolute.
+
+<ForAgents>
+
+```text title="Prompt"
+Write the compose.yml that lets RollHook deploy this app.
+Read https://rollhook.com/docs/compose-file.md first.
+Ask me for the address of my RollHook server and the domain of this app.
+```
+
+The dry run needs `ROLLHOOK_URL` and a push `ROLLHOOK_TOKEN`.
+
+```bash
+rollhook validate compose.yml
+# you copy the file to /srv/rollhook/apps/my-api/compose.yml on the host
+rollhook ship my-api --dry-run
+```
+
+It worked when both commands exit 0 and the second one's JSON says `"ok": true`.
+
+</ForAgents>

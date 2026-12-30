@@ -5,19 +5,19 @@ group: Start
 order: 10
 ---
 
-RollHook brings rolling zero-downtime deployments to Docker Compose. It is one small server that runs next to your apps on one host.
+RollHook brings rolling zero-downtime deployments to Docker Compose: one small server next to your apps on one host.
 
 ## What you get
 
-- `rollhook ship my-api` builds, pushes and deploys in one command. A workflow step, a git alias, an API call or an agent does the same: see [ways to ship](/docs/ship).
+- `rollhook ship my-api` builds, pushes and deploys in one command. Or [ship another way](/docs/ship).
 - `docker push` sends the image straight into the host's Docker.
-- A deploy starts the new container beside the old one. The old one is removed only after the new one is healthy.
+- The old container is removed only after the new one is healthy.
 - The deploy log streams into your CI job.
-- `rollhook rollback` returns to an earlier version that is still on the host.
-- One dashboard shows your services and deploys.
-- A [command line](/docs/cli) with JSON output and fixed exit codes, for you and for [coding agents](/docs/agents).
+- `rollhook rollback` returns to an earlier version still on the host.
+- A dashboard shows services and deploys.
+- A [command line](/docs/cli) with JSON output and fixed exit codes, for you and [coding agents](/docs/agents).
 
-There are no logins and no accounts. One secret signs every token.
+No logins, no accounts: one secret signs every token.
 
 ## What you need
 
@@ -28,13 +28,13 @@ There are no logins and no accounts. One secret signs every token.
 
 ## When to use something else
 
-RollHook drives one Docker host. Use another tool if you need:
+RollHook drives one Docker host. Use another tool for:
 
 - several hosts with scheduling and failover,
 - scale to zero,
-- builds on the server (you build in CI or on your machine, [here is why](/docs/ship#why-rollhook-does-not-build)),
+- builds on the server ([here is why](/docs/ship#why-rollhook-does-not-build)),
 - managed databases.
 
 ## Next
 
-Start with the [quickstart](/docs/quickstart). [How it works](/docs/how-it-works) explains a deploy step by step.
+Start with the [quickstart](/docs/quickstart). To deploy on every push, set up [GitHub Actions](/docs/github-actions). [How it works](/docs/how-it-works) follows a deploy.

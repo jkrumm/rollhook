@@ -5,13 +5,13 @@ group: Start
 order: 20
 ---
 
-RollHook rolls out your Compose apps on one host, and these four steps end in a live first deploy. You can also hand the setup to [your coding agent](/docs/agents).
+Four steps end in a live first deploy. [Your coding agent](/docs/agents) can do them with you.
 
-Replace `rollhook.example.com` with the address you give RollHook. You need a Linux host with Docker, ports 80 and 443 open, and DNS names for RollHook and your app that point at the host.
+Replace `rollhook.example.com` with the address you give RollHook. You need a Linux host with Docker, open ports 80 and 443, and DNS names for RollHook and your app that point at it.
 
 <Steps>
 
-1. **Start RollHook** on the host. The reference stack holds Traefik with automatic TLS and RollHook.
+1. **Start RollHook** on the host. The reference stack is RollHook and Traefik with automatic TLS.
 
    ```bash
    curl -fsSLO https://raw.githubusercontent.com/jkrumm/rollhook/master/compose.yml
@@ -47,32 +47,58 @@ Replace `rollhook.example.com` with the address you give RollHook. You need a Li
        external: true
    ```
 
-3. **Get the CLI and a token.** Install the client on your machine.
+3. **Get the CLI and a token.** On your machine:
 
    ```bash
    curl -fsSL https://rollhook.com/install.sh | sh
    ```
 
-   On the host, in the directory of the RollHook `compose.yml`, create a token. It prints a token that starts with `rha_`.
+   On the host, beside the RollHook `compose.yml`, create a token (`rha_...`):
 
    ```bash
    docker compose exec rollhook rollhook token create --scope push --name me
    ```
 
-   On your machine, set the server and the token.
+   On your machine:
 
    ```bash
    export ROLLHOOK_URL=https://rollhook.example.com ROLLHOOK_TOKEN=rha_...
    ```
 
-4. **Ship it.** Run this in the directory of your app's Dockerfile.
+4. **Ship it** from the directory of your app's Dockerfile.
 
    ```bash
    rollhook ship my-api
    ```
 
-   It builds the image for your server, pushes it, deploys it and follows the log. `rollhook status` shows what runs.
+   It builds, pushes, deploys and follows the log. `rollhook status` shows what runs.
 
 </Steps>
 
-Your app is live at `my-api.example.com`. Next, [deploy from GitHub Actions](/docs/github-actions) or see [every way to ship](/docs/ship).
+Your app is live at `my-api.example.com`. To deploy on every push, [use GitHub Actions](/docs/github-actions), or pick [another way to ship](/docs/ship).
+
+<ForAgents>
+
+```text title="Prompt"
+Set up RollHook on my server and deploy this app with it.
+Read https://rollhook.com/.well-known/agent-skills/rollhook/SKILL.md first, then https://rollhook.com/docs/quickstart.md.
+Ask me for the server address and the app's domain, and tell me which steps I have to do myself.
+```
+
+Once the stack and the compose file are in place:
+
+```bash
+# on the host, beside the RollHook compose.yml
+docker compose exec rollhook rollhook token create --scope push --name agent --ttl 720h
+
+# on your machine, in the directory of the Dockerfile
+curl -fsSL https://rollhook.com/install.sh | sh
+export ROLLHOOK_URL=https://rollhook.example.com ROLLHOOK_TOKEN=rha_...
+rollhook doctor
+rollhook ship my-api --dry-run
+rollhook ship my-api
+```
+
+It worked when `rollhook ship` exits 0 and its JSON says `"status": "success"`.
+
+</ForAgents>

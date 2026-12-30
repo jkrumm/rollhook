@@ -5,7 +5,7 @@ group: Your app
 order: 50
 ---
 
-Every deploy ends the same way: the new container starts beside the old one and takes over when it is healthy. You choose where it starts.
+Choose where a deploy starts. Each one ends with the new container taking over once it is healthy.
 
 | From             | Use                                           | Signs in with                           |
 | ---------------- | --------------------------------------------- | --------------------------------------- |
@@ -25,20 +25,20 @@ Every deploy ends the same way: the new container starts beside the old one and 
 rollhook ship my-api
 ```
 
-`my-api` is the image name in your [compose file](/docs/compose-file), without host and tag. The command:
+`my-api` is the image name in your [compose file](/docs/compose-file), without host and tag. It:
 
-1. checks Docker, your token and the setup on the server, and stops here if a deploy could not work,
+1. checks Docker, your token and the server's setup, and stops if a deploy could not work,
 2. builds the image for the CPU of your server,
-3. pushes it straight into the Docker of your server,
-4. deploys it and follows the log until the new version is live.
+3. pushes it into your server's Docker,
+4. deploys it and follows the log.
 
-It exits 0 when the version is live and 1 when it is not. The token is never written to your Docker config.
+Exit 0 means the version is live, 1 that it is not. The token never reaches your Docker config.
 
-The tag is the commit. Uncommitted changes get a tag that says so. `--tag` sets your own.
+The tag is the commit, marked when there are uncommitted changes. `--tag` sets your own.
 
 ### Build options
 
-Everything after `--` goes to `docker build`:
+Flags after `--` go to `docker build`:
 
 ```bash
 rollhook ship my-api . -- -f docker/Dockerfile --build-arg APP_ENV=production
@@ -50,11 +50,11 @@ rollhook ship my-api . -- -f docker/Dockerfile --build-arg APP_ENV=production
 rollhook ship my-api --image my-api:dev
 ```
 
-Its tag is the time, because nothing says which commit it came from. Give it one with `--tag`.
+Its tag is the time, as nothing names a commit; `--tag` sets one.
 
 ### Look before you ship
 
-`--dry-run` runs the checks and prints what would be built, pushed and deployed.
+`--dry-run` checks and prints the plan.
 
 ```bash
 rollhook ship my-api --dry-run
@@ -62,16 +62,16 @@ rollhook ship my-api --dry-run
 
 ## With git push
 
-An alias pushes the branch you are on and then ships it. A push that fails ships nothing.
+An alias ships after a successful push:
 
 ```bash
 git config alias.ship '!git push && rollhook ship my-api --clean'
 git ship
 ```
 
-`--clean` ships a commit or nothing: it refuses uncommitted and untracked files, so what runs is what you pushed.
+`--clean` refuses uncommitted and untracked files, so what runs is what you pushed.
 
-Git has no hook that runs after a push. A hook before it ships first, and a failed deploy stops the push. It ships only when the commit you push to `main` is the one checked out. Save it as `.git/hooks/pre-push` and make it executable with `chmod +x`.
+Git has no after-push hook. A `pre-push` hook ships first, and a failed deploy stops the push. This one ships only when the commit you push to `main` is checked out. Make it executable with `chmod +x`.
 
 ```sh title=".git/hooks/pre-push"
 #!/bin/sh
@@ -84,7 +84,7 @@ done
 
 ## A script
 
-`rollhook ship` never asks a question, so it runs in any script. Its result is JSON on stdout when stdout is not a terminal, and the log goes to stderr.
+`rollhook ship` never asks a question. Outside a terminal it prints JSON on stdout and the log on stderr.
 
 ```bash
 rollhook ship my-api > deploy.json || rollhook why my-api
@@ -92,7 +92,7 @@ rollhook ship my-api > deploy.json || rollhook why my-api
 
 ## Another CI
 
-Store the address and a push token as the CI variables `ROLLHOOK_URL` and `ROLLHOOK_TOKEN`. The job needs Docker.
+Store `ROLLHOOK_URL` and a push token as `ROLLHOOK_TOKEN` in the CI variables. The job needs Docker.
 
 ```yaml title=".gitlab-ci.yml"
 deploy:
@@ -108,7 +108,7 @@ deploy:
 
 ## The API
 
-`docker push` and one request do the same without the CLI. Push first: a deploy uses an image that is already on the server.
+Without the CLI, push the image, then ask for the deploy:
 
 ```bash
 IMAGE=rollhook.example.com/my-api:9f2c1ab
@@ -119,8 +119,29 @@ curl "$ROLLHOOK_URL/deploy" \
   --json "{\"image_tag\": \"$IMAGE\"}"
 ```
 
-The request waits for the deploy and answers 500 when it fails. [HTTP API](/docs/api) has every field.
+The request waits and answers 500 on a failed deploy. [HTTP API](/docs/api) has every field.
 
 ## Why RollHook does not build
 
-A build on the server takes CPU and memory from the apps that run there, and it needs your source code and build secrets on that machine. RollHook takes the finished image, so your server only runs it.
+A build on the server takes CPU and memory from your apps and needs your source and build secrets there. With a finished image, the server only runs it.
+
+<ForAgents>
+
+```text title="Prompt"
+Ship this app with RollHook as my-api.
+Read https://rollhook.com/docs/ship.md first. Commit before you ship.
+If the deploy fails, run `rollhook why my-api` and fix the cause.
+```
+
+With `ROLLHOOK_URL` and a push `ROLLHOOK_TOKEN` set, in the directory of the Dockerfile:
+
+```bash
+rollhook doctor
+rollhook ship my-api --dry-run
+rollhook ship my-api --clean
+rollhook verify my-api --sha "$(git rev-parse HEAD)"
+```
+
+It worked when `rollhook verify` exits 0 and its JSON says `"verified": true`.
+
+</ForAgents>
