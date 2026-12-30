@@ -1,5 +1,7 @@
 title: "Start and setup docs: tighter words and a folded part for agents"
 prio: 60
+issue: 13282
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-30: "We can maybe optimize some wirting and experience in the Docs and add For agents collsbale sections or so)".
