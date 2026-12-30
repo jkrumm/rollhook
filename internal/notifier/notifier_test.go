@@ -1,6 +1,7 @@
 package notifier
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"io"
@@ -37,8 +38,12 @@ func TestNotifier_Webhook(t *testing.T) {
 	defer ts.Close()
 
 	job := makeJob(db.StatusSuccess, nil)
+	job.Commit = &db.Commit{Message: "secret plan"}
 	Notify(context.Background(), Config{WebhookURL: ts.URL}, job)
 
+	if bytes.Contains(received, []byte("commit")) || bytes.Contains(received, []byte("secret plan")) {
+		t.Errorf("webhook body carries the commit: %s", received)
+	}
 	if len(received) == 0 {
 		t.Fatal("webhook received no body")
 	}

@@ -5,12 +5,15 @@
  * Webhook-driven rolling deployment orchestrator for Docker Compose stacks
  * OpenAPI spec version: 0.1.0
  */
+import type { Commit } from './commit.ts';
 import type { Failure } from './failure.ts';
 
 export interface Job {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
   app: string;
+  /** Commit the deploy was sent with, or for a rollback the one of the version it returns to; absent when none was sent */
+  commit?: Commit;
   compose_path?: string;
   created_at: string;
   error?: string;

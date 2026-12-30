@@ -75,14 +75,14 @@ func RegisterRollback(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store,
 		svc := matches[0]
 
 		tag := strings.TrimSpace(input.Body.To)
+		if tag == "" && len(svc.RollbackTo) == 0 {
+			return nil, huma.NewError(http.StatusConflict, fmt.Sprintf("no earlier version of %s/%s is on the host to roll back to", svc.Project, svc.Service))
+		}
+		history, err := store.History(svc.composePath, svc.Service, svc.Project)
+		if err != nil {
+			return nil, huma.NewError(http.StatusInternalServerError, "reading the job history failed: "+err.Error())
+		}
 		if tag == "" {
-			if len(svc.RollbackTo) == 0 {
-				return nil, huma.NewError(http.StatusConflict, fmt.Sprintf("no earlier version of %s/%s is on the host to roll back to", svc.Project, svc.Service))
-			}
-			history, err := store.History(svc.composePath, svc.Service, svc.Project)
-			if err != nil {
-				return nil, huma.NewError(http.StatusInternalServerError, "reading the job history failed: "+err.Error())
-			}
 			tag = jobspkg.DefaultRollbackTag(history, svc.Image, svc.Version, svc.RollbackTo)
 			if tag == "" {
 				return nil, huma.NewError(http.StatusConflict, fmt.Sprintf("no earlier version of %s/%s than %s is on the host; pass to with one of: %s", svc.Project, svc.Service, svc.Version, strings.Join(svc.RollbackTo, ", ")))
@@ -101,6 +101,7 @@ func RegisterRollback(humaAPI huma.API, exec *jobspkg.Executor, store *db.Store,
 
 		job := jobspkg.NewJob(svc.Image + ":" + tag)
 		job.Trigger = db.TriggerRollback
+		job.Commit = jobspkg.RollbackCommit(history, svc.Image, tag)
 		job.TargetProject, job.TargetService = svc.Project, svc.Service
 		// Known before discovery, so the queued job already shows as the service's last one.
 		job.ComposePath, job.Service, job.Project = &svc.composePath, &svc.Service, &svc.Project

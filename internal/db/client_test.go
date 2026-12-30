@@ -34,6 +34,47 @@ func TestOpen_UpgradesVersion1(t *testing.T) {
 	}
 }
 
+// A database from before the commit columns gets them and keeps its jobs, which record none.
+func TestOpen_UpgradesVersion3(t *testing.T) {
+	dir := t.TempDir()
+	database, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := NewStore(database).Insert(makeJob("old", "app", "app:v1")); err != nil {
+		t.Fatal(err)
+	}
+	stmts := []string{"PRAGMA user_version = 3"}
+	for _, col := range []string{"commit_sha", "commit_message", "commit_author", "commit_url"} {
+		stmts = append(stmts, "ALTER TABLE jobs DROP COLUMN "+col)
+	}
+	for _, stmt := range stmts {
+		if _, err := database.ExecContext(t.Context(), stmt); err != nil {
+			t.Fatal(err)
+		}
+	}
+	database.Close()
+
+	if database, err = Open(dir); err != nil {
+		t.Fatal(err)
+	}
+	defer database.Close()
+	store := NewStore(database)
+	old, err := store.Get("old")
+	if err != nil || old == nil || old.ImageTag != "app:v1" || old.Commit != nil {
+		t.Fatalf("job = %+v (%v), want the kept row without a commit", old, err)
+	}
+	job := makeJob("new", "app", "app:v2")
+	job.Commit = &Commit{SHA: "abc123", Message: "fix: x"}
+	if err := store.Insert(job); err != nil {
+		t.Fatal(err)
+	}
+	got, err := store.Get("new")
+	if err != nil || got == nil || got.Commit == nil || *got.Commit != *job.Commit {
+		t.Errorf("job = %+v (%v), want its commit back", got, err)
+	}
+}
+
 // A job of schema version 2 has no project after the upgrade and matches any.
 func TestOpen_UpgradesVersion2(t *testing.T) {
 	dir := t.TempDir()

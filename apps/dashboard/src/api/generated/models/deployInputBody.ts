@@ -5,10 +5,13 @@
  * Webhook-driven rolling deployment orchestrator for Docker Compose stacks
  * OpenAPI spec version: 0.1.0
  */
+import type { CommitInput } from './commitInput.ts';
 
 export interface DeployInputBody {
   /** A URL to the JSON Schema for this object. */
   readonly $schema?: string;
+  /** Commit the image was built from, shown with the job. Every field is optional; a value outside its limit is cut or left out and never fails the deploy */
+  commit?: CommitInput;
   /** Full Docker image reference to deploy (e.g. registry.example.com/app:sha256) */
   image_tag: string;
   /** Compose project (com.docker.compose.project) of the service to deploy. Only needed when the image runs in more than one Compose service. */

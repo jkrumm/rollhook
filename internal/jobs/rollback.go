@@ -55,6 +55,17 @@ func DefaultRollbackTag(history []db.ServiceRun, repo, version string, tags []st
 	return ""
 }
 
+// RollbackCommit is the commit of the version repo:tag: that of the newest successful job of
+// history that deployed it and records one, nil when none does.
+func RollbackCommit(history []db.ServiceRun, repo, tag string) *db.Commit {
+	for _, r := range history {
+		if r.Status == db.StatusSuccess && r.Commit != nil && dockerpkg.RepoFromRef(r.ImageTag) == repo && dockerpkg.TagFromRef(r.ImageTag) == tag {
+			return r.Commit
+		}
+	}
+	return nil
+}
+
 // rollbackTargets is, for each Compose service that runs an image of repo, the reference a rollback
 // without `to` returns to once job has ended with status: the prune spares these.
 func (e *Executor) rollbackTargets(ctx context.Context, repo string, job db.Job, status db.JobStatus) ([]string, error) {
