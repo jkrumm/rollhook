@@ -3,6 +3,10 @@ import process from 'node:process'
 const VERSION = process.env.BUILD_VERSION ?? 'unknown'
 let isShuttingDown = false
 
+// Stands in for an app that needs time to start: nothing listens until then. Off by default.
+const bootDelayMs = Number(process.env.BOOT_DELAY_MS ?? 0)
+if (bootDelayMs > 0) await new Promise((resolve) => setTimeout(resolve, bootDelayMs))
+
 const server = Bun.serve({
   port: Number(process.env.PORT ?? 3000),
   fetch(req) {

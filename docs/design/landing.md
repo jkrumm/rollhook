@@ -20,6 +20,7 @@ A sentence on the page that states a fact has a row here. Nothing else is claime
 |An alias pushes, then ships; a hook works too|`git config alias` with `!`, and git's `githooks` manual, `pre-push`|
 |Simple, lightweight; no logins, no gateways, no accounts|the owner, 16 Dec 2026 (verdicts v1)|
 |The new container starts beside the old one and must pass its healthcheck before the old one stops|`internal/jobs/steps/rollout.go` (`waitAllHealthy`, `drainOld`)|
+|At 100 requests a second, `docker compose up -d` failed about 420 requests (4 s without an answer) with a 1 s app boot and about 750 (7.5 s) with 5 s; RollHook failed none. Always with: one host, Traefik, an app that drains 3 s on SIGTERM, measured 30 Dec 2026|`e2e/bench/compose-gap.json` (medians; `make bench-gap`, limits in `e2e/bench/README.md`)|
 |No failed request during a deploy and during a rollback, one request every 50 ms|`e2e/tests/zero-downtime.test.ts`; say "in the test suite", never "guaranteed"|
 |A version that does not get healthy is removed and the old one keeps serving|`rollout.go` (`cleanupNewContainers`); `e2e/tests/rollout-failure.test.ts`|
 |`docker push` puts the image straight into the Docker of the host; no registry runs|`internal/receiver/load.go`|

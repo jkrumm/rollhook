@@ -10,6 +10,7 @@ import {
   HELLO_IMAGE,
   HELLO_PROJECT,
 } from '../setup/fixtures.ts'
+import { startPoller } from '../setup/poller.ts'
 
 const IMAGE_V1 = `${REGISTRY_HOST}/${HELLO_IMAGE}:v1`
 const IMAGE_V2 = `${REGISTRY_HOST}/${HELLO_IMAGE}:v2`
@@ -27,33 +28,12 @@ afterEach(async () => {
   await Promise.all(pollers.splice(0).map((poller) => poller.stop()))
 })
 
-// Polls /version through Traefik every 50 ms, recording each answer and each failure, until
-// stop(). stop() waits for the probes still in flight, so nothing lands after the assertions.
+// Polls /version through Traefik every 50 ms, recording each answer and each failure, until stop().
 function startVersionPoller(errors: string[], versions: string[]) {
-  const inFlight = new Set<Promise<void>>()
-  const probe = async () => {
-    try {
-      const res = await fetch(`${TRAEFIK_URL}/version`)
-      if (!res.ok) {
-        errors.push(`HTTP ${res.status}`)
-        return
-      }
-      versions.push(((await res.json()) as { version: string }).version)
-    } catch (err) {
-      errors.push(err instanceof Error ? err.message : String(err))
-    }
-  }
-  const timer = setInterval(() => {
-    const p = probe()
-    inFlight.add(p)
-    void p.then(() => inFlight.delete(p))
-  }, 50)
-  const poller = {
-    async stop() {
-      clearInterval(timer)
-      await Promise.allSettled(inFlight)
-    },
-  }
+  const poller = startPoller(`${TRAEFIK_URL}/version`, 50, ({ error, version }) => {
+    if (version === undefined) errors.push(error!)
+    else versions.push(version)
+  })
   pollers.push(poller)
   return poller
 }
