@@ -1,6 +1,8 @@
 title: "rollhook ship sends the commit, and status and jobs show its message"
 prio: 65
 after: [ "found-commit" ]
+issue: 13384
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-30: "not showing commit sha but commit message of deplyoment". `rollhook ship` knows the commit it builds from and sends only its sha as the tag.
