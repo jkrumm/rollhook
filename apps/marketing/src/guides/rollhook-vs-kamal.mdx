@@ -1,0 +1,33 @@
+---
+title: 'RollHook or Kamal'
+description: 'Kamal or RollHook: several servers with their own config file, or Docker Compose apps on one host that stay Compose apps.'
+date: 2026-12-30
+order: 4
+---
+
+<Lead>
+  Take Kamal if your app is spread over several servers and you want to describe it in its own
+  `config/deploy.yml` instead of a Compose file. Take RollHook if your Docker Compose apps run on
+  one host and should stay Compose apps, since it reads your `compose.yml`.
+</Lead>
+
+## Side by side
+
+Kamal [v2.13.0](https://github.com/basecamp/kamal/releases/tag/v2.13.0) of 18 Dec 2026 and its docs, read 30 Dec 2026. RollHook as of [v1.36.0](https://github.com/jkrumm/rollhook/releases/tag/v1.36.0).
+
+| Point                 | RollHook                                                                                                                                                   | Kamal                                                                                                                                                                                                                             |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| On the server         | Docker, one RollHook container with the Docker socket, a proxy such as Traefik, and a healthcheck in each app ([server](/docs/server))                     | Docker and kamal-proxy on ports 80 and 443, reached over SSH; setup installs a missing Docker. Images go through a registry ([installation](https://kamal-deploy.org/docs/installation/))                                         |
+| Where builds run      | In CI or on your machine, never on the server ([ways to ship](/docs/ship))                                                                                 | On the machine that runs Kamal by default, or a remote builder ([builders](https://kamal-deploy.org/docs/configuration/builders/))                                                                                                |
+| How traffic switches  | The new container starts beside the old one; the old one goes once the new one is healthy ([how it works](/docs/how-it-works))                             | kamal-proxy moves to the new container once `GET /up` answers 200, then the old one stops ([deploy](https://kamal-deploy.org/docs/commands/deploy/))                                                                              |
+| Unhealthy new version | The new container is removed, the old one keeps serving and the output is saved ([how it works](/docs/how-it-works#when-the-new-container-is-not-healthy)) | The deploy fails after 30 s by default and the new container is stopped ([proxy](https://kamal-deploy.org/docs/configuration/proxy/), [boot code](https://github.com/basecamp/kamal/blob/v2.13.0/lib/kamal/cli/app/boot.rb))      |
+| Rollback              | A health-checked deploy of an earlier version still on the host ([roll back](/docs/rollback))                                                              | `kamal rollback <version>` starts a kept container image; 5 are kept, old containers for 3 days ([rollback](https://kamal-deploy.org/docs/commands/rollback/), [settings](https://kamal-deploy.org/docs/configuration/overview/)) |
+| What else it brings   | Built-in image store, [CLI](/docs/cli), read-only dashboard, [GitHub Actions](/docs/github-actions) without a deploy secret                                | Accessories such as databases, deployed without zero downtime ([accessories](https://kamal-deploy.org/docs/configuration/accessories/))                                                                                           |
+
+## Where Kamal is better
+
+- Kamal deploys to several servers with one command (you provide the load balancer in front of them), while RollHook drives one host: [installation](https://kamal-deploy.org/docs/installation/).
+- kamal-proxy drains requests from the old container before removing it, with no cooperation from the app, while RollHook needs your app to handle SIGTERM: [kamal-proxy README](https://github.com/basecamp/kamal-proxy#readme).
+- Kamal builds the image itself, locally or on a remote builder ([builder settings](https://kamal-deploy.org/docs/configuration/builders/)), and can set up Docker on a new server over SSH. RollHook builds nothing on the server, and you install it yourself.
+
+Next: [the other comparisons and guides](/guides), or the [RollHook quickstart](/docs/quickstart).

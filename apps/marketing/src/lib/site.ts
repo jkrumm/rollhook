@@ -9,7 +9,7 @@ export const AUTHORS = [{ name: 'RollHook', url: 'https://rollhook.com' }]
 export const GUIDES = {
   title: 'Docker Compose deploy guides',
   description:
-    'How to update Docker Compose apps on one server without dropping requests, with tested commands.',
+    'How to update Docker Compose apps on one server without dropping requests, with tested commands, and dated comparisons with other tools.',
 }
 const format = createFormat({ locale: 'en-GB' })
 export const formatDay = (date: Date) => format.date(date)
@@ -44,6 +44,7 @@ export const FOOTER: readonly SiteLinkGroup[] = [
         href: '/guides/docker-compose-rolling-update-without-swarm',
         label: 'Updates without Swarm',
       },
+      { href: '/guides', label: 'Compare with other tools' },
       { href: '/docs/ship', label: 'Ways to ship' },
       { href: '/docs/github-actions', label: 'GitHub Actions' },
       { href: '/docs/troubleshooting', label: 'Troubleshooting' },
