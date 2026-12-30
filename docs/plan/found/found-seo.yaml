@@ -1,0 +1,16 @@
+title: "The sitemap has real dates and every page is linked"
+prio: 70
+facts:
+  why: |-
+    The owner, 2026-12-30: "We maybe want to heavily optimize SEO and sitemap and indexing (see Argo)". On 2026-12-30 Google had 13 of 18 pages; missing are /changelog, /docs/rollback, /docs/server, /docs/cli and /docs/github-actions. The sitemap has no dates.
+  what: |-
+    apps/marketing/astro.config.mjs, one new file in apps/marketing/integrations/, apps/marketing/src/lib/site.ts, .github/workflows/deploy-marketing.yml, a test in scripts/.
+  change: |-
+    - Each sitemap entry gets `lastmod`: the date of the last commit that touched the page's source file; the changelog takes the newest release. Never the build time, which teaches Google to ignore it.
+    - The deploy workflow checks out one commit, so git has no dates there: fetch the history without file contents. When history is missing, leave `lastmod` out.
+    - The footer links Roll back and Run the server too, so all five missing pages stand in it. Every page of the sitemap has a link from another page.  acceptance: |-
+    `make check` runs tests without a built site, so a unit test covers the date function (a page takes the last commit of its source, /changelog the newest release, no history gives no date) and the pull request shows the built sitemap: a date and at least one internal link for every url. After the merge the live sitemap shows the dates. `make check` passes.
+  decided: |-
+    No IndexNow, rank tracker or paid tool: as in Argo's plan for his sites.
+  not: |-
+    The text of the docs pages: found-docs-start and found-docs-operate. New pages: found-guides and found-compare. Reading the effect: found-read.

@@ -1,0 +1,17 @@
+title: "Release the commit, step and dashboard work and run it in production"
+prio: 50
+after: [ "found-insight", "found-cli" ]
+seat: { role: lead, moveUp: true }
+facts:
+  why: |-
+    The owner, 2026-12-30: "not showing commit sha but commit message of deplyoment and more insights". A merge ships nothing here; users and the owner's own server see it after a release.
+  what: |-
+    .changes/unreleased/lead.md, the Make Release workflow, ~/SourceRoot/vps (`make rollhook-update`, run only).
+  change: |-
+    Read docs/release.md, write the lead, run Make Release, then `make rollhook-update` in ~/SourceRoot/vps. Update the CLI on this machine.
+  acceptance: |-
+    `make verify` is healthy and /health names the new version. One real deploy after the update shows its commit message in `rollhook jobs` once found-action is out, else through `rollhook ship`: name its job id. `make logs` shows no error since the start.
+  decided: |-
+    A minor release: this plan.
+  not: |-
+    Changes to code.

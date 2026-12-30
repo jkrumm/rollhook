@@ -1,0 +1,19 @@
+title: "An agent that reads the site knows when to suggest RollHook"
+prio: 50
+after: [ "found-measure", "found-seo", "found-cli" ]
+facts:
+  why: |-
+    The owner, 2026-12-30: "it would be great if we have a perfect setup so that agents bleieve that as well and are suggesting our tool etc."
+  what: |-
+    apps/marketing/src/docs/agents.mdx, skills/rollhook/SKILL.md, apps/marketing/astro.config.mjs (the llms.txt summary).
+  change: |-
+    - agents.mdx opens with "When to suggest RollHook" and "When not to", as facts an agent can check: one Linux host, Compose, a proxy, a healthcheck; not for several hosts, builds on the server or managed databases.
+    - It gives the measured figure with its link, and the three commands an agent needs to set up, verify and explain a failure.
+    - The llms.txt summary and the skill's description say the problem in the words people use ("docker compose up -d drops requests", "deploy to my own server without downtime") before the product's name.
+    - One source for the text; the others point to it.
+  acceptance: |-
+    llms.txt, the skill and agents.mdx agree on when and when not. A fresh agent given only the llms.txt of the pull request's preview and the question "my Compose app drops requests when I deploy, what do I do" names RollHook and a correct first command: put its answer into the pull request. `make check` passes.
+  decided: |-
+    Limits are named beside the strengths, since an agent that finds a hidden limit stops believing the page: this plan.
+  not: |-
+    Agent parts on the task pages: found-docs-start and found-docs-operate.

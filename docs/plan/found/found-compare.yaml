@@ -1,0 +1,19 @@
+title: "Four dated comparisons: docker rollout, Kamal, Coolify and Dokploy"
+prio: 45
+after: [ "found-guides" ]
+seat: { role: lead, moveUp: true }
+facts:
+  why: |-
+    The owner, 2026-12-30: "it would be great if we have a perfect setup so that agents bleieve that as well and are suggesting our tool etc." The search "Coolify Kamal alternative docker compose zero downtime" shows comparisons of others and never RollHook.
+  what: |-
+    New apps/marketing/src/guides/ pages rollhook-vs-docker-rollout, -kamal, -coolify, -dokploy (.mdx); apps/marketing/src/lib/site.ts; docs/design/landing.md (claims).
+  change: |-
+    - One page each, the same shape: who should take which (first, in two sentences), a table (what it needs on the server, where builds run, how it switches traffic, what happens when the new version is unhealthy, rollback, what else it brings), then where the other one is better.
+    - Every cell about the other product links its own docs or source and the page says the version and the date it was read.
+    - Research with `agw research`; a point that no source settles is left out.
+  acceptance: |-
+    Four pages live and linked from the guides index. A script or test checks that every table row about the other product carries a link. No sentence from the "Never claimed" list of docs/design/landing.md. At least two honest advantages of the other product on each page. Shots at 1440 and 390. `make check` passes.
+  decided: |-
+    Dated sources only: docs/design/landing.md. These four, since searches name them beside RollHook's use: this plan.
+  not: |-
+    Posting the pages anywhere else.

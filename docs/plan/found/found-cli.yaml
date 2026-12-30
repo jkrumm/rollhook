@@ -1,0 +1,19 @@
+title: "rollhook ship sends the commit, and status and jobs show its message"
+prio: 65
+after: [ "found-commit" ]
+facts:
+  why: |-
+    The owner, 2026-12-30: "not showing commit sha but commit message of deplyoment". `rollhook ship` knows the commit it builds from and sends only its sha as the tag.
+  what: |-
+    internal/cli/ship.go, client.go, status.go, jobs.go, output.go, ship_test.go, apps/marketing/src/docs/cli.mdx, skills/rollhook/SKILL.md, one changie fragment.
+  change: |-
+    - `ship` reads the first line of the message, the author and the sha of HEAD from git and sends them as `commit`. The url is built only for a github.com or gitlab.com remote. A dirty tree sends the message and keeps its `-dirty-` tag; no commit or `--image` sends none.
+    - Send it only with POST /deploy. ship.go shares one value with the dry run, and POST /deploy/check refuses unknown fields on every server.
+    - A server from before the field answers 422 (its body schema refuses unknown fields): send the deploy once more without `commit`. No warning.
+    - `status` and `jobs` print the message, cut to 60 characters, beside the version; JSON output holds the whole `commit`.
+  acceptance: |-
+    Tests in internal/cli cover a clean tree, a dirty tree, no git, an ssh and an https remote, and a server that answers 422 to `commit` and takes the second try, and that the check before the build carries no `commit`. `bun test scripts/docs.test.ts` and `make check` pass.
+  decided: |-
+    No new flags: the commit is read, never typed: this plan.
+  not: |-
+    The GitHub Action: found-action.

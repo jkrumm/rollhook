@@ -1,0 +1,21 @@
+title: "The real dashboard runs inside the landing page"
+prio: 60
+after: [ "found-landing" ]
+seat: { role: lead, moveUp: true }
+facts:
+  why: |-
+    The owner, 2026-12-30: "The Demo for Dashbaord could actually be rendered or loaded after hydration or so with ebtter data". Today the section is a still picture with a link to /demo.
+  what: |-
+    apps/marketing/src/pages/index.astro (section `screen`), one small new component in apps/marketing/src/home/, page.module.css, apps/marketing/public/_headers, apps/marketing/integrations/demo.ts.
+  change: |-
+    - From the `wide` container up the window frame loads `/demo` in an iframe once the section is within one screen of the viewport. Until it has painted, the present picture stands in the same box; then the two cross-fade. No layout shift.
+    - A visitor can click and scroll in it. The wheel over it does not trap the page: the demo's height fits its frame.
+    - The demo follows the scheme of the page.
+    - On a phone, with data saving on, or when the frame fails to load, the picture and the link stay as today.
+    - _headers says `frame-ancestors 'none'`, which blocks this: set it to `'self'`, as X-Frame-Options already says SAMEORIGIN. No other origin is allowed.
+  acceptance: |-
+    On the pull request's preview (a local server does not apply _headers) at 1440: no request to /demo before the section is near, the running dashboard after it, a layout shift of 0 in the trace, no console error. At 390 no request to /demo at all. Shots of the section in both schemes; a fresh `basalt-design-reviewer` leaves no P1 open. `make check` passes.
+  decided: |-
+    An iframe of the existing /demo build instead of a second bundle: this plan, so page and demo never differ. Phones keep the picture: this plan, for its weight.
+  not: |-
+    What the dashboard shows and its data: found-insight.

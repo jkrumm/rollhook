@@ -1,0 +1,22 @@
+title: "The GitHub Action sends the commit message, author and link"
+prio: 65
+repo: rollhook-action
+after: [ "found-commit" ]
+seat: { role: lead, moveUp: true }
+facts:
+  why: |-
+    The owner, 2026-12-30: "not showing commit sha but commit message of deplyoment". Most deploys come from this action, and it posts only `image_tag`.
+  what: |-
+    src/index.ts (the POST to /deploy, line 509), a new src/commit.ts with src/commit.test.ts, dist/index.js, README.md, AGENTS.md if a line becomes wrong.
+  change: |-
+    - Read the commit from the event file (`GITHUB_EVENT_PATH`): `head_commit` on a push gives message, author name and url. Any other event uses `git log -1` in the checkout; without one, only sha and url from the GITHUB_ variables.
+    - Send it as `commit: {sha, message, author, url}` in POST /deploy, the message as its first line.
+    - A RollHook server from before the field answers 422 to an unknown body field. Then send the deploy again without `commit`: `@v1` moves for every user at once, and their servers may be older.
+    - Nothing here may fail a deploy: a missing or odd event file means no `commit`.
+    - The job summary names the message.
+  acceptance: |-
+    `node --test` cases in src/commit.test.ts: a push event, a workflow_dispatch with and without a checkout, a broken event file, a server that answers 422 and takes the second try. `make check` passes with a fresh dist/. After the release, one real deploy with `@v1` succeeds: name its job id.
+  decided: |-
+    No new input: this plan. Works against older servers: this plan.
+  not: |-
+    The server side: found-commit in rollhook.

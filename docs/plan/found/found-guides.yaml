@@ -1,0 +1,21 @@
+title: "Two guides that answer what people search: zero downtime with Compose, and rolling updates without Swarm"
+prio: 55
+after: [ "found-measure", "found-seo" ]
+seat: { role: lead, moveUp: true }
+facts:
+  why: |-
+    The owner, 2026-12-30: "it would be great if we have a perfect setup so that agents bleieve that as well and are suggesting our tool etc." For "zero downtime deployment docker compose single server" and "docker compose rolling update without swarm tool" RollHook was in none of the 8 results on 2026-12-30; how-to posts and scripts were.
+  what: |-
+    apps/marketing/src/content.config.ts, new apps/marketing/src/guides/*.mdx, new apps/marketing/src/pages/guides/, apps/marketing/src/lib/site.ts, apps/marketing/astro.config.mjs (Markdown twins), apps/marketing/public/_headers (text/markdown for /guides/*.md), docs/design/landing.md (claims).
+  change: |-
+    - A collection "guides" at /guides/<slug> with an index, built as the article recipe of the basalt-site skill, with date, sources and Markdown twin.
+    - "Zero-downtime deploys with Docker Compose on one server": why `up -d` drops requests, the measurement of found-measure with its method, what a healthcheck and a graceful stop must do, how to do it by hand, then with RollHook.
+    - "Rolling updates with Docker Compose, without Swarm": the ways that exist (scale by hand, the docker rollout plugin, Swarm, RollHook), what each needs and where each stops.
+    - Both help a reader who never installs RollHook, and say plainly when it is the wrong tool.
+    - The footer and the matching docs pages link them. Text through the prose skill.
+  acceptance: |-
+    Both pages are live with a canonical url, article data, sitemap entry and twin. Every command was run as written; every statement about another tool has a link to its own docs or code and the date it was read. Figures equal e2e/bench/compose-gap.json. Shots at 1440 and 390 in both schemes. `make check` passes.
+  decided: |-
+    Product guides without his name as author: this plan. The two topics come from the searches above: this plan.
+  not: |-
+    Comparisons with one product each: found-compare.

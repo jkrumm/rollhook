@@ -1,0 +1,15 @@
+title: "Read the effect: index, impressions and the same three searches"
+prio: 10
+needs: [ { row: found-guides, days: 28 }, { row: found-compare, days: 28 }, { row: found-seo, days: 28 } ]
+measures: "pages in Google 13 of 18, impressions 8 and clicks 0 a week, RollHook in 0 of 3 searches; on 2026-12-30"
+facts:
+  why: |-
+    The owner, 2026-12-30: "We maybe want to heavily optimize SEO and sitemap and indexing (see Argo)". The plan promised to look again 28 days later.
+  what: |-
+    Nothing in the repo changes.
+  change: |-
+    Write into the Issue: `argo seo overview --site rollhook --range 7d` (impressions, clicks) and `argo seo coverage --site rollhook` (pages indexed), GitHub stars and visitors, and `agw web search` for "zero downtime deployment docker compose single server", "docker compose rolling update without swarm tool" and "Coolify Kamal alternative docker compose zero downtime": whether RollHook is in the results and who is.
+  acceptance: |-
+    The Issue holds a table with each value beside the one of 2026-12-30: 13 of 18 pages, 8 impressions, 0 clicks, 1 star, 14 visitors in two weeks, 0 of 3 searches.
+  not: |-
+    Changes that follow from the figures: chat 128 decides them.

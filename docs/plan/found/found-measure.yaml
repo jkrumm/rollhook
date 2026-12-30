@@ -1,0 +1,21 @@
+title: "Failed requests during a deploy: docker compose up -d against RollHook, measured"
+prio: 90
+seat: { role: lead, moveUp: true }
+facts:
+  why: |-
+    The owner, 2026-12-30: "In some ways I think we are not yet delivering how much pain RollHook solves for using with DockerCompose". The site says requests fail with `docker compose up -d` and gives no figure. Others publish one (a post on inframan.cloud: 12,835 of 20,450 requests dropped); RollHook has none of its own.
+  what: |-
+    .github/workflows/deploy-marketing.yml (add e2e/bench/compose-gap.json to its paths, so a new figure redeploys the site). New e2e/bench/compose-gap.ts, its result e2e/bench/compose-gap.json and e2e/bench/README.md, Makefile (target `bench-gap`), the claim table of docs/design/landing.md. e2e/hello-world/server.ts (a boot delay from an environment variable, off by default; today it answers at once). Reuse the stack and the poller of e2e/tests/zero-downtime.test.ts.
+  change: |-
+    - One script deploys the same change of the same app twice: once with `docker compose up -d`, once through RollHook. Same host, same Traefik, same healthcheck, same image pair, a constant 100 requests a second through Traefik from before the deploy until 10 s after the new version answers.
+    - Two boot times of the app, 1 s and 5 s, because the gap depends on it. Five runs each; the file keeps every run and the median.
+    - Record per run: requests sent, failed, seconds without an answer. Record the versions of Docker, Compose, Traefik and RollHook and the date.
+    - The README says how to repeat it with one command and what it does not show.
+    - Add one row to the claim table for the figure, with the JSON as its source.
+    - If RollHook fails a request in any run: keep the figure, do not tune the test until it is zero, and file the cause with `factory signal file`.
+  acceptance: |-
+    `make bench-gap` runs on a machine with Docker and writes e2e/bench/compose-gap.json with 20 runs; two runs of the target give medians within 20 % of each other. e2e/bench/README.md names load, boot times, versions and the command. `make check` passes.
+  decided: |-
+    Plain `docker compose up -d` is the opponent, since it is what people run: this plan. The result is published whatever it says: this plan. It runs on the dev host, a MacBook or GitHub, never on the production server: AGENTS.md.
+  not: |-
+    The words and the picture on the landing page: found-landing. The article about it: found-guides.

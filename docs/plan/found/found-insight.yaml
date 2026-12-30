@@ -1,0 +1,26 @@
+title: "The dashboard shows what was deployed, where the time goes and what fails"
+prio: 60
+after: [ "found-steps" ]
+seat: { role: lead, moveUp: true }
+facts:
+  why: |-
+    The owner, 2026-12-30: "it self may also be improved greatly. E.g. not showing commit sha but commit message of deplyoment and more insights more effective data visualizations a more professional technical rich ui while being small and effective and lgihtweight".
+  what: |-
+    apps/dashboard/src/components/ (Dashboard, LatestDeploy, Services, JobSheet, one new card), apps/dashboard/src/lib/rows.ts and deploys.ts, src/lib/steps.ts, src/components/DeploySteps.tsx, src/demo/data.json and server.ts (it rebuilds a service's last job field by field), docs/design/dashboard.md, docs/assets/dashboard-*.webp, one changie fragment.
+  change: |-
+    One screen, read only, top to bottom:
+    - Headline and faults as today.
+    - Latest deploy: the commit message is the title, under it author, age and the short sha as a link. Each step shows its time and a mark at the usual time of that step for this service.
+    - Services: name, message of the running version, status, age, and the lane of deploys, which now also shows whether the service gets slower.
+    - New card "Where the time goes": one bar per service, split into the six steps by their median over the listed deploys, longest first.
+    - Deploys: message first, sha second; a failed one names its failure kind. The card's footer counts failures and the most frequent kind.
+    - A deploy without a commit or steps shows its tag as today, never an empty line.
+    - Demo data: eight believable services with real-looking messages, a slow service, two kinds of failure, one deploy running.
+    - Update docs/design/dashboard.md (question, surface, criteria) first, then build to it. Of the two findings its round of 2026-12-22 left open, capture the lane hover frame here; the other is issue_9737 in basalt-ui and closes only if the installed version fixes it.
+    - Take the four pictures in docs/assets again.
+  acceptance: |-
+    A `basalt-ui shot` round on the demo build at 1800, 1440 and 390, both schemes, states rest, hover, loading, empty and error; `shot detect` and a fresh `basalt-design-reviewer` leave no P1 open, recorded in docs/design/dashboard.md. At 1440 by 900 headline, latest deploy and services stand without a scroll. The entry bundle grows by at most 10 % gzip. `make check` passes.
+  decided: |-
+    Still one screen without a shell: the owner, 2026-12-16 (verdicts v2). Parts of basalt-ui only: AGENTS.md. A gap in a part is an Issue there.
+  not: |-
+    The demo inside the landing page: found-demo.

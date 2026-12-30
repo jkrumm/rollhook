@@ -1,0 +1,20 @@
+title: "A deploy carries its commit: message, author and link"
+prio: 85
+seat: { role: lead, moveUp: true }
+facts:
+  why: |-
+    The owner, 2026-12-30: "not showing commit sha but commit message of deplyoment". A job knows only its image tag today, so no screen can show more.
+  what: |-
+    internal/api/deploy.go, internal/api/rollback.go (builds the rollback job), internal/db/client.go, internal/db/jobs.go, internal/api/services.go (last job), their tests, apps/dashboard/openapi.json with src/api/generated/, apps/marketing/src/docs/api.mdx, one changie fragment.
+  change: |-
+    - POST /deploy takes an optional `commit` object: `sha`, `message`, `author`, `url`. Every field is optional.
+    - Stored with the job (new nullable columns through the migration in client.go) and returned by GET /jobs, GET /jobs/{id} and as part of a service's last job. A job without it answers as today.
+    - Limits: the message keeps its first line, at most 200 characters; author at most 100; sha is hex; url must be https. A value that breaks a limit is cut or left out and never fails the deploy.
+    - A rollback job carries the commit of the version it returns to, when a job of that image has one.
+    - Neither telemetry nor notifications record any of it.
+  acceptance: |-
+    Go tests cover: a deploy with and without `commit`, a message of three lines, a `javascript:` url left out, a rollback that carries the old commit, and a database from before the change that opens and keeps its jobs. The OpenAPI drift check and `make check` pass.
+  decided: |-
+    The sender tells RollHook the commit; the server never calls GitHub: this plan, since it must work for any CI and private repos. Text only, shown as text: this plan.
+  not: |-
+    Sending it: found-cli and found-action. Showing it: found-insight.

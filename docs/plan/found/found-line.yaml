@@ -1,0 +1,23 @@
+title: "The blue request line gets depth, light and a calmer flow"
+prio: 75
+seat: { tier: opus, effort: medium, why: "Seat: opus because this is the one drawing every section of the landing page carries, and its craft is the task." }
+facts:
+  why: |-
+    The owner, 2026-12-30: "The animations coudl be way more imprssivevily rendered those blue flowing bars are a good idea but can be more beatoiful". Today the line is a flat band, a 2 px line and dashes of one length.
+  what: |-
+    apps/marketing/src/home/Line.astro, line.module.css, geometry.ts, islands/Stage.tsx, islands/stage.module.css; the record of its review round in docs/design/landing.md.
+  change: |-
+    Same idea, same path through the page, drawn better:
+    - The track reads as a lit channel: a wide soft halo that falls off, a body with a light upper and a darker lower edge, no hard band.
+    - Each request is a small light with a bright head and a tail that fades out behind it. Lengths, gaps and speeds vary, so no repeat is visible within ten seconds.
+    - Where the line passes a container in the hero, its light falls on that container's edge. When traffic moves to the new version, the lights change over one after the other, not all at once.
+    - At `docker compose up -d` the line breaks: the lights before the gap fade and go out.
+    - Light scheme: the depth comes from tint and shadow, never from a grey or dark stain.
+    - Reduced motion: the same drawing, still, with the lights at rest.
+    Colors come from the tokens only. No canvas or WebGL library.
+  acceptance: |-
+    Shots at 1440 and 390 in both schemes and a film of the hero are attached to the pull request, today beside new. A 10 s performance trace of the hero at 1440 shows no long task from the animation, and the page's script grows by at most 3 kB gzip. With reduced motion nothing moves. scripts/home.test.ts and `make check` pass. A fresh `basalt-design-reviewer` leaves no P1 open.
+  decided: |-
+    The flowing blue line stays the page's signature: the owner's "good idea". The drawing above: this plan; his next look at the live page may change it.
+  not: |-
+    Words, sections and the rows in docs/design/verdicts.md: found-landing.

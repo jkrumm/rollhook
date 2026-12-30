@@ -1,0 +1,18 @@
+title: "A finished deploy keeps the time of each step"
+prio: 70
+after: [ "found-commit" ]
+seat: { role: lead, moveUp: true }
+facts:
+  why: |-
+    The owner, 2026-12-30: "more insights more effective data visualizations". The dashboard reads step times out of the log of one deploy; across deploys nothing holds them.
+  what: |-
+    internal/jobs/executor.go, internal/jobs/steps/rollout.go, internal/db/client.go, internal/db/jobs.go, their tests, apps/dashboard/openapi.json with src/api/generated/, apps/marketing/src/docs/api.mdx, one changie fragment.
+  change: |-
+    - The executor records the milliseconds of each step it finished: queue, check, image, start, health, drain, the six names apps/dashboard/src/lib/steps.ts uses.
+    - Stored with the job and returned as `steps: [{name, ms}]` in the order they ran, on GET /jobs and GET /jobs/{id}. A failed job holds the steps it reached, and the last one is where it failed. Older jobs have none.
+  acceptance: |-
+    Go tests: a good deploy returns the six steps in order (not `undo`, which only a failed one has) and they sum to the time from queued to the end of the rollout within 2 s; the image cleanup after it is not counted; a deploy that never gets healthy ends in `health`; a job from before the change returns no `steps`. The OpenAPI drift check and `make check` pass.
+  decided: |-
+    Recorded by the server, not parsed from logs, because logs are pruned: this plan.
+  not: |-
+    Drawing them: found-insight.

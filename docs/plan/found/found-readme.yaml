@@ -1,0 +1,16 @@
+title: "A shorter README: the pain, one command, one picture"
+prio: 50
+after: [ "found-measure", "found-insight" ]
+facts:
+  why: |-
+    The owner, 2026-12-30: "We maybe want to improve the GitHub readme to be more effective for humans and concise".
+  what: |-
+    README.md. The block between `about:start` and `about:end` is written by a job and stays.
+  change: |-
+    Order: the block; what happens with `docker compose up -d` and with RollHook, with the measured figure and its link; `rollhook ship my-api`; the new dashboard picture with the demo link; install and the prompt for an agent; the two files folded in one `<details>`; what it does not do, in two lines; links. Everything the docs already say goes. Use the prose skill.
+  acceptance: |-
+    At most 2,550 bytes by `wc -c` (4,251 today), the folded files not counted. On GitHub at a laptop's height the figure and the command stand before the first scroll. Every link answers 200. `make check` passes.
+  decided: |-
+    The figure comes before the feature list: this plan.
+  not: |-
+    The README of rollhook-action.

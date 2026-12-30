@@ -1,0 +1,21 @@
+title: "The landing page opens with the measured gap and loses its second headlines"
+prio: 80
+after: [ "found-measure" ]
+seat: { role: lead, moveUp: true }
+facts:
+  why: |-
+    The owner, 2026-12-30: "Many subheadings are unecessary AI Slop text" and "we are not yet delivering how much pain RollHook solves for using with DockerCompose". Every section head carries a second grey headline of the same size.
+  what: |-
+    apps/marketing/src/home/: Head.astro, words.ts, Compare.astro, compare.module.css, page.module.css; apps/marketing/src/pages/index.astro; docs/design/landing.md, docs/design/verdicts.md.
+  change: |-
+    - Remove the second headline (`line`) from Head.astro and all six sections. A fact in one that stands nowhere else on the page moves into that section's text; the rest goes.
+    - The section right under the hero shows the measurement: two figures side by side, failed requests with `docker compose up -d` and with RollHook, from e2e/bench/compose-gap.json (imported, never typed), the load and boot time in one plain line, a link to the method. The present before-and-after drawing stays under the figures.
+    - Read every other sentence of words.ts once: a sentence that says nothing a reader can check goes.
+    - Add his words of 2026-12-30 as rows to docs/design/verdicts.md.
+    - Run a full round of the design review: `basalt-ui shot` at 1440 and 390 in both schemes, `shot detect`, then a fresh `basalt-design-reviewer`; fix, repeat, and record the round in docs/design/landing.md, which has none today.
+  acceptance: |-
+    `rg -n "line=" apps/marketing/src/pages/index.astro` finds no Head with a second headline. The page shows both figures and they equal the JSON. docs/design/landing.md records a round with no P1 open. `make check` and `make marketing-build` pass.
+  decided: |-
+    The title stays: the owner, 2026-12-22 (verdicts v6). The page keeps the picked arm "roll", no new arms: this plan.
+  not: |-
+    The blue line and its motion: found-line. The dashboard in the page: found-demo.
