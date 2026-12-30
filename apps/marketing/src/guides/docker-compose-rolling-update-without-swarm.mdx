@@ -146,7 +146,7 @@ The [first guide has the commands to run it locally](/guides/zero-downtime-docke
 
 ## What every way needs
 
-Every way runs the old and the new version at the same time. A healthcheck decides when the new container takes over, and a graceful stop lets the old one finish its requests. A database change has to work with both versions. None of the four ways takes care of that for you, so make schema changes in two releases: first add, deploy, and remove only later.
+Every way runs the old and the new version at the same time. A healthcheck decides when the new container takes over, and a graceful stop lets the old one finish its requests. A database change has to work with both versions. Make schema changes in two releases: first add, deploy, and remove only later.
 
 ## When to pick none
 
