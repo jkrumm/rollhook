@@ -1,5 +1,19 @@
 import { expect, test } from 'bun:test'
-import { jobsOf, jobVerdict, leadJob, liveSince, median, tagOf, usualDuration } from './deploys'
+import {
+  failureCount,
+  jobsOf,
+  jobVerdict,
+  leadJob,
+  liveSince,
+  median,
+  runningCommit,
+  servingVersion,
+  slowDeploys,
+  slowingDown,
+  tagOf,
+  titleOf,
+  usualDuration,
+} from './deploys'
 import { job, service } from './fixtures'
 
 test('a job status maps to a verdict', () => {
@@ -70,4 +84,76 @@ test('a failed deploy leaves the age of the version before it', () => {
   expect(liveSince(service({ last_job }), mine)).toBe('2026-12-21T11:00:20Z')
   expect(liveSince(service({ last_job: { ...last_job, status: 'success' } }), mine)).toBe('later')
   expect(liveSince(service({}), [])).toBeUndefined()
+})
+
+const took = (id: string, day: number, secs: number) =>
+  job({
+    id,
+    created_at: `2026-12-${day}T11:00:00Z`,
+    updated_at: `2026-12-${day}T11:00:${secs}Z`,
+  })
+
+test('a deploy over a fifth and 2 s above the earlier ones is slow', () => {
+  const jobs = [took('c', 12, 30), took('b', 11, 21), took('a', 10, 20)]
+  expect([...slowDeploys(jobs)]).toEqual(['c'])
+  expect(slowDeploys([took('a', 10, 20)]).size).toBe(0)
+})
+
+test('a service gets slower when its newer half is slower, from four deploys up', () => {
+  const jobs = [took('d', 13, 40), took('c', 12, 30), took('b', 11, 21), took('a', 10, 20)]
+  expect(slowingDown(jobs)).toBe(true)
+  expect(slowingDown(jobs.slice(1))).toBe(false)
+  expect(slowingDown(jobs.toReversed().map((j, i) => took(j.id, 13 - i, 20 + i)))).toBe(false)
+})
+
+test('a deploy is called by its commit message, else by its service', () => {
+  expect(titleOf(job({ commit: { message: 'fix: cart' } }))).toBe('fix: cart')
+  expect(titleOf(job({}))).toBe('web')
+})
+
+test('the running commit is that of the newest live deploy of the version', () => {
+  const jobs = [
+    job({ status: 'failed', commit: { message: 'broken' } }),
+    job({ commit: { message: 'runs' } }),
+  ]
+  expect(runningCommit(service({}), jobs)?.message).toBe('runs')
+  expect(runningCommit(service({ version: 'v0' }), jobs)).toBeUndefined()
+  const next = service({
+    version: 'v9',
+    last_job: {
+      id: 'n',
+      image_tag: 'registry/web:v9',
+      status: 'running',
+      commit: { sha: 'abc', message: 'arrives' },
+    },
+  })
+  expect(runningCommit(next, [])?.message).toBe('arrives')
+  expect(servingVersion(next, [])).toBe('v9')
+  expect(runningCommit(next, jobs)?.message).toBe('runs')
+  expect(servingVersion(next, jobs)).not.toBe('v9')
+  const two = [took('old', 10, 20), took('new', 12, 20)].map((done) => ({
+    ...done,
+    image_tag: `registry/web:${done.id}`,
+  }))
+  expect(servingVersion(next, two)).toBe('new')
+  expect(servingVersion(next, two.toReversed())).toBe('new')
+  const unlisted = service({
+    version: 'v9',
+    last_job: {
+      id: 'o',
+      image_tag: 'registry/web:v9',
+      status: 'success',
+      commit: { sha: 'def', message: 'long ago' },
+    },
+  })
+  expect(runningCommit(unlisted, [])?.message).toBe('long ago')
+})
+
+test('failures are counted with the most frequent kind', () => {
+  const failed = (kind: 'unhealthy' | 'pull_failed') =>
+    job({ status: 'failed', failure: { kind, message: '', hint: '' } })
+  expect(failureCount([job({})])).toBe('None failed')
+  expect(failureCount([failed('pull_failed'), failed('unhealthy'), failed('unhealthy')])).toBe(
+    '3 failed, mostly unhealthy',
+  )
 })

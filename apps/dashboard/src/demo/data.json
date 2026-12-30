@@ -20,7 +20,13 @@
         "id": "ef7731e1-b804-4aad-ae64-7c2f6e7ad090",
         "image_tag": "ghcr.io/acme/charts:11.2.0",
         "status": "success",
-        "finished_at": "2026-12-19T12:32:31Z"
+        "finished_at": "2026-12-19T12:32:31Z",
+        "commit": {
+          "sha": "5eec88c4e16335245587178c962a4b8e999a64bf",
+          "message": "Grafana 11.2.0: rebuild the dashboards image",
+          "author": "Mara Lindqvist",
+          "url": "https://github.com/acme/metrics/commit/5eec88c4e16335245587178c962a4b8e999a64bf"
+        }
       }
     },
     {
@@ -42,7 +48,13 @@
         "id": "31e5f02e-538e-4314-a840-ba7db52bec15",
         "image_tag": "ghcr.io/acme/collector:0.9.2",
         "status": "success",
-        "finished_at": "2026-12-18T10:32:21Z"
+        "finished_at": "2026-12-18T10:32:21Z",
+        "commit": {
+          "sha": "57c13b0afa0830aa614d02fabd5d3b78d62fc1f9",
+          "message": "chore: bump the collector to 0.9.2",
+          "author": "Tom Becker",
+          "url": "https://github.com/acme/metrics/commit/57c13b0afa0830aa614d02fabd5d3b78d62fc1f9"
+        }
       }
     },
     {
@@ -64,7 +76,13 @@
         "id": "c588dda2-fa3f-4e73-a495-1c3b0123b172",
         "image_tag": "rollhook.example.com/mailer:7710acd",
         "status": "success",
-        "finished_at": "2026-12-21T11:32:11Z"
+        "finished_at": "2026-12-21T11:32:11Z",
+        "commit": {
+          "sha": "7710acdca5d0d06505626242e83c7c7eac825c13",
+          "message": "fix(templates): render umlauts in the subject line",
+          "author": "Priya Raman",
+          "url": "https://github.com/acme/shop/commit/7710acdca5d0d06505626242e83c7c7eac825c13"
+        }
       }
     },
     {
@@ -86,7 +104,13 @@
         "id": "ce8da18d-eb6f-4eb1-a99a-e4159ffa53b6",
         "image_tag": "rollhook.example.com/my-api:d5b17e6",
         "status": "success",
-        "finished_at": "2026-12-21T12:57:14Z"
+        "finished_at": "2026-12-21T12:57:14Z",
+        "commit": {
+          "sha": "d5b17e6e2b2ffb0942a2087df0a6b8165fedf8f0",
+          "message": "feat(orders): return the tracking link with each parcel",
+          "author": "Tom Becker",
+          "url": "https://github.com/acme/shop/commit/d5b17e6e2b2ffb0942a2087df0a6b8165fedf8f0"
+        }
       }
     },
     {
@@ -122,7 +146,13 @@
       "last_job": {
         "id": "58875476-8cf0-454e-a809-124d40decd5a",
         "image_tag": "rollhook.example.com/web:e81c5f2",
-        "status": "running"
+        "status": "running",
+        "commit": {
+          "sha": "e81c5f2ece29a15d3ecb81284c08093e235a1fd6",
+          "message": "fix(cart): keep the basket when the session is renewed",
+          "author": "Priya Raman",
+          "url": "https://github.com/acme/shop/commit/e81c5f2ece29a15d3ecb81284c08093e235a1fd6"
+        }
       }
     },
     {
@@ -149,7 +179,13 @@
           "kind": "unhealthy",
           "hint": "The new container started but its healthcheck failed: read its own output with rollhook logs 10b8fc67-2c55-4a9a-a280-227831356a18 --container (a deploy token cannot: use a read or operate token) and fix the app or its healthcheck."
         },
-        "has_container_log": true
+        "has_container_log": true,
+        "commit": {
+          "sha": "4c1d22e553d880deb538692b5643936d092508ba",
+          "message": "feat(queue): move rate limits into Redis",
+          "author": "Priya Raman",
+          "url": "https://github.com/acme/shop/commit/4c1d22e553d880deb538692b5643936d092508ba"
+        }
       }
     },
     {
@@ -171,7 +207,13 @@
         "id": "0c53a582-cc5f-4495-ae53-6df2c10c38ff",
         "image_tag": "rollhook.example.com/docs:90a4d1c",
         "status": "success",
-        "finished_at": "2026-12-21T14:20:09Z"
+        "finished_at": "2026-12-21T14:20:09Z",
+        "commit": {
+          "sha": "90a4d1c45f0f67b757c08abc083341915c42dc54",
+          "message": "docs: explain rollbacks and image retention",
+          "author": "Mara Lindqvist",
+          "url": "https://github.com/acme/site/commit/90a4d1c45f0f67b757c08abc083341915c42dc54"
+        }
       }
     },
     {
@@ -188,12 +230,18 @@
           "started_at": "2026-12-20T16:32:09Z"
         }
       ],
-      "rollback_to": ["5e92a70"],
+      "rollback_to": ["5e92a70", "c41d0aa", "8a0f3e2"],
       "last_job": {
         "id": "1ba509a7-4afb-43d9-a707-ccb31c3465f6",
         "image_tag": "rollhook.example.com/search:6ad01f4",
         "status": "success",
-        "finished_at": "2026-12-20T16:32:40Z"
+        "finished_at": "2026-12-20T16:32:40Z",
+        "commit": {
+          "sha": "6ad01f401a1aae0726ac4bdb52abf730680d7051",
+          "message": "feat(ranking): weigh titles above body text",
+          "author": "Tom Becker",
+          "url": "https://github.com/acme/site/commit/6ad01f401a1aae0726ac4bdb52abf730680d7051"
+        }
       }
     }
   ],
@@ -207,7 +255,13 @@
       "trigger": "deploy",
       "status": "running",
       "created_at": "2026-12-21T14:31:51Z",
-      "updated_at": "2026-12-21T14:31:52Z"
+      "updated_at": "2026-12-21T14:31:52Z",
+      "commit": {
+        "sha": "e81c5f2ece29a15d3ecb81284c08093e235a1fd6",
+        "message": "fix(cart): keep the basket when the session is renewed",
+        "author": "Priya Raman",
+        "url": "https://github.com/acme/shop/commit/e81c5f2ece29a15d3ecb81284c08093e235a1fd6"
+      }
     },
     {
       "id": "0c53a582-cc5f-4495-ae53-6df2c10c38ff",
@@ -218,7 +272,39 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-21T14:20:00Z",
-      "updated_at": "2026-12-21T14:20:09Z"
+      "updated_at": "2026-12-21T14:20:09Z",
+      "commit": {
+        "sha": "90a4d1c45f0f67b757c08abc083341915c42dc54",
+        "message": "docs: explain rollbacks and image retention",
+        "author": "Mara Lindqvist",
+        "url": "https://github.com/acme/site/commit/90a4d1c45f0f67b757c08abc083341915c42dc54"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 54
+        },
+        {
+          "name": "check",
+          "ms": 320
+        },
+        {
+          "name": "image",
+          "ms": 116
+        },
+        {
+          "name": "start",
+          "ms": 1943
+        },
+        {
+          "name": "health",
+          "ms": 2127
+        },
+        {
+          "name": "drain",
+          "ms": 4440
+        }
+      ]
     },
     {
       "id": "10b8fc67-2c55-4a9a-a280-227831356a18",
@@ -239,7 +325,35 @@
         }
       },
       "created_at": "2026-12-21T13:54:00Z",
-      "updated_at": "2026-12-21T13:54:30Z"
+      "updated_at": "2026-12-21T13:54:30Z",
+      "commit": {
+        "sha": "4c1d22e553d880deb538692b5643936d092508ba",
+        "message": "feat(queue): move rate limits into Redis",
+        "author": "Priya Raman",
+        "url": "https://github.com/acme/shop/commit/4c1d22e553d880deb538692b5643936d092508ba"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 65
+        },
+        {
+          "name": "check",
+          "ms": 291
+        },
+        {
+          "name": "image",
+          "ms": 127
+        },
+        {
+          "name": "start",
+          "ms": 3118
+        },
+        {
+          "name": "health",
+          "ms": 26399
+        }
+      ]
     },
     {
       "id": "ce8da18d-eb6f-4eb1-a99a-e4159ffa53b6",
@@ -250,7 +364,39 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-21T12:57:00Z",
-      "updated_at": "2026-12-21T12:57:14Z"
+      "updated_at": "2026-12-21T12:57:14Z",
+      "commit": {
+        "sha": "d5b17e6e2b2ffb0942a2087df0a6b8165fedf8f0",
+        "message": "feat(orders): return the tracking link with each parcel",
+        "author": "Tom Becker",
+        "url": "https://github.com/acme/shop/commit/d5b17e6e2b2ffb0942a2087df0a6b8165fedf8f0"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 112
+        },
+        {
+          "name": "check",
+          "ms": 378
+        },
+        {
+          "name": "image",
+          "ms": 314
+        },
+        {
+          "name": "start",
+          "ms": 2765
+        },
+        {
+          "name": "health",
+          "ms": 4745
+        },
+        {
+          "name": "drain",
+          "ms": 5686
+        }
+      ]
     },
     {
       "id": "c588dda2-fa3f-4e73-a495-1c3b0123b172",
@@ -261,7 +407,39 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-21T11:32:00Z",
-      "updated_at": "2026-12-21T11:32:11Z"
+      "updated_at": "2026-12-21T11:32:11Z",
+      "commit": {
+        "sha": "7710acdca5d0d06505626242e83c7c7eac825c13",
+        "message": "fix(templates): render umlauts in the subject line",
+        "author": "Priya Raman",
+        "url": "https://github.com/acme/shop/commit/7710acdca5d0d06505626242e83c7c7eac825c13"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 118
+        },
+        {
+          "name": "check",
+          "ms": 324
+        },
+        {
+          "name": "image",
+          "ms": 90
+        },
+        {
+          "name": "start",
+          "ms": 2071
+        },
+        {
+          "name": "health",
+          "ms": 4047
+        },
+        {
+          "name": "drain",
+          "ms": 4350
+        }
+      ]
     },
     {
       "id": "22ccb047-7f6e-47ee-a711-77c8a84f5b27",
@@ -272,7 +450,39 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-21T10:32:00Z",
-      "updated_at": "2026-12-21T10:32:24Z"
+      "updated_at": "2026-12-21T10:32:24Z",
+      "commit": {
+        "sha": "1a6d38cd7a14635a68d421690209796d6327f372",
+        "message": "feat(checkout): show delivery costs before the last step",
+        "author": "Priya Raman",
+        "url": "https://github.com/acme/shop/commit/1a6d38cd7a14635a68d421690209796d6327f372"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 38
+        },
+        {
+          "name": "check",
+          "ms": 404
+        },
+        {
+          "name": "image",
+          "ms": 130
+        },
+        {
+          "name": "start",
+          "ms": 5207
+        },
+        {
+          "name": "health",
+          "ms": 11807
+        },
+        {
+          "name": "drain",
+          "ms": 6414
+        }
+      ]
     },
     {
       "id": "08411f71-b0b6-42ec-a678-1f80620e4f1c",
@@ -283,7 +493,39 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-21T09:02:00Z",
-      "updated_at": "2026-12-21T09:02:09Z"
+      "updated_at": "2026-12-21T09:02:09Z",
+      "commit": {
+        "sha": "fe03b52dd2f85b076254c49b6e257a29b458fe28",
+        "message": "fix(nav): highlight the open section",
+        "author": "Mara Lindqvist",
+        "url": "https://github.com/acme/site/commit/fe03b52dd2f85b076254c49b6e257a29b458fe28"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 28
+        },
+        {
+          "name": "check",
+          "ms": 374
+        },
+        {
+          "name": "image",
+          "ms": 180
+        },
+        {
+          "name": "start",
+          "ms": 1949
+        },
+        {
+          "name": "health",
+          "ms": 2073
+        },
+        {
+          "name": "drain",
+          "ms": 4396
+        }
+      ]
     },
     {
       "id": "81c336ab-25c4-42d0-a031-9dd36bb75509",
@@ -294,7 +536,39 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-21T07:32:00Z",
-      "updated_at": "2026-12-21T07:32:15Z"
+      "updated_at": "2026-12-21T07:32:15Z",
+      "commit": {
+        "sha": "3c9e84f24a9e1c568d95bb5b0c8da6cd814a0985",
+        "message": "fix(auth): accept a token that expires within the request",
+        "author": "Jonas Feld",
+        "url": "https://github.com/acme/shop/commit/3c9e84f24a9e1c568d95bb5b0c8da6cd814a0985"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 52
+        },
+        {
+          "name": "check",
+          "ms": 458
+        },
+        {
+          "name": "image",
+          "ms": 264
+        },
+        {
+          "name": "start",
+          "ms": 2845
+        },
+        {
+          "name": "health",
+          "ms": 5801
+        },
+        {
+          "name": "drain",
+          "ms": 5580
+        }
+      ]
     },
     {
       "id": "ebc74ad6-77de-4c4f-a81d-3b5cf11e86f6",
@@ -305,7 +579,39 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-20T18:32:00Z",
-      "updated_at": "2026-12-20T18:32:20Z"
+      "updated_at": "2026-12-20T18:32:20Z",
+      "commit": {
+        "sha": "2b7e9d00611f7010264c95712a13ccd847d5b810",
+        "message": "fix(jobs): retry a payment capture once",
+        "author": "Tom Becker",
+        "url": "https://github.com/acme/shop/commit/2b7e9d00611f7010264c95712a13ccd847d5b810"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 74
+        },
+        {
+          "name": "check",
+          "ms": 480
+        },
+        {
+          "name": "image",
+          "ms": 356
+        },
+        {
+          "name": "start",
+          "ms": 2783
+        },
+        {
+          "name": "health",
+          "ms": 7223
+        },
+        {
+          "name": "drain",
+          "ms": 9084
+        }
+      ]
     },
     {
       "id": "1ba509a7-4afb-43d9-a707-ccb31c3465f6",
@@ -316,7 +622,39 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-20T16:32:00Z",
-      "updated_at": "2026-12-20T16:32:40Z"
+      "updated_at": "2026-12-20T16:32:40Z",
+      "commit": {
+        "sha": "6ad01f401a1aae0726ac4bdb52abf730680d7051",
+        "message": "feat(ranking): weigh titles above body text",
+        "author": "Tom Becker",
+        "url": "https://github.com/acme/site/commit/6ad01f401a1aae0726ac4bdb52abf730680d7051"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 101
+        },
+        {
+          "name": "check",
+          "ms": 227
+        },
+        {
+          "name": "image",
+          "ms": 153
+        },
+        {
+          "name": "start",
+          "ms": 8746
+        },
+        {
+          "name": "health",
+          "ms": 23708
+        },
+        {
+          "name": "drain",
+          "ms": 7065
+        }
+      ]
     },
     {
       "id": "af0e0d84-68bd-4e17-ac71-25b0d3dad096",
@@ -327,7 +665,39 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-20T12:32:00Z",
-      "updated_at": "2026-12-20T12:32:22Z"
+      "updated_at": "2026-12-20T12:32:22Z",
+      "commit": {
+        "sha": "40f7a9b048e6538b75f71261e974f34a2153b889",
+        "message": "perf(images): serve product photos as AVIF",
+        "author": "Jonas Feld",
+        "url": "https://github.com/acme/shop/commit/40f7a9b048e6538b75f71261e974f34a2153b889"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 99
+        },
+        {
+          "name": "check",
+          "ms": 185
+        },
+        {
+          "name": "image",
+          "ms": 331
+        },
+        {
+          "name": "start",
+          "ms": 5264
+        },
+        {
+          "name": "health",
+          "ms": 10246
+        },
+        {
+          "name": "drain",
+          "ms": 5875
+        }
+      ]
     },
     {
       "id": "1091710c-92f6-4402-a21d-0ab637707b3a",
@@ -338,7 +708,39 @@
       "trigger": "rollback",
       "status": "success",
       "created_at": "2026-12-20T10:50:00Z",
-      "updated_at": "2026-12-20T10:50:08Z"
+      "updated_at": "2026-12-20T10:50:08Z",
+      "commit": {
+        "sha": "a4470deba20d1b57214964e83536000000a9112c",
+        "message": "revert: queue receipts in batches",
+        "author": "Jonas Feld",
+        "url": "https://github.com/acme/shop/commit/a4470deba20d1b57214964e83536000000a9112c"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 62
+        },
+        {
+          "name": "check",
+          "ms": 288
+        },
+        {
+          "name": "image",
+          "ms": 344
+        },
+        {
+          "name": "start",
+          "ms": 1043
+        },
+        {
+          "name": "health",
+          "ms": 3019
+        },
+        {
+          "name": "drain",
+          "ms": 3244
+        }
+      ]
     },
     {
       "id": "042334af-4dc5-4da5-ad47-78d5344515e5",
@@ -349,7 +751,39 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-20T10:32:00Z",
-      "updated_at": "2026-12-20T10:32:11Z"
+      "updated_at": "2026-12-20T10:32:11Z",
+      "commit": {
+        "sha": "d92b3c1157bbc21c3995a71a9c84616c62d2f28c",
+        "message": "feat(receipts): queue receipts in batches",
+        "author": "Priya Raman",
+        "url": "https://github.com/acme/shop/commit/d92b3c1157bbc21c3995a71a9c84616c62d2f28c"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 111
+        },
+        {
+          "name": "check",
+          "ms": 277
+        },
+        {
+          "name": "image",
+          "ms": 133
+        },
+        {
+          "name": "start",
+          "ms": 2064
+        },
+        {
+          "name": "health",
+          "ms": 4142
+        },
+        {
+          "name": "drain",
+          "ms": 4273
+        }
+      ]
     },
     {
       "id": "547c5426-05e9-4bc2-a0fa-ff0025d8229c",
@@ -360,7 +794,39 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-20T09:32:00Z",
-      "updated_at": "2026-12-20T09:32:14Z"
+      "updated_at": "2026-12-20T09:32:14Z",
+      "commit": {
+        "sha": "f6627ab89b43b30cb2775fe78ff7678a8cb5fcef",
+        "message": "perf(db): index orders by customer and date",
+        "author": "Tom Becker",
+        "url": "https://github.com/acme/shop/commit/f6627ab89b43b30cb2775fe78ff7678a8cb5fcef"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 105
+        },
+        {
+          "name": "check",
+          "ms": 271
+        },
+        {
+          "name": "image",
+          "ms": 397
+        },
+        {
+          "name": "start",
+          "ms": 2974
+        },
+        {
+          "name": "health",
+          "ms": 4856
+        },
+        {
+          "name": "drain",
+          "ms": 5397
+        }
+      ]
     },
     {
       "id": "9606bbc3-14b2-4d0c-ad37-4642e06daa0b",
@@ -371,7 +837,39 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-20T06:44:00Z",
-      "updated_at": "2026-12-20T06:44:09Z"
+      "updated_at": "2026-12-20T06:44:09Z",
+      "commit": {
+        "sha": "b10c7e85b2407eeb59ac13649e6685ba8e4491d5",
+        "message": "feat: search across all guides",
+        "author": "Tom Becker",
+        "url": "https://github.com/acme/site/commit/b10c7e85b2407eeb59ac13649e6685ba8e4491d5"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 75
+        },
+        {
+          "name": "check",
+          "ms": 381
+        },
+        {
+          "name": "image",
+          "ms": 207
+        },
+        {
+          "name": "start",
+          "ms": 1832
+        },
+        {
+          "name": "health",
+          "ms": 2206
+        },
+        {
+          "name": "drain",
+          "ms": 4299
+        }
+      ]
     },
     {
       "id": "ec75d5d4-4192-480b-a3ee-6708bdb21d53",
@@ -388,7 +886,27 @@
         "hint": "Check that the image and tag exist in the registry and that the Docker host is logged in to it (docker login)."
       },
       "created_at": "2026-12-20T06:32:00Z",
-      "updated_at": "2026-12-20T06:32:06Z"
+      "updated_at": "2026-12-20T06:32:06Z",
+      "commit": {
+        "sha": "b10c7e85b2407eeb59ac13649e6685ba8e4491d5",
+        "message": "chore: move images to the asset folder",
+        "author": "Tom Becker",
+        "url": "https://github.com/acme/site/commit/b10c7e85b2407eeb59ac13649e6685ba8e4491d5"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 71
+        },
+        {
+          "name": "check",
+          "ms": 297
+        },
+        {
+          "name": "image",
+          "ms": 5632
+        }
+      ]
     },
     {
       "id": "c8574fbe-e928-4e63-aca2-12479dc14572",
@@ -399,7 +917,88 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-20T05:32:00Z",
-      "updated_at": "2026-12-20T05:32:21Z"
+      "updated_at": "2026-12-20T05:32:21Z",
+      "commit": {
+        "sha": "8bc4f1788854621aa3f5e29de5c59b709a713a8c",
+        "message": "refactor(invoices): render PDFs in one pass",
+        "author": "Jonas Feld",
+        "url": "https://github.com/acme/shop/commit/8bc4f1788854621aa3f5e29de5c59b709a713a8c"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 96
+        },
+        {
+          "name": "check",
+          "ms": 222
+        },
+        {
+          "name": "image",
+          "ms": 398
+        },
+        {
+          "name": "start",
+          "ms": 3257
+        },
+        {
+          "name": "health",
+          "ms": 7733
+        },
+        {
+          "name": "drain",
+          "ms": 9294
+        }
+      ]
+    },
+    {
+      "id": "7a1c4e90-52bd-4f16-9c3a-d0e815b6a274",
+      "app": "worker",
+      "service": "worker",
+      "compose_path": "/srv/rollhook/apps/shop/compose.yml",
+      "image_tag": "rollhook.example.com/worker:e07b5d9",
+      "trigger": "deploy",
+      "status": "failed",
+      "error": "rolling deploy failed: container 9be3a07c1f52 became unhealthy",
+      "failure": {
+        "kind": "unhealthy",
+        "message": "rolling deploy failed: container 9be3a07c1f52 became unhealthy",
+        "hint": "The new container started but its healthcheck failed: read its own output with rollhook logs 7a1c4e90-52bd-4f16-9c3a-d0e815b6a274 --container (a deploy token cannot: use a read or operate token) and fix the app or its healthcheck.",
+        "container": {
+          "id": "9be3a07c1f52",
+          "health_output": "curl: (7) Failed to connect to localhost port 3000 after 0 ms: Could not connect to server"
+        }
+      },
+      "created_at": "2026-12-19T16:04:00Z",
+      "updated_at": "2026-12-19T16:04:30Z",
+      "commit": {
+        "sha": "e07b5d94af1c2809b7d3e6521f08c9ad47e1b036",
+        "message": "feat(queue): first try at rate limits in Redis",
+        "author": "Priya Raman",
+        "url": "https://github.com/acme/shop/commit/e07b5d94af1c2809b7d3e6521f08c9ad47e1b036"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 65
+        },
+        {
+          "name": "check",
+          "ms": 291
+        },
+        {
+          "name": "image",
+          "ms": 127
+        },
+        {
+          "name": "start",
+          "ms": 3118
+        },
+        {
+          "name": "health",
+          "ms": 26399
+        }
+      ]
     },
     {
       "id": "ef7731e1-b804-4aad-ae64-7c2f6e7ad090",
@@ -410,7 +1009,39 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-19T12:32:00Z",
-      "updated_at": "2026-12-19T12:32:31Z"
+      "updated_at": "2026-12-19T12:32:31Z",
+      "commit": {
+        "sha": "5eec88c4e16335245587178c962a4b8e999a64bf",
+        "message": "Grafana 11.2.0: rebuild the dashboards image",
+        "author": "Mara Lindqvist",
+        "url": "https://github.com/acme/metrics/commit/5eec88c4e16335245587178c962a4b8e999a64bf"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 23
+        },
+        {
+          "name": "check",
+          "ms": 289
+        },
+        {
+          "name": "image",
+          "ms": 95
+        },
+        {
+          "name": "start",
+          "ms": 1828
+        },
+        {
+          "name": "health",
+          "ms": 8850
+        },
+        {
+          "name": "drain",
+          "ms": 19915
+        }
+      ]
     },
     {
       "id": "8ac579ab-797b-47e2-abcb-c103dd088959",
@@ -421,7 +1052,39 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-19T11:32:00Z",
-      "updated_at": "2026-12-19T11:32:23Z"
+      "updated_at": "2026-12-19T11:32:23Z",
+      "commit": {
+        "sha": "9d25e366a7cd56749e1fdc800c66aac06204bc99",
+        "message": "fix(search): close the suggestions on Escape",
+        "author": "Jonas Feld",
+        "url": "https://github.com/acme/shop/commit/9d25e366a7cd56749e1fdc800c66aac06204bc99"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 79
+        },
+        {
+          "name": "check",
+          "ms": 325
+        },
+        {
+          "name": "image",
+          "ms": 361
+        },
+        {
+          "name": "start",
+          "ms": 4856
+        },
+        {
+          "name": "health",
+          "ms": 10750
+        },
+        {
+          "name": "drain",
+          "ms": 6629
+        }
+      ]
     },
     {
       "id": "e2ddc573-25ab-4b20-ab09-1a174b27d451",
@@ -432,7 +1095,39 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-19T08:32:00Z",
-      "updated_at": "2026-12-19T08:32:10Z"
+      "updated_at": "2026-12-19T08:32:10Z",
+      "commit": {
+        "sha": "a4470deba20d1b57214964e83536000000a9112c",
+        "message": "chore: update the SMTP client",
+        "author": "Jonas Feld",
+        "url": "https://github.com/acme/shop/commit/a4470deba20d1b57214964e83536000000a9112c"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 28
+        },
+        {
+          "name": "check",
+          "ms": 314
+        },
+        {
+          "name": "image",
+          "ms": 280
+        },
+        {
+          "name": "start",
+          "ms": 2185
+        },
+        {
+          "name": "health",
+          "ms": 3165
+        },
+        {
+          "name": "drain",
+          "ms": 4028
+        }
+      ]
     },
     {
       "id": "e6e57b5f-0b17-4b1f-a1b7-3ee9744bc2f9",
@@ -443,7 +1138,39 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-19T07:32:00Z",
-      "updated_at": "2026-12-19T07:32:37Z"
+      "updated_at": "2026-12-19T07:32:37Z",
+      "commit": {
+        "sha": "5e92a70492b8fd74e6302c22780116c5d58fba13",
+        "message": "feat(index): add synonyms for product names",
+        "author": "Mara Lindqvist",
+        "url": "https://github.com/acme/site/commit/5e92a70492b8fd74e6302c22780116c5d58fba13"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 116
+        },
+        {
+          "name": "check",
+          "ms": 462
+        },
+        {
+          "name": "image",
+          "ms": 218
+        },
+        {
+          "name": "start",
+          "ms": 10057
+        },
+        {
+          "name": "health",
+          "ms": 20957
+        },
+        {
+          "name": "drain",
+          "ms": 5190
+        }
+      ]
     },
     {
       "id": "d67add29-bd05-4e45-a6a4-9d25333f34ac",
@@ -454,7 +1181,39 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-18T13:20:00Z",
-      "updated_at": "2026-12-18T13:20:15Z"
+      "updated_at": "2026-12-18T13:20:15Z",
+      "commit": {
+        "sha": "c03fa1dcc5143ee3cc441c808e98408b5a20dc74",
+        "message": "chore(logging): drop the request body from access logs",
+        "author": "Jonas Feld",
+        "url": "https://github.com/acme/shop/commit/c03fa1dcc5143ee3cc441c808e98408b5a20dc74"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 68
+        },
+        {
+          "name": "check",
+          "ms": 274
+        },
+        {
+          "name": "image",
+          "ms": 290
+        },
+        {
+          "name": "start",
+          "ms": 3205
+        },
+        {
+          "name": "health",
+          "ms": 6209
+        },
+        {
+          "name": "drain",
+          "ms": 4954
+        }
+      ]
     },
     {
       "id": "0870c33e-ba43-484c-acf4-d3cb7018a678",
@@ -465,7 +1224,39 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-18T13:08:00Z",
-      "updated_at": "2026-12-18T13:08:21Z"
+      "updated_at": "2026-12-18T13:08:21Z",
+      "commit": {
+        "sha": "71b0ce4d4d019b24669b77a25a3e157134ac6a97",
+        "message": "chore(deps): update the design tokens",
+        "author": "Tom Becker",
+        "url": "https://github.com/acme/shop/commit/71b0ce4d4d019b24669b77a25a3e157134ac6a97"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 90
+        },
+        {
+          "name": "check",
+          "ms": 276
+        },
+        {
+          "name": "image",
+          "ms": 292
+        },
+        {
+          "name": "start",
+          "ms": 5187
+        },
+        {
+          "name": "health",
+          "ms": 8995
+        },
+        {
+          "name": "drain",
+          "ms": 6160
+        }
+      ]
     },
     {
       "id": "31e5f02e-538e-4314-a840-ba7db52bec15",
@@ -476,7 +1267,39 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-18T10:32:00Z",
-      "updated_at": "2026-12-18T10:32:21Z"
+      "updated_at": "2026-12-18T10:32:21Z",
+      "commit": {
+        "sha": "57c13b0afa0830aa614d02fabd5d3b78d62fc1f9",
+        "message": "chore: bump the collector to 0.9.2",
+        "author": "Tom Becker",
+        "url": "https://github.com/acme/metrics/commit/57c13b0afa0830aa614d02fabd5d3b78d62fc1f9"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 26
+        },
+        {
+          "name": "check",
+          "ms": 372
+        },
+        {
+          "name": "image",
+          "ms": 118
+        },
+        {
+          "name": "start",
+          "ms": 1743
+        },
+        {
+          "name": "health",
+          "ms": 3743
+        },
+        {
+          "name": "drain",
+          "ms": 14998
+        }
+      ]
     },
     {
       "id": "0933c59c-d3ae-41a2-a92f-1c1f494b2050",
@@ -487,7 +1310,211 @@
       "trigger": "deploy",
       "status": "success",
       "created_at": "2026-12-18T09:32:00Z",
-      "updated_at": "2026-12-18T09:32:09Z"
+      "updated_at": "2026-12-18T09:32:09Z",
+      "commit": {
+        "sha": "2f6d0b9429662c185c633d29e6671317448004fb",
+        "message": "docs: add the webhook reference",
+        "author": "Priya Raman",
+        "url": "https://github.com/acme/site/commit/2f6d0b9429662c185c633d29e6671317448004fb"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 99
+        },
+        {
+          "name": "check",
+          "ms": 185
+        },
+        {
+          "name": "image",
+          "ms": 91
+        },
+        {
+          "name": "start",
+          "ms": 2120
+        },
+        {
+          "name": "health",
+          "ms": 1822
+        },
+        {
+          "name": "drain",
+          "ms": 4683
+        }
+      ]
+    },
+    {
+      "id": "12895596-128a-128a-128b-128c8120c9c0",
+      "app": "search",
+      "service": "search",
+      "compose_path": "/srv/rollhook/apps/site/compose.yml",
+      "image_tag": "rollhook.example.com/search:c41d0aa",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-17T15:12:00Z",
+      "updated_at": "2026-12-17T15:12:29Z",
+      "commit": {
+        "sha": "c41d0aae7d18695f108e3b28f754f3c96857c80a",
+        "message": "feat(index): index product reviews",
+        "author": "Priya Raman",
+        "url": "https://github.com/acme/site/commit/c41d0aae7d18695f108e3b28f754f3c96857c80a"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 20
+        },
+        {
+          "name": "check",
+          "ms": 226
+        },
+        {
+          "name": "image",
+          "ms": 392
+        },
+        {
+          "name": "start",
+          "ms": 3221
+        },
+        {
+          "name": "health",
+          "ms": 19953
+        },
+        {
+          "name": "drain",
+          "ms": 5188
+        }
+      ]
+    },
+    {
+      "id": "7e94ed45-7e95-7e96-7e96-7e9718cecaf1",
+      "app": "search",
+      "service": "search",
+      "compose_path": "/srv/rollhook/apps/site/compose.yml",
+      "image_tag": "rollhook.example.com/search:8a0f3e2",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-16T09:40:00Z",
+      "updated_at": "2026-12-16T09:40:21Z",
+      "commit": {
+        "sha": "8a0f3e2a0fb8b7a8df995d0c077712dc3c6de65c",
+        "message": "fix(query): ignore accents in search terms",
+        "author": "Tom Becker",
+        "url": "https://github.com/acme/site/commit/8a0f3e2a0fb8b7a8df995d0c077712dc3c6de65c"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 77
+        },
+        {
+          "name": "check",
+          "ms": 343
+        },
+        {
+          "name": "image",
+          "ms": 269
+        },
+        {
+          "name": "start",
+          "ms": 2850
+        },
+        {
+          "name": "health",
+          "ms": 12012
+        },
+        {
+          "name": "drain",
+          "ms": 5449
+        }
+      ]
+    },
+    {
+      "id": "1ad18d45-1ad1-1ad2-1ad3-1ad4b8ce28a3",
+      "app": "search",
+      "service": "search",
+      "compose_path": "/srv/rollhook/apps/site/compose.yml",
+      "image_tag": "rollhook.example.com/search:b27c915",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-15T14:05:00Z",
+      "updated_at": "2026-12-15T14:05:18Z",
+      "commit": {
+        "sha": "b27c915c70d5f16fc5a2f8311c15fd3b325a14aa",
+        "message": "feat(index): index category pages",
+        "author": "Priya Raman",
+        "url": "https://github.com/acme/site/commit/b27c915c70d5f16fc5a2f8311c15fd3b325a14aa"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 22
+        },
+        {
+          "name": "check",
+          "ms": 328
+        },
+        {
+          "name": "image",
+          "ms": 364
+        },
+        {
+          "name": "start",
+          "ms": 2803
+        },
+        {
+          "name": "health",
+          "ms": 9275
+        },
+        {
+          "name": "drain",
+          "ms": 5208
+        }
+      ]
+    },
+    {
+      "id": "42e5fd89-42e6-42e7-42e7-42e82912d5e2",
+      "app": "search",
+      "service": "search",
+      "compose_path": "/srv/rollhook/apps/site/compose.yml",
+      "image_tag": "rollhook.example.com/search:f3e91b7",
+      "trigger": "deploy",
+      "status": "success",
+      "created_at": "2026-12-14T11:30:00Z",
+      "updated_at": "2026-12-14T11:30:16Z",
+      "commit": {
+        "sha": "f3e91b75cfe7b7c3bbfddafebc8f9d919ebc06a9",
+        "message": "chore: update the tokenizer",
+        "author": "Mara Lindqvist",
+        "url": "https://github.com/acme/site/commit/f3e91b75cfe7b7c3bbfddafebc8f9d919ebc06a9"
+      },
+      "steps": [
+        {
+          "name": "queue",
+          "ms": 85
+        },
+        {
+          "name": "check",
+          "ms": 211
+        },
+        {
+          "name": "image",
+          "ms": 137
+        },
+        {
+          "name": "start",
+          "ms": 3234
+        },
+        {
+          "name": "health",
+          "ms": 7172
+        },
+        {
+          "name": "drain",
+          "ms": 5161
+        }
+      ]
     }
   ],
   "logs": {
@@ -836,9 +1863,76 @@
       "[2026-12-21T14:32:12Z] [rollout] Draining old container a3e242b7b58b",
       "[2026-12-21T14:32:16Z] [rollout] Service web rolled out successfully",
       "[2026-12-21T14:32:16Z] [executor] Deployment successful: web"
+    ],
+    "12895596-128a-128a-128b-128c8120c9c0": [
+      "[2026-12-17T15:12:00Z] [queue] Deployment queued: search @ rollhook.example.com/search:c41d0aa",
+      "[2026-12-17T15:12:00Z] [discover] search in /srv/rollhook/apps/site/compose.yml",
+      "[2026-12-17T15:12:00Z] [validate] OK",
+      "[2026-12-17T15:12:00Z] [image] rollhook.example.com/search:c41d0aa is on this host",
+      "[2026-12-17T15:12:00Z] [rollout] Scaling search: 1→2 (rollhook.example.com/search:c41d0aa)",
+      "[2026-12-17T15:12:03Z] [rollout] Waiting for 41db21cfec78 (1/1)",
+      "[2026-12-17T15:12:23Z] [rollout] 41db21cfec78 healthy after 20.2s",
+      "[2026-12-17T15:12:23Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-17T15:12:26Z] [rollout] Draining old container 4531e88ae4b7",
+      "[2026-12-17T15:12:29Z] [rollout] Service search rolled out successfully",
+      "[2026-12-17T15:12:29Z] [executor] Deployment successful: search"
+    ],
+    "7e94ed45-7e95-7e96-7e96-7e9718cecaf1": [
+      "[2026-12-16T09:40:00Z] [queue] Deployment queued: search @ rollhook.example.com/search:8a0f3e2",
+      "[2026-12-16T09:40:00Z] [discover] search in /srv/rollhook/apps/site/compose.yml",
+      "[2026-12-16T09:40:00Z] [validate] OK",
+      "[2026-12-16T09:40:00Z] [image] rollhook.example.com/search:8a0f3e2 is on this host",
+      "[2026-12-16T09:40:00Z] [rollout] Scaling search: 1→2 (rollhook.example.com/search:8a0f3e2)",
+      "[2026-12-16T09:40:03Z] [rollout] Waiting for 8387c66f0383 (1/1)",
+      "[2026-12-16T09:40:15Z] [rollout] 8387c66f0383 healthy after 12.2s",
+      "[2026-12-16T09:40:15Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-16T09:40:18Z] [rollout] Draining old container 86dc8d2bfbc1",
+      "[2026-12-16T09:40:21Z] [rollout] Service search rolled out successfully",
+      "[2026-12-16T09:40:21Z] [executor] Deployment successful: search"
+    ],
+    "1ad18d45-1ad1-1ad2-1ad3-1ad4b8ce28a3": [
+      "[2026-12-15T14:05:00Z] [queue] Deployment queued: search @ rollhook.example.com/search:b27c915",
+      "[2026-12-15T14:05:00Z] [discover] search in /srv/rollhook/apps/site/compose.yml",
+      "[2026-12-15T14:05:00Z] [validate] OK",
+      "[2026-12-15T14:05:00Z] [image] rollhook.example.com/search:b27c915 is on this host",
+      "[2026-12-15T14:05:00Z] [rollout] Scaling search: 1→2 (rollhook.example.com/search:b27c915)",
+      "[2026-12-15T14:05:03Z] [rollout] Waiting for 72ae4ba8e5b9 (1/1)",
+      "[2026-12-15T14:05:12Z] [rollout] 72ae4ba8e5b9 healthy after 9.2s",
+      "[2026-12-15T14:05:12Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-15T14:05:15Z] [rollout] Draining old container 76041264ddf7",
+      "[2026-12-15T14:05:18Z] [rollout] Service search rolled out successfully",
+      "[2026-12-15T14:05:18Z] [executor] Deployment successful: search"
+    ],
+    "42e5fd89-42e6-42e7-42e7-42e82912d5e2": [
+      "[2026-12-14T11:30:00Z] [queue] Deployment queued: search @ rollhook.example.com/search:f3e91b7",
+      "[2026-12-14T11:30:00Z] [discover] search in /srv/rollhook/apps/site/compose.yml",
+      "[2026-12-14T11:30:00Z] [validate] OK",
+      "[2026-12-14T11:30:00Z] [image] rollhook.example.com/search:f3e91b7 is on this host",
+      "[2026-12-14T11:30:00Z] [rollout] Scaling search: 1→2 (rollhook.example.com/search:f3e91b7)",
+      "[2026-12-14T11:30:03Z] [rollout] Waiting for 058c20bda4e4 (1/1)",
+      "[2026-12-14T11:30:10Z] [rollout] 058c20bda4e4 healthy after 7.2s",
+      "[2026-12-14T11:30:10Z] [rollout] New containers healthy; waiting 3s before draining old containers (reverse-proxy discovery)",
+      "[2026-12-14T11:30:13Z] [rollout] Draining old container 08e1e7799d22",
+      "[2026-12-14T11:30:16Z] [rollout] Service search rolled out successfully",
+      "[2026-12-14T11:30:16Z] [executor] Deployment successful: search"
+    ],
+    "7a1c4e90-52bd-4f16-9c3a-d0e815b6a274": [
+      "[2026-12-19T16:04:00Z] [queue] Deployment queued: worker @ rollhook.example.com/worker:e07b5d9",
+      "[2026-12-19T16:04:00Z] [discover] worker in /srv/rollhook/apps/shop/compose.yml",
+      "[2026-12-19T16:04:00Z] [validate] OK",
+      "[2026-12-19T16:04:00Z] [image] rollhook.example.com/worker:e07b5d9 is on this host",
+      "[2026-12-19T16:04:00Z] [rollout] Scaling worker: 1→2 (rollhook.example.com/worker:e07b5d9)",
+      "[2026-12-19T16:04:03Z] [rollout] Waiting for 9be3a07c1f52 (1/1)",
+      "[2026-12-19T16:04:13Z] [rollout] Still waiting for 9be3a07c1f52... (10s)",
+      "[2026-12-19T16:04:23Z] [rollout] Still waiting for 9be3a07c1f52... (20s)",
+      "[2026-12-19T16:04:27Z] [rollout] Rollback triggered: rolling deploy failed: container 9be3a07c1f52 became unhealthy",
+      "[2026-12-19T16:04:27Z] [rollout] Rollback: stopping new container 9be3a07c1f52",
+      "[2026-12-19T16:04:30Z] [executor] ERROR: rolling deploy failed: container 9be3a07c1f52 became unhealthy",
+      "[2026-12-19T16:04:30Z] [executor] FAILED (unhealthy): The new container started but its healthcheck failed: read its own output with rollhook logs 7a1c4e90-52bd-4f16-9c3a-d0e815b6a274 --container (a deploy token cannot: use a read or operate token) and fix the app or its healthcheck."
     ]
   },
   "container_logs": {
-    "10b8fc67-2c55-4a9a-a280-227831356a18": "=== container 41a725c5d4e5\nstate: running\nlast health check output: curl: (7) Failed to connect to localhost port 3000 after 0 ms: Could not connect to server\n--- output (last lines) ---\n> worker@2.14.0 start\n> bun run src/index.ts\n\nINFO  loading configuration\nINFO  connecting to redis://queue:6379\nERROR NOAUTH Authentication required: set REDIS_PASSWORD\nINFO  retrying in 5 s (attempt 1 of 5)\nERROR NOAUTH Authentication required: set REDIS_PASSWORD\nINFO  retrying in 5 s (attempt 2 of 5)\n=== saved 2026-12-21T13:54:30Z\n"
+    "10b8fc67-2c55-4a9a-a280-227831356a18": "=== container 41a725c5d4e5\nstate: running\nlast health check output: curl: (7) Failed to connect to localhost port 3000 after 0 ms: Could not connect to server\n--- output (last lines) ---\n> worker@2.14.0 start\n> bun run src/index.ts\n\nINFO  loading configuration\nINFO  connecting to redis://queue:6379\nERROR NOAUTH Authentication required: set REDIS_PASSWORD\nINFO  retrying in 5 s (attempt 1 of 5)\nERROR NOAUTH Authentication required: set REDIS_PASSWORD\nINFO  retrying in 5 s (attempt 2 of 5)\n=== saved 2026-12-21T13:54:30Z\n",
+    "7a1c4e90-52bd-4f16-9c3a-d0e815b6a274": "=== container 9be3a07c1f52\nstate: running\nlast health check output: curl: (7) Failed to connect to localhost port 3000 after 0 ms: Could not connect to server\n--- output (last lines) ---\n> worker@2.14.0 start\n> bun run src/index.ts\n\nINFO  loading configuration\nINFO  connecting to redis://queue:6379\nERROR NOAUTH Authentication required: set REDIS_PASSWORD\nINFO  retrying in 5 s (attempt 1 of 5)\nERROR NOAUTH Authentication required: set REDIS_PASSWORD\nINFO  retrying in 5 s (attempt 2 of 5)\n=== saved 2026-12-19T16:04:30Z\n"
   }
 }

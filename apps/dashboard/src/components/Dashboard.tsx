@@ -7,7 +7,7 @@ import { shotState } from 'basalt-ui/data'
 import { CardGrid, Page, PageBar } from 'basalt-ui/page'
 import { lazy, Suspense, useMemo, useState } from 'react'
 import type { Job } from '../api/generated/models/job'
-import { durationOf, jobVerdict, nameOf } from '../lib/deploys'
+import { durationOf, failureCount, jobVerdict, nameOf } from '../lib/deploys'
 import { HOST } from '../lib/host'
 import { durationText, jobRow } from '../lib/rows'
 import { faultsOf } from '../lib/services'
@@ -18,11 +18,12 @@ import { FirstDeploy } from './FirstDeploy'
 import { LatestDeploy } from './LatestDeploy'
 import { Services } from './Services'
 import { Summary } from './Summary'
+import { TimeSpent } from './TimeSpent'
 
 const JobSheet = lazy(() => import('./JobSheet'))
 
-// Rows of the feed that end it level with the services beside it: a service is 75 px tall, a deploy 48 px.
-const feedRows = (services: number) => Math.min(15, Math.max(4, Math.round(services * 1.56 - 7.5)))
+// Rows of the feed that end it about level with the two cards beside it: a deploy is shorter than a service.
+const feedRows = (services: number) => Math.min(15, Math.max(4, Math.round(services * 1.6)))
 const jobId = (job: Job) => job.id
 const initialJob = () => new URLSearchParams(window.location.search).get('job')
 
@@ -75,36 +76,48 @@ export function Dashboard() {
           {/* Failed, the card ends under its message instead of standing as tall as the column beside it. */}
           <div
             className={cn(
-              'order-2 min-w-0 @wide:order-none',
+              'contents @wide:flex @wide:min-w-0 @wide:flex-col @wide:gap-4',
               isDown(services) && !services.data && '@wide:self-start',
             )}
           >
-            <Services
-              services={services}
-              jobs={inOrder ?? []}
-              scope={scope}
-              now={now}
-              onOpen={open}
-            />
+            <div className="order-2 min-w-0 @wide:order-none">
+              <Services
+                services={services}
+                jobs={inOrder ?? []}
+                scope={scope}
+                now={now}
+                onOpen={open}
+              />
+            </div>
+            <div
+              className="order-3 min-w-0 @wide:order-none"
+              data-shot="time-spent"
+              data-shot-absent="empty"
+            >
+              <TimeSpent services={services} jobs={jobs} />
+            </div>
           </div>
-          {/* The side holds two cards: on a phone they read Latest deploy, Services, Deploys; from @wide they stack beside Services. */}
+          {/* On a phone: Latest deploy, Services, Where the time goes, Deploys. */}
           <div className="contents @wide:flex @wide:flex-col @wide:gap-4">
             <div className="order-1 min-w-0 @wide:order-none">
               <LatestDeploy jobs={jobs} onOpen={open} />
             </div>
             <div
-              className="order-3 min-w-0 @wide:order-none"
+              className="order-4 min-w-0 @wide:order-none"
               data-shot="deploys"
               data-shot-absent="empty"
+              data-shot-cut="A commit message takes two lines; the sheet shows it whole"
             >
               <RowList
                 title="Deploys"
+                subtitle={jobs.data ? failureCount(jobs.data) : 'Failures'}
                 phase={jobs}
                 items={(jobs.data ?? []).map((job) => jobRow(job, f, now, open))}
                 active={openId}
                 empty={{ cause: 'No deploy yet.' }}
                 lines={2}
-                bodyRows={feedRows(services.data?.length ?? 0)}
+                // Failed, the list stands short under its message; loading, it holds the height of eight services.
+                bodyRows={feedRows(services.data?.length ?? (isDown(services) ? 0 : 8))}
                 focus={{ focus: scope, id: jobId }}
               />
             </div>

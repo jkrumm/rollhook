@@ -2,7 +2,7 @@ import type { Format } from 'basalt-ui'
 import type { Delta, RowListProps } from 'basalt-ui/cards'
 import type { MiniBarPoint } from 'basalt-ui/charts'
 import type { Job } from '../api/generated/models/job'
-import { durationOf, isBusy, jobVerdict, nameOf, tagOf } from './deploys'
+import { durationOf, failureName, isBusy, jobVerdict, nameOf, shortSha, tagOf } from './deploys'
 
 type RowListItem = RowListProps['items'][number]
 
@@ -42,10 +42,18 @@ export const usualPill = (usual: number | undefined, f: Format): Delta | undefin
 
 export function jobRow(job: Job, f: Format, now: number, open: (id: string) => void): RowListItem {
   const created = new Date(job.created_at)
+  const message = job.commit?.message
+  const sha = job.commit?.sha
+  const version = sha ? shortSha(sha) : tagOf(job.image_tag)
+  const failure = failureName(job)?.toLowerCase()
+  // With a message, version and service move under it; without one the row reads service and tag.
+  const detail = [message && version, message && nameOf(job), failure].filter(Boolean).join(', ')
   return {
     key: job.id,
-    label: nameOf(job),
-    meta: tagOf(job.image_tag) || undefined,
+    label: message || nameOf(job),
+    labelLines: 2,
+    meta: message ? undefined : version || undefined,
+    detail: detail || undefined,
     status: jobVerdict(job),
     value: isBusy(job.status) ? undefined : durationText(durationOf(job), f),
     valueTooltip: f.dateTime(created),
@@ -61,12 +69,22 @@ export const secondsOf = (job: Job, now: number): number =>
 export function laneOf(
   jobs: readonly Job[],
   mine: ReadonlySet<string>,
+  slow: ReadonlySet<string>,
   now: number,
 ): MiniBarPoint[] {
   return jobs.map((job) => {
     // Another service's deploy keeps its place as a quiet dot.
     if (!mine.has(job.id)) return { tone: 'neutral' }
     const { tone, label } = jobVerdict(job)
-    return { value: secondsOf(job, now), tone, label: tagOf(job.image_tag), text: label }
+    return {
+      value: secondsOf(job, now),
+      tone: slow.has(job.id) ? 'warn' : tone,
+      label: tagOf(job.image_tag),
+      text: slow.has(job.id) ? `${label}, slower than usual` : label,
+    }
   })
 }
+
+// The seconds of a step; the log's clock counts whole seconds, so under one is not 0.
+export const stepText = (ms: number, f: Format): string =>
+  ms < 1_000 ? '<1 s' : durationText(ms, f)

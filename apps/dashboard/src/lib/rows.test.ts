@@ -34,7 +34,7 @@ test('a deploy that runs has no duration in its row yet', () => {
 
 test('a lane has a place for every deploy and a value only for its own', () => {
   const jobs = [job({ id: 'a' }), job({ id: 'b', status: 'failed' }), job({ id: 'c' })]
-  expect(laneOf(jobs, new Set(['b']), NOW)).toEqual([
+  expect(laneOf(jobs, new Set(['b']), new Set(), NOW)).toEqual([
     { tone: 'neutral' },
     { value: 20, tone: 'bad', label: 'v1', text: 'Failed' },
     { tone: 'neutral' },

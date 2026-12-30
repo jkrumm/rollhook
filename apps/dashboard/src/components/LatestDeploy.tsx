@@ -1,7 +1,9 @@
 import { useFormat, useNow } from 'basalt-ui'
 import { CardFigure, type FrameFigure, type QueryStateLike } from 'basalt-ui/cards'
+import { Heading } from 'basalt-ui/page'
 import { Card, CardBand, CardPhase, Inset } from 'basalt-ui/ui/card'
 import { Skeleton } from 'basalt-ui/ui/skeleton'
+import { Status } from 'basalt-ui/ui/status'
 import type { Job } from '../api/generated/models/job'
 import {
   durationOf,
@@ -10,11 +12,13 @@ import {
   leadJob,
   nameOf,
   tagOf,
+  titleOf,
   usualDuration,
 } from '../lib/deploys'
 import { useJobLog } from '../lib/job-log'
 import { durationDelta, durationFigure, usualPill } from '../lib/rows'
-import { stepsOf } from '../lib/steps'
+import { recordedSteps, stepsOf, usualSteps } from '../lib/steps'
+import { CommitLine } from './CommitLine'
 import { DeploySteps } from './DeploySteps'
 
 const TITLE = 'Latest deploy'
@@ -43,20 +47,28 @@ function Deploy({ job, jobs }: { job: Job; jobs: readonly Job[] }) {
   const { lines } = useJobLog(job.id)
   const ms = busy ? Math.max(0, now - Date.parse(job.created_at)) : durationOf(job)
   const usual = usualDuration(job, jobs)
+  // The server records the steps when a job ends; while it runs, and on an older job, the log has them.
+  const steps = job.steps?.length ? recordedSteps(job) : stepsOf(lines, job.status, now)
   const figure: FrameFigure = {
     label: nameOf(job),
     ...durationFigure(ms, f),
     // A deploy that still runs is neither late nor early: its base stands without a difference.
     delta: busy ? usualPill(usual, f) : durationDelta(ms, usual, f),
-    status: jobVerdict(job),
-    period: tagOf(job.image_tag),
+    period: job.commit?.sha ? undefined : tagOf(job.image_tag),
     periodMono: true,
   }
 
+  const verdict = jobVerdict(job)
+
   return (
     <div className="flex flex-col gap-4">
+      <div className="flex min-w-0 flex-col items-start gap-1">
+        <Heading level={3}>{titleOf(job)}</Heading>
+        <CommitLine job={job} now={now} />
+        <Status tone={verdict.tone}>{verdict.label}</Status>
+      </div>
       <CardFigure figure={figure} />
-      <DeploySteps steps={stepsOf(lines, job.status, now)} />
+      <DeploySteps steps={steps} usual={usualSteps(job, jobs)} />
     </div>
   )
 }
