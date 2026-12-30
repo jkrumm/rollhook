@@ -1,0 +1,32 @@
+---
+title: 'RollHook or docker rollout'
+description: 'docker rollout or RollHook for Docker Compose on one server: what each needs, how it switches traffic, and where docker rollout is better.'
+date: 2026-12-30
+order: 3
+---
+
+<Lead>
+  Take docker rollout if you want one command on the host and nothing else running. Take RollHook if
+  you want deploys started from CI with rollback, logs and a dashboard.
+</Lead>
+
+## Side by side
+
+docker rollout [v0.14](https://github.com/wowu/docker-rollout/releases/tag/v0.14), its docs and its script, read 30 Dec 2026. RollHook as of [v1.36.0](https://github.com/jkrumm/rollhook/releases/tag/v1.36.0).
+
+| Point                 | RollHook                                                                                                                                                   | docker rollout                                                                                                                                                         |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| On the server         | Docker, one RollHook container with the Docker socket, a proxy such as Traefik, and a healthcheck in each app ([server](/docs/server))                     | Docker with Compose, the plugin (one bash script) and a proxy such as Traefik or nginx-proxy ([getting started](https://docker-rollout.wowu.dev/getting-started.html)) |
+| Where builds run      | In CI or on your machine, never on the server ([ways to ship](/docs/ship))                                                                                 | Outside the plugin; the example deploy script runs `docker compose build` first ([getting started](https://docker-rollout.wowu.dev/getting-started.html))              |
+| How traffic switches  | The new container starts beside the old one; the old one goes once the new one is healthy ([how it works](/docs/how-it-works))                             | Doubles the service, waits for health, removes the old containers; your proxy routes ([overview](https://docker-rollout.wowu.dev/))                                    |
+| Unhealthy new version | The new container is removed, the old one keeps serving and the output is saved ([how it works](/docs/how-it-works#when-the-new-container-is-not-healthy)) | The new containers are removed and the old ones stay; the wait is 60 s by default ([v0.14 script](https://github.com/wowu/docker-rollout/blob/v0.14/docker-rollout))   |
+| Rollback              | A health-checked deploy of an earlier version still on the host ([roll back](/docs/rollback))                                                              | The options list no rollback command ([CLI options](https://docker-rollout.wowu.dev/cli-options))                                                                      |
+| What else it brings   | Built-in image store, [CLI](/docs/cli), read-only dashboard, [GitHub Actions](/docs/github-actions) without a deploy secret                                | Pre-stop hook for draining, any Docker context ([CLI options](https://docker-rollout.wowu.dev/cli-options))                                                            |
+
+## Where docker rollout is better
+
+- It is one bash script in the Docker CLI plugins directory with no further dependencies, so no extra server holds the Docker socket and there is no token to manage. See [getting started](https://docker-rollout.wowu.dev/getting-started.html).
+- Its pre-stop hook drains the old container and is set as an option or a Compose label. RollHook relies on your app's SIGTERM handling instead. See [container draining](https://docker-rollout.wowu.dev/container-draining).
+- It takes the usual Docker flags, so `docker --context` rolls a service on a remote host over your existing connection. See [CLI options](https://docker-rollout.wowu.dev/cli-options).
+
+Next: [the other comparisons and guides](/guides), or the [RollHook quickstart](/docs/quickstart).

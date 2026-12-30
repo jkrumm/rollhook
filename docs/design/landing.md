@@ -41,6 +41,8 @@ A sentence on the page that states a fact has a row here. Nothing else is claime
 |Guides: every command block was run as written, by hand script, `docker rollout`, Swarm and RollHook, each with requests in flight|`make guides-verify` (`e2e/guides/verify.ts`)|
 |Guides: a statement about Compose, Traefik, Swarm or docker rollout|the link beside it, read 30 Dec 2026|
 |Guides: the figures of the gap|`e2e/bench/compose-gap.json`, read at build|
+|Comparison pages (`guides/rollhook-vs-*`): every statement about docker rollout, Kamal, Coolify or Dokploy|the link in its row or bullet, the product's docs or source, read 30 Dec 2026 at the release the page names; a point no source settles is left out. `scripts/comparisons.test.ts` checks the links|
+|Comparison pages: the RollHook column|the rows above and the docs page linked in the cell; the dashboard only reads (`docs/design/dashboard.md`)|
 |The demo at `/demo` is the dashboard on recorded data|`apps/dashboard/src/demo/`, built by `apps/marketing/integrations/demo.ts`|
 
 Never claimed: a user count, a rating, a logo wall, a testimonial, "production ready", "guaranteed zero downtime", "the only", "enterprise", a comparison with a named product that has no dated source.
