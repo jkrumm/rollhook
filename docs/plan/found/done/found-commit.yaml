@@ -1,6 +1,8 @@
 title: "A deploy carries its commit: message, author and link"
 prio: 85
 seat: { role: lead, moveUp: true }
+issue: 13281
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-30: "not showing commit sha but commit message of deplyoment". A job knows only its image tag today, so no screen can show more.
