@@ -1,7 +1,6 @@
 ---
-import { getCollection, render } from 'astro:content'
-import { SiteArticle, SiteNav, SitePager, siteDocsNav, siteMdxComponents } from 'basalt-ui/static'
-import Layout from '../../layouts/Layout.astro'
+import { getCollection } from 'astro:content'
+import Article from '../../layouts/Article.astro'
 import { LABELS } from '../../lib/site'
 import ForAgents from './_ForAgents.astro'
 
@@ -12,35 +11,11 @@ export async function getStaticPaths() {
 }
 
 const { entry, pages } = Astro.props
-const { title, description } = entry.data
-const { Content, headings } = await render(entry)
-const { groups, prev, next } = siteDocsNav(pages, `/docs/${entry.id}`)
-const toc = headings.map((h) => ({ id: h.slug, label: h.text, level: h.depth }))
-const components = {
-  ...siteMdxComponents({ copyLabel: LABELS.copy, copiedLabel: LABELS.copied }),
-  ForAgents,
-}
 ---
 
-<Layout
-  title={`${title} | RollHook`}
-  description={description}
-  breadcrumbs={[
-    { label: LABELS.home, href: '/' },
-    { label: LABELS.docs, href: '/docs' },
-    { label: title },
-  ]}
->
-  <SiteArticle title={title} description={description} toc={toc} tocLabel={LABELS.toc} navLabel={LABELS.docs}>
-    <SiteNav slot="nav" groups={groups} />
-    <Content components={components} />
-    <SitePager
-      slot="footer"
-      label={LABELS.pages}
-      prevLabel={LABELS.previous}
-      nextLabel={LABELS.next}
-      prev={prev}
-      next={next}
-    />
-  </SiteArticle>
-</Layout>
+<Article
+  entry={entry}
+  pages={pages}
+  section={{ label: LABELS.docs, href: '/docs' }}
+  extra={{ ForAgents }}
+/>

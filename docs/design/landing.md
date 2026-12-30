@@ -38,6 +38,9 @@ A sentence on the page that states a fact has a row here. Nothing else is claime
 |OpenTelemetry: each deploy is one trace|`internal/telemetry`|
 |ntfy or webhook when a deploy ends|`internal/notifier`|
 |Open source, GPL-3.0|`LICENSE`|
+|Guides: every command block was run as written, by hand script, `docker rollout`, Swarm and RollHook, each with requests in flight|`make guides-verify` (`e2e/guides/verify.ts`)|
+|Guides: a statement about Compose, Traefik, Swarm or docker rollout|the link beside it, read 30 Dec 2026|
+|Guides: the figures of the gap|`e2e/bench/compose-gap.json`, read at build|
 |The demo at `/demo` is the dashboard on recorded data|`apps/dashboard/src/demo/`, built by `apps/marketing/integrations/demo.ts`|
 
 Never claimed: a user count, a rating, a logo wall, a testimonial, "production ready", "guaranteed zero downtime", "the only", "enterprise", a comparison with a named product that has no dated source.

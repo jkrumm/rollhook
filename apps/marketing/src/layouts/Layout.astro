@@ -7,7 +7,17 @@ import { SiteFooter, SiteHeader, ThemeSwitch } from 'basalt-ui/static'
 import logo from '../assets/logo.svg?raw'
 import { AUTHOR, current, FOOTER, ICONS, LABELS, NAV, PRIMARY, PRODUCT, REPO, TAGLINE } from '../lib/site'
 
-interface Props extends Pick<SiteHeadProps, 'title' | 'description' | 'breadcrumbs'> {
+export interface Props extends Pick<
+  SiteHeadProps,
+  | 'title'
+  | 'headline'
+  | 'description'
+  | 'breadcrumbs'
+  | 'type'
+  | 'published'
+  | 'modified'
+  | 'authors'
+> {
   /** Keeps a page out of search engines, llms.txt and the share images' warnings. */
   noindex?: boolean
 }

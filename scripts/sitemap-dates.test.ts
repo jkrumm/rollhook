@@ -41,6 +41,7 @@ commit(
   'apps/marketing/src/pages/index.astro',
 )
 commit('2026-02-01T10:00:00+00:00', 'apps/marketing/src/docs/api.mdx')
+commit('2026-02-01T11:00:00+00:00', 'apps/marketing/src/guides/compose.mdx')
 commit('2026-02-02T10:00:00+00:00', 'apps/marketing/src/home/words.ts')
 
 const date = (path: string, root = site) => lastModified(path, root)?.slice(0, 10)
@@ -49,6 +50,8 @@ test('a page takes the last commit of its source', () => {
   expect(date('/docs/cli')).toBe('2026-01-01')
   expect(date('/docs/api/')).toBe('2026-02-01')
   expect(date('/')).toBe('2026-02-02')
+  expect(date('/guides/compose')).toBe('2026-02-01')
+  expect(date('/guides')).toBe('2026-02-01')
   expect(date('/docs/unknown')).toBeUndefined()
 })
 

@@ -19,7 +19,7 @@ export default defineConfig({
   integrations: [
     react(),
     // Tailwind, the basalt sheet, the faces, the head scripts, a share image per page, robots.txt, llms.txt and a
-    // Markdown twin of each docs page (docs/quickstart.md beside docs/quickstart/).
+    // Markdown twin of each docs page and guide (docs/quickstart.md beside docs/quickstart/).
     basaltAstro({
       speculation: 'prefetch',
       shareImages: true,
@@ -29,7 +29,7 @@ export default defineConfig({
           summary:
             'Docker Compose drops requests when you deploy: `docker compose up -d` stops the old container before the new one answers. RollHook starts the new container beside the old one and switches once its healthcheck passes. It fits one Linux host with Docker, a proxy such as Traefik and healthchecks; not several hosts, scale to zero, builds on the server or managed databases. To set up a repository, read https://rollhook.com/.well-known/agent-skills/rollhook/SKILL.md first. The first command is `rollhook ship <name> --dry-run`, which changes nothing.',
         },
-        twins: { 'src/docs': '/docs/' },
+        twins: { 'src/docs': '/docs/', 'src/guides': '/guides/' },
       },
     }),
     basaltSearch(),

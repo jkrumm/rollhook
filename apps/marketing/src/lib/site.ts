@@ -1,8 +1,18 @@
 import type { SiteLink, SiteLinkGroup } from 'basalt-ui/static'
+import { createFormat } from 'basalt-ui'
 
 export const REPO = 'https://github.com/jkrumm/rollhook'
 const ACTION = 'https://github.com/jkrumm/rollhook-action'
 export const AUTHOR = { href: 'https://jkrumm.com', name: 'Johannes Krumm' } as const
+/** Who a guide is by, in its article data: the product, not a person. */
+export const AUTHORS = [{ name: 'RollHook', url: 'https://rollhook.com' }]
+export const GUIDES = {
+  title: 'Docker Compose deploy guides',
+  description:
+    'How to update Docker Compose apps on one server without dropping requests, with tested commands.',
+}
+const format = createFormat({ locale: 'en-GB' })
+export const formatDay = (date: Date) => format.date(date)
 export const TAGLINE = 'Rolling zero-downtime Docker Compose deployments.'
 
 /** Marks the link to the page itself, else, on a docs page, the first link into the docs. */
@@ -29,6 +39,11 @@ export const FOOTER: readonly SiteLinkGroup[] = [
     links: [
       { href: '/docs/introduction', label: 'Introduction' },
       { href: '/docs/quickstart', label: 'Quickstart' },
+      { href: '/guides/zero-downtime-docker-compose', label: 'Zero-downtime guide' },
+      {
+        href: '/guides/docker-compose-rolling-update-without-swarm',
+        label: 'Updates without Swarm',
+      },
       { href: '/docs/ship', label: 'Ways to ship' },
       { href: '/docs/github-actions', label: 'GitHub Actions' },
       { href: '/docs/troubleshooting', label: 'Troubleshooting' },
@@ -90,6 +105,8 @@ export const LABELS = {
   feed: 'Follow the releases by feed',
   home: 'Home',
   docs: 'Docs',
+  guides: 'Guides',
+  checked: 'Commands and sources checked',
   forAgents: 'For agents',
   pages: 'Pages',
   previous: 'Previous',

@@ -94,6 +94,7 @@ describe('the docs cover the code', () => {
   test('every /docs link resolves to a page', () => {
     const sources = [
       ...files(docsDir),
+      ...files('apps/marketing/src/guides'),
       ...files('apps/marketing/src/lib/site.ts'),
       ...files('apps/marketing/src/pages/index.astro'),
       ...files('apps/marketing/src/home'),

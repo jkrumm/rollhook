@@ -1,0 +1,25 @@
+---
+import { getCollection } from 'astro:content'
+import { SiteArticle, SitePostList } from 'basalt-ui/static'
+import Layout from '../../layouts/Layout.astro'
+import { GUIDES, LABELS } from '../../lib/site'
+
+const posts = (await getCollection('guides'))
+  .toSorted((a, b) => a.data.order - b.data.order)
+  .map(({ id, data }) => ({
+    href: `/guides/${id}`,
+    title: data.title,
+    description: data.description,
+    date: data.date.toISOString().slice(0, 10),
+  }))
+---
+
+<Layout
+  title={`${GUIDES.title} | RollHook`}
+  description={GUIDES.description}
+  breadcrumbs={[{ label: LABELS.home, href: '/' }, { label: LABELS.guides }]}
+>
+  <SiteArticle title={GUIDES.title} description={GUIDES.description}>
+    <SitePostList label={LABELS.guides} locale="en-GB" posts={posts} />
+  </SiteArticle>
+</Layout>
