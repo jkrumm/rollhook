@@ -2,6 +2,8 @@ title: "The real dashboard runs inside the landing page"
 prio: 60
 after: [ "found-landing" ]
 seat: { role: lead, moveUp: true }
+issue: 13401
+outcome: done
 facts:
   why: |-
     The owner, 2026-12-30: "The Demo for Dashbaord could actually be rendered or loaded after hydration or so with ebtter data". Today the section is a still picture with a link to /demo.
