@@ -17,9 +17,9 @@ not guarded:
 - A figure appears once per page. The headline is one sentence; a strip, chart or table that repeats it goes.
 - A title is words the reader knows; a file name, raw source text or the reader's own address belongs in the Peek.
 - A mark on most rows says nothing: mark the exception.
-- Every item in a waiting list has an action that clears it.
+- Every row of a thing takes its acts, or false. Say where it is found once it has ended.
 - Money, numbers and dates come from the app's one format module.
-- Open the rest frame at 390 and 1280 with real data and name what the eye lands on first. A detector score does not judge the look.
+- Open the rest frame at 390 and 1280 with real data and name what the eye lands on first.
 
 ## Shell and nav
 

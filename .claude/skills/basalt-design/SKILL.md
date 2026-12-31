@@ -8,12 +8,12 @@ The law is the `basalt-*` rules and `./DESIGN.md`; props live in `node_modules/b
 
 ## Order of work
 
-1. **Question.** Before code, write three lines in the page plan `docs/design/<screen>.md`: who opens this page, the one question it answers, the figures that answer it. The answer at rest is one hero figure that is the answer, not a count of things ([concept](references/concept.md)).
+1. **Question.** Before code, write three lines in the page plan `docs/design/<screen>.md`: who opens this page, the one question it answers, the figures that answer it ([concept](references/concept.md)). Write what this page leaves out, and where each of those things lives.
 2. **Surface.** List the parts the answer needs, where each sits and what they share. Parts that show the same items share one focus, and parts that answer one question sit beside each other ([concept](references/concept.md) § Plan the surface).
 3. **Form.** First write the six data lines ([encoding](references/encoding.md) § Name the data first: row, measures and whether they add, dimensions, time step, reference, relationship), then take the form from [the form table](references/encoding.md#the-form-table) and any other part from [parts](references/parts.md). Where no part fits, climb [the ladder](references/ladder.md). A gap the package already knows has its fallback in [gaps](references/gaps.md).
 4. **Parts.** Write each part from its reference in the next section.
-5. **States and copy.** Every part takes its phase from the query and keeps every slot in every phase ([states](references/states.md)). Then cut the words until each fact sits in one slot ([copy](references/copy.md)).
-6. **Look.** Build, run `basalt-ui shot <route>` (needs Playwright). An app with a sign-in declares its shot command (`--api`, `--local-storage`, `--header` of `basalt-ui shot --help`) in its agent instructions or its page plans: run that one, a bare shot draws the sign-in page. Open every frame, fix at the source and shoot again, within the rounds Done allows. The open marks for this page (`factory mark list --repo <project>`) come first: make each clear detail inside the look that exists and answer each with `factory mark reply`; a new page, screen or direction is answered deferred, "for the next sitting". A grid crops six plain cards; `data-shot="<name>"` on a wrapper crops a block as one.
+5. **States and copy.** Every part takes its phase from the query and keeps every slot in every phase ([states](references/states.md)). Then cut the words ([copy](references/copy.md)).
+6. **Look.** Shoot with real data: build, run `basalt-ui shot <route>` (needs Playwright). An app with a sign-in declares its shot command (`--api`, `--local-storage`, `--header` of `basalt-ui shot --help`) in its agent instructions or its page plans: run that one, a bare shot draws the sign-in page. Fix at the source, within the rounds Done allows. The open marks for this page (`factory mark list --repo <project>`) come first: make each clear detail inside the look that exists and answer each with `factory mark reply`; a new page, screen or direction is answered deferred, "for the next sitting". A grid crops six plain cards; `data-shot="<name>"` on a wrapper crops a block as one.
 
 ## Read before you write
 
@@ -32,7 +32,7 @@ The law is the `basalt-*` rules and `./DESIGN.md`; props live in `node_modules/b
 ## The rules pages break most
 
 1. Every figure stands against a base the data holds, and its delta names that base ("-8 pts vs 33 %"), tinted by its polarity or `polarity: 'neutral'` ([cards](references/cards.md) § Every figure has a baseline).
-2. One fact, one slot: what the figure says is not said again by a subtitle, a pill, an axis title, a legend or a footer ([copy](references/copy.md) § Say each thing once).
+2. One thing, one line; a second only where it asks the reader something. The rest is on hover ([copy](references/copy.md)). Wrong row: "Payments API" over "Running, by Sam, on main". Right: "Payments API · 4 min".
 3. One focus per page: every chart, table and list of the same items takes the one `useChartFocus`, and the focused item's numbers go to the figure's period or status ([linked-parts](../basalt-charts/references/linked-parts.md)).
 4. The answer is on the mark: label the line, bar or zone that answers; a threshold is a drawn zone or reference line, never only a footer ([chart-labels](references/chart-labels.md)).
 5. One accent with one meaning, and one status hue per fact, spent on the state that needs action ([chart-color](references/chart-color.md)).
@@ -43,7 +43,7 @@ The law is the `basalt-*` rules and `./DESIGN.md`; props live in `node_modules/b
 
 ## Done
 
-A page is done when each of these holds, run and not recalled. A small change runs the gates and the frames it touches; a new or restyled page runs all.
+Done means each of these holds, run and not recalled. A small change runs the gates and the frames it touches; a new or restyled page runs all.
 
 - **Gates.** The typecheck, `basalt-ui lint` and `bun run check` pass, every figure the ask names is on the page, and every control has a name.
 - **Words.** `basalt-ui shot detect --facts <page dir>` reports no `communication-5` finding, and reading the 1800 rest shot aloud finds no fact in two slots ([copy](references/copy.md) § The fact count).
