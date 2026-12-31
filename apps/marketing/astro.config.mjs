@@ -7,6 +7,7 @@ import { basaltAstro, basaltSearch, basaltShiki } from 'basalt-ui/astro'
 import { agentSkills } from './integrations/agent-skills.ts'
 import { cspHashes } from './integrations/csp-hashes.ts'
 import { demo } from './integrations/demo.ts'
+import { keepPreviousAssets } from './integrations/keep-assets.ts'
 import { lastModified } from './integrations/sitemap-dates.ts'
 
 export default defineConfig({
@@ -41,6 +42,8 @@ export default defineConfig({
     agentSkills(),
     // The dashboard on recorded data, at /demo. Before cspHashes: its page has inline scripts.
     demo(),
+    // After demo, whose files it keeps too.
+    keepPreviousAssets(),
     // Last: it hashes the inline scripts of the finished pages.
     cspHashes(),
   ],

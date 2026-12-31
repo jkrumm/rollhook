@@ -24,7 +24,7 @@
 /speculationrules.json
   Content-Type: application/speculationrules+json
 
-# Content-hashed build output: a changed file is a new URL. Not a one-year cache: this rule also answers a file the
+# Content-hashed build output: a changed file is a new URL, and a deploy keeps the old ones for a week (keep-assets.ts). Not a one-year cache: this rule also answers a file the
 # deploy does not have yet (a 404 during a rollout), and a browser would keep that answer for a year. A browser uses
 # its copy at once and asks again behind the page. HTML, the manifest, robots.txt and the sitemap keep the platform
 # default (public, max-age=0, must-revalidate).

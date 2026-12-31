@@ -28,6 +28,9 @@ export default Alchemy.Stack(
     const stage = yield* Alchemy.Stage
     // Only `prod` owns the domain. Every other stage is a preview on workers.dev.
     const prod = stage === 'prod'
+    // Read by the site build: production keeps the hashed files of the deploys before it
+    // (apps/marketing/integrations/keep-assets.ts). Set here so that a deploy by hand keeps them too.
+    if (prod) process.env['KEEP_ASSETS_FROM'] = `https://${DOMAIN}`
 
     const site = yield* Cloudflare.Website.Astro('Website', {
       name: prod ? 'rollhook-com' : `rollhook-com-${stage}`,
