@@ -2,6 +2,18 @@
 
 All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
 
+## 1.37.0 - 2026-12-31 — A failed deploy tells you more
+A failed deploy now leads you to its trace, which shows the rollback and how many new containers started. The dashboard also keeps a long image tag from running under a deploy's status.
+
+
+### Added
+
+* A failed deploy or rollback with --wait ends its error with the job's trace id, so the request is found in the collector.
+* A failed deploy's trace shows the rollback and how many new containers the scale-up started.
+
+### Fixed
+
+* The dashboard shortens a long image tag, so it no longer runs under a deploy's status.
 ## 1.36.0 - 2026-12-30 — Deploy commits and step timing
 See in the RollHook dashboard what was deployed, where a deploy's time goes and what fails. `rollhook ship` sends the commit it builds from, and jobs and services show it, rollbacks included. A finished deploy job lists how long each step took.
 
