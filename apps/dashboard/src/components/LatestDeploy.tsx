@@ -14,6 +14,7 @@ import {
   tagOf,
   titleOf,
   usualDuration,
+  versionLabel,
 } from '../lib/deploys'
 import { useJobLog } from '../lib/job-log'
 import { durationDelta, durationFigure, usualPill } from '../lib/rows'
@@ -54,7 +55,7 @@ function Deploy({ job, jobs }: { job: Job; jobs: readonly Job[] }) {
     ...durationFigure(ms, f),
     // A deploy that still runs is neither late nor early: its base stands without a difference.
     delta: busy ? usualPill(usual, f) : durationDelta(ms, usual, f),
-    period: job.commit?.sha ? undefined : tagOf(job.image_tag),
+    period: job.commit?.sha ? undefined : versionLabel(tagOf(job.image_tag)),
     periodMono: true,
   }
 

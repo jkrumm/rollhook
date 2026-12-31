@@ -30,7 +30,7 @@
 | Deploys | `RowList`, message first, short sha second, failure kind on a failed one | The same deploys as a list, joined to the lanes by id. Its subtitle counts the failures: `RowList` has no footer |
 | Detail | `Sheet`, loaded on the first open | Message and author, the failure in words, next command, container output, steps, log |
 
-- A deploy sent without a commit shows service and tag, one recorded without step times reads its steps from the log and stays out of the medians.
+- A deploy sent without a commit shows service and tag, a commit-hash tag cut to 7 characters, one recorded without step times reads its steps from the log and stays out of the medians.
 - At 1800 and from the `wide` container up: services and "Where the time goes" take two columns, the latest deploy and the list the third. Headline, latest deploy and services stand without a scroll at 1440 by 900.
 - At 390: headline, fault, latest deploy, services (name, message, status, age; no lane), where the time goes, deploys.
 - `DataTable` fits the services by its rule, but adds 145 KB gzip to a page of 230 KB for eight rows that never sort. `StaticTable` cannot drop a column at 390.

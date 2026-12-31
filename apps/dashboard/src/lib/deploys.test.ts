@@ -11,6 +11,7 @@ import {
   slowDeploys,
   slowingDown,
   tagOf,
+  versionLabel,
   titleOf,
   usualDuration,
 } from './deploys'
@@ -25,6 +26,14 @@ test('a job status maps to a verdict', () => {
   expect(jobVerdict({ status: 'failed', trigger: 'deploy' }).tone).toBe('bad')
   expect(jobVerdict({ status: 'running', trigger: 'deploy' }).tone).toBe('accent')
   expect(jobVerdict({ status: 'queued', trigger: 'deploy' }).tone).toBe('neutral')
+})
+
+test('versionLabel cuts a commit hash and any other tag too long for a row', () => {
+  expect(versionLabel('0123abcd0123abcd0123abcd0123abcd0123abcd')).toBe('0123abc')
+  expect(versionLabel('1.2.3')).toBe('1.2.3')
+  expect(versionLabel('202612311200')).toBe('202612311200')
+  expect(versionLabel('2026.12.31-nightly.4-arm64')).toBe('2026.12.31-nightly.\u2026')
+  expect(versionLabel('')).toBe('')
 })
 
 test('tagOf reads the tag of an image reference', () => {

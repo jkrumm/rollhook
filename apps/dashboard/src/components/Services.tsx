@@ -18,6 +18,7 @@ import {
   slowDeploys,
   slowingDown,
   tagOf,
+  versionLabel,
 } from '../lib/deploys'
 import { age, durationText, laneOf, secondsOf } from '../lib/rows'
 import { byActivity, replicasText, serviceVerdict } from '../lib/services'
@@ -81,7 +82,7 @@ function ServiceRow({
   const mine = jobsOf(service, lane.jobs)
   const live = liveSince(service, mine)
   const message = runningCommit(service, mine)?.message
-  const version = servingVersion(service, mine) || '\u2014'
+  const version = versionLabel(servingVersion(service, mine)) || '\u2014'
   const slower = slowingDown(mine)
   const name = <span className="text-sm font-medium">{service.service}</span>
 
@@ -149,7 +150,7 @@ function LaneFooter({
         footer={{
           line: focus.readout('One bar per deploy, oldest first, amber slower than usual', (job) =>
             [
-              `${nameOf(job)} ${tagOf(job.image_tag)}`,
+              `${nameOf(job)} ${versionLabel(tagOf(job.image_tag))}`,
               jobVerdict(job).label,
               f.dateTime(new Date(job.created_at)),
               durationText(secondsOf(job, now) * 1000, f),

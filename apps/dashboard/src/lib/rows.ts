@@ -2,7 +2,16 @@ import type { Format } from 'basalt-ui'
 import type { Delta, RowListProps } from 'basalt-ui/cards'
 import type { MiniBarPoint } from 'basalt-ui/charts'
 import type { Job } from '../api/generated/models/job'
-import { durationOf, failureName, isBusy, jobVerdict, nameOf, shortSha, tagOf } from './deploys'
+import {
+  durationOf,
+  failureName,
+  isBusy,
+  jobVerdict,
+  nameOf,
+  shortSha,
+  tagOf,
+  versionLabel,
+} from './deploys'
 
 type RowListItem = RowListProps['items'][number]
 
@@ -44,7 +53,7 @@ export function jobRow(job: Job, f: Format, now: number, open: (id: string) => v
   const created = new Date(job.created_at)
   const message = job.commit?.message
   const sha = job.commit?.sha
-  const version = sha ? shortSha(sha) : tagOf(job.image_tag)
+  const version = sha ? shortSha(sha) : versionLabel(tagOf(job.image_tag))
   const failure = failureName(job)?.toLowerCase()
   // With a message, version and service move under it; without one the row reads service and tag.
   const detail = [message && version, message && nameOf(job), failure].filter(Boolean).join(', ')
@@ -79,7 +88,7 @@ export function laneOf(
     return {
       value: secondsOf(job, now),
       tone: slow.has(job.id) ? 'warn' : tone,
-      label: tagOf(job.image_tag),
+      label: versionLabel(tagOf(job.image_tag)),
       text: slow.has(job.id) ? `${label}, slower than usual` : label,
     }
   })
