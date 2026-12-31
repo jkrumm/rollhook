@@ -20,7 +20,7 @@ hygiene:
       reason: 'guides are an Astro content collection: content.config.ts globs every src/guides/*.mdx and pages/guides/index.astro lists them, so each is a live /guides/<slug> page; a file scan does not follow the glob'
 # The gate's two heavy parts run on a step host when the mini's test line would make them wait (Makefile `check-js` and
 # `check-go`, `$(call slot,<step>)`; `factory slot run` places them), and the whole gate runs there as the step `check`.
-# Their image is tools/step-image/Dockerfile: Ubuntu 24.04 with git, jq, make, the pinned bun, Go and golangci-lint. Both need
+# Their image is tools/step-image/Dockerfile: Ubuntu 27.04 with git, jq, make, the pinned bun, Go and golangci-lint. Both need
 # the network (the module download, the bun cache). The bun install stays in `make check-js` outside the slot, the host
 # installs on its own. Docker is not in the image: `make image-smoke` and `make e2e` stay on the dev host, the MacBook and
 # GitHub, never on the production server.
