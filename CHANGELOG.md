@@ -1,6 +1,6 @@
 # Changelog
 
-All notable changes to RollHook. Entries are written with each change (`bunx changie new`); this file is rebuilt by `changie merge` on release and never edited by hand.
+All notable changes to RollHook.
 
 ## 1.37.0 - 2026-12-31 — A failed deploy tells you more
 A failed deploy now leads you to its trace, which shows the rollback and how many new containers started. The dashboard also keeps a long image tag from running under a deploy's status.
