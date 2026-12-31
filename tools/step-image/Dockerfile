@@ -1,13 +1,12 @@
 # syntax=docker/dockerfile:1
-# The image of the `js`, `go` and `marketing-build` steps on the factory's step hosts (project.yaml `steps.<name>.dockerfile`): Ubuntu 24.04 as
-# CI's `ubuntu-latest`, with what `make check-js` and `make check-go` run: git, jq and make, the pinned bun, Go and
+# The image of the `js`, `go` and `marketing-build` steps on the factory's step hosts (project.yaml `steps.<name>.dockerfile`): Ubuntu 27.04, with what `make check-js` and `make check-go` run: git, jq and make, the pinned bun, Go and
 # golangci-lint, gotestsum for the JUnit files, and Node (changie's npm shim and the release-notes tests run it). Docker is not here:
 # the image and container suites (`make image-smoke`, `make e2e`) stay on the dev host, the MacBook and GitHub. The step host
 # builds this once per content, from stdin: there is no build context, so nothing here is COPYed.
 #
 # The tool versions are literals, checked against go.mod and the Makefile by scripts/step-image.test.ts: bump them together.
 # Every download is checked by sha256 (amd64 and arm64: a MacBook's VM is arm64).
-FROM ubuntu:24.04
+FROM ubuntu:27.04
 # The factory passes BUN: the version of package.json's `packageManager`.
 ARG BUN
 
