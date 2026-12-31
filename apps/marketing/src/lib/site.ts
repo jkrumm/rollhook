@@ -5,7 +5,9 @@ export const REPO = 'https://github.com/jkrumm/rollhook'
 const ACTION = 'https://github.com/jkrumm/rollhook-action'
 export const AUTHOR = { href: 'https://jkrumm.com', name: 'Johannes Krumm' } as const
 /** Who a guide is by, in its article data: the product, not a person. */
-export const AUTHORS = [{ name: 'RollHook', url: 'https://rollhook.com' }]
+export const AUTHORS = [
+  { type: 'Organization' as const, name: 'RollHook', url: 'https://rollhook.com' },
+]
 export const GUIDES = {
   title: 'Docker Compose deploy guides',
   description:

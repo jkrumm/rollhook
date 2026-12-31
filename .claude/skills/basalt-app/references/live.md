@@ -55,6 +55,7 @@ export function useLive(): void {
 }
 ```
 
+- An unparseable frame invalidates every pushed query, at most once a minute (`unreadableEveryMs`); a frame `map` throws on counts as one.
 - `aggregates` names the slower tier (2 s) among `roots`; every other root is the list tier (250 ms). Burst frames collapse; a frame never refetches per event.
 - `patch(frame, client)` is the explicit `setQueryData` seam, for a frame that carries the whole new value and nothing private; `map` returns `'none'` to skip the invalidation.
 - Never open a stream yourself: no `new EventSource`, no `new WebSocket`, no `getReader()` loop. A file that implements a `Transport` is the one place a socket may be constructed; the WebSocket recipe is `node_modules/basalt-ui/docs/recipes/websocket-transport.md`. [lint:data-primitive]
@@ -102,7 +103,7 @@ export function useLive(): void {
 - Settle: a synced value adopts the server's copy only after its own write window (2 s) has passed; `createSyncedState` owns the gate, `pauseWhileMutating` covers just the PUT in flight.
 - Reload: `channel.frames()` throws on a `reset` (`name` `'ChannelReset'`); a loop catches it and reloads the list once. A page that cannot trust its list reloads on `reset: 'gap'` too.
 - Persist: a user preference is `createSyncedState`; `persisted.setStorage` is per device (no rev). Snapshot: `PersistQueryClientProvider`, build-id `buster`, `gcTime >= maxAge`, `shouldDehydrateQuery` allowlist, `onSuccess` invalidates all.
-- Multi-tab: each tab owns its channel (the hub closes 1 s after the last subscriber). No leader election; cross-tab preference changes ride the storage event.
+- Multi-tab: each tab owns its channel (closes 1 s after last use, at once if hidden). No leader election; cross-tab preference changes ride the storage event.
 
 not guarded:
 

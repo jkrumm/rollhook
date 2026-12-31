@@ -27,7 +27,7 @@ test('a deploy that runs has no duration in its row yet', () => {
   const row = jobRow(job({ id: 'a', status: 'running' }), f, NOW, (id) => opened.push(id))
   expect(row).toMatchObject({ key: 'a', label: 'web', meta: 'v1', valueDetail: '1 hr ago' })
   expect(row.value).toBeUndefined()
-  row.onClick?.()
+  row.onClick?.({} as never)
   expect(opened).toEqual(['a'])
   expect(jobRow(job({}), f, NOW, () => undefined).value).toBe('20 s')
 })
