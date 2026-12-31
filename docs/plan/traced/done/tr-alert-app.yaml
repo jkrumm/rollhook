@@ -1,6 +1,9 @@
 title: "A failed deploy's alert names the app and the failure kind"
 prio: 70
 repo: vps
+issue: 13467
+outcome: done
+closed: 2026-12-30T19:48:47.177Z
 facts:
   why: |-
     The owner asked for better wiring of RollHook's telemetry into the factory, 2026-12-30. The alert `rollhook error logs >= 1 (15m)` counts all failed deploys as one number, so its Issue (11635, 26 Dec) said "1 meets or exceeds 1" and named neither app nor kind.

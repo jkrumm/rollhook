@@ -1,6 +1,9 @@
 title: "A red deploy job says why it failed and names its trace"
 prio: 55
 repo: rollhook-action
+issue: 13466
+outcome: done
+closed: 2026-12-30T20:07:06.061Z
 facts:
   why: |-
     The owner asked for better wiring of RollHook's telemetry into the factory, 2026-12-30. A red deploy job reaches the factory as an Issue of the app's repository with the end of its log, and src/index.ts line 569 prints only `job.error ?? 'Deployment failed'`.

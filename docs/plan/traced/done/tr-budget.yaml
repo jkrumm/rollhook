@@ -1,6 +1,9 @@
 title: "RollHook's telemetry has a volume ceiling"
 prio: 30
 repo: vps
+issue: 13468
+outcome: done
+closed: 2026-12-30T21:52:24.256Z
 facts:
   why: |-
     The registry entry of `rollhook` in observability/services.yaml says "No budget yet: the ceilings need a week of traffic". The traffic has been there since 17 Dec (4059 spans on 29 Dec), so a noisy new release would raise no finding.

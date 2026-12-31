@@ -3,6 +3,9 @@ prio: 65
 repo: rollhook-action
 after: [ "found-commit" ]
 seat: { role: lead, moveUp: true }
+issue: 13383
+outcome: done
+closed: 2026-12-30T15:25:44.161Z
 facts:
   why: |-
     The owner, 2026-12-30: "not showing commit sha but commit message of deplyoment". Most deploys come from this action, and it posts only `image_tag`.
