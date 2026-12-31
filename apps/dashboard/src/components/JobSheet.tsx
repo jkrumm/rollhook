@@ -13,6 +13,7 @@ import {
   jobVerdict,
   nameOf,
   tagOf,
+  versionLabel,
   titleOf,
   usualDuration,
 } from '../lib/deploys'
@@ -79,7 +80,9 @@ function NextStep({
     failed ? undefined : rollback,
   ].filter((command) => command !== undefined)
   return (
-    <Part title={kind ? 'Next step' : `Roll back to ${service.rollback_to?.[0]}`}>
+    <Part
+      title={kind ? 'Next step' : `Roll back to ${versionLabel(service.rollback_to?.[0] ?? '')}`}
+    >
       <Card>
         {commands.map((command) => (
           <Command key={command}>{command}</Command>
@@ -183,7 +186,7 @@ export default function JobSheet({
       <SheetContent
         className="w-160 max-w-full"
         title={job ? nameOf(job) : 'Deploy'}
-        tag={(job && tagOf(job.image_tag)) || undefined}
+        tag={(job && versionLabel(tagOf(job.image_tag))) || undefined}
       >
         <QueryState phase={query} tier="section" label="this deploy">
           {job && <JobDetail key={job.id} job={job} services={services} jobs={jobs} />}

@@ -10,6 +10,15 @@ export function tagOf(ref: string): string {
   return name.slice(name.lastIndexOf('/') + 1).split(':')[1] ?? ''
 }
 
+export const shortSha = (sha: string): string => sha.slice(0, 7)
+
+// A tag as the page writes it: a commit hash is cut to 7 characters and any other long tag is cut short, as a row
+// gives a version no room to shrink. The sheet's "Image" fact holds the whole reference.
+export function versionLabel(tag: string): string {
+  if (/^(?=.*[a-f])[0-9a-f]{12,}$/.test(tag)) return shortSha(tag)
+  return tag.length > 20 ? `${tag.slice(0, 19)}\u2026` : tag
+}
+
 export const isBusy = (status: string): boolean => status === 'queued' || status === 'running'
 
 export const nameOf = (job: Pick<Job, 'service' | 'app'>): string => job.service ?? job.app
@@ -85,8 +94,6 @@ export function slowingDown(mine: readonly Job[]): boolean {
   const newer = medianDuration(done.slice(-half))
   return older !== undefined && newer !== undefined && isSlower(newer, older)
 }
-
-export const shortSha = (sha: string): string => sha.slice(0, 7)
 
 // What a deploy is called: its commit message, else its service.
 export const titleOf = (job: Pick<Job, 'commit' | 'service' | 'app'>): string =>

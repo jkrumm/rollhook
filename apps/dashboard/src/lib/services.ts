@@ -1,7 +1,7 @@
 import type { Job } from '../api/generated/models/job'
 import type { Service } from '../api/generated/models/service'
 import type { ServiceState } from '../api/generated/models/serviceState'
-import { isBusy, nameOf, tagOf, type Verdict } from './deploys'
+import { isBusy, nameOf, tagOf, type Verdict, versionLabel } from './deploys'
 
 const STATE_VERDICTS: Record<ServiceState, Verdict> = {
   running: { tone: 'good', label: 'Healthy' },
@@ -97,7 +97,7 @@ export const sentence = (words: string): string => {
 export function stillServes(service: Service): string | undefined {
   const old = service.version !== tagOf(service.last_job?.image_tag ?? '')
   return old && service.version && serves(service)
-    ? `Version ${service.version} still serves.`
+    ? `Version ${versionLabel(service.version)} still serves.`
     : undefined
 }
 
