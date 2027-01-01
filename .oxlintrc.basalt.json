@@ -1384,7 +1384,7 @@
                   "size-*",
                   "display"
                 ],
-                "message": "Status owns its height and display: eject it (basalt-ui eject status) to change them."
+                "message": "Status owns its height and display: use size (md, sm), or eject it (basalt-ui eject status)."
               },
               {
                 "pattern": "^Swatch$",

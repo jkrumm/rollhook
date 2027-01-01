@@ -1,7 +1,7 @@
 {
   "format": 1,
   "profile": "parts",
-  "version": "3.89.0",
+  "version": "3.95.0",
   "roots": {
     "apps/dashboard/src": "parts",
     "apps/marketing/src": "site"
@@ -14,6 +14,7 @@
     ".claude/rules/basalt-page.md": "416dc453663c450013e17c5134dbe956e63b9ccc894a9a485097259e28c72ba7",
     ".claude/rules/basalt-site.md": "f239a2650bd32e22ae5754aa2fc80e591c6c0206806e935943d4507fbaa69249",
     ".claude/rules/basalt-state.md": "ab6ec801e0654842fa4decc61e3b4a6f0118bf171e6aa2fef44398cbea4d190b",
+    ".claude/rules/basalt-tauri.md": "db0d44b7e736d8c2b17733ec00b5af8dc5370a8593e4cb28a5748cb42be28df2",
     ".claude/rules/basalt-tokens.md": "669af2f267eafd39d3ec8d7ecd7e837e5a911e097928514cb92462be5fe1e6d7",
     ".claude/rules/basalt-ui.md": "0e74e2b0ae46fb47eb7a476e79205b3684846df80347753221e59e73c575ab6c",
     ".claude/skills/basalt-app/references/gate.md": "fe35d7dae40f6a86d7e558cf838388f98f95d1ffcd450a2dfbc2dfc8b8336269",
@@ -49,7 +50,7 @@
     ".claude/skills/basalt-design/references/phone.md": "3cd2a2dc403dbf20759217c6cbf987e55f341bc36087ec45a7b9f3144e487ed6",
     ".claude/skills/basalt-design/references/state.md": "80dfdaa627667b209f81658556ecc44c42e7c0c3932b4520133e5d5a291fe778",
     ".claude/skills/basalt-design/references/states.md": "d6a406366cf882820dcf711a73ad051affb808de4324567e6700a2dc15a9ee3a",
-    ".claude/skills/basalt-design/references/table.md": "921511d35e28402858408a272a653917df61db42b9d73a7831a5c17d15414871",
+    ".claude/skills/basalt-design/references/table.md": "4e79c3d20f017002c73819f529b8600b2e08e28d20d662d3a2dcf2e69dc0c380",
     ".claude/skills/basalt-design/SKILL.md": "9df5b98a02462ab2af6a1d1613c6dfa2a6e8d1e3a49214011770230e93988c39",
     ".claude/skills/basalt-landing/SKILL.md": "5e2dbbd2e5e22704a159d071ecdd7285fdcb1d5e081042e895bbbce41a85fc87",
     ".claude/skills/basalt-site/references/article.md": "a806e29e1b704ea40756394609b1ea56ac496962df9224d81e9066db2b0d798c",
