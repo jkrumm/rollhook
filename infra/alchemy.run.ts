@@ -1,6 +1,6 @@
 // rollhook.com on Cloudflare Workers: the Astro site of apps/marketing as static assets, no adapter, no SSR.
 // Run from the repo root: `bun run alchemy <deploy|plan|destroy> infra/alchemy.run.ts --stage <stage>`.
-// Deploy, preview stages and the one-time setup: docs/ci.md (Marketing site).
+// Deploy and the one-time setup: docs/ci.md (Marketing site).
 import * as Cloudflare from '@alchemy.run/cloudflare'
 import * as Alchemy from 'alchemy'
 import * as RemovalPolicy from 'alchemy/RemovalPolicy'
