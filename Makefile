@@ -144,8 +144,8 @@ step-image: ## Build tools/step-image/Dockerfile (rollhook-step:local), the imag
 image-smoke: image ## Smoke-test the built image (no shell in it): user, DATA_DIR, health verb, volume persistence, compressed size
 	bash scripts/image-smoke.sh
 
-deploy: ## CI-deployed: the server image ships via the manual Make Release workflow, the marketing site on push
-	@echo "deployed by CI on push (marketing site); the server image ships via the manual 'Make Release' workflow and the VPS pulls :latest - see AGENTS.md section Deploy. Nothing to run here."
+deploy: ## CI-deployed: the server image ships via the manual Make Release workflow, the marketing site on a schedule
+	@echo "deployed by CI (marketing site: twice a day when it changed, and on a hand start); the server image ships via the manual 'Make Release' workflow and the VPS pulls :latest - see AGENTS.md section Deploy. Nothing to run here."
 
 verify: ## Probe production readiness at ROLLHOOK_URL (default: the public prod domain); exit 0 = live and healthy
 	@curl -fsS --max-time 20 "$(ROLLHOOK_URL)/ready" | grep -q '"docker":"ok"' \

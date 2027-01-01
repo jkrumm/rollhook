@@ -33,19 +33,20 @@ The dashboard builds into `apps/dashboard/dist` (gitignored); the Dockerfile cop
 
 ## Marketing site
 
-rollhook.com is a Cloudflare Worker of static assets, built from `apps/marketing` and deployed by Alchemy; it is not in the server image. `.github/workflows/deploy-marketing.yml` runs `bun run alchemy deploy infra/alchemy.run.ts --stage <stage> --force` from the repo root.
+rollhook.com is a Cloudflare Worker of static assets, built from `apps/marketing` and deployed by Alchemy; it is not in the server image. `.github/workflows/deploy-marketing.yml` runs `bun run alchemy deploy infra/alchemy.run.ts --stage prod --force` from the repo root.
 
-| Event | Stage | Result |
-|-|-|-|
-| push to `master` touching the site or `infra/` | `prod` | rollhook.com, plus a Worker that redirects www to it (308, path and query kept) |
-| pull request touching them | `pr-<n>` | a workers.dev preview, URL commented on the pull request |
-| pull request closed | `pr-<n>` | destroyed; the workflow refuses any other stage name |
+| Event | Result |
+|-|-|
+| schedule, 06:00 and 18:00 UTC | deploys `prod` when a path the workflow lists changed since the last successful run; otherwise the run ends without a deploy |
+| `workflow_dispatch`: a hand start, and the changelog step of Make Release | deploys `prod`, always |
 
-- **Demo:** `/demo` is `apps/dashboard` built in mode `demo` (recorded data, `src/demo/`) into the site by `integrations/demo.ts`, so the workflow also runs on `apps/dashboard/**`.
+The domain is `rollhook.com`, plus a Worker that redirects www to it (308, path and query kept). There are no pull request previews.
+
+- **Demo:** `/demo` is `apps/dashboard` built in mode `demo` (recorded data, `src/demo/`) into the site by `integrations/demo.ts`, so a change to `apps/dashboard/**` redeploys the site too.
 - **Built at deploy:** `llms.txt`, `robots.txt`, a Markdown twin of each docs page (`/docs/<page>.md`), a share image per page, the Pagefind index and `/.well-known/agent-skills/` from `skills/`. None is committed; `apps/marketing/astro.config.mjs` names each.
 - **Sitemap dates:** each `lastmod` is the last commit of the page's source, the changelog's the newest release (`integrations/sitemap-dates.ts`), so the deploy checks out every commit without old file contents (`filter: blob:none`). A shallow clone builds a sitemap without dates.
 - **Headers and cache rules:** `apps/marketing/public/_headers`. `'inline-hashes'` in its policy is replaced by the hashes of the pages' inline scripts (`integrations/csp-hashes.ts`): a script the build did not write is blocked. Worker assets ignore Zone Cache Rules and there is nothing to purge. Two rules that set the same header on one path are joined, so `/_astro/*` and the single-file media rules never overlap.
-- **Earlier files:** a deploy replaces the Worker's whole file set, so production takes the hashed files (`/_astro/*`, `/demo/assets/*`) of the last 7 days with it: `integrations/keep-assets.ts` reads `/asset-history.json` of the live site (`KEEP_ASSETS_FROM`), downloads them into the build and publishes the list again. `infra/alchemy.run.ts` sets the variable for stage `prod`. A site that answers with an error fails the deploy; run the workflow again. A file or list it answers with 404 is gone already and is dropped. Previews keep nothing.
+- **Earlier files:** a deploy replaces the Worker's whole file set, so production takes the hashed files (`/_astro/*`, `/demo/assets/*`) of the last 7 days with it: `integrations/keep-assets.ts` reads `/asset-history.json` of the live site (`KEEP_ASSETS_FROM`), downloads them into the build and publishes the list again. `infra/alchemy.run.ts` sets the variable for stage `prod`. A site that answers with an error fails the deploy; run the workflow again. A file or list it answers with 404 is gone already and is dropped.
 - **Secrets:** GitHub secrets `CLOUDFLARE_API_TOKEN` (1Password `common/cloudflare` `DEPLOY_API_TOKEN`) and `CLOUDFLARE_ACCOUNT_ID`. State lives in the account's Secrets Store, shared with the other Alchemy stacks.
 - **By hand:** `bun run alchemy plan|deploy infra/alchemy.run.ts --stage prod` from the repo root, with both variables set (`secrets-run run`). `prod` resources carry `RemovalPolicy.retain`.
 - **Pins:** `alchemy`, `@alchemy.run/*` and `effect` are exact, as in the pilot (jkrumm.com `docs/alchemy.md`). `@alchemy.run/frontend-frameworks` is also a root devDependency: the deploy bundle resolves it from the root.
