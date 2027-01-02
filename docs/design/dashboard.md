@@ -24,7 +24,7 @@
 |-|-|-|
 | Headline | `PageSummary` | The answer in one sentence, by the rules of `rollhook doctor` |
 | Fault | `Alert`, one per service that is not fine | Reason, what still serves, the command to run next |
-| Latest deploy | `Card`, commit message as its title, author, age and linked short sha, `CardFigure`, one bare `Meter` per step | The message says what was deployed. The `Meter` target is the usual time of the step, which `StepRail` cannot draw |
+| Latest deploy | `Card`, commit message as its title, author, age and linked short sha, `CardFigure`, one `StepRail` of the steps | The message says what was deployed. The `StepRail` mark is the usual time of each step, on the rail's one scale |
 | Services | `Card`, `DividedList`, one `MiniBars` lane a row | Name, message of the running version, status, age. A column is one deploy, the lanes share one focus, a deploy slower than usual is amber |
 | Where the time goes | `BarList`, stacked by step, longest first | A part-to-whole per service, on one scale |
 | Deploys | `RowList`, message first, short sha second, failure kind on a failed one | The same deploys as a list, joined to the lanes by id. Its subtitle counts the failures: `RowList` has no footer |
@@ -46,7 +46,7 @@
 1. The headline names the services that are not fine and agrees with `rollhook doctor`, but for a rollout that starts beside a healthy replica: it counts as healthy here. A service that waits for its first deploy is no fault either: the headline names how many wait, doctor counts them as stopped.
 2. Every fault carries its reason and one command to copy.
 3. The latest deploy shows its message, its seconds against the median of its service, and each step against the usual time of that step.
-4. A step under one second reads `<1 s`.
+4. A step under one second reads in milliseconds, as `StepRail` writes it (`800 ms`).
 5. Pointing at a deploy in a lane names it in the card's footer and marks it in the list, and the other way round. A row the list has scrolled past is marked out of sight (a gap in `RowList`, issue_13403).
 6. Nothing scrolls sideways at 390; only a commit message is cut: under a service at two lines on a phone and one from the `regular` container up, in the list of deploys at two.
 7. A deploy without a commit or without step times never leaves an empty line.
@@ -72,3 +72,4 @@ The demo data is `src/demo/data.json`, moved to the moment the page opens: one d
 - 2026-12-30 shots-5: detect 100 (P0 0, P1 0); reviewer findings (P1 1)
 - 2026-12-30, after shots-5: the P1 (the failed list stood as tall as the loaded one) is fixed, shots-6 detect 100. Both findings of 2026-12-22 are closed: issue_9737 ships in the installed basalt-ui, and the lane hover frame is captured. Kept on purpose: the failure count in the headline and above the list, "Where the time goes" below the first screen, and commit messages cut after two lines
 - 2026-12-30 shots-7, with 1440 by 900 added to the two widths of the manifest: detect 100; reviewer findings (P1 3), its third round ends the loop. P1, the loading services were shorter than the loaded ones: fixed, shots-8 detect 100, not reviewed again. P1, no hover frame of a lane at 1440: the shot's pointer lands elsewhere; hovered by hand on the live demo, the footer names the deploy. P1, commit messages take two lines on a phone: open and kept, one line would cut most messages
+- 2027-01-02 shots-9: detect P0 0, P1 0, P2 0, P3 0; reviewer not run
