@@ -93,7 +93,3 @@ export function laneOf(
     }
   })
 }
-
-// The seconds of a step; the log's clock counts whole seconds, so under one is not 0.
-export const stepText = (ms: number, f: Format): string =>
-  ms < 1_000 ? '<1 s' : durationText(ms, f)
